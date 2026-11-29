@@ -195,7 +195,10 @@ internal class LocalSongRawIndex(private val songs: () -> List<Song>) {
         val current = songs()
         if (current !== cachedList) {
             val rebuilt = HashMap<String, Song>()
-            current.forEach { rebuilt.putIfAbsent(it.id, it) }
+            // ⚠️ 勿用 `HashMap.putIfAbsent`：那是 java.util.Map 的 Java 8 默认方法，
+            // Android API 24 才有（minSdk 22 ⇒ 旧机上是 NoSuchMethodError，且 lint 判 NewApi 错）。
+            // Kotlin 标准库的 getOrPut 无 API 级别依赖，语义等价。
+            current.forEach { rebuilt.getOrPut(it.id) { it } }
             byId = rebuilt
             cachedList = current
         }

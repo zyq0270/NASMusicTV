@@ -7,6 +7,22 @@
 >
 > 类型：`Added`（新增） | `Changed`（变更） | `Fixed`（修复） | `Removed`（移除）
 
+## [v2.39.31] - 2026-11-28
+
+> 修复「打开统计页即崩溃」。根因：Kotlin 按**声明顺序**初始化字段与 init 块，
+> 而 `viewModelScope` 用 `Dispatchers.Main.immediate` ⇒ 主线程构造 `PlayStatsViewModel` 时，
+> `init` 块里的 `launch` **同步**执行，`snapshots.collect` 立刻收到 `loaded=true` 的快照并求值
+> `_monthlyBundle.value`；该字段的声明却排在 init 块**之后**，此刻仍是 null ⇒
+> 「对 null 调用 getValue()」的 NPE（生产栈 `yh3.getValue()`，`yh3` = `StateFlowImpl`）。
+> 修法：把 `init` 块移到全部状态字段声明之后，并补两道回归 ——
+> `ViewModelInitOrderGateTest`（源码级门禁，覆盖全部 ViewModel）与
+> `PlayStatsViewModelInitOrderTest`（运行时，含负向对照）。
+
+### Fixed
+
+- 打开统计页即崩溃（NullPointerException）：`PlayStatsViewModel` 的 `init` 块移到全部状态字段声明之后，构造期不再读到未初始化的状态流。
+- 本地曲库原始索引在 Android 5.x/6.x（API 22/23）上不再触发 `NoSuchMethodError`：`HashMap.putIfAbsent` 改用 Kotlin 标准库 `getOrPut`（同时消除 lint 的 NewApi 报错）。
+
 ## [v2.39.30] - 2026-11-28
 
 > 修复 v2.39.29 增量代码审阅终稿的 20 项缺陷（P1×2 / P2×7 / P3×11）。

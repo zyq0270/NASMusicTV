@@ -40,14 +40,6 @@ class PlayStatsViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = nasMusicApp.appPreferences
     private val readModel = nasMusicApp.localMusicRepository.readModel
 
-    init {
-        viewModelScope.launch {
-            readModel.snapshots.collect { snapshot ->
-                if (snapshot.loaded && _monthlyBundle.value != null) loadStats()
-            }
-        }
-    }
-
     private val _monthlyBundle = MutableStateFlow<StatsBundle?>(null)
     val monthlyBundle: StateFlow<StatsBundle?> = _monthlyBundle
 
@@ -60,6 +52,26 @@ class PlayStatsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> = _loading
+
+    /**
+     * 展示快照变化（改过 override / 重复项隐藏）后刷新统计。
+     *
+     * ⚠️ 本 init 块**必须**留在上面所有 `MutableStateFlow` 声明之后，⛔ 不得上移：
+     * - Kotlin 按**声明顺序**初始化字段，init 块排在前 ⇒ 此刻 `_monthlyBundle` 还是 null；
+     * - `viewModelScope` 用的是 `Dispatchers.Main.immediate`，主线程构造本 ViewModel 时
+     *   这段 `launch` 会**同步**跑起来，`snapshots.collect` 立刻收到已加载的快照，
+     *   于是 `snapshot.loaded && _monthlyBundle.value` 里的 `_monthlyBundle.value`
+     *   对 null 求值 ⇒ 「对 null 调用 getValue()」的 NPE（v2.39.30 崩溃根因）。
+     *
+     * 门禁：`ViewModelInitOrderGateTest`（源码级）+ `PlayStatsViewModelInitOrderTest`（运行时）。
+     */
+    init {
+        viewModelScope.launch {
+            readModel.snapshots.collect { snapshot ->
+                if (snapshot.loaded && _monthlyBundle.value != null) loadStats()
+            }
+        }
+    }
 
     fun loadStats() {
         viewModelScope.launch {
