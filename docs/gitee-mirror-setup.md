@@ -51,6 +51,17 @@ python scripts/gitee_release.py --dry-run        # 只看将执行的动作
 
 脚本从 `CHANGELOG.md` 抽取该版本的小节作为 Release 正文；APK 取 `app/build/outputs/apk/release/NASMusicTV-release-v<版本>.apk`。当前 Gitee 上已有 `v2.39.20` Release（含 APK 与源码归档），**不要**在 GitHub 上补建 Release。
 
+> ⚠️ **关 R8 后无需 mapping**（所有者 2026-11-29 裁定 release 永久关 R8）：发版脚本**不再**要求 `mapping.txt` 存在/非空，只扫 APK 内 `classes*.dex` 的 E51/E52 私有类名与 `assets/e52_highway/*` 资产。旧 `mapping.txt` 是 R8 时代遗留，留着不影响发版。构建公开包前务必确认 `local.properties` 里 `lofi.city` / `highway.enabled` / `arcade.enabled` 全为 `false`（本机开关优先级高于 `-P`），否则私有资产会被编进包、被门禁判红。
+
+**先建空 Release 后补传 APK**：若 Release 已建但当时未传 APK（如 v2.39.34），用 `--release-id` 复用，避免 POST 重复建 Release：
+
+```powershell
+python scripts/gitee_release.py --release-id 1385813 --dry-run   # 先只读校验干净包
+python scripts/gitee_release.py --release-id 1385813              # 校验 tag 匹配后更新正文并上传 APK + 公开证明
+```
+
+该路径跳过打 tag / push（tag 已推），仅回读远端 tag 绑定确认版本一致；`--release-id` 指向的 Release tag 与本次版本不符时直接拒绝。缺省（不带 `--release-id`）行为不变：新建 Release 并 push main + tag。
+
 ---
 
 ## 三、为什么禁止旧的「GitHub → Gitee」镜像

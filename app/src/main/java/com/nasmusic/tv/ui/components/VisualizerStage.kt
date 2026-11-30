@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,11 +75,13 @@ import com.nasmusic.tv.data.prefs.AppPreferences
 import com.nasmusic.tv.data.prefs.QianliColorVersion
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.visualizer.AudioFrame
+import com.nasmusic.tv.visualizer.CassetteTransport
 import com.nasmusic.tv.visualizer.CoverPalette
 import com.nasmusic.tv.visualizer.EffectFurniture
 import com.nasmusic.tv.visualizer.FpsMeter
 import com.nasmusic.tv.visualizer.RenderContext
 import com.nasmusic.tv.visualizer.RendererSwapper
+import com.nasmusic.tv.visualizer.TransportAction
 import com.nasmusic.tv.visualizer.VisualizerRenderer
 import com.nasmusic.tv.visualizer.VisualizerRendererFactory
 import com.nasmusic.tv.visualizer.qianli.QianliRenderStyle
@@ -168,6 +171,14 @@ fun VisualizerStage(
     onExit: () -> Unit,
     onNextTheme: () -> Unit,
     onPrevTheme: () -> Unit,
+    /** E56 队列标题（切歌时由 AppRoot 重建）；⛔ 只在队列/当前曲变化时写 ctx，不逐帧。 */
+    cassetteQueue: List<String> = emptyList(),
+    /** E56 当前曲在队列中的索引 */
+    cassetteIndex: Int = 0,
+    /** E56 走带动作确认键回调；默认空实现 ⇒ 其余渲染器零感知 */
+    onTransportAction: (TransportAction) -> Unit = {},
+    /** E56 当前走带方向：true = REW（卷轴与流光反向） */
+    cassetteRew: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -251,6 +262,14 @@ fun VisualizerStage(
                 prevAlpha.floatValue = 0f
             }
         }
+    }
+
+    // E56「磁带」：队列标题 / 当前索引只在变化时直写 RenderContext（⛔ 不进 update()）。
+    // `song?.id` 参与 key ⇒ 切歌瞬间与 ctx.songId 同帧更新，渲染器不会拿到旧窗口。
+    LaunchedEffect(song?.id, cassetteQueue, cassetteIndex, cassetteRew) {
+        renderCtx.cassetteQueue = cassetteQueue
+        renderCtx.cassetteIndex = cassetteIndex
+        renderCtx.cassetteRew = cassetteRew
     }
 
     DisposableEffect(Unit) {
@@ -446,7 +465,12 @@ fun VisualizerStage(
                         // 「歌词舞台」切**下一个**歌词子模式；
                         // 其它主题维持原样（无动作，控制栏已移除）⇒ 仍返回 true
                         Key.DirectionUp -> {
-                            if (applyLyricsStageMode(+1)) true
+                            // ⭐ E56 优先：磁带效果的上键 = 焦点上移（⛔ 必须在歌词舞台/设色版之前判定）
+                            val cassette = swapper.current as? CassetteTransport
+                            if (cassette != null) {
+                                cassette.moveFocus(-1)
+                                true
+                            } else if (applyLyricsStageMode(+1)) true
                             else {
                                 applyQianliColorVersion(+1)
                                 true
@@ -456,8 +480,21 @@ fun VisualizerStage(
                         // 「歌词舞台」切**上一个**歌词子模式；
                         // 其它主题**维持原样**（不消费 ⇒ 让事件冒泡给下层组件）
                         Key.DirectionDown -> {
-                            if (applyLyricsStageMode(-1)) true
+                            val cassette = swapper.current as? CassetteTransport
+                            if (cassette != null) {
+                                cassette.moveFocus(+1)
+                                true
+                            } else if (applyLyricsStageMode(-1)) true
                             else if (applyQianliColorVersion(-1)) true else false
+                        }
+                        // E56 确认键：触发当前焦点的走带动作。目前舞台未消费确认键
+                        //（街机在 View 层自己处理）⇒ 新增本分支无冲突。
+                        Key.DirectionCenter, Key.Enter -> {
+                            val cassette = swapper.current as? CassetteTransport
+                            if (cassette != null) {
+                                onTransportAction(cassette.focusedAction())
+                                true
+                            } else false
                         }
                         else -> false
                     }
@@ -494,14 +531,27 @@ fun VisualizerStage(
                     onDragEnd = {
                         val threshold = with(density) { 80.dp.toPx() }
                         // 上滑（totalDrag < 0）⇒ 下一个；下滑 ⇒ 上一个（与遥控器上下键同向）
+                        val cassette = swapper.current as? CassetteTransport
                         when {
                             totalDrag < -threshold -> {
-                                if (!applyLyricsStageMode(+1)) applyQianliColorVersion(+1)
+                                if (cassette != null) cassette.moveFocus(-1)
+                                else if (!applyLyricsStageMode(+1)) applyQianliColorVersion(+1)
                             }
                             totalDrag > threshold -> {
-                                if (!applyLyricsStageMode(-1)) applyQianliColorVersion(-1)
+                                if (cassette != null) cassette.moveFocus(+1)
+                                else if (!applyLyricsStageMode(-1)) applyQianliColorVersion(-1)
                             }
                         }
+                    }
+                )
+            }
+            .pointerInput(Unit) {
+                // E56 手机端：点击画布 = 遥控器确认键（触发磁带走带动作）。
+                // ⛔ 独立 detector 块：与两个 drag detector 分开，避免互相吞事件。
+                detectTapGestures(
+                    onTap = {
+                        val cassette = swapper.current as? CassetteTransport
+                        if (cassette != null) onTransportAction(cassette.focusedAction())
                     }
                 )
             }
@@ -605,6 +655,8 @@ fun VisualizerStage(
                     lyricInfo.line, lyricInfo.nextLine, lyricInfo.progress,
                     lyricInfo.hasWords, lyricInfo.lineIndex, lyricInfo.wordStartTimes,
                     lyricInfo.maxLineChars, lyricInfo.longestLine, song?.id)
+                // E56：计数器真值逐帧直写（⛔ 不进 update()，与 photo* / qianli 同口径）
+                renderCtx.cassettePositionMs = positionMs()
                 // 照片墙：零分配写 7 个 `photo*` 字段（§14.2.4 指定「在 update() 之后单独写」）。
                 // ⛔ 必须在 `swapper.current.draw(...)` **之前**：`PhotoRenderer` 读的就是这 7 个字段。
                 photoWall?.applyTo(renderCtx)
@@ -661,6 +713,7 @@ fun VisualizerStage(
                     lyricInfo.line, lyricInfo.nextLine, lyricInfo.progress,
                     lyricInfo.hasWords, lyricInfo.lineIndex, lyricInfo.wordStartTimes,
                     lyricInfo.maxLineChars, lyricInfo.longestLine, song?.id)
+                renderCtx.cassettePositionMs = positionMs()
                 if (tick >= 0L && prevAlpha.floatValue > ALPHA_EPS) {
                     try {
                         with(old) { draw(f, renderCtx) }

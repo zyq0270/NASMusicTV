@@ -4,7 +4,7 @@
 > **更新日期**：2026-11-10
 > **来源**：`app/src/main/java/com/nasmusic/tv/data/model/AppSettings.kt` — `VisualizerTheme` 枚举
 
-共 **29** 个效果，分三档。档位只决定「在哪种画质下可选」：
+共 **30** 个效果，分三档。档位只决定「在哪种画质下可选」：
 
 - **BASIC** —— 三档画质全可用。
 - **ADV** —— 逐项门控：看该效果**是否真的读取** `ctx.quality.maxParticles`（枚举第 4 参 `needsParticleBudget`），
@@ -13,10 +13,11 @@
 
 增删历史、实现细节、真机验收记录见 `docs/technical-overview.md` §10。
 
-## BASIC 档（8 套）
+## BASIC 档（9 套）
 
 | 序号 | 枚举键 | 显示名 |
 |---|---|---|
+| E56 | CASSETTE_TAPE | 磁带 |
 | E05 | CIRCULAR_RING | 圆形频谱环 |
 | E25 | HYPNOTIC_FUNCTION | 催眠 |
 | E30 | RADAR_GRID | 雷达 |

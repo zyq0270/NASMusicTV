@@ -2,6 +2,7 @@ package com.nasmusic.tv.visualizer
 
 import android.content.Context
 import com.nasmusic.tv.data.model.VisualizerTheme
+import com.nasmusic.tv.visualizer.renderers.CassetteTapeRenderer
 import com.nasmusic.tv.visualizer.renderers.LyricsStageRenderer
 import com.nasmusic.tv.visualizer.renderers.VintageTvRenderer
 import org.junit.Assert.assertEquals
@@ -79,7 +80,8 @@ class EffectFurnitureGateTest {
         val ctx = fakeContext()
         var checked = 0
         for (theme in VisualizerTheme.entries) {
-            if (theme == VisualizerTheme.VINTAGE_TV || theme == VisualizerTheme.LYRICS_STAGE) continue
+            if (theme == VisualizerTheme.VINTAGE_TV || theme == VisualizerTheme.LYRICS_STAGE ||
+                theme == VisualizerTheme.CASSETTE_TAPE) continue
             val renderer = VisualizerRendererFactory.create(theme, ctx)
             assertEquals(
                 "$theme 必须用默认家具（想改就显式声明 ⇒ 这条会红）",
@@ -90,6 +92,15 @@ class EffectFurnitureGateTest {
         }
         // 空转自证：循环体至少跑过一次（否则上面的断言恒真）
         assertTrue("应至少检查 20 个效果（空转自证），实测 $checked", checked >= 20)
+    }
+
+    @Test
+    fun `③b 磁带自己画标签歌名 不叠加顶部歌词条与左下歌曲信息`() {
+        val f = CassetteTapeRenderer().furniture.value
+        assertFalse("磁带标签自己写歌名 ⇒ 顶部歌词提示条必须关掉", f.lyricTopBar)
+        assertFalse("左下歌曲信息会盖住走带按键 ⇒ 必须关掉", f.songInfo)
+        assertNull("磁带满屏绘制，没有内容区比例", f.contentAspect)
+        assertFalse("磁带不是浅底内容区", f.contentIsLight)
     }
 
     // ── ④ 默认 State 必须真的是「只读且共享」 ────────────────────

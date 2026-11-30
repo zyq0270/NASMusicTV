@@ -29393,3 +29393,70 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 - 本轮未安装到电视、未启动应用（所有者未要求）。
 
 **涉及文件**：`app/src/main/java/com/nasmusic/tv/backend/SearchAggregator.kt`、`app/src/main/java/com/nasmusic/tv/ui/viewmodel/SearchViewModel.kt`、`app/src/main/java/com/nasmusic/tv/ui/viewmodel/MainViewModel.kt`、`app/src/main/java/com/nasmusic/tv/ui/screens/LibraryScreen.kt`、`app/src/main/java/com/nasmusic/tv/ui/screens/library/browse/AlbumGrid.kt`、`app/src/main/java/com/nasmusic/tv/ui/screens/library/browse/ArtistList.kt`、`app/src/test/java/com/nasmusic/tv/ui/viewmodel/LibrarySearchDimensionTest.kt`、`app/src/test/java/com/nasmusic/tv/ui/viewmodel/ArtistExpansionGenerationGateTest.kt`、`app/src/test/java/com/nasmusic/tv/util/PinyinSearchGateTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、本节。
+
+### 10.430 Gitee 发版脚本适配「关 R8」与已有 Release 补传（v2.39.34 同版增补 - 2026-11-30）
+
+**背景**：§10.427 已让 release 永久关闭 R8（`isMinifyEnabled=false` + `isShrinkResources=false`），但 `scripts/gitee_release.py` 的 `scan_public_apk()` 仍把 `app/build/outputs/mapping/release/mapping.txt` 当**必填项**（要求存在、非空、无私有标记）。AGP 关 R8 后不再生成有效 mapping，磁盘上那份是 11-29 早先 R8 构建遗留（含约 15 万处 E51 私有标记）。结果：即使重编出完全干净的公开包，标准脚本也永远卡在 preflight——旧 mapping 既非空又"脏"，而新构建不会更新它。这是 v2.39.34 Release 当时只建空壳、未传 APK 的直接原因之一（另一个原因是本机包开着 `lofi.city=true` / `highway.enabled=true` / `arcade.enabled=true`，含 108 个 `assets/e52_highway/*` 私有资产，合规红线禁止公开）。
+
+**一、去掉 mapping 门禁，保留真门禁**
+
+`scan_public_apk(apk_data)` 删去 mapping 参数：不再检查 mapping 是否存在/非空，不再把 mapping 字节并入扫描目标（旧 mapping 的私有标记不代表当前 APK 内容，误伤干净包）。**保留**两道真正防泄漏的门禁：① 拒绝 `assets/e52_highway/*` 资产条目；② 扫描全部 `classes*.dex` 的 `PRIVATE_MARKERS`（E51/E52 私有类名/路径）。日志与 Release 正文的「DEX/mapping 私有标记扫描」相应改为「DEX 私有标记扫描（release 已关 R8，无 mapping）」。语义从"有 mapping 才准发"变为"包本身干净才准发"，与关 R8 后的构建形态一致。
+
+**二、支持向已有 Release 补传**
+
+原 `create_release()` 只会 POST 新建 Release；对已建 Release（v2.39.34 id=1385813）再 POST 会冲突。新增 `--release-id`：给定 id 时走 GET 校验其 `tag_name` 与本次版本 tag 一致（不一致立即拒绝、不写文件不上传），再 PATCH 更新正文（补公开证明段），然后照常上传 APK + 公开证明；该路径跳过 git tag / push（tag 已推），仅回读远端 tag 绑定防错版。缺省行为（新建 Release + push tag）逐字不变。
+
+**三、补传干净包与合规修复（2026-11-30 实操）**
+
+- ⚠️ 回读发现 Release #1385813 **此前已挂一份含私有资产的 APK**（id `3901573`，58,565,359 B，SHA `88768567…`，ZIP 内 108 个 `assets/e52_highway/*`）——上一轮只看了 Release 对象的 `assets` 字段（Gitee 该字段不返回附件明细）就误判"无 APK"。公开下载链接实测确实返回该违规包，构成合规风险。已用 `DELETE /repos/{owner}/{repo}/releases/{id}/attach_files/{asset_id}` 删除该附件。
+- **编干净包的关键**：光关 `local.properties` 三个开关**不够**——E52 资产与 E51/E52 源码是由 `~/.gradle/init.d/10-nasmusic-e51-local.gradle`（壳）apply `scripts/local-e51-overlay.gradle` 挂成 main 源集的额外目录，`local.properties` 开关只控制效果是否启用，不控制源码/资产是否进包；且 `mergeReleaseAssets` 把 `local.properties` 读成普通文件、up-to-date 检查追踪不到，第一次关开关重编仍是 108 个 E52 资产。**正解**：临时把那枚 init script 壳改名为 `.bak`（Gradle 只扫 `*.gradle`）⇒ 配置期不挂覆盖层 ⇒ 清空 `app/build/intermediates/{assets,incremental,compressed_assets}/release` 强制重新合并 ⇒ `assembleRelease`。编完立即恢复壳与开关。
+- 干净包：**44,858,000 B**，SHA-256 `271f76f28628b09b0264e17bfd5efc8576b99f9f7c7e05d48438dd98b95932a4`，ZIP 1018 条目、**0 个 E52 资产、0 个 DEX 私有标记**，`versionCode 219 / versionName 2.39.34`。已上传到 Release #1385813（附件 id `3902186`）+ 公开证明（id `3902216`），公开下载链接回读确认为干净包。旧违规附件已删，正文已更新为干净构建证明。
+- ⚠️ Gitee `PATCH /releases/{id}` 必须同时带 `tag_name` 与 `name`，否则 400 `"tag_name is missing / name is missing"`（实测），`reuse_release()` 已带齐。
+
+**四、验证**
+
+- `scripts/tests/test_release_safety.py` 39 例全绿（原 36 + 新增 5 − 删 2）：新增「无 mapping 仍过 preflight」「遗留 mapping 含私有标记不误伤」「DEX 私有标记仍被拒」「复用 Release 上传且不新建/不写 git」「复用 Release tag 不符拒绝」（含 PATCH 必带 tag_name/name 断言）；`setUp` 刻意不创建 mapping，让全部用例跑在关 R8 形态下。
+- `test_sync_private_overlay.py` 3 例绿。
+- 未跑 Kotlin 全量单测（本轮只改 Python 脚本与文档，无 Kotlin 源码改动）。
+
+**涉及文件**：`scripts/gitee_release.py`、`scripts/tests/test_release_safety.py`、`docs/gitee-mirror-setup.md`、`CHANGELOG.md`、本节。
+
+### 10.431 E56「磁带」频谱效果（v2.39.35 - 2026-11-30）
+
+**需求**：在既有可视化框架内新增「磁带录音机」频谱效果，逐条验收 R1（对照 `docs/cassette-tape.html`，卷轴转向与走带方向一致）、R2（遥控器聚焦 5 个走带键并真实控制播放）、R3（VU 由音频真值驱动、有机械惯性、静音归零）、R4（歌名来自播放队列、当前曲加黑、切歌前移）。方案见 `docs/cassette-tape-visualizer-plan.md`。
+
+#### 10.431.1 主题注册与数据契约
+
+- `VisualizerTheme.CASSETTE_TAPE`（`ordinalLabel="56"`，`Tier.BASIC`，`needsParticleBudget=false`）：纯 Canvas、零外部资产、无编译期开关 ⇒ 公开包默认带该效果，三档画质均可选。枚举项数门禁 29 → 30（`VisualizerThemeTest` 三处硬计数、`StarrySkyTest` ⑥ 一处），`selectable` 基线 26 → 27 / 25 → 26。
+- `RenderContext` 新增 `cassetteQueue` / `cassetteIndex` / `cassettePositionMs` 三个字段，**不进 `update()`**（16 位置参数、3 调用点）：队列只在切歌 / 换队列时由舞台 `LaunchedEffect` 直写，位置逐帧直写，其余渲染器零感知。
+- 新增 `CassetteTransport`（`TransportAction` = REW/PLAY/PAUSE/STOP/FF）；舞台只识别接口做转发，不把播放逻辑写进舞台。焦点与窗口的纯逻辑抽到 `CassetteTransportState` / `CassetteQueueWindow`，单测脱离 Android 直接跑。
+
+#### 10.431.2 视觉还原与卷轴转向（R1）
+
+- 静态底图（木纹侧板 / 拉丝金属机身 / 铭牌 / VU 表盘 / 磁带仓 / 标签纸 / 按键）按画幅在首次绘制时烘焙一张位图，切离时回收；每帧只画 VU 指针、卷轴、流光、焦点框、歌名、计数器。Paint / Path / RectF / 计数器字符数组全部成员复用，帧内零分配。
+- ⛔ **卷轴转向照抄参考物结论**：磁带自左轮（满）底部放出、右轮（空）底部卷入 ⇒ 两轮底部切点线速度都向右 ⇒ 播放 / FF 同为逆时针；REW 顺时针。相位 → 接缝线角度由纯函数 `CassetteReelGeometry.seamAngleDeg` 给出，复刻「冻结 1/4 圈」验证法：初始 12 点，逆时针走 1/4 圈到 **9 点**，REW 到 **3 点**，由 `CassetteReelDirectionTest` 断言，不靠肉眼。左轮 17s / 右轮 11s，快进 4.2s / 2.7s。
+- 运行期 REW 方向由第 4 个直写字段 `RenderContext.cassetteRew` 提供（AppRoot 记录用户最后确认的走带动作，舞台直写 ctx ⇒ 渲染器让卷轴接缝线与流光同时反向）。方案只列了 3 个字段；这是为兑现 R1「转向与走带方向一致」补的第 4 个字段，同样不进 `update()`。
+- 计数器取 `ctx.cassettePositionMs / 1000 % 10000`，替换 HTML 里的 `setInterval` 假递增；走带流光相位随 `frame.energy` 推进，静音停走。
+
+#### 10.431.3 VU 真值驱动（R3）
+
+- 左表 `bass*0.55 + mid*0.30 + treble*0.15`，右表 `bass*0.20 + mid*0.30 + treble*0.50`，取 `AudioFrame` 的**律动通道**（⛔ 不用经 `^0.75` gamma 压缩的 `spectrum[]`）；`frame.energy < SpectrumContract.MIN_AMPLITUDE` 时目标恒 0 ⇒ 指针自然回零。
+- 机械惯性用指数平滑（上升 120ms / 回落 400ms）+ 峰值保持 1.2s 后缓降；`dtMs` 取 `frame.timeMs` 单调时钟差值并钳到 100ms，⛔ 不用系统时钟。`CassetteVuGateTest` 做源码语句级门禁：三频段权重齐备、有 `exp(` 平滑、⛔ 无 `Math.random` / `java.util.Random` / `VisualizerRandom` / `random(`，并带负自检。
+- ⚠️ **诚实边界**：音频分析层是单声道混合频谱，左右 VU 是频段拆分模拟，**不是真正的 L/R 声道电平**；本阶段不改 `AudioFrame` / `SpectrumRepository`（影响 40+ 效果），UI 文案也不声称真立体声。
+
+#### 10.431.4 交互与歌名窗口（R2 / R4）
+
+- 遥控器上/下键在磁带效果下优先移动焦点（早于「歌词舞台」子模式与「千里江山」设色版判定），确认键（DPAD_CENTER / ENTER）触发当前焦点动作；手机上下滑动移动焦点、点击画布等效确认。左右键仍切主题、返回键仍退出，全局约定不变。
+- 4 行窗口取 `queue[idx-1..idx+2]`，队首上一首留空（不回卷），当前行加黑加粗、其余半透明；超长标题在切歌时用 `TextUtils.ellipsize` 截断并缓存。除 `songId` 变化外追加「当前行为空但队列非空」判据，挡住首帧队列晚到导致窗口永远空白的竞态。
+- `PAUSE` 与 `PLAY` 语义分离：`PLAY` 用 `playPause()`（幂等切换）、`PAUSE` 只用 `pause()`；`REW` / `FF` 分别走 `previous()` / `next()` 无参包装（内部读 `playMode`）。
+
+#### 10.431.5 与开发文档的偏差（如实记录）
+
+1. `PlayerViewModel` 原本**没有** `pause()`（只有 `playPause()` / `stop()` / `next()` / `previous()`；`PlayerManager.pause()` 存在但 VM 未转发）⇒ 本轮补一个带 `isPlayerReady` 守卫的 `pause()` 转发，保证 PAUSE 不误切为播放。
+2. 文档写的 `StarrySkyTest` 硬计数 `28 → 29`、三处 `29` 是旧基线；实际仓库已经是 **29**（`VisualizerThemeTest` 三处 + `StarrySkyTest` 一处）⇒ 本轮统一改 **30**。
+3. `VisualizerStage` 原先没有 `DirectionCenter` / `Enter` 分支，也没有 `Modifier.clickable` / `detectTapGestures` 调用 ⇒ 新增独立 tap detector，不复用横竖滑的 pointerInput 块（避免互相吞事件）。
+4. 舞台 / 工厂 / `RenderContext` 被本机私有覆盖层遮蔽 ⇒ 本地编译前把这三份同步进 `app/src/e51-overlay/`（私有分支同步在收口阶段完成），`sync_private_overlay.py --check` 最终须 0 漂移。
+5. `EffectFurnitureGateTest` 的「其它效果一律默认家具」白名单只列了怀旧 / 歌词舞台 ⇒ 磁带显式声明关掉顶部歌词条与左下歌曲信息后必须扩白名单，并补一条磁带专属断言（否则门禁只是被放行、没有覆盖）。
+6. `PhotoTransitionClipGateTest` 禁止在 `photo/` 以外使用 `clipPath`（API 22 hwui SIGSEGV 红线）。磁带仓窗口内的卷轴半径本身就在窗口矩形内（左轮 y=335±116 ⇒ 219..451 < 212..458）⇒ 直接去掉裁剪，不扩白名单。
+
+**涉及文件**：`AppSettings.kt`、`strings.xml`（中/英）、`VisualizerRendererFactory.kt`、`RenderContext.kt`、`CassetteTransport.kt`、`CassetteTapeRenderer.kt`、`VisualizerStage.kt`、`AppRoot.kt`、`PlayerViewModel.kt`、4 个新增测试、`VisualizerThemeTest.kt`、`StarrySkyTest.kt`、`FxCoverageScanTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、`docs/visualizer-effects-list.md`、本节。

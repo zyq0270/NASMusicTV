@@ -6,6 +6,7 @@ import com.nasmusic.tv.data.model.VisualQuality
 import com.nasmusic.tv.data.model.VisualizerTheme
 import com.nasmusic.tv.visualizer.renderers.BeatFireworkRenderer
 import com.nasmusic.tv.visualizer.renderers.BirdsFlockRenderer
+import com.nasmusic.tv.visualizer.renderers.CassetteTapeRenderer
 import com.nasmusic.tv.visualizer.renderers.CircularRingRenderer
 import com.nasmusic.tv.visualizer.renderers.ConstellationRenderer
 import com.nasmusic.tv.visualizer.renderers.DesertSmokeRenderer
@@ -131,6 +132,9 @@ object VisualizerRendererFactory {
         //    （`visualizer/arcade/`，14 个源文件），公开包默认带该效果。
         // ⚠️ 传 Context（GLSurfaceView 构造需要）；渲染器内部只持有 applicationContext。
         VisualizerTheme.ARCADE_GAMES -> ArcadeRenderer(context)
+        // E56「磁带」：零外部资产、无编译期开关的纯 Canvas 效果 ⇒ 公开包默认带它。
+        // ⛔ 不传 Context（不读资源、不创建 View）。
+        VisualizerTheme.CASSETTE_TAPE -> CassetteTapeRenderer()
     }
 
     /**

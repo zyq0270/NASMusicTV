@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>复古磁带录音机 · Cassette Deck</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 3vh 3vw;
+    background:
+      radial-gradient(ellipse 65% 50% at 50% 28%, rgba(255, 208, 160, 0.13) 0%, rgba(255, 208, 160, 0) 62%),
+      radial-gradient(ellipse at 50% 42%, #413630 0%, #221b18 48%, #0d0a09 100%);
+    font-family: "Trebuchet MS", "Segoe UI", "Microsoft YaHei", sans-serif;
+    overflow: hidden;
+  }
+  body::after {
+    content: "";
+    position: fixed; inset: 0; pointer-events: none;
+    opacity: 0.05; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .stage { position: relative; width: min(96vw, 1180px); }
+  .deck { display: block; width: 100%; height: auto;
+    filter: drop-shadow(0 38px 38px rgba(0,0,0,0.58)) drop-shadow(0 10px 12px rgba(0,0,0,0.45)); }
+
+  /* ---------- 走带动画 ----------
+     磁带自左轮(供带,满)底部放出、沿下方路径向右、由右轮(收带,空)底部卷入。
+     两轮底部切点的线速度都必须向右 ⇒ 播放/快进时两轮同为逆时针(CCW)。
+     线速度恒定时 ω ∝ 1/r，故满带左轮慢、空带右轮快。 */
+  .reel { transform-box: fill-box; transform-origin: center; animation: spin 14s linear infinite; }
+  .reel-left  { animation-duration: 17s; }
+  .reel-right { animation-duration: 11s; }
+  .deck[data-state="pause"] .reel,
+  .deck[data-state="stop"]  .reel { animation-play-state: paused; }
+  .deck[data-state="rew"] .reel { animation-direction: reverse; }
+  .deck[data-state="rew"] .reel-left,
+  .deck[data-state="ff"]  .reel-left  { animation-duration: 4.2s; }
+  .deck[data-state="rew"] .reel-right,
+  .deck[data-state="ff"]  .reel-right { animation-duration: 2.7s; }
+  @keyframes spin { to { transform: rotate(-360deg); } }
+
+  .tape-flow { stroke-dasharray: 14 26; animation: flow 1.05s linear infinite; animation-play-state: paused; opacity: 0.55; }
+  .deck[data-state="play"] .tape-flow,
+  .deck[data-state="ff"]   .tape-flow,
+  .deck[data-state="rew"]  .tape-flow { animation-play-state: running; }
+  .deck[data-state="rew"] .tape-flow { animation-direction: reverse; }
+  @keyframes flow { to { stroke-dashoffset: -40; } }
+
+  /* ---------- VU 表 ---------- */
+  .needle-a { transform-box: view-box; transform-origin: 325px 300px; animation: vu 1.15s ease-in-out infinite alternate; }
+  .needle-b { transform-box: view-box; transform-origin: 875px 300px; animation: vu 0.93s ease-in-out infinite alternate-reverse; }
+  .deck[data-state="pause"] .needle-a, .deck[data-state="pause"] .needle-b,
+  .deck[data-state="stop"]  .needle-a, .deck[data-state="stop"]  .needle-b { animation-play-state: paused; }
+  @keyframes vu { 0% { transform: rotate(-44deg); } 100% { transform: rotate(40deg); } }
+
+  /* ---------- 指示灯 / 按键 ---------- */
+  .led { transition: fill 0.2s, opacity 0.2s; }
+  .deck[data-state="play"] .led, .deck[data-state="ff"] .led, .deck[data-state="rew"] .led { fill: #57e08a; opacity: 1; }
+  .deck[data-state="pause"] .led { fill: #ffc14d; opacity: 1; }
+  .deck[data-state="stop"] .led { fill: #5a2b2b; opacity: 0.55; }
+  .key { cursor: pointer; }
+  .key .cap { transition: transform 0.12s, filter 0.12s; }
+  .key:hover .cap { filter: brightness(1.12); }
+  .key.active .cap { transform: translateY(4px); filter: brightness(0.93); }
+  .key.active .glyph { fill: #ff8a5c; }
+  .counter { font-variant-numeric: tabular-nums; }
+
+  .caption { margin-top: 1.6vh; text-align: center; color: rgba(240,225,205,0.42);
+    font-size: clamp(10px, 1.2vw, 14px); letter-spacing: 0.4em; text-transform: uppercase; user-select: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .reel, .tape-flow, .needle-a, .needle-b { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <svg class="deck" data-state="play" viewBox="0 0 1200 900" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="复古磁带录音机动画">
+      <defs>
+        <!-- 机身金属 -->
+        <linearGradient id="chassis" x1="0" y1="0" x2="0.05" y2="1">
+          <stop offset="0" stop-color="#4b4c52"/>
+          <stop offset="0.12" stop-color="#34353b"/>
+          <stop offset="0.5" stop-color="#24252a"/>
+          <stop offset="0.86" stop-color="#17181c"/>
+          <stop offset="1" stop-color="#303137"/>
+        </linearGradient>
+        <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#2c2d33"/>
+          <stop offset="1" stop-color="#17181c"/>
+        </linearGradient>
+        <linearGradient id="brushed" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.05"/>
+          <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.01"/>
+          <stop offset="1" stop-color="#ffffff" stop-opacity="0.05"/>
+        </linearGradient>
+        <!-- 木纹侧板 -->
+        <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#3a2317"/>
+          <stop offset="0.5" stop-color="#6b4327"/>
+          <stop offset="1" stop-color="#422817"/>
+        </linearGradient>
+        <pattern id="woodGrain" width="10" height="120" patternUnits="userSpaceOnUse">
+          <path d="M2 0 V120 M5 0 V120 M8 0 V120" stroke="#2b1a10" stroke-width="0.6" opacity="0.35"/>
+        </pattern>
+        <!-- VU 表盘 -->
+        <linearGradient id="vuBg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#1c1712"/>
+          <stop offset="1" stop-color="#3a2c1c"/>
+        </linearGradient>
+        <radialGradient id="vuGlow" cx="0.5" cy="0.95" r="0.8">
+          <stop offset="0" stop-color="#ffcf7a" stop-opacity="0.30"/>
+          <stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/>
+        </radialGradient>
+        <!-- 磁带仓 -->
+        <linearGradient id="bay" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#0a0a0c"/>
+          <stop offset="1" stop-color="#18181d"/>
+        </linearGradient>
+        <linearGradient id="doorGlare" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+          <stop offset="0.4" stop-color="#ffffff" stop-opacity="0.02"/>
+          <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+        </linearGradient>
+        <!-- 磁带自身的材质（缩放后沿用） -->
+        <linearGradient id="shell" x1="0" y1="0" x2="0.2" y2="1">
+          <stop offset="0" stop-color="#3a3a40"/><stop offset="0.18" stop-color="#26262b"/>
+          <stop offset="0.55" stop-color="#1b1b1f"/><stop offset="0.86" stop-color="#101013"/>
+          <stop offset="1" stop-color="#232328"/>
+        </linearGradient>
+        <linearGradient id="shellSheen" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity="0.16"/>
+          <stop offset="0.3" stop-color="#fff" stop-opacity="0.02"/>
+          <stop offset="1" stop-color="#fff" stop-opacity="0.05"/>
+        </linearGradient>
+        <linearGradient id="label" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fbf6ea"/><stop offset="1" stop-color="#ece2cd"/>
+        </linearGradient>
+        <radialGradient id="tape" cx="0.38" cy="0.34" r="0.75">
+          <stop offset="0" stop-color="#3a2a20"/><stop offset="0.55" stop-color="#231811"/>
+          <stop offset="1" stop-color="#100b08"/>
+        </radialGradient>
+        <radialGradient id="hub" cx="0.35" cy="0.3" r="0.8">
+          <stop offset="0" stop-color="#f0f0f2"/><stop offset="0.6" stop-color="#cfcfd4"/>
+          <stop offset="1" stop-color="#a7a7ad"/>
+        </radialGradient>
+        <radialGradient id="metal" cx="0.35" cy="0.3" r="0.8">
+          <stop offset="0" stop-color="#e9e9ec"/><stop offset="0.5" stop-color="#9b9ba1"/>
+          <stop offset="1" stop-color="#5b5b61"/>
+        </radialGradient>
+        <linearGradient id="keyCap" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#6b6c74"/><stop offset="0.5" stop-color="#4a4b53"/>
+          <stop offset="1" stop-color="#303137"/>
+        </linearGradient>
+        <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+        <g id="hubFeature">
+          <ellipse cx="350" cy="309" rx="9" ry="13" fill="#0d0d10" opacity="0.85"/>
+          <rect x="346" y="290" width="8" height="10" rx="2" fill="#b9b9bf"/>
+        </g>
+        <clipPath id="labelClip"><rect x="92" y="48" width="816" height="152" rx="8"/></clipPath>
+        <clipPath id="windowClip"><rect x="128" y="212" width="744" height="246" rx="16"/></clipPath>
+      </defs>
+
+      <!-- ===== 木纹侧板 ===== -->
+      <rect x="34" y="34" width="52" height="826" rx="18" fill="url(#wood)"/>
+      <rect x="34" y="34" width="52" height="826" rx="18" fill="url(#woodGrain)"/>
+      <rect x="1114" y="34" width="52" height="826" rx="18" fill="url(#wood)"/>
+      <rect x="1114" y="34" width="52" height="826" rx="18" fill="url(#woodGrain)"/>
+
+      <!-- ===== 机身 ===== -->
+      <rect x="76" y="34" width="1048" height="826" rx="26" fill="url(#chassis)" stroke="#0b0b0d" stroke-width="3"/>
+      <rect x="76" y="34" width="1048" height="826" rx="26" fill="url(#brushed)"/>
+      <rect x="86" y="44" width="1028" height="806" rx="20" fill="none" stroke="#fff" stroke-opacity="0.06" stroke-width="2"/>
+
+      <!-- 顶部铭牌 -->
+      <text x="118" y="106" font-size="34" font-weight="bold" letter-spacing="5" fill="#e8e6e0">NASMUSIC</text>
+      <text x="120" y="132" font-size="13" letter-spacing="4" fill="#9a9aa2">STEREO CASSETTE DECK</text>
+      <text x="1082" y="100" text-anchor="end" font-size="16" letter-spacing="2" fill="#c7c7cc">MODEL TC-808</text>
+      <text x="1082" y="126" text-anchor="end" font-size="12" letter-spacing="2" fill="#8a8a92">DOLBY NR · METAL / CrO₂ / Fe₂O₃</text>
+      <line x1="118" y1="146" x2="1082" y2="146" stroke="#000" stroke-opacity="0.5" stroke-width="2"/>
+      <line x1="118" y1="148" x2="1082" y2="148" stroke="#fff" stroke-opacity="0.05" stroke-width="1"/>
+
+      <!-- ===== VU 电平表（左右） ===== -->
+      <g id="vuLeft"></g>
+      <g id="vuRight"></g>
+      <text x="325" y="322" text-anchor="middle" font-size="11" letter-spacing="3" fill="#a8a7a0">LEFT · VU</text>
+      <text x="875" y="322" text-anchor="middle" font-size="11" letter-spacing="3" fill="#a8a7a0">RIGHT · VU</text>
+
+      <!-- ===== 磁带仓 ===== -->
+      <rect x="96" y="352" width="1008" height="408" rx="22" fill="#050506" opacity="0.6" filter="url(#soft)"/>
+      <rect x="96" y="352" width="1008" height="408" rx="22" fill="url(#bay)" stroke="#000" stroke-width="3"/>
+      <rect x="104" y="360" width="992" height="392" rx="18" fill="none" stroke="#fff" stroke-opacity="0.05" stroke-width="2"/>
+
+      <!-- 仓内磁带：整体缩放放入 -->
+      <g transform="translate(260,342) scale(0.68)">
+        <!-- 外壳 -->
+        <rect x="50" y="26" width="900" height="568" rx="30" fill="url(#shell)" stroke="#08080a" stroke-width="4"/>
+        <rect x="61" y="37" width="878" height="546" rx="22" fill="none" stroke="#fff" stroke-opacity="0.07" stroke-width="2"/>
+        <path d="M70 26 H360 L150 594 H60 Q50 594 50 584 V40 Q50 26 70 26 Z" fill="url(#shellSheen)"/>
+
+        <!-- 螺丝 -->
+        <g>
+          <g transform="translate(70,58)"><circle r="13" fill="#050506" opacity="0.6"/><circle r="10.5" fill="url(#metal)" stroke="#2a2a2e"/><path d="M-6 0 H6 M0 -6 V6" stroke="#3a3a40" stroke-width="2" stroke-linecap="round"/></g>
+          <g transform="translate(930,58)"><circle r="13" fill="#050506" opacity="0.6"/><circle r="10.5" fill="url(#metal)" stroke="#2a2a2e"/><path d="M-6 0 H6 M0 -6 V6" stroke="#3a3a40" stroke-width="2" stroke-linecap="round"/></g>
+          <g transform="translate(70,562)"><circle r="13" fill="#050506" opacity="0.6"/><circle r="10.5" fill="url(#metal)" stroke="#2a2a2e"/><path d="M-6 0 H6 M0 -6 V6" stroke="#3a3a40" stroke-width="2" stroke-linecap="round"/></g>
+          <g transform="translate(930,562)"><circle r="13" fill="#050506" opacity="0.6"/><circle r="10.5" fill="url(#metal)" stroke="#2a2a2e"/><path d="M-6 0 H6 M0 -6 V6" stroke="#3a3a40" stroke-width="2" stroke-linecap="round"/></g>
+        </g>
+
+        <!-- 标签 -->
+        <g clip-path="url(#labelClip)">
+          <rect x="92" y="48" width="816" height="152" fill="url(#label)"/>
+          <rect x="92" y="48" width="816" height="30" fill="#c0392b"/>
+          <rect x="92" y="78" width="816" height="7" fill="#2c5f8d"/>
+          <rect x="92" y="85" width="816" height="2.5" fill="#e0b64a"/>
+          <circle cx="126" cy="63" r="20" fill="#f5efe1" stroke="#c0392b" stroke-width="2"/>
+          <text x="126" y="70" text-anchor="middle" font-size="24" font-weight="bold" fill="#c0392b">A</text>
+          <text x="160" y="69" font-size="15" letter-spacing="3" font-weight="bold" fill="#fdf6e8">MIXTAPE</text>
+          <text x="884" y="69" text-anchor="end" font-size="12" letter-spacing="2" font-weight="bold" fill="#fdf6e8">No. 07</text>
+          <g stroke="#c8bda4" stroke-width="1" opacity="0.75">
+            <path d="M108 120 H884"/><path d="M108 140 H884"/>
+            <path d="M108 160 H884"/><path d="M108 180 H884"/>
+          </g>
+          <g font-family="'Brush Script MT','Segoe Script','Comic Sans MS',cursive" font-style="italic" fill="#2b3a4a">
+            <text x="120" y="117" font-size="19">1. Midnight City</text>
+            <text x="470" y="117" font-size="19">夜色</text>
+            <text x="120" y="137" font-size="19">2. Sunset Drive</text>
+            <text x="470" y="137" font-size="19">落日旅途</text>
+            <text x="120" y="157" font-size="19">3. 晚风 · Night Breeze</text>
+            <text x="120" y="177" font-size="19">4. Stereo Love</text>
+          </g>
+          <text x="868" y="160" text-anchor="end" font-size="42" font-weight="bold" fill="#c0392b" opacity="0.10">A</text>
+        </g>
+        <rect x="92" y="48" width="816" height="152" rx="8" fill="none" stroke="#bdb094" stroke-width="1.5"/>
+
+        <!-- 窗口 -->
+        <rect x="128" y="212" width="744" height="246" rx="16" fill="#050506" opacity="0.55" filter="url(#soft)"/>
+        <rect x="128" y="212" width="744" height="246" rx="16" fill="#101014" stroke="#040405" stroke-width="3"/>
+        <g clip-path="url(#windowClip)">
+          <!-- 走带路径 -->
+          <path d="M350 449 Q500 476 650 411" fill="none" stroke="#0b0806" stroke-width="15" stroke-linecap="round"/>
+          <path d="M350 449 Q500 476 650 411" fill="none" stroke="url(#tape)" stroke-width="11" stroke-linecap="round"/>
+          <path class="tape-flow" d="M350 445 Q500 472 650 407" fill="none" stroke="#c9a07a" stroke-width="1.8"/>
+
+          <!-- 左卷轴（供带轮，满） -->
+          <g class="reel reel-left">
+            <circle cx="350" cy="335" r="116" fill="url(#tape)"/>
+            <g fill="none" stroke="#000" stroke-opacity="0.42" stroke-width="2">
+              <circle cx="350" cy="335" r="112"/><circle cx="350" cy="335" r="106"/>
+              <circle cx="350" cy="335" r="100"/><circle cx="350" cy="335" r="94"/>
+              <circle cx="350" cy="335" r="88"/><circle cx="350" cy="335" r="82"/>
+              <circle cx="350" cy="335" r="76"/><circle cx="350" cy="335" r="70"/>
+              <circle cx="350" cy="335" r="64"/><circle cx="350" cy="335" r="58"/>
+              <circle cx="350" cy="335" r="52"/>
+            </g>
+            <g fill="none" stroke="#8b6a52" stroke-opacity="0.22" stroke-width="1">
+              <circle cx="350" cy="335" r="109"/><circle cx="350" cy="335" r="97"/>
+              <circle cx="350" cy="335" r="85"/><circle cx="350" cy="335" r="73"/>
+              <circle cx="350" cy="335" r="61"/>
+            </g>
+            <path d="M350 221 V283" stroke="#a98263" stroke-width="2" opacity="0.7"/>
+            <g fill="#8f8f96">
+              <circle cx="350" cy="293" r="6"/><circle cx="386" cy="312" r="6"/>
+              <circle cx="386" cy="358" r="6"/><circle cx="350" cy="377" r="6"/>
+              <circle cx="314" cy="358" r="6"/><circle cx="314" cy="312" r="6"/>
+            </g>
+            <circle cx="350" cy="335" r="42" fill="url(#hub)" stroke="#7f7f86" stroke-width="1.5"/>
+            <use href="#hubFeature"/>
+            <use href="#hubFeature" transform="rotate(60 350 335)"/>
+            <use href="#hubFeature" transform="rotate(120 350 335)"/>
+            <use href="#hubFeature" transform="rotate(180 350 335)"/>
+            <use href="#hubFeature" transform="rotate(240 350 335)"/>
+            <use href="#hubFeature" transform="rotate(300 350 335)"/>
+            <circle cx="350" cy="335" r="17" fill="#3a3a40" stroke="#ececef" stroke-width="1.5"/>
+            <g fill="#d8d8dd">
+              <rect x="347" y="315" width="6" height="8" rx="1"/><rect x="347" y="347" width="6" height="8" rx="1"/>
+              <rect x="330" y="332" width="8" height="6" rx="1"/><rect x="362" y="332" width="8" height="6" rx="1"/>
+            </g>
+            <circle cx="350" cy="335" r="8" fill="#141418"/>
+            <circle cx="346" cy="331" r="2.5" fill="#fff" opacity="0.5"/>
+          </g>
+
+          <!-- 右卷轴（收带轮，空） -->
+          <g class="reel reel-right">
+            <circle cx="650" cy="335" r="78" fill="url(#tape)"/>
+            <g fill="none" stroke="#000" stroke-opacity="0.42" stroke-width="2">
+              <circle cx="650" cy="335" r="74"/><circle cx="650" cy="335" r="68"/>
+              <circle cx="650" cy="335" r="62"/><circle cx="650" cy="335" r="56"/>
+            </g>
+            <g fill="none" stroke="#8b6a52" stroke-opacity="0.22" stroke-width="1">
+              <circle cx="650" cy="335" r="71"/><circle cx="650" cy="335" r="59"/>
+            </g>
+            <path d="M650 259 V293" stroke="#a98263" stroke-width="2" opacity="0.7"/>
+            <g fill="#8f8f96">
+              <circle cx="650" cy="293" r="6"/><circle cx="686" cy="312" r="6"/>
+              <circle cx="686" cy="358" r="6"/><circle cx="650" cy="377" r="6"/>
+              <circle cx="614" cy="358" r="6"/><circle cx="614" cy="312" r="6"/>
+            </g>
+            <circle cx="650" cy="335" r="42" fill="url(#hub)" stroke="#7f7f86" stroke-width="1.5"/>
+            <g transform="translate(300,0)">
+              <use href="#hubFeature"/><use href="#hubFeature" transform="rotate(60 350 335)"/>
+              <use href="#hubFeature" transform="rotate(120 350 335)"/><use href="#hubFeature" transform="rotate(180 350 335)"/>
+              <use href="#hubFeature" transform="rotate(240 350 335)"/><use href="#hubFeature" transform="rotate(300 350 335)"/>
+            </g>
+            <circle cx="650" cy="335" r="17" fill="#3a3a40" stroke="#ececef" stroke-width="1.5"/>
+            <g fill="#d8d8dd">
+              <rect x="647" y="315" width="6" height="8" rx="1"/><rect x="647" y="347" width="6" height="8" rx="1"/>
+              <rect x="630" y="332" width="8" height="6" rx="1"/><rect x="662" y="332" width="8" height="6" rx="1"/>
+            </g>
+            <circle cx="650" cy="335" r="8" fill="#141418"/>
+            <circle cx="646" cy="331" r="2.5" fill="#fff" opacity="0.5"/>
+          </g>
+
+          <!-- 玻璃斜向反光 -->
+          <path d="M150 212 L330 212 L150 458 L128 458 Z" fill="url(#doorGlare)"/>
+          <path d="M470 212 L520 212 L360 458 L320 458 Z" fill="#fff" opacity="0.035"/>
+        </g>
+        <rect x="128" y="212" width="744" height="246" rx="16" fill="none" stroke="#fff" stroke-opacity="0.08" stroke-width="2"/>
+
+        <!-- 磁带底部磁头开口 -->
+        <rect x="356" y="462" width="288" height="84" rx="12" fill="#070708" stroke="#000" stroke-width="2"/>
+        <rect x="362" y="468" width="276" height="72" rx="9" fill="#131317"/>
+        <circle cx="392" cy="504" r="11" fill="url(#metal)" stroke="#2a2a30"/><circle cx="392" cy="504" r="4" fill="#3a3a40"/>
+        <circle cx="608" cy="504" r="11" fill="url(#metal)" stroke="#2a2a30"/><circle cx="608" cy="504" r="4" fill="#3a3a40"/>
+        <path d="M392 522 H608" stroke="#0b0806" stroke-width="14" stroke-linecap="round"/>
+        <path d="M392 522 H608" stroke="url(#tape)" stroke-width="10" stroke-linecap="round"/>
+        <rect x="470" y="480" width="60" height="30" rx="5" fill="#2a2a30" stroke="#48484f"/>
+        <text x="500" y="574" text-anchor="middle" font-size="13" letter-spacing="6" fill="#fff" opacity="0.22">COMPACT CASSETTE</text>
+      </g>
+
+      <!-- 仓门玻璃整体反光 -->
+      <path d="M120 360 L360 360 L150 760 L104 760 Z" fill="url(#doorGlare)" opacity="0.5"/>
+      <rect x="96" y="352" width="1008" height="408" rx="22" fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="2"/>
+
+      <!-- ===== 走带按键 ===== -->
+      <text x="118" y="812" font-size="11" letter-spacing="3" fill="#9a9aa2">TRANSPORT</text>
+      <g id="keyRow">
+        <g class="key" data-act="rew" transform="translate(250,782)">
+          <rect x="-46" y="0" width="92" height="58" rx="9" fill="#0c0c0e"/>
+          <g class="cap"><rect x="-42" y="-4" width="84" height="54" rx="8" fill="url(#keyCap)" stroke="#16171b" stroke-width="2"/>
+            <path class="glyph" d="M-8 12 L-22 20 L-8 28 Z M8 12 L-6 20 L8 28 Z" fill="#d7d7dc"/>
+            <text x="0" y="44" text-anchor="middle" font-size="10" letter-spacing="1" fill="#cfcfd5">REW</text></g>
+        </g>
+        <g class="key" data-act="play" transform="translate(370,782)">
+          <rect x="-46" y="0" width="92" height="58" rx="9" fill="#0c0c0e"/>
+          <g class="cap"><rect x="-42" y="-4" width="84" height="54" rx="8" fill="url(#keyCap)" stroke="#16171b" stroke-width="2"/>
+            <path class="glyph" d="M-10 10 L14 20 L-10 30 Z" fill="#d7d7dc"/>
+            <text x="0" y="44" text-anchor="middle" font-size="10" letter-spacing="1" fill="#cfcfd5">PLAY</text></g>
+        </g>
+        <g class="key" data-act="pause" transform="translate(490,782)">
+          <rect x="-46" y="0" width="92" height="58" rx="9" fill="#0c0c0e"/>
+          <g class="cap"><rect x="-42" y="-4" width="84" height="54" rx="8" fill="url(#keyCap)" stroke="#16171b" stroke-width="2"/>
+            <path class="glyph" d="M-12 10 h8 v20 h-8 Z M4 10 h8 v20 h-8 Z" fill="#d7d7dc"/>
+            <text x="0" y="44" text-anchor="middle" font-size="10" letter-spacing="1" fill="#cfcfd5">PAUSE</text></g>
+        </g>
+        <g class="key" data-act="stop" transform="translate(610,782)">
+          <rect x="-46" y="0" width="92" height="58" rx="9" fill="#0c0c0e"/>
+          <g class="cap"><rect x="-42" y="-4" width="84" height="54" rx="8" fill="url(#keyCap)" stroke="#16171b" stroke-width="2"/>
+            <rect class="glyph" x="-10" y="11" width="20" height="20" rx="2" fill="#d7d7dc"/>
+            <text x="0" y="44" text-anchor="middle" font-size="10" letter-spacing="1" fill="#cfcfd5">STOP</text></g>
+        </g>
+        <g class="key" data-act="ff" transform="translate(730,782)">
+          <rect x="-46" y="0" width="92" height="58" rx="9" fill="#0c0c0e"/>
+          <g class="cap"><rect x="-42" y="-4" width="84" height="54" rx="8" fill="url(#keyCap)" stroke="#16171b" stroke-width="2"/>
+            <path class="glyph" d="M-8 12 L6 20 L-8 28 Z M8 12 L22 20 L8 28 Z" fill="#d7d7dc"/>
+            <text x="0" y="44" text-anchor="middle" font-size="10" letter-spacing="1" fill="#cfcfd5">F.FWD</text></g>
+        </g>
+      </g>
+
+      <!-- 计数器 + 指示灯 -->
+      <rect x="856" y="782" width="150" height="56" rx="8" fill="#08080a" stroke="#000" stroke-width="2"/>
+      <rect x="862" y="788" width="138" height="44" rx="5" fill="#14100c"/>
+      <text id="counter" class="counter" x="931" y="820" text-anchor="middle" font-family="'Courier New',monospace" font-size="27" font-weight="bold" letter-spacing="3" fill="#ff9d5c">0000</text>
+      <text x="856" y="856" font-size="10" letter-spacing="2" fill="#8a8a92">TAPE COUNTER</text>
+      <circle class="led" cx="1064" cy="800" r="9" fill="#5a2b2b"/>
+      <text x="1064" y="832" text-anchor="middle" font-size="10" letter-spacing="2" fill="#9a9aa2">PLAY</text>
+      <text x="1082" y="106" font-size="0" fill="none"> </text>
+    </svg>
+    <div class="caption">Stereo Cassette Deck · NASMUSIC TC-808</div>
+  </div>
+
+<script>
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.querySelector(".deck");
+  const counterEl = document.getElementById("counter");
+
+  // 生成 VU 表刻度与指针
+  function buildVU(groupId, cx, needleClass) {
+    const g = document.getElementById(groupId);
+    const cy = 300, r = 118;
+    const back = document.createElementNS(NS, "rect");
+    back.setAttribute("x", cx - 235); back.setAttribute("y", 160);
+    back.setAttribute("width", 470); back.setAttribute("height", 168);
+    back.setAttribute("rx", 12); back.setAttribute("fill", "url(#vuBg)");
+    back.setAttribute("stroke", "#0a0a0c"); back.setAttribute("stroke-width", "3");
+    g.appendChild(back);
+    const glow = document.createElementNS(NS, "rect");
+    glow.setAttribute("x", cx - 235); glow.setAttribute("y", 160);
+    glow.setAttribute("width", 470); glow.setAttribute("height", 168);
+    glow.setAttribute("rx", 12); glow.setAttribute("fill", "url(#vuGlow)");
+    g.appendChild(glow);
+    // 刻度弧
+    const arc = document.createElementNS(NS, "path");
+    arc.setAttribute("d", `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`);
+    arc.setAttribute("fill", "none"); arc.setAttribute("stroke", "#c9bda2");
+    arc.setAttribute("stroke-width", "2"); arc.setAttribute("opacity", "0.7");
+    g.appendChild(arc);
+    // 红区
+    const red = document.createElementNS(NS, "path");
+    red.setAttribute("d", `M ${cx + r * 0.62} ${cy - r * 0.78} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`);
+    red.setAttribute("fill", "none"); red.setAttribute("stroke", "#d6453b");
+    red.setAttribute("stroke-width", "5");
+    g.appendChild(red);
+    // 刻度线
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI - i * (Math.PI / 10);
+      const inner = i === 8 || i === 9 || i === 10 ? r - 26 : r - 18;
+      const line = document.createElementNS(NS, "line");
+      line.setAttribute("x1", cx + Math.cos(a) * (r - 4));
+      line.setAttribute("y1", cy - Math.sin(a) * (r - 4));
+      line.setAttribute("x2", cx + Math.cos(a) * inner);
+      line.setAttribute("y2", cy - Math.sin(a) * inner);
+      line.setAttribute("stroke", i >= 8 ? "#d6453b" : "#e6dcc4");
+      line.setAttribute("stroke-width", i === 0 || i === 5 || i === 10 ? "2.4" : "1.4");
+      g.appendChild(line);
+    }
+    // 指针
+    const needle = document.createElementNS(NS, "g");
+    needle.setAttribute("class", needleClass);
+    const blade = document.createElementNS(NS, "path");
+    blade.setAttribute("d", `M ${cx - 2.6} ${cy} L ${cx} ${cy - r + 12} L ${cx + 2.6} ${cy} Z`);
+    blade.setAttribute("fill", "#e8533f");
+    needle.appendChild(blade);
+    const pivot = document.createElementNS(NS, "circle");
+    pivot.setAttribute("cx", cx); pivot.setAttribute("cy", cy); pivot.setAttribute("r", "7");
+    pivot.setAttribute("fill", "#c9c4b6"); pivot.setAttribute("stroke", "#6b665c");
+    g.appendChild(needle);
+    g.appendChild(pivot);
+    const label = document.createElementNS(NS, "text");
+    label.setAttribute("x", cx); label.setAttribute("y", 250);
+    label.setAttribute("text-anchor", "middle"); label.setAttribute("font-size", "13");
+    label.setAttribute("letter-spacing", "5"); label.setAttribute("fill", "#cbbfa0");
+    label.textContent = "VU";
+    g.appendChild(label);
+  }
+  buildVU("vuLeft", 325, "needle-a");
+  buildVU("vuRight", 875, "needle-b");
+
+  // 走带按键交互
+  let count = 0, timer = null;
+  function render() { counterEl.textContent = String(count).padStart(4, "0"); }
+  function tick() {
+    clearInterval(timer);
+    const step = svg.dataset.state === "ff" || svg.dataset.state === "rew" ? 90 : 420;
+    timer = setInterval(() => {
+      count += (svg.dataset.state === "rew" ? -1 : 1);
+      if (count < 0) count = 9999;
+      if (count > 9999) count = 0;
+      render();
+    }, step);
+  }
+  function setState(mode) {
+    svg.dataset.state = mode;
+    document.querySelectorAll(".key").forEach(k => k.classList.toggle("active", k.dataset.act === mode));
+    clearInterval(timer);
+    if (mode === "play" || mode === "ff" || mode === "rew") tick();
+    if (mode === "stop") { count = 0; render(); }
+  }
+  document.querySelectorAll(".key").forEach(k => {
+    k.addEventListener("click", () => setState(k.dataset.act));
+  });
+  tick();
+})();
+</script>
+</body>
+</html>

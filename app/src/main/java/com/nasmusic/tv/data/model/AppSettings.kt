@@ -569,6 +569,17 @@ enum class VisualizerTheme(
      * 方案与落点分工见 `docs/archive/e54-contra-porting-plan.md`。
      */
     ARCADE_GAMES(R.string.visualizer_theme_arcade_games, "街机合集", Tier.ADV, "55", needsParticleBudget = false),
+
+    /**
+     * E56「磁带」：复古卡带录音机频谱。
+     *
+     * 视觉参照 `docs/cassette-tape.html`；VU 由 `AudioFrame` 三频段真值驱动（含机械惯性），
+     * 走带按键可经遥控器上/下 + 确认键聚焦操作（`CassetteTransport` 由舞台识别）。
+     *
+     * 归 `Tier.BASIC` + `needsParticleBudget = false`：纯 Canvas 绘制，
+     * ⛔ 不读 `ctx.quality.maxParticles`，三档画质均可选。
+     */
+    CASSETTE_TAPE(R.string.visualizer_theme_cassette, "磁带", Tier.BASIC, "56"),
     ;
 
     /** 效果分级：决定画质档位可用性 */

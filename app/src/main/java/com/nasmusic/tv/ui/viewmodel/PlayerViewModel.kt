@@ -304,6 +304,21 @@ class PlayerViewModel(
         playerManager.playPause()
     }
 
+    /**
+     * 只暂停、不切换（E56「磁带」PAUSE 键）。
+     *
+     * ⚠️ 与 [playPause] 语义不同：后者是幂等切换，在已暂停时按会重新播放；
+     *    这里的 PAUSE 必须保证「已经暂停时按下去仍是暂停」。
+     * `PlayerManager.pause()` 已存在，此前 VM 层没有转发入口 ⇒ E56 补上。
+     */
+    fun pause() {
+        if (!playerManager.isPlayerReady()) {
+            showMessage?.invoke(getApplication<Application>().getString(R.string.player_not_ready))
+            return
+        }
+        playerManager.pause()
+    }
+
     /** 媒体键 STOP：停止并回到曲首（与 playPause 的"暂停"语义区分） */
     fun stop() {
         if (!playerManager.isPlayerReady()) {

@@ -99,6 +99,21 @@ class RenderContext {
     /** E50「千里江山」三版设色：0 = V_A（上游原样灰阶）/ 1 = V_B / 2 = V_C（当前默认）。 */
     var qianliColorVersion: Int = 2
 
+    // ── E56「磁带」播放列表（2026-11-30）────────────────────────────
+    // ⛔ 与照片墙 / qianli 同一口径：不进 `update()`（16 位置参数、3 调用点），
+    //    由舞台在队列 / 当前曲变化时直写，其余渲染器零感知。
+    /** 队列标题（按 currentIndex 的自然顺序）；切歌时由舞台重建后直写。 */
+    var cassetteQueue: List<String> = emptyList()
+    /** 当前曲在 [cassetteQueue] 中的索引。 */
+    var cassetteIndex: Int = 0
+    /** 当前播放位置（毫秒）—— 计数器显示真值，逐帧直写。 */
+    var cassettePositionMs: Long = 0L
+    /**
+     * 当前走带方向是否倒带（E56 R1）。
+     * 由舞台在用户确认 REW / 其它走带动作时直写 ⇒ 卷轴与流光同步反向。
+     */
+    var cassetteRew: Boolean = false
+
     val width: Float get() = canvasSize.width
     val height: Float get() = canvasSize.height
     /** 短边——多数效果用它做基准半径，保证竖屏也协调 */

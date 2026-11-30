@@ -75,19 +75,20 @@ class VisualizerThemeTest {
         // 29 = 31 − E18「反馈残像」− E24「心跳」− E23「歌词点阵」
         // （2026-11-07 所有者裁决下线；E23 被 E53「歌词舞台」吸收 ⇒ 只剩 E53 的子模式 0）。
         // 2026-11-08 新增 E54「生态地球」⇒ 27 → 28；2026-11-10 新增「街机合集」（占位号 55）⇒ 28 → 29。
+        // 2026-11-30 新增 E56「磁带」⇒ 29 → 30。
         // ⛔ 与 lofi.city / arcade.enabled 开关无关：枚举恒声明，只有 selectable() 会过滤。
-        assertEquals(29, VisualizerTheme.entries.size)
+        assertEquals(30, VisualizerTheme.entries.size)
     }
 
     @Test
     fun `selectable list contains every theme when the photo wall is available`() {
         val selectable = VisualizerTheme.selectable(photoWallAvailable = true)
-        // 26 = **三个开关全关时**的基线（29 项枚举减去被 lofi.city / highway.enabled / arcade.enabled
-        // 过滤掉的那三项）；每个开关各自在开时补回 1。
-        // ⭐ arcade.enabled 自 v2.39.18 起**缺省 true**（E55 已公开入仓）⇒ 本机与 CI 的实际值是 **27**。
+        // 27 = **三个开关全关时**的基线（30 项枚举减去被 lofi.city / highway.enabled / arcade.enabled
+        // 过滤掉的那三项）；每个开关各自在开时补回 1。E56「磁带」无开关 ⇒ 恒在列表里。
+        // ⭐ arcade.enabled 自 v2.39.18 起**缺省 true**（E55 已公开入仓）⇒ 本机与 CI 的实际值是 **28**。
         // （本用例照片墙是开着的 ⇒ 不触发列表级门控。）
-        assertEquals(26 + lofiInList + highwayInList + arcadeInList, selectable.size)
-        assertEquals(26 + lofiInList + highwayInList + arcadeInList, selectable.distinct().size)
+        assertEquals(27 + lofiInList + highwayInList + arcadeInList, selectable.size)
+        assertEquals(27 + lofiInList + highwayInList + arcadeInList, selectable.distinct().size)
         assertTrue(selectable.contains(VisualizerTheme.PHOTO_WALL))
     }
 
@@ -118,27 +119,27 @@ class VisualizerThemeTest {
             listOf(VisualizerTheme.PHOTO_WALL),
             on.filter { it !in off.toSet() }
         )
-        // 关：25 项（29 − 照片墙 − 三个开关项）；开：26 项（29 − 三个开关项）。开关各自在开时补回 1。
-        assertEquals(25 + lofiInList + highwayInList + arcadeInList, off.size)
-        assertEquals(26 + lofiInList + highwayInList + arcadeInList, on.size)
+        // 关：26 项（30 − 照片墙 − 三个开关项）；开：27 项（30 − 三个开关项）。开关各自在开时补回 1。
+        assertEquals(26 + lofiInList + highwayInList + arcadeInList, off.size)
+        assertEquals(27 + lofiInList + highwayInList + arcadeInList, on.size)
     }
 
     @Test
     fun `ordinal labels are unique`() {
         val labels = VisualizerTheme.entries.map { it.ordinalLabel }
-        // 29 个编号互异 —— 千里江山取 "50"（E51 占 "51"、E52 占 "52"、E53 占 "53"、E54 占 "54"），
-        // 「街机合集」取占位号 "55"，不再与 E43「海边」重号。
+        // 30 个编号互异 —— 千里江山取 "50"（E51 占 "51"、E52 占 "52"、E53 占 "53"、E54 占 "54"），
+        // 「街机合集」取占位号 "55"，E56「磁带」取 "56"，不再与 E43「海边」重号。
         // ⚠️ E18「反馈残像」("18")、E24「心跳」("24") 与 E23「歌词点阵」("23") 已于 2026-11-07 下线
         //    ⇒ 随主题一同消失，存活主题的 `ordinalLabel` **一个都没动**（它们是稳定的展示编号，不是序号）。
-        assertEquals(29, labels.distinct().size)
+        assertEquals(30, labels.distinct().size)
     }
 
     @Test
     fun `display names are non blank and unique`() {
         val names = VisualizerTheme.entries.map { it.displayName }
         assertTrue(names.none { it.isBlank() })
-        // 「千里江山」「生态地球」都是唯一显示名 ⇒ 29 个互异。
-        assertEquals(29, names.distinct().size)
+        // 「千里江山」「生态地球」「磁带」都是唯一显示名 ⇒ 30 个互异。
+        assertEquals(30, names.distinct().size)
     }
 
     @Test
