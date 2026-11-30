@@ -909,23 +909,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
     val libraryActiveTab: StateFlow<LibraryTab> = _libraryActiveTab.asStateFlow()
 
     fun selectLibraryTab(tab: LibraryTab) {
-        val changed = _libraryActiveTab.value != tab
+        // 搜索结果与子 Tab 解耦：曲库搜索恒用 SearchType.LIBRARY（歌名 / 歌手 / 专辑 / 路径），
+        // 切 Tab 只换展示形态，不换命中集合 ⇒ 无需重搜（旧实现切 Tab 会改维度并重搜）。
         _libraryActiveTab.value = tab
-        if (!changed) return
-        // 搜索维度跟着 Tab 变（同一关键词在「专辑/艺术家/歌曲」三个维度命中集合不同）：
-        // 旧实现只改状态、不重搜，`LibraryScreen` 的 `LaunchedEffect` 又只盯 filterQuery，
-        // 于是「在专辑页输 zjl 再切到歌曲页」看到的仍是专辑维度的结果，歌名命中永远补不进来。
-        val keyword = _librarySearchKeyword.value
-        if (keyword.isBlank()) return
-        when (tab) {
-            LibraryTab.SEARCH, LibraryTab.ALBUMS, LibraryTab.ARTISTS, LibraryTab.SONGS ->
-                // ⚠️ 不传 force：`searchSongsOnServer` 的缓存键本来就含 searchType
-                // （同词 + 同维度才命中），换维度会自动重搜，同维度切换则免费命中缓存。
-                // ⚠️ 不记搜索历史：切 Tab 是换维度，不是用户"搜了一次"。
-                searchVM.searchSongsOnServer(keyword, recordHistory = false)
-            // GENRES / YEARS / DISCOVER / RADIO 不用服务端搜索结果，切过去不触发重搜
-            else -> Unit
-        }
     }
 
     // --- 曲库页滚动位置记忆（切换 Tab 后恢复上次滚动位置） ---
@@ -5473,7 +5459,6 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         serverVM.refreshApiVersionsAsync()
 
         // ---- SearchViewModel 接线 ----
-        searchVM.libraryActiveTabProvider = { _libraryActiveTab.value }
         searchVM.librarySearchKeywordProvider = { _librarySearchKeyword.value }
         // 拼音搜索用的 NAS 本地缓存：NAS 关时交空（防御性——当前 `SearchAggregator` 的 NAS 分支
         // 整体被门控、根本不会读它；但若聚合器门控口径变化，未过滤的原始库存会直接进搜索结果）

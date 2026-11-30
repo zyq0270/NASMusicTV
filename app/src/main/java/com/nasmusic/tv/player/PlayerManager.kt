@@ -618,8 +618,7 @@ class PlayerManager(private val applicationContext: Context) {
             if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
                 lastErrorRetryIndex = -1
             }
-            // 自动过渡（播放完一首）到 streamUrl 为空的歌曲时（如恢复队列中的网络歌曲），
-            // ExoPlayer 会因空 URI 出错。此时暂停并通知外部解析 streamUrl 后再播放。
+            // 自动过渡到尚未解析的网络歌曲时，先暂停静音占位并解析，避免播放占位或报错。
             // SEEK 原因（playAt 手机遥控直 seek 等）同样需要检测——不依赖 AUTO 才触发解析。
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
                 val currentSong = _playerState.value.queue.getOrNull(_playerState.value.currentIndex)
@@ -655,9 +654,7 @@ class PlayerManager(private val applicationContext: Context) {
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
             val currentSong = _playerState.value.queue.getOrNull(_playerState.value.currentIndex)
-            // 空 URI（streamUrl 为空的待解析网络歌曲）触发的错误是预期行为：
-            // onMediaItemTransition(AUTO) 已触发 onNeedResolveStreamUrl 异步解析，
-            // 此处不应污染错误 UI、不应 ERROR 级别日志、不应自动跳下一首。
+            // 待解析网络歌曲的占位或旧空 URI 错误由过渡回调处理，不污染错误 UI 或自动跳歌。
             if (currentSong != null && currentSong.streamUrl.isNullOrBlank()) {
                 AppLog.d("PlayerManager", "onPlayerError (expected, streamUrl empty): ${error.message}")
                 return
@@ -842,6 +839,9 @@ class PlayerManager(private val applicationContext: Context) {
      * 蓝牙 AVRCP 和 MediaStyle 通知会读取这些字段显示歌曲信息和封面。
      */
     internal fun buildMediaItem(song: Song, streamUrl: String): MediaItem {
+        // 空 URI 会被 DefaultDataSource 当成本地文件并在切歌前报错；静音占位让过渡回调先触发解析。
+        val playableUri = streamUrl.takeIf { it.isNotBlank() }
+            ?: "android.resource://${applicationContext.packageName}/${R.raw.player_pending}"
         val artworkUri = song.coverUrl?.takeIf { it.isNotBlank() }?.let { Uri.parse(it) }
         val metadata = MediaMetadata.Builder()
             .setTitle(song.title)
@@ -854,7 +854,7 @@ class PlayerManager(private val applicationContext: Context) {
             .build()
         return MediaItem.Builder()
             .setMediaId(song.id)
-            .setUri(Uri.parse(streamUrl))
+            .setUri(Uri.parse(playableUri))
             .setMediaMetadata(metadata)
             .build()
     }
@@ -912,10 +912,14 @@ class PlayerManager(private val applicationContext: Context) {
             return
         }
 
+        val safeStart = startIndex.coerceIn(0, songs.lastIndex)
+        val currentSong = songs[safeStart]
+        val needsResolution = currentSong.streamUrl.isNullOrBlank()
+
         // T3：三元组同帧发布（队列 + 索引 + 当前歌曲）——setMediaItems 后
-        // ExoPlayer currentMediaItemIndex 同步等于 startIndex，直接取队列元素。
+        // ExoPlayer currentMediaItemIndex 同步等于 safeStart，直接取队列元素。
         _playerState.update {
-            it.copy(queue = songs, currentIndex = startIndex, currentSong = songs.getOrNull(startIndex))
+            it.copy(queue = songs, currentIndex = safeStart, currentSong = currentSong)
         }
 
         val mediaItems = songs.map { song ->
@@ -923,10 +927,15 @@ class PlayerManager(private val applicationContext: Context) {
         }
 
         try {
-            p.setMediaItems(mediaItems, startIndex, 0)
-            p.prepare()
-            if (!suppressPlayback) p.play()
-            AppLog.d("PlayerManager", "playQueue: playing ${songs.size} songs, start=$startIndex")
+            p.setMediaItems(mediaItems, safeStart, 0)
+            if (needsResolution) {
+                AppLog.w("PlayerManager", "playQueue: start song unresolved, resolving index=$safeStart '${currentSong.title}'")
+                requestStreamUrlResolution(safeStart)
+            } else {
+                p.prepare()
+                if (!suppressPlayback) p.play()
+                AppLog.d("PlayerManager", "playQueue: playing ${songs.size} songs, start=$safeStart")
+            }
         } catch (e: Exception) {
             AppLog.e("PlayerManager", "playQueue failed", e)
         }
@@ -934,10 +943,9 @@ class PlayerManager(private val applicationContext: Context) {
         commitCurrentReplayGain()
         gaplessResults.clear()
         gaplessProbing.clear()
-        songs.getOrNull(startIndex + 1)?.let(::prepareReplayGain)
+        songs.getOrNull(safeStart + 1)?.let(::prepareReplayGain)
 
         // 从歌曲数据初始化时长（player.duration 可能返回 C.TIME_UNSET）
-        val currentSong = songs.getOrNull(startIndex)
         if (currentSong != null && currentSong.durationMs > 0) {
             _duration.value = currentSong.durationMs
         }
@@ -1632,7 +1640,7 @@ class PlayerManager(private val applicationContext: Context) {
      *
      * - NAS 歌曲的 streamUrl 需要后端连接后由 MainViewModel 更新并重新 prepare
      * - 网络歌曲的 streamUrl 在播放时由 NetworkMusicManager.resolvePlayUrl() 解析
-     * - streamUrl 为空的歌曲使用空 URI，ExoPlayer 会报错但不崩溃，更新后重新 prepare
+     * - streamUrl 为空的歌曲使用静音占位，更新后重新 prepare
      *
      * @param songs 队列歌曲列表
      * @param currentIndex 当前播放索引

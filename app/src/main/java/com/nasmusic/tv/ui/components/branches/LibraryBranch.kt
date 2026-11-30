@@ -38,6 +38,7 @@ import com.nasmusic.tv.ui.screens.settings.*
 import com.nasmusic.tv.ui.screens.netdisk.*
 import com.nasmusic.tv.ui.screens.stats.*
 import com.nasmusic.tv.ui.viewmodel.*
+import kotlinx.coroutines.delay
 
 /**
  * Library 分支提取自 AppRoot（Method too large 根治：分支下沉 branches/）。
@@ -196,7 +197,10 @@ val discoverCurrentDimensionValues = remember(browseSelections) {
                             viewModel.searchSongsOnServer(query)
                         }
                     }
-                    val showVoiceEntry = tvDevice && libraryActiveTab == LibraryTab.SEARCH
+                    // 入口只在「电视 + SEARCH tab + 设备确实有识别器」时渲染。
+                    // 没有识别器的电视上它只会是一条永远点不动的按钮（真机反馈「不消失、也无法选中」），
+                    // 宁可整块不出现，也不要留一个不可用的控件。
+                    val showVoiceEntry = tvDevice && libraryActiveTab == LibraryTab.SEARCH && recognizerAvailable
 
                     Box(modifier = Modifier.fillMaxSize()) {
                     LibraryScreen(
@@ -344,35 +348,32 @@ onDiscoverDimensionChanged = { dimIdx, optIdx ->
                                 .align(Alignment.TopEnd)
                                 .padding(16.dp)
                         ) {
-                            if (recognizerAvailable) {
-                                Button(
-                                    onClick = {
-                                        voiceMessageRes = null
-                                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN")
-                                            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                                        }
-                                        try {
-                                            voiceSearchLauncher.launch(intent)
-                                        } catch (e: ActivityNotFoundException) {
-                                            voiceMessageRes = R.string.library_voice_unavailable
-                                        } catch (e: Exception) {
-                                            voiceMessageRes = R.string.library_voice_failed
-                                        }
+                            Button(
+                                onClick = {
+                                    voiceMessageRes = null
+                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN")
+                                        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                                     }
-                                ) {
-                                    Text(stringResource(R.string.library_voice_search))
+                                    try {
+                                        voiceSearchLauncher.launch(intent)
+                                    } catch (e: ActivityNotFoundException) {
+                                        // 探测通过但启动期缺失（能力被系统禁用）⇒ 给一次可见提示
+                                        voiceMessageRes = R.string.library_voice_unavailable
+                                    } catch (e: Exception) {
+                                        voiceMessageRes = R.string.library_voice_failed
+                                    }
                                 }
-                            } else {
-                                Text(
-                                    text = stringResource(R.string.library_voice_unavailable),
-                                    color = Color.White,
-                                    modifier = Modifier
-                                        .background(Color.Black.copy(alpha = 0.75f))
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                )
+                            ) {
+                                Text(stringResource(R.string.library_voice_search))
                             }
+                        }
+                    }
+                    LaunchedEffect(voiceMessageRes) {
+                        if (voiceMessageRes != null) {
+                            delay(2500)
+                            voiceMessageRes = null
                         }
                     }
                     voiceMessageRes?.let { messageRes ->

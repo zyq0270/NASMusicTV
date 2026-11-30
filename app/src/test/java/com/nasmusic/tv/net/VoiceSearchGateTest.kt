@@ -58,6 +58,22 @@ class VoiceSearchGateTest {
     }
 
     @Test
+    fun `tv voice entry only renders when a recognizer really exists`() {
+        val branch = source("LibraryBranch.kt", "app/src/main/java/com/nasmusic/tv/ui/components/branches")
+        // 真机反馈：无识别器的电视上「语音点歌」按钮永远在那里、又点不动 ⇒ 入口必须与能力绑定。
+        assertTrue(
+            "入口渲染条件必须包含 recognizerAvailable",
+            branch.contains("val showVoiceEntry = tvDevice && libraryActiveTab == LibraryTab.SEARCH && recognizerAvailable")
+        )
+        assertFalse(
+            "不得把 unavailable 文案作为常驻 Text 直接渲染",
+            branch.contains("text = stringResource(R.string.library_voice_unavailable)")
+        )
+        assertTrue(branch.contains("voiceMessageRes = R.string.library_voice_unavailable"))
+        assertTrue("点击提示需自动消失", branch.contains("delay(2500)"))
+    }
+
+    @Test
     fun `remote endpoint uses shared callback and never logs query text or token url`() {
         val server = source("RemoteControlServer.kt")
         assertTrue(server.contains("callbacks.searchShared(query)"))

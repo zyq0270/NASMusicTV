@@ -260,9 +260,9 @@ android {
         applicationId = "com.nasmusic.tv"
         minSdk = 22
         targetSdk = 34
-        // versionCode 口径：= 185 + 次版本号（... / 2.39.29→214 / 2.39.30→215 / 2.39.31→216）。
-        versionCode = 216
-        versionName = "2.39.31"
+        // versionCode 口径：= 185 + 次版本号（... / 2.39.32→217 / 2.39.33→218 / 2.39.34→219）。
+        versionCode = 219
+        versionName = "2.39.34"
 
         // 洛雪宿主的引擎测试依赖 native 库，只能在设备上跑（见文件末尾 androidTestImplementation 注释）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -305,8 +305,12 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // ⛔ 所有者 2026-11-29 裁决：release 永久不做 R8（不 minify、不 shrinkResources）。
+            // 直接写在这里，不要用 init script 关闭 —— AGP 9 下 afterEvaluate 改这两个开关**不生效**
+            // （实测仍会生成并执行 minifyReleaseWithR8），init script 只会造成「看似关掉、其实没关」。
+            isMinifyEnabled = false
+            isShrinkResources = false
+            // proguardFiles / proguard-rules.pro 保留：改回 minify 时规则仍在，避免忘了配置。
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
