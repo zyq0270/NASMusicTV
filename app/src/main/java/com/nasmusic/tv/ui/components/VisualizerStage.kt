@@ -177,8 +177,6 @@ fun VisualizerStage(
     cassetteIndex: Int = 0,
     /** E56 走带动作确认键回调；默认空实现 ⇒ 其余渲染器零感知 */
     onTransportAction: (TransportAction) -> Unit = {},
-    /** E56 当前走带方向：true = REW（卷轴与流光反向） */
-    cassetteRew: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -266,10 +264,9 @@ fun VisualizerStage(
 
     // E56「磁带」：队列标题 / 当前索引只在变化时直写 RenderContext（⛔ 不进 update()）。
     // `song?.id` 参与 key ⇒ 切歌瞬间与 ctx.songId 同帧更新，渲染器不会拿到旧窗口。
-    LaunchedEffect(song?.id, cassetteQueue, cassetteIndex, cassetteRew) {
+    LaunchedEffect(song?.id, cassetteQueue, cassetteIndex) {
         renderCtx.cassetteQueue = cassetteQueue
         renderCtx.cassetteIndex = cassetteIndex
-        renderCtx.cassetteRew = cassetteRew
     }
 
     DisposableEffect(Unit) {

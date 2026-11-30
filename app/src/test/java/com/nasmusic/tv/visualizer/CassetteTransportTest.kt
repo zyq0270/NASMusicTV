@@ -17,11 +17,11 @@ class CassetteTransportTest {
     @Test
     fun `上下移动循环 0 到 4 边界`() {
         assertEquals(0, state.moveFocus(-1))
-        assertEquals(TransportAction.REW, state.focusedAction())
+        assertEquals(TransportAction.PREV, state.focusedAction())
         assertEquals(4, state.moveFocus(-1))
-        assertEquals(TransportAction.FF, state.focusedAction())
+        assertEquals(TransportAction.NEXT, state.focusedAction())
         assertEquals(0, state.moveFocus(1))
-        assertEquals(TransportAction.REW, state.focusedAction())
+        assertEquals(TransportAction.PREV, state.focusedAction())
     }
 
     @Test
@@ -37,11 +37,11 @@ class CassetteTransportTest {
     @Test
     fun `五个动作与按钮顺序一一对应`() {
         val expected = listOf(
-            TransportAction.REW, TransportAction.PLAY, TransportAction.PAUSE,
-            TransportAction.STOP, TransportAction.FF
+            TransportAction.PREV, TransportAction.PLAY, TransportAction.PAUSE,
+            TransportAction.STOP, TransportAction.NEXT
         )
         state.reset()
-        state.moveFocus(-1)              // 默认焦点是 PLAY ⇒ 先回到 REW 再顺序走一圈
+        state.moveFocus(-1)              // 默认焦点是 PLAY ⇒ 先回到 PREV 再顺序走一圈
         for (i in expected.indices) {
             assertEquals(expected[i], state.focusedAction())
             state.moveFocus(1)

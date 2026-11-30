@@ -701,8 +701,7 @@ private fun VisualizerOverlay(
     // E56「磁带」：队列标题与当前索引（三元组 playerState 原子发布 ⇒ 切歌不会错帧）。
     val playerState by viewModel.playerVM.playerState.collectAsState()
     val cassetteQueue = remember(playerState.queue) { playerState.queue.map { it.title } }
-    // E56：只记录用户最后一次确认的走带动作，供磁带卷轴/流光反向；不反向播放目标本身。
-    var cassetteRew by remember { mutableStateOf(false) }
+    // 验收 V3：首尾键=上一曲/下一曲，切曲不是倒带 ⇒ 不再有 cassetteRew 倒带状态。
 
     // 无自动导演档：用户选中的主题恒定显示，无需低频重估
     val effectiveTheme = theme
@@ -740,15 +739,13 @@ private fun VisualizerOverlay(
             onPrevTheme = { vm.prevTheme() },
             cassetteQueue = cassetteQueue,
             cassetteIndex = playerState.currentIndex,
-            cassetteRew = cassetteRew,
             onTransportAction = { action ->
-                cassetteRew = action == com.nasmusic.tv.visualizer.TransportAction.REW
                 when (action) {
-                    com.nasmusic.tv.visualizer.TransportAction.REW -> viewModel.playerVM.previous()
+                    com.nasmusic.tv.visualizer.TransportAction.PREV -> viewModel.playerVM.previous()
                     com.nasmusic.tv.visualizer.TransportAction.PLAY -> viewModel.playerVM.playPause()
                     com.nasmusic.tv.visualizer.TransportAction.PAUSE -> viewModel.playerVM.pause()
                     com.nasmusic.tv.visualizer.TransportAction.STOP -> viewModel.playerVM.stop()
-                    com.nasmusic.tv.visualizer.TransportAction.FF -> viewModel.playerVM.next()
+                    com.nasmusic.tv.visualizer.TransportAction.NEXT -> viewModel.playerVM.next()
                 }
             }
         )

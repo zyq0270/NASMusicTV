@@ -108,11 +108,6 @@ class RenderContext {
     var cassetteIndex: Int = 0
     /** 当前播放位置（毫秒）—— 计数器显示真值，逐帧直写。 */
     var cassettePositionMs: Long = 0L
-    /**
-     * 当前走带方向是否倒带（E56 R1）。
-     * 由舞台在用户确认 REW / 其它走带动作时直写 ⇒ 卷轴与流光同步反向。
-     */
-    var cassetteRew: Boolean = false
 
     val width: Float get() = canvasSize.width
     val height: Float get() = canvasSize.height

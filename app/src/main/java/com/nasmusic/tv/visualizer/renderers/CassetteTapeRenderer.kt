@@ -10,8 +10,6 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.text.TextPaint
 import android.text.TextUtils
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import com.nasmusic.tv.data.model.VisualizerTheme
@@ -20,7 +18,6 @@ import com.nasmusic.tv.visualizer.CassetteQueueWindow
 import com.nasmusic.tv.visualizer.CassetteReelGeometry
 import com.nasmusic.tv.visualizer.CassetteTransport
 import com.nasmusic.tv.visualizer.CassetteTransportState
-import com.nasmusic.tv.visualizer.EffectFurniture
 import com.nasmusic.tv.visualizer.RenderContext
 import com.nasmusic.tv.visualizer.SpectrumContract
 import com.nasmusic.tv.visualizer.TransportAction
@@ -33,7 +30,7 @@ import kotlin.math.sin
  *
  * ## 四条验收口径
  * - **R1** 木纹侧板 / 金属机身 / 双 VU 表 / 透明磁带仓 / 5 个走带键；卷轴转向与走带方向一致
- *   （使用 [CassetteReelGeometry.seamAngleDeg]，播放逆时针、REW 顺时针）。
+ *   （使用 [CassetteReelGeometry.seamAngleDeg]，卷轴恒逆时针；切曲不是倒带）。
  * - **R2** 实现 [CassetteTransport]，舞台把遥控器上/下/确认（与手机滑/点）转成焦点移动与动作。
  * - **R3** VU 取 `frame.bass` / `frame.mid` / `frame.treble` 真值，指数平滑 + 峰值保持；
  *   ⛔ 没有任何随机源，静音时指针自然归零。左右表是频段拆分模拟，不是真立体声声道电平。
@@ -48,10 +45,9 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
     override val theme = VisualizerTheme.CASSETTE_TAPE
     override val postFx = PostFx(vignette = 0.42f, grain = 0.022f)
 
-    private val stageFurniture = mutableStateOf(
-        EffectFurniture(lyricTopBar = false, songInfo = false)
-    )
-    override val furniture: State<EffectFurniture> get() = stageFurniture
+    // E56 验收 V5：歌词 / 歌名 / 艺术家由舞台家具层叠加（本效果只在磁带标签上画队列）。
+    // ⛔ 不再覆盖 furniture：基类默认即 EffectFurniture.DEFAULT（lyricTopBar / songInfo 全开）。
+    //   覆盖成 false 会让舞台把歌词条与歌曲信息一起关掉，屏幕上什么都不显示。
 
     // ── 焦点 / 走带 ──────────────────────────────────────────────
     /** 纯逻辑委托给 [CassetteTransportState]，单测可脱离 Android 验证循环边界。 */
@@ -102,6 +98,10 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
 
     // ── 歌名窗口 ─────────────────────────────────────────────────
     private var lastSongId: String? = null
+    /** 验收 V4：队列/索引经 LaunchedEffect 直写，可能比 songId 晚一帧 ⇒ 三者都纳入刷新判据。 */
+    private var lastQueueIndex = -1
+    private var lastQueueSize = -1
+    private var lastQueueHead: String? = null
     private val rows = arrayOf("", "", "", "")
     private val rowTextPaint = TextPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
         textSize = 19f
@@ -183,6 +183,9 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
         vuLeft.reset()
         vuRight.reset()
         lastSongId = null
+        lastQueueIndex = -1
+        lastQueueSize = -1
+        lastQueueHead = null
         rows.fill("")
         transport.reset()
         baseW = -1
@@ -228,9 +231,18 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
             flowPhase = (flowPhase + dtMs / 1050f) % 1f
         }
 
-        // R4：songId 变化 ⇒ 窗口前移；队列晚到一帧时靠空行判据补刷新。
-        if (ctx.songId != lastSongId || rows[1].isEmpty() && ctx.cassetteQueue.isNotEmpty()) {
+        // R4 + 验收 V4：songId / 当前索引 / 队列任一变化都要刷新窗口。
+        // ⛔ 不能只看 songId：队列与索引是舞台 LaunchedEffect 直写，可能比 songId 晚一帧，
+        //    旧判据下加黑行会停在上一首（切歌后歌名不切换）。
+        val queueHead = ctx.cassetteQueue.firstOrNull()
+        val queueChanged = ctx.cassetteQueue.size != lastQueueSize || queueHead != lastQueueHead
+        if (ctx.songId != lastSongId || ctx.cassetteIndex != lastQueueIndex || queueChanged ||
+            rows[1].isEmpty() && ctx.cassetteQueue.isNotEmpty()
+        ) {
             lastSongId = ctx.songId
+            lastQueueIndex = ctx.cassetteIndex
+            lastQueueSize = ctx.cassetteQueue.size
+            lastQueueHead = queueHead
             refreshRows(ctx)
         }
 
@@ -249,9 +261,10 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
         c.scale(0.68f, 0.68f)
         // ⛔ 不用 clipPath：卷轴半径与走带路径本身完全落在窗口矩形内
         //（左轮 y=335±116 ⇒ 219..451 < 窗口 212..458），API 22 hwui 无 SIGSEGV 风险。
-        drawTapePath(c, flowPhase, playing, ctx.cassetteRew)
-        drawReel(c, 350f, 335f, 116f, phaseLeft, true, ctx.cassetteRew)
-        drawReel(c, 650f, 335f, 78f, phaseRight, false, ctx.cassetteRew)
+        // 验收 V3：切曲键不是倒带 ⇒ 卷轴与流光恒正转（不再读 cassetteRew）。
+        drawTapePath(c, flowPhase, playing)
+        drawReel(c, 350f, 335f, 116f, phaseLeft, true)
+        drawReel(c, 650f, 335f, 78f, phaseRight, false)
         drawLabelRows(c)
         c.restore()
 
@@ -288,15 +301,14 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
     }
 
     /** 走带流光：16 个等距采样点沿二次曲线滚动；静音时停走。 */
-    private fun drawTapePath(c: AndroidCanvas, phase: Float, running: Boolean, reversed: Boolean) {
+    private fun drawTapePath(c: AndroidCanvas, phase: Float, running: Boolean) {
         // 磁带底带（静态形状，但必须在窗口 clip 内，故放在动态层）
         c.drawLine(350f, 449f, 500f, 476f, woundDarkPaint)
         c.drawLine(500f, 476f, 650f, 411f, woundDarkPaint)
         if (!running) return
         for (k in 0 until 16) {
-            val raw = ((k + phase) / 16f) % 1f
-            val t = if (reversed) 1f - raw else raw
-            val t2 = (t + if (reversed) -0.012f else 0.012f).coerceIn(0f, 1f)
+            val t = ((k + phase) / 16f) % 1f
+            val t2 = (t + 0.012f).coerceIn(0f, 1f)
             c.drawLine(
                 quad(t, 350f, 500f, 650f), quad(t, 448f, 478f, 410f),
                 quad(t2, 350f, 500f, 650f), quad(t2, 448f, 478f, 410f),
@@ -305,10 +317,9 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
         }
     }
 
-    /** 卷轴：接缝线角度由纯函数给出 —— 播放逆时针（12 点 → 9 点），REW 顺时针（12 点 → 3 点）。 */
+    /** 卷轴：接缝线角度由纯函数给出 —— 恒逆时针（12 点 → 9 点）。 */
     private fun drawReel(
-        c: AndroidCanvas, cx: Float, cy: Float, r: Float, phase: Float,
-        left: Boolean, reversed: Boolean
+        c: AndroidCanvas, cx: Float, cy: Float, r: Float, phase: Float, left: Boolean
     ) {
         c.drawCircle(cx, cy, r, tapePaint)
         var ring = r - 4f
@@ -322,7 +333,7 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
             ring -= 12f
         }
 
-        val seam = CassetteReelGeometry.seamAngleDeg(phase, reversed = reversed)
+        val seam = CassetteReelGeometry.seamAngleDeg(phase)
         val a = Math.toRadians(seam.toDouble())
         val ux = cos(a).toFloat()
         val uy = sin(a).toFloat()
@@ -332,7 +343,7 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
         val hubR = 42f
         c.drawCircle(cx, cy, hubR, hubPaint)
         c.drawCircle(cx, cy, hubR, hubRingPaint)
-        val spin = if (reversed) phase * 360f else -phase * 360f
+        val spin = -phase * 360f
         for (k in 0 until 6) {
             val sa = Math.toRadians((-90f + k * 60f + spin).toDouble())
             val sx = cos(sa).toFloat()
@@ -429,7 +440,10 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
 
         val name = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFE8E6E0.toInt(); textSize = 34f; isFakeBoldText = true
-            letterSpacingCompat(5f)
+            // 验收 V2：参考 HTML 的 letter-spacing="5" 是 **5px**；
+            // Android Paint.setLetterSpacing 的单位是 **em**（相对字高）⇒ 必须除以 textSize，
+            // 否则 5em ≈ 170px/字，8 个字母直接冲出 1200 画幅右边界。
+            letterSpacingCompat(5f / 34f)
         }
         c.drawText("NASMUSIC", 118f, 106f, name)
         val sub = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
@@ -489,17 +503,18 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
         val keyLabel = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFCFCFD5.toInt(); textSize = 10f; textAlign = AndroidPaint.Align.CENTER
         }
-        c.drawText("REW", 250f, 826f, keyLabel)
+        // 验收 V3：首尾两键 = 上一曲 / 下一曲（图标与功能都改，⛔ 不再是快退/快进）。
+        c.drawText("PREV", 250f, 826f, keyLabel)
         c.drawText("PLAY", 370f, 826f, keyLabel)
         c.drawText("PAUSE", 490f, 826f, keyLabel)
         c.drawText("STOP", 610f, 826f, keyLabel)
-        c.drawText("F.FWD", 730f, 826f, keyLabel)
+        c.drawText("NEXT", 730f, 826f, keyLabel)
         val glyph = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply { color = 0xFFD7D7DC.toInt() }
-        c.drawText("◀◀", 250f, 810f, glyph.apply { textAlign = AndroidPaint.Align.CENTER; textSize = 13f })
+        c.drawText("|◀", 250f, 810f, glyph.apply { textAlign = AndroidPaint.Align.CENTER; textSize = 13f })
         c.drawText("▶", 370f, 810f, glyph)
         c.drawText("❚❚", 490f, 810f, glyph)
         c.drawText("■", 610f, 810f, glyph)
-        c.drawText("▶▶", 730f, 810f, glyph)
+        c.drawText("▶|", 730f, 810f, glyph)
         val transport = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
             color = 0xFF9A9AA2.toInt(); textSize = 11f
         }
@@ -541,7 +556,10 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
         val red = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFD6453B.toInt(); style = AndroidPaint.Style.STROKE; strokeWidth = 5f
         }
-        c.drawArc(RectF(cx - 118f, 182f, cx + 118f, 418f), 0f, 36f, false, red)
+        // 验收 V1：红区必须留在右上、不越过 3 点水平线。
+        // Android drawArc 以 3 点=0° 顺时针递增 ⇒ 324°→360° 才是右上那 36°；
+        // 原 0°→36° 是从 3 点往 6 点扫，红弧掉到水平线以下（与红色刻度 i>=8 也对不上）。
+        c.drawArc(RectF(cx - 118f, 182f, cx + 118f, 418f), 324f, 36f, false, red)
         val tick = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1.4f }
         for (i in 0..10) {
             val a = Math.PI - i * Math.PI / 10.0

@@ -29429,7 +29429,7 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 
 - `VisualizerTheme.CASSETTE_TAPE`（`ordinalLabel="56"`，`Tier.BASIC`，`needsParticleBudget=false`）：纯 Canvas、零外部资产、无编译期开关 ⇒ 公开包默认带该效果，三档画质均可选。枚举项数门禁 29 → 30（`VisualizerThemeTest` 三处硬计数、`StarrySkyTest` ⑥ 一处），`selectable` 基线 26 → 27 / 25 → 26。
 - `RenderContext` 新增 `cassetteQueue` / `cassetteIndex` / `cassettePositionMs` 三个字段，**不进 `update()`**（16 位置参数、3 调用点）：队列只在切歌 / 换队列时由舞台 `LaunchedEffect` 直写，位置逐帧直写，其余渲染器零感知。
-- 新增 `CassetteTransport`（`TransportAction` = REW/PLAY/PAUSE/STOP/FF）；舞台只识别接口做转发，不把播放逻辑写进舞台。焦点与窗口的纯逻辑抽到 `CassetteTransportState` / `CassetteQueueWindow`，单测脱离 Android 直接跑。
+- 新增 `CassetteTransport`（`TransportAction` = PREV/PLAY/PAUSE/STOP/NEXT；**验收 V3 后由 REW/FF 改名**）；舞台只识别接口做转发，不把播放逻辑写进舞台。焦点与窗口的纯逻辑抽到 `CassetteTransportState` / `CassetteQueueWindow`，单测脱离 Android 直接跑。
 
 #### 10.431.2 视觉还原与卷轴转向（R1）
 
@@ -29437,18 +29437,21 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 - ⛔ **卷轴转向照抄参考物结论**：磁带自左轮（满）底部放出、右轮（空）底部卷入 ⇒ 两轮底部切点线速度都向右 ⇒ 播放 / FF 同为逆时针；REW 顺时针。相位 → 接缝线角度由纯函数 `CassetteReelGeometry.seamAngleDeg` 给出，复刻「冻结 1/4 圈」验证法：初始 12 点，逆时针走 1/4 圈到 **9 点**，REW 到 **3 点**，由 `CassetteReelDirectionTest` 断言，不靠肉眼。左轮 17s / 右轮 11s，快进 4.2s / 2.7s。
 - 运行期 REW 方向由第 4 个直写字段 `RenderContext.cassetteRew` 提供（AppRoot 记录用户最后确认的走带动作，舞台直写 ctx ⇒ 渲染器让卷轴接缝线与流光同时反向）。方案只列了 3 个字段；这是为兑现 R1「转向与走带方向一致」补的第 4 个字段，同样不进 `update()`。
 - 计数器取 `ctx.cassettePositionMs / 1000 % 10000`，替换 HTML 里的 `setInterval` 假递增；走带流光相位随 `frame.energy` 推进，静音停走。
+- **验收 V3 修订**：首尾键改为「上一曲 / 下一曲」（标签 `PREV` / `NEXT`，图标 `|◀` / `▶|`），切曲不是倒带 ⇒ 移除运行期 `cassetteRew` 字段与渲染器的 `reversed` 分支，卷轴 / 流光恒正转。`CassetteReelGeometry.seamAngleDeg(reversed=)` 作为纯几何能力保留（含反向门禁），但 UI 不再调用反向分支。
 
 #### 10.431.3 VU 真值驱动（R3）
 
 - 左表 `bass*0.55 + mid*0.30 + treble*0.15`，右表 `bass*0.20 + mid*0.30 + treble*0.50`，取 `AudioFrame` 的**律动通道**（⛔ 不用经 `^0.75` gamma 压缩的 `spectrum[]`）；`frame.energy < SpectrumContract.MIN_AMPLITUDE` 时目标恒 0 ⇒ 指针自然回零。
 - 机械惯性用指数平滑（上升 120ms / 回落 400ms）+ 峰值保持 1.2s 后缓降；`dtMs` 取 `frame.timeMs` 单调时钟差值并钳到 100ms，⛔ 不用系统时钟。`CassetteVuGateTest` 做源码语句级门禁：三频段权重齐备、有 `exp(` 平滑、⛔ 无 `Math.random` / `java.util.Random` / `VisualizerRandom` / `random(`，并带负自检。
+- **验收 V1 修订**：红区从 `drawArc(0f, 36f)`（3 点往 6 点、越过水平线掉到右下）改为 `drawArc(324f, 36f)`（右上 36°，与红色刻度 i≥8 对齐）。Android `drawArc` 以 3 点 = 0° 顺时针递增，参考 HTML 的数学角度不能直接照搬。
 - ⚠️ **诚实边界**：音频分析层是单声道混合频谱，左右 VU 是频段拆分模拟，**不是真正的 L/R 声道电平**；本阶段不改 `AudioFrame` / `SpectrumRepository`（影响 40+ 效果），UI 文案也不声称真立体声。
 
 #### 10.431.4 交互与歌名窗口（R2 / R4）
 
 - 遥控器上/下键在磁带效果下优先移动焦点（早于「歌词舞台」子模式与「千里江山」设色版判定），确认键（DPAD_CENTER / ENTER）触发当前焦点动作；手机上下滑动移动焦点、点击画布等效确认。左右键仍切主题、返回键仍退出，全局约定不变。
 - 4 行窗口取 `queue[idx-1..idx+2]`，队首上一首留空（不回卷），当前行加黑加粗、其余半透明；超长标题在切歌时用 `TextUtils.ellipsize` 截断并缓存。除 `songId` 变化外追加「当前行为空但队列非空」判据，挡住首帧队列晚到导致窗口永远空白的竞态。
-- `PAUSE` 与 `PLAY` 语义分离：`PLAY` 用 `playPause()`（幂等切换）、`PAUSE` 只用 `pause()`；`REW` / `FF` 分别走 `previous()` / `next()` 无参包装（内部读 `playMode`）。
+- **验收 V4 修订**：刷新判据再扩到 `cassetteIndex` 与队列（长度 / 首项）任一变化——队列/索引由舞台 `LaunchedEffect` 直写，可能比 `songId` 晚一帧；旧判据只看 `songId` ⇒ 切歌后加黑行停在上一首。新状态 `lastQueueIndex` / `lastQueueSize` / `lastQueueHead` 在 `onEnterContent` 里重置。
+- `PAUSE` 与 `PLAY` 语义分离：`PLAY` 用 `playPause()`（幂等切换）、`PAUSE` 只用 `pause()`；`PREV` / `NEXT` 分别走 `previous()` / `next()` 无参包装（内部读 `playMode`）。
 
 #### 10.431.5 与开发文档的偏差（如实记录）
 
@@ -29458,5 +29461,14 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 4. 舞台 / 工厂 / `RenderContext` 被本机私有覆盖层遮蔽 ⇒ 本地编译前把这三份同步进 `app/src/e51-overlay/`（私有分支同步在收口阶段完成），`sync_private_overlay.py --check` 最终须 0 漂移。
 5. `EffectFurnitureGateTest` 的「其它效果一律默认家具」白名单只列了怀旧 / 歌词舞台 ⇒ 磁带显式声明关掉顶部歌词条与左下歌曲信息后必须扩白名单，并补一条磁带专属断言（否则门禁只是被放行、没有覆盖）。
 6. `PhotoTransitionClipGateTest` 禁止在 `photo/` 以外使用 `clipPath`（API 22 hwui SIGSEGV 红线）。磁带仓窗口内的卷轴半径本身就在窗口矩形内（左轮 y=335±116 ⇒ 219..451 < 212..458）⇒ 直接去掉裁剪，不扩白名单。
+
+#### 10.431.6 上机验收五项修订（2026-11-30，同版本 v2.39.35）
+> 所有者按真机画面反馈五处问题，均为同版本内修复（**不升号**）；`CassetteVuGateTest` 新增第 5 条门禁锁住 V1/V2/V3，`EffectFurnitureGateTest` ③b 改锁 V5。
+
+1. **V1 VU 红区越过水平线**：`bakeVuDial` 红弧 `0f→36f` 在 Android 画布是 3 点往 6 点（右下）；改 `324f→36f` 落在右上，与红色刻度 `i≥8` 同区。
+2. **V2 顶部铭牌撑出边界**：`Paint.setLetterSpacing` 单位是 **em**（相对字高），照搬 HTML 的 `letter-spacing="5"`（5px）传 `5f` ⇒ 每字间距 5×34=170px、8 字母约 1.4k px 冲出 1200 画幅；改 `5f / 34f`。
+3. **V3 快退/快进改上一曲/下一曲**：`TransportAction` 的 `REW`/`FF` 改名 `PREV`/`NEXT`，标签与图标同步（`|◀` / `▶|`），`AppRoot` 回调仍接 `previous()` / `next()`；删掉 `cassetteRew` 全链路（ctx 字段、舞台参数、渲染器 reversed 分支），卷轴恒正转。
+4. **V4 切歌后加黑歌名不切换**：见 §10.431.4 的 V4 修订——原判据只看 `songId`，队列/索引晚到一帧时窗口不刷新。
+5. **V5 歌词 / 歌曲名 / 歌手不显示**：`CassetteTapeRenderer` 原覆盖 `furniture` 为 `lyricTopBar=false` + `songInfo=false`，把舞台叠加层全关掉；改为**不覆盖**，直接用基类默认 `EffectFurniture.DEFAULT`（两项全开）。`EffectFurnitureGateTest` ③ 的跳过名单移除磁带，③b 改为断言默认家具。
 
 **涉及文件**：`AppSettings.kt`、`strings.xml`（中/英）、`VisualizerRendererFactory.kt`、`RenderContext.kt`、`CassetteTransport.kt`、`CassetteTapeRenderer.kt`、`VisualizerStage.kt`、`AppRoot.kt`、`PlayerViewModel.kt`、4 个新增测试、`VisualizerThemeTest.kt`、`StarrySkyTest.kt`、`FxCoverageScanTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、`docs/visualizer-effects-list.md`、本节。

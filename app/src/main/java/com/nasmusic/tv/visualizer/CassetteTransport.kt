@@ -1,7 +1,12 @@
 package com.nasmusic.tv.visualizer
 
-/** E56「磁带」走带动作 —— 与 `PlayerVM` 的公开操作一一对应 */
-enum class TransportAction { REW, PLAY, PAUSE, STOP, FF }
+/**
+ * E56「磁带」走带动作 —— 与 `PlayerVM` 的公开操作一一对应。
+ *
+ * 验收 V3（2026-11-30）：首尾两键由「快退 / 快进」改为「上一曲 / 下一曲」
+ * —— 图标与功能同步改，磁带卷轴恒正转（切曲不是倒带，不再有 reversed 视觉）。
+ */
+enum class TransportAction { PREV, PLAY, PAUSE, STOP, NEXT }
 
 /**
  * 渲染器向舞台暴露的「可被遥控器聚焦操作」能力（E56）。
@@ -15,7 +20,7 @@ enum class TransportAction { REW, PLAY, PAUSE, STOP, FF }
 interface CassetteTransport {
     /**
      * 移动焦点（循环 5 个按钮）。
-     * @return 新索引（0..4，对应 REW / PLAY / PAUSE / STOP / FF）
+     * @return 新索引（0..4，对应 PREV / PLAY / PAUSE / STOP / NEXT）
      */
     fun moveFocus(delta: Int): Int
 
@@ -58,7 +63,8 @@ internal object CassetteQueueWindow {
  *
  * 参照 `docs/cassette-tape.html`：磁带自左轮底部放出、右轮底部卷入 ⇒ 两轮底部切点
  * 线速度都向右 ⇒ 播放 / FF 时两轮同为**逆时针**。初始接缝线在 12 点方向（-90°），
- * 走 1/4 圈后必须到 **9 点**（-180°）；REW 反向 ⇒ 到 **3 点**（0°）。
+ * 走 1/4 圈后必须到 **9 点**（-180°）；纯函数的 reversed=true 反向到 **3 点**（0°）
+ *（验收 V3 后 UI 已无倒带键，此参数仅保留几何能力与门禁测试）。
  */
 object CassetteReelGeometry {
     const val DESIGN_W = 1200f
@@ -74,7 +80,7 @@ object CassetteReelGeometry {
     /**
      * 接缝线角度（度，画布坐标：0° = 3 点，-90° = 12 点，规范化到 [-180, 180)）。
      * @param phaseTurns 已走过的圈数（可 >1）
-     * @param reversed true = REW（顺时针）；false = 播放 / FF（逆时针）
+     * @param reversed true = 顺时针（几何反向能力）；false = 正转（播放 / 切曲）
      */
     fun seamAngleDeg(phaseTurns: Float, reversed: Boolean = false): Float {
         val raw = if (reversed) -90f + phaseTurns * 360f else -90f - phaseTurns * 360f

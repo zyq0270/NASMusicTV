@@ -63,6 +63,23 @@ class CassetteVuGateTest {
     }
 
     @Test
+    fun `验收 V1 V2 V3 红弧不越水平线 字距换算 em 切曲键不再倒带`() {
+        val s = source()
+        // V1：红色弧必须从 324° 扫到 360°（右上）；⛔ 不得再从 0° 扫向 6 点。
+        assertTrue("VU 红弧起点必须是 324f（右上）",
+            s.contains("418f), 324f, 36f, false, red)"))
+        assertFalse("VU 红弧不得从 0f 起扫到水平线以下",
+            s.contains("418f), 0f, 36f, false, red)"))
+        // V2：setLetterSpacing 单位是 em ⇒ 5px 必须除以 textSize。
+        assertTrue("NASMUSIC 字距必须换算成 em（5f / 34f）",
+            s.contains("letterSpacingCompat(5f / 34f)"))
+        // V3：首尾键是上一曲/下一曲，渲染器不再接收倒带方向。
+        assertFalse("渲染器不得再读 cassetteRew", s.contains("ctx.cassetteRew"))
+        assertTrue("按键标签必须含 PREV", s.contains("c.drawText(\"PREV\""))
+        assertTrue("按键标签必须含 NEXT", s.contains("c.drawText(\"NEXT\""))
+    }
+
+    @Test
     fun `负自检 注入随机源必须被门禁抓住`() {
         val original = codeLines(source())
         assertFalse("前置条件：原码不应含随机源", original.contains("Math.random"))

@@ -80,8 +80,7 @@ class EffectFurnitureGateTest {
         val ctx = fakeContext()
         var checked = 0
         for (theme in VisualizerTheme.entries) {
-            if (theme == VisualizerTheme.VINTAGE_TV || theme == VisualizerTheme.LYRICS_STAGE ||
-                theme == VisualizerTheme.CASSETTE_TAPE) continue
+            if (theme == VisualizerTheme.VINTAGE_TV || theme == VisualizerTheme.LYRICS_STAGE) continue
             val renderer = VisualizerRendererFactory.create(theme, ctx)
             assertEquals(
                 "$theme 必须用默认家具（想改就显式声明 ⇒ 这条会红）",
@@ -95,10 +94,13 @@ class EffectFurnitureGateTest {
     }
 
     @Test
-    fun `③b 磁带自己画标签歌名 不叠加顶部歌词条与左下歌曲信息`() {
+    fun `③b 磁带用默认家具 歌词与歌曲信息正常显示`() {
+        // 验收 V5（2026-11-30）：所有者要求歌词 / 歌名 / 歌手都正常显示 ⇒
+        // 磁带不再覆盖 furniture，直接用全局默认（lyricTopBar / songInfo 全开）。
         val f = CassetteTapeRenderer().furniture.value
-        assertFalse("磁带标签自己写歌名 ⇒ 顶部歌词提示条必须关掉", f.lyricTopBar)
-        assertFalse("左下歌曲信息会盖住走带按键 ⇒ 必须关掉", f.songInfo)
+        assertEquals("磁带必须用默认家具（全显示）", EffectFurniture.DEFAULT, f)
+        assertTrue("顶部歌词条必须显示", f.lyricTopBar)
+        assertTrue("左下歌曲信息（歌名 + 艺术家）必须显示", f.songInfo)
         assertNull("磁带满屏绘制，没有内容区比例", f.contentAspect)
         assertFalse("磁带不是浅底内容区", f.contentIsLight)
     }
