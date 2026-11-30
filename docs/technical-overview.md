@@ -29423,7 +29423,7 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 
 ### 10.431 E56「磁带」频谱效果（v2.39.35 - 2026-11-30）
 
-**需求**：在既有可视化框架内新增「磁带录音机」频谱效果，逐条验收 R1（对照 `docs/cassette-tape.html`，卷轴转向与走带方向一致）、R2（遥控器聚焦 5 个走带键并真实控制播放）、R3（VU 由音频真值驱动、有机械惯性、静音归零）、R4（歌名来自播放队列、当前曲加黑、切歌前移）。方案见 `docs/cassette-tape-visualizer-plan.md`。
+**需求**：在既有可视化框架内新增「磁带录音机」频谱效果，逐条验收 R1（对照 `docs/archive/cassette-tape.html`，卷轴转向与走带方向一致）、R2（遥控器聚焦 5 个走带键并真实控制播放）、R3（VU 由音频真值驱动、有机械惯性、静音归零）、R4（歌名来自播放队列、当前曲加黑、切歌前移）。方案见 `docs/archive/cassette-tape-visualizer-plan.md`。
 
 #### 10.431.1 主题注册与数据契约
 
@@ -29489,3 +29489,17 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 - 渲染：`CassetteTapeRenderer.refreshRows` 先把艺术家截断到 `MAX_ARTIST_W=260`，再用实测宽度算歌名可用宽度（两者永不重叠）；`drawLabelRows` 用 `Align.RIGHT` 在 860 处画艺术家，当前曲加黑、其余半透明，与歌名同一行。`CassetteLabelLayoutTest` 断言留白与防重叠。
 
 **涉及文件**：`RenderContext.kt`、`VisualizerStage.kt`、`AppRoot.kt`、`CassetteTransport.kt`、`CassetteTapeRenderer.kt`、新增 `CassetteLabelLayoutTest.kt`、本节。
+
+#### 10.431.9 第三轮对照原型补齐画面细节（2026-11-30，同版本 v2.39.35）
+> 所有者第三轮真机反馈 **6 项**（螺丝 / 舱盖层次 / 标签 A 面水印 / VU 指针形状 / 标签字体 / 光照），并追加「再对照一遍原型」⇒ 逐项还原 `docs/archive/cassette-tape.html`。仍为同版本内改动（**不升号**）。新增 `CassetteDeckChromeGateTest`（7 例）锁住 V8–V13。
+
+1. **V8 舱盖少螺丝、边缘缺层次**：原型磁带外壳四角各有一颗螺丝（`(70,58) (930,58) (70,562) (930,562)`：`#metal` 径向金属 + `#2a2a2e` 描边 + 十字槽 + 落影），本仓此前**一颗都没画** ⇒ 新增 `bakeScrew()`。舱盖边缘同时补原型的另外两件套：外缘暗描边（`#08080a` 4px）与内层倒角亮线（`#fff` 0.07 / 2px），外加 `#shellSheen` 的斜向高光面路径（`M70 26 H360 L150 594 H60 Q50 594 50 584 V40 Q50 26 70 26 Z`）——原来只有一层平涂，所以显得"不立体"。
+2. **V9 标签右侧缺 A 面标记**：原型在标签右下角有 `fill-opacity 0.10` 的 42 号大写「A」（右对齐 x=868、基线 160）⇒ 补 `0x1AC0392B`。
+3. **V10 VU 指针是一条线**：原型 `#e8533f` 的是**三角刀片**（`M cx-2.6 cy L cx cy-r+12 L cx+2.6 cy Z`），本仓画的是 `drawLine` 细线 ⇒ 改为闭合 `Path` 三角（根部 ±3.2，尖端 `r-12`），轴帽同时补 `#6b665c` 描边。
+4. **V11 标签字体不对**：原型标签组是 `'Brush Script MT','Segoe Script','Comic Sans MS',cursive` 的**斜体手写**，本仓用默认 sans ⇒ 新增 `labelTypeface = Typeface.create("cursive", Typeface.ITALIC)`，**五枚**标签画笔（歌名 / 当前曲 / 灰行 / 艺术家当前 / 艺术家灰行）全部套用。⛔ 只套一两枚会出现「同一行两种字体」。设备缺 `cursive` 时自动回落默认字族（不会崩）。
+5. **V12 舱盖光照不同**：四处按原型补齐——① 背景由纯色 `#0d0a09` 换成原型的暖色径向底（`#413630 → #221b18 48% → #0d0a09`）+ 顶部暖光（`rgba(255,208,160,.13)`）；② 表盘底部暖色内透光（`#vuGlow`，0.30 → 0）；③ 仓门玻璃斜向反光恢复原型强度（0.18×0.5 ⇒ `0x17`，此前 `0x2E` 亮了一倍）；④ **窗口玻璃高光与仓门反光必须画在卷轴之上**——原型是在 `#windowClip` 组内、卷轴之后绘制；本仓原先把它们（或等价物）烘焙进底图 ⇒ 被每帧重绘的卷轴盖住 ⇒ 玻璃"消失"。现改为**动态层 3 次 path 填充/帧**（窗口两条 + 仓门一条），零分配。
+6. **V13 其余对照补齐**：① 走带带体恢复原型 `M350 449 Q500 476 650 411` 的**二次曲线**与 15px 暗底 + 11px 带体双层描边（此前退化成两段 2px 直线 ⇒ 两轮之间的带子成了发丝线）；② 卷轴带体改用 `#tape` 径向渐变（中心偏移 0.38/0.34）、轴芯补六组定位爪（椭圆孔 + 圆角方块，随卷轴旋转）、轮缘六个定位点（先画点再盖轴芯 ⇒ 呈凸点）、四爪与高光点；③ 磁头开口补走带段、压带轮金属环与内孔、中间压板；④ 按键图标由 Unicode 字形（`|◀`/`▶|`/`❚❚`/`■`）改为原型的 **path**（电视字库缺字或比例失真）；⑤ 铭牌 / 标签 / 计数器 / TRANSPORT 的字距（`letterSpacing` 按 em 换算）、铭牌双线分隔、计数器外框描边、表盘外框描边；⑥ 背景先铺满整张位图（4:3 设计画幅缩放到 16:9 时两侧不再是透明）。
+- ⚠️ 原型用 `#labelClip` / `#windowClip` 裁圆角；本仓 **⛔ 不用 `clipPath`**（`PhotoTransitionClipGateTest` 禁止 photo/ 以外使用，API 22 hwui 红线）⇒ 红条改画成「上方圆角 + 下方被蓝/金条覆盖」的路径，视觉等价；窗口内两处高光的坐标本就落在窗口矩形内。
+- 门禁 `CassetteDeckChromeGateTest` 7 例：螺丝数量与位置 / 舱盖三件套 / A 面水印 / 三角指针（且断言不再有细线写法）/ 字族套用 5 处 / 反光绘制顺序（窗口高光必须在右卷轴之后、仓门反光必须在标签之后、且都不得进底图）/ 走带双层带宽与轴芯细节 + 带负自检。
+
+**涉及文件**：`CassetteTapeRenderer.kt`、新增 `CassetteDeckChromeGateTest.kt`、`CHANGELOG.md`、`docs/archive/cassette-tape-visualizer-plan.md`（状态行）、本节。

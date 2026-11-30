@@ -967,6 +967,25 @@
 
 **文档一致性**：本归档文件与本节同时覆盖到私有分支 `feat/e51-private`，`python scripts/check_doc_parity.py` 复核通过。
 
+## 第三十一轮（2026-11-30 归档，2 份）—— E56「磁带」频谱效果定稿
+
+| 文档 | 判定依据 | 备注 |
+|---|---|---|
+| `cassette-tape-visualizer-plan.md` | ✅ 已实现并定稿：出货 v2.39.35 / versionCode 220，所有者同日三轮上机验收（V1–V7、V8–V13）后 2026-11-30 明示「这个效果定稿了」 | 四条验收 R1–R4 全部落地（对照原型 / 遥控器走带键 / VU 真值驱动 / 队列标签）；落地记录见 `technical-overview.md` §10.431.5–§10.431.9 与 `CHANGELOG.md` v2.39.35 |
+| `cassette-tape.html` | ✅ 原型随方案归档：单文件 SVG+CSS+JS 的视觉参照物，渲染器对照还原已完成 | 根上保留的原型只限「唯一再生源」（`globe-present.html`）；本文件是参照物、非再生源 |
+
+**为什么归档**：所有者定稿、实现已出货并完成三轮上机修订；留在 `docs/` 根会持续读作「在办方案」。
+
+**仍待所有者处理**（原文档 §十五 四条待裁定项，实施时均按文档「建议默认」落地，未另获裁定）：
+① 左右 VU 是**三频段拆分模拟**、非真立体声 L/R —— 真 L/R 需改音频分析层；
+② 舞台 `VisualizerStage` 为走带键转发做了改动 ⇒ 触发私有覆盖层同步（替代方案「渲染器自行 `dispatchKeyEvent`」未采用）；
+③ 编号 `E56` 系按最大编号顺延，所有者未另行指定；
+④ `needsParticleBudget = false` 是可核对事实：日后渲染器若读取 `ctx.quality.maxParticles`，必须同步改标注，否则 `ParticleBudgetGateTest` 判红。
+
+**引用同步**：`docs/` 前缀引用按「plan / html」两轮各改写 3 / 8 个文件，裸文件名引用 1 个文件 3 处一并改写；`python scripts/check_docs_links.py` 中本轮两份文件零缺失（输出里其余 MISSING 为既有历史死链，与本次归档无关）。
+
+**文档一致性（未完成）**：本轮只在 `main` 侧归档，尚未镜像到 `feat/e51-private`；未同步前 `python scripts/check_doc_parity.py` 会报 docs 树差异。待所有者指示后按惯例补镜像。
+
 ## 回滚
 
 归档为**纯移动**（`git mv`，历史保留），未删除任何内容。整体回滚：

@@ -10,7 +10,7 @@ import kotlin.math.sin
 /**
  * E56 R1 卷轴转向门禁。
  *
- * 复刻 `docs/cassette-tape.html` 的冻结 1/4 圈验证法：读接缝线角度而非肉眼。
+ * 复刻 `docs/archive/cassette-tape.html` 的冻结 1/4 圈验证法：读接缝线角度而非肉眼。
  * 播放 = 逆时针 ⇒ 12 点 → 9 点；REW = 顺时针 ⇒ 12 点 → 3 点。
  */
 class CassetteReelDirectionTest {

@@ -573,7 +573,7 @@ enum class VisualizerTheme(
     /**
      * E56「磁带」：复古卡带录音机频谱。
      *
-     * 视觉参照 `docs/cassette-tape.html`；VU 由 `AudioFrame` 三频段真值驱动（含机械惯性），
+     * 视觉参照 `docs/archive/cassette-tape.html`；VU 由 `AudioFrame` 三频段真值驱动（含机械惯性），
      * 走带按键可经遥控器上/下 + 确认键聚焦操作（`CassetteTransport` 由舞台识别）。
      *
      * 归 `Tier.BASIC` + `needsParticleBudget = false`：纯 Canvas 绘制，
