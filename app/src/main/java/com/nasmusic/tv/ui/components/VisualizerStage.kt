@@ -173,6 +173,8 @@ fun VisualizerStage(
     onPrevTheme: () -> Unit,
     /** E56 队列标题（切歌时由 AppRoot 重建）；⛔ 只在队列/当前曲变化时写 ctx，不逐帧。 */
     cassetteQueue: List<String> = emptyList(),
+    /** E56 与队列平行的艺术家名（磁带标签右侧右对齐显示） */
+    cassetteArtists: List<String> = emptyList(),
     /** E56 当前曲在队列中的索引 */
     cassetteIndex: Int = 0,
     /** E56 走带动作确认键回调；默认空实现 ⇒ 其余渲染器零感知 */
@@ -264,8 +266,9 @@ fun VisualizerStage(
 
     // E56「磁带」：队列标题 / 当前索引只在变化时直写 RenderContext（⛔ 不进 update()）。
     // `song?.id` 参与 key ⇒ 切歌瞬间与 ctx.songId 同帧更新，渲染器不会拿到旧窗口。
-    LaunchedEffect(song?.id, cassetteQueue, cassetteIndex) {
+    LaunchedEffect(song?.id, cassetteQueue, cassetteArtists, cassetteIndex) {
         renderCtx.cassetteQueue = cassetteQueue
+        renderCtx.cassetteArtists = cassetteArtists
         renderCtx.cassetteIndex = cassetteIndex
     }
 

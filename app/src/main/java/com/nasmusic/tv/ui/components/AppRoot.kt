@@ -701,6 +701,8 @@ private fun VisualizerOverlay(
     // E56「磁带」：队列标题与当前索引（三元组 playerState 原子发布 ⇒ 切歌不会错帧）。
     val playerState by viewModel.playerVM.playerState.collectAsState()
     val cassetteQueue = remember(playerState.queue) { playerState.queue.map { it.title } }
+    // E56 标签艺术家：与队列平行的右对齐文本（同样只在队列变化时重建）。
+    val cassetteArtists = remember(playerState.queue) { playerState.queue.map { it.artist } }
     // 验收 V3：首尾键=上一曲/下一曲，切曲不是倒带 ⇒ 不再有 cassetteRew 倒带状态。
 
     // 无自动导演档：用户选中的主题恒定显示，无需低频重估
@@ -738,6 +740,7 @@ private fun VisualizerOverlay(
             onNextTheme = { vm.nextTheme() },
             onPrevTheme = { vm.prevTheme() },
             cassetteQueue = cassetteQueue,
+            cassetteArtists = cassetteArtists,
             cassetteIndex = playerState.currentIndex,
             onTransportAction = { action ->
                 when (action) {

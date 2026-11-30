@@ -104,6 +104,8 @@ class RenderContext {
     //    由舞台在队列 / 当前曲变化时直写，其余渲染器零感知。
     /** 队列标题（按 currentIndex 的自然顺序）；切歌时由舞台重建后直写。 */
     var cassetteQueue: List<String> = emptyList()
+    /** 与 [cassetteQueue] 平行的艺术家名（标签右侧右对齐显示）；同口径直写。 */
+    var cassetteArtists: List<String> = emptyList()
     /** 当前曲在 [cassetteQueue] 中的索引。 */
     var cassetteIndex: Int = 0
     /** 当前播放位置（毫秒）—— 计数器显示真值，逐帧直写。 */

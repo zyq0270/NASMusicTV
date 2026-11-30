@@ -89,6 +89,25 @@ internal object CassetteQueueWindow {
 }
 
 /**
+ * E56 磁带标签排版的**纯几何**（无 Android 依赖，单测直接跑）。
+ *
+ * 标签纸在磁带局部坐标 x=92..908，书写线右端 884 ⇒ 艺术家右对齐到 860：
+ * 距纸缘留 48、距线端留 24，**不做满也不贴边**。
+ */
+object CassetteLabelLayout {
+    const val TITLE_LEFT = 120f
+    const val ARTIST_RIGHT = 860f
+    const val MIN_GAP = 24f
+    const val MAX_ARTIST_W = 260f
+    const val MIN_TITLE_W = 120f
+
+    /** 给定艺术家实测宽度，算出歌名可用宽度（夹在最小宽度之上，保证不重叠）。 */
+    fun titleWidth(artistWidth: Float): Float =
+        (ARTIST_RIGHT - artistWidth.coerceAtLeast(0f) - MIN_GAP - TITLE_LEFT)
+            .coerceAtLeast(MIN_TITLE_W)
+}
+
+/**
  * E56 卷轴几何的**纯函数**（无 Android 依赖，单测直接断言相位 → 接缝线方位）。
  *
  * 参照 `docs/cassette-tape.html`：磁带自左轮底部放出、右轮底部卷入 ⇒ 两轮底部切点

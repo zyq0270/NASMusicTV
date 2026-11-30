@@ -29480,3 +29480,12 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 2. **V7 手机点上一曲/下一曲只暂停**：舞台 `detectTapGestures` 无条件调用 `focusedAction()`（默认焦点 = PLAY），落点完全没参与，与遥控器焦点框混为一谈。新增纯函数 `CassetteKeyHit.actionAtDesign`（命中矩形与焦点框共用同一组常量：中心 250/370/490/610/730、y 774..846）与接口方法 `actionAtCanvas`（画布像素逆变换回设计画幅）；舞台按 `pos` 落点派发，点空白处不动作。遥控器确认键仍走 `focusedAction()`，二者彻底解耦。
 
 **涉及文件**：`CassetteTransport.kt`（接口新方法 + `CassetteKeyHit`）、`CassetteTapeRenderer.kt`（V6 角度基准 + V7 命中实现）、`VisualizerStage.kt`（点击派发）、`CassetteVuGateTest.kt`（V6 门禁）、新增 `CassetteKeyHitTest.kt`、本节。
+
+#### 10.431.8 磁带标签增加艺术家（2026-11-30，同版本 v2.39.35）
+> 所有者新增需求：封面标签的歌名后面要有艺术家，右对齐且留出边距。仍为同版本内改动（**不升号**）。
+
+- 数据通路：`AppRoot` 从 `playerState.queue` 另建 `cassetteArtists = queue.map { it.artist }`，经 `VisualizerStage` 的 `cassetteArtists` 参数直写 `RenderContext.cassetteArtists`（与 `cassetteQueue` 同口径：**不进 `update()`**，只在队列 / 当前曲变化时写）。
+- 排版纯函数 `CassetteLabelLayout`：标签纸在磁带局部坐标 x=92..908、书写线右端 884 ⇒ 艺术家右对齐点取 **860**（距纸缘 48、距线端 24，**不做满也不贴边**）；歌名仍从 120 起，`titleWidth(artistWidth)` 按实测宽度收缩歌名并保留 24 间距，超宽艺术家也能保底 120。
+- 渲染：`CassetteTapeRenderer.refreshRows` 先把艺术家截断到 `MAX_ARTIST_W=260`，再用实测宽度算歌名可用宽度（两者永不重叠）；`drawLabelRows` 用 `Align.RIGHT` 在 860 处画艺术家，当前曲加黑、其余半透明，与歌名同一行。`CassetteLabelLayoutTest` 断言留白与防重叠。
+
+**涉及文件**：`RenderContext.kt`、`VisualizerStage.kt`、`AppRoot.kt`、`CassetteTransport.kt`、`CassetteTapeRenderer.kt`、新增 `CassetteLabelLayoutTest.kt`、本节。

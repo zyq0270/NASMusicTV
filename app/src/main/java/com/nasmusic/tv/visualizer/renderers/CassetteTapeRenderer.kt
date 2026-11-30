@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import com.nasmusic.tv.data.model.VisualizerTheme
 import com.nasmusic.tv.visualizer.AudioFrame
 import com.nasmusic.tv.visualizer.CassetteKeyHit
+import com.nasmusic.tv.visualizer.CassetteLabelLayout
 import com.nasmusic.tv.visualizer.CassetteQueueWindow
 import com.nasmusic.tv.visualizer.CassetteReelGeometry
 import com.nasmusic.tv.visualizer.CassetteTransport
@@ -112,7 +113,9 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
     private var lastQueueIndex = -1
     private var lastQueueSize = -1
     private var lastQueueHead: String? = null
+    private var lastArtistHead: String? = null
     private val rows = arrayOf("", "", "", "")
+    private val artistRows = arrayOf("", "", "", "")
     private val rowTextPaint = TextPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
         textSize = 19f
         color = 0xFF2B3A4A.toInt()
@@ -126,15 +129,36 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
         textSize = 19f
         color = 0x992B3A4A.toInt()
     }
+    // 艺术家：字号比歌名略小，右对齐；当前曲加黑、其余半透明。
+    private val rowArtistCurrentPaint = TextPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+        textSize = 16f
+        color = 0xFF2B3A4A.toInt()
+        isFakeBoldText = true
+        textAlign = AndroidPaint.Align.RIGHT
+    }
+    private val rowArtistDimPaint = TextPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+        textSize = 16f
+        color = 0x992B3A4A.toInt()
+        textAlign = AndroidPaint.Align.RIGHT
+    }
 
     /** 与 §9.2 同一判据：首帧队列晚到时也要能补刷新。 */
     private fun refreshRows(ctx: RenderContext) {
         val titles = CassetteQueueWindow.rows(ctx.cassetteQueue, ctx.cassetteIndex)
+        val artists = CassetteQueueWindow.rows(ctx.cassetteArtists, ctx.cassetteIndex)
         for (k in 0..3) {
-            rows[k] = if (titles[k].isEmpty()) "" else
+            // 先截断艺术家到上限，再按其实测宽度让出歌名空间 ⇒ 两者永不重叠。
+            val artist = if (artists[k].isEmpty()) "" else
                 TextUtils.ellipsize(
-                    titles[k], rowTextPaint, 700f, TextUtils.TruncateAt.END
+                    artists[k], rowArtistCurrentPaint, CassetteLabelLayout.MAX_ARTIST_W,
+                    TextUtils.TruncateAt.END
                 ).toString()
+            artistRows[k] = artist
+            val available = CassetteLabelLayout.titleWidth(
+                if (artist.isEmpty()) 0f else rowArtistCurrentPaint.measureText(artist)
+            )
+            rows[k] = if (titles[k].isEmpty()) "" else
+                TextUtils.ellipsize(titles[k], rowTextPaint, available, TextUtils.TruncateAt.END).toString()
         }
     }
 
@@ -196,7 +220,9 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
         lastQueueIndex = -1
         lastQueueSize = -1
         lastQueueHead = null
+        lastArtistHead = null
         rows.fill("")
+        artistRows.fill("")
         transport.reset()
         baseW = -1
     }
@@ -246,13 +272,16 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
         //    旧判据下加黑行会停在上一首（切歌后歌名不切换）。
         val queueHead = ctx.cassetteQueue.firstOrNull()
         val queueChanged = ctx.cassetteQueue.size != lastQueueSize || queueHead != lastQueueHead
+        val artistHead = ctx.cassetteArtists.firstOrNull()
+        val artistChanged = artistHead != lastArtistHead
         if (ctx.songId != lastSongId || ctx.cassetteIndex != lastQueueIndex || queueChanged ||
-            rows[1].isEmpty() && ctx.cassetteQueue.isNotEmpty()
+            artistChanged || rows[1].isEmpty() && ctx.cassetteQueue.isNotEmpty()
         ) {
             lastSongId = ctx.songId
             lastQueueIndex = ctx.cassetteIndex
             lastQueueSize = ctx.cassetteQueue.size
             lastQueueHead = queueHead
+            lastArtistHead = artistHead
             refreshRows(ctx)
         }
 
@@ -370,13 +399,18 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
     private fun drawLabelRows(c: AndroidCanvas) {
         val ys = floatArrayOf(117f, 137f, 157f, 177f)
         for (k in 0..3) {
-            val text = rows[k]
-            if (text.isEmpty()) continue
-            val paint = when (k) {
-                1 -> rowCurrentPaint
-                else -> rowDimPaint
+            val title = rows[k]
+            val artist = artistRows[k]
+            if (title.isEmpty() && artist.isEmpty()) continue
+            // 歌名左侧书写；艺术家在后方较远处右对齐，右缘留白不贴封面边。
+            if (title.isNotEmpty()) {
+                val paint = if (k == 1) rowCurrentPaint else rowDimPaint
+                c.drawText(title, CassetteLabelLayout.TITLE_LEFT, ys[k], paint)
             }
-            c.drawText(text, 120f, ys[k], paint)
+            if (artist.isNotEmpty()) {
+                val paint = if (k == 1) rowArtistCurrentPaint else rowArtistDimPaint
+                c.drawText(artist, CassetteLabelLayout.ARTIST_RIGHT, ys[k], paint)
+            }
         }
     }
 
