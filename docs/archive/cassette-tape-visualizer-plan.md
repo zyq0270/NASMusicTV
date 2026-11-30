@@ -1,9 +1,9 @@
 # E56「磁带」频谱效果开发文档
 
-> **状态**：已实现（v2.39.35 / versionCode 220；2026-11-30 完成 Phase 0–5，同日按上机反馈完成两轮验收修订 V1–V7 并增补封面标签艺术家，详见 `docs/technical-overview.md` §10.431.6 / §10.431.7 / §10.431.8）。与文档的偏差见 §10.431.5。
+> **状态**：已实现（v2.39.35 / versionCode 220；2026-11-30 完成 Phase 0–5，同日按上机反馈完成两轮验收修订 V1–V7 并增补封面标签艺术家，再按第三轮反馈对照本原型逐项补齐画面细节 V8–V13，详见 `docs/technical-overview.md` §10.431.6 / §10.431.7 / §10.431.8 / §10.431.9）。与文档的偏差见 §10.431.5。
 > **编制日期**：2026-11-30
 > **基线版本**：main `v2.39.34` / `versionCode 219`；本效果定稿后按规则升号（预计 `v2.39.35` / `220`，以定稿日实际版本顺延）
-> **参考物**：`docs/cassette-tape.html`（单文件 SVG + CSS + JS 的复古磁带录音机动画，2026-11-30 编制并经卷轴转向复核修正）
+> **参考物**：`docs/archive/cassette-tape.html`（单文件 SVG + CSS + JS 的复古磁带录音机动画，2026-11-30 编制并经卷轴转向复核修正）
 > **落点**：`main` 分支（公开可分发，无外部资产、无新增权限、无编译期开关）
 > **编号**：`E56`（`ordinalLabel = "56"`）。`E54` 归生态地球、`E55` 归街机合集，**两个既有编号均不动**。
 
@@ -11,18 +11,18 @@
 
 ## 一、目标与四条验收口径
 
-在现有可视化 frameworks 内新增一套「磁带录音机」频谱效果，画面基金参照 `cassette-tape.html`：木纹侧板 + 金属机身 + 双 VU 表 + 透明磁带仓 + 走带按键。四条必须**逐条可验收**：
+在现有可视化 frameworks 内新增一套「磁带录音机」频谱效果，画面基金参照 `docs/archive/cassette-tape.html`：木纹侧板 + 金属机身 + 双 VU 表 + 透明磁带仓 + 走带按键。四条必须**逐条可验收**：
 
 | 编号 | 用户要求 | 验收口径（可测） |
 |---|---|---|
-| R1 | 参考 `cassette-tape.html` 实现 | 视觉元素对照表见 §六；卷轴转向必须与走带方向一致（§六.3，上一轮已踩坑） |
+| R1 | 参考 `docs/archive/cassette-tape.html` 实现 | 视觉元素对照表见 §六；卷轴转向必须与走带方向一致（§六.3，上一轮已踩坑） |
 | R2 | 按钮聚焦遥控器键、真实控制播放 | 遥控器上/下键移动 5 个按钮的焦点高亮，确认键触发对应 `PlayerVM` 操作；真机 D-Pad 可完成「选 PLAY → 播放 / 选 STOP → 停止」全流程 |
 | R3 | VU 指针真实反映音乐内容 | VU 电平来自 `AudioFrame` 的 `bass/mid/treble`，带 VU 机械惯性；源码扫描**不得出现** `Math.random` / `VisualizerRandom` 参与 VU 计算；静音时指针归零而非摆动 |
 | R4 | 歌名来自播放列表、当前曲加黑、播完滚动刷新 | RenderContext 携带队列标题；当前索引行加粗反色；`ctx.songId` 变化 ⇒ 窗口前移并重新列出后续曲目 |
 
 ---
 
-## 二、参考物解析：`cassette-tape.html` 的可复用事实
+## 二、参考物解析：`docs/archive/cassette-tape.html` 的可复用事实
 
 | HTML 中的元素 | 实现事实 | Android 侧落点 |
 |---|---|---|
@@ -75,7 +75,7 @@ VisualizerStage ──每帧直写──► RenderContext                AudioFr
 ```kotlin
 /**
  * E56「磁带」：复古卡带录音机频谱。
- * 视觉参照 docs/cassette-tape.html；VU 由 AudioFrame 真值驱动，
+ * 视觉参照 docs/archive/cassette-tape.html；VU 由 AudioFrame 真值驱动，
  * 走带按键可经遥控器聚焦操作（CassetteTransport）。
  * 归 Tier.BASIC + needsParticleBudget=false：纯 Canvas 绘制，
  * ⛔ 不读 ctx.quality.maxParticles，三档画质均可选。
@@ -436,9 +436,9 @@ if (ctx.songId != lastSongId) {
 ## 十二、分支同步、版本与发布
 
 1. **版本**：功能定稿后升号（`v2.39.34` → `v2.39.35`，`versionCode 219 → 220`），联动 `app/build.gradle.kts` / `CHANGELOG.md` / `docs/technical-overview.md` 章节标题 / 门禁注释。
-2. **文档双分支一致**：`docs/cassette-tape-visualizer-plan.md` 与 `docs/visualizer-effects-list.md` 在 `main` 与 `feat/e51-private` 逐字节一致；`check_doc_parity.py` 验证。
+2. **文档双分支一致**：`docs/archive/cassette-tape-visualizer-plan.md` 与 `docs/visualizer-effects-list.md` 在 `main` 与 `feat/e51-private` 逐字节一致；`check_doc_parity.py` 验证。
 3. **私有分支自动同步**（所有者 2026-11-30 明示）：main 改动完成后**主动**同步到 `feat/e51-private`，各自本地提交，再把 main 推 Gitee。
-   - 可 `git checkout main -- docs/cassette-tape-visualizer-plan.md` 整份覆盖文档；
+   - 可 `git checkout main -- docs/archive/cassette-tape-visualizer-plan.md` 整份覆盖文档；
    - 源码（舞台 / 工厂 / 枚举等共享文件）⛔ 不要用 `git checkout main --` 覆盖，私有分支的共享源文件基线落后且含 E51/E52 独立集成 ⇒ 逐文件 cherry-pick 解冲突；
    - 改完私有分支 E51/E52 源码必跑 `sync_private_overlay.py` + `--check`。
 4. **发布**：Gitee 为主（`-Action PublishLocal` + 手动补推 tag），GitHub 冻结。提交信息与文档避开 Gitee 无语义子串审核敏感词（如两个线性术语连写会切出违规子串 ⇒ 写"线性映射"）。
