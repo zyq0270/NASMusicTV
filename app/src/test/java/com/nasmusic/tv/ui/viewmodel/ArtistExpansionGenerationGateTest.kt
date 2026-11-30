@@ -198,11 +198,7 @@ class ArtistExpansionGenerationGateTest {
 
     private fun newVm(baiduService: BaiduNetdiskService? = null): SearchViewModel = SearchViewModel(
         app(), app().backendRegistry, realAggregator(baiduService), prefs
-    ).apply {
-        // 默认 provider 是 ALBUMS ⇒ searchType=ALBUM，精细过滤按专辑名匹配会把假行全滤掉。
-        // 搜索页的 SONGS 页签 = SONG_NAME_OR_ARTIST（按标题/艺术家匹配），本测试用的形态。
-        libraryActiveTabProvider = { com.nasmusic.tv.ui.screens.LibraryTab.SONGS }
-    }
+    )
 
     /**
      * F9 专用：点亮百度源并注入百度 mock。

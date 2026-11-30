@@ -29284,3 +29284,112 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 **涉及文件**：`backend/local/{ReplayGainTagReader,GaplessProbe,SongReadModel,CoverUrlPersistentCache}.kt`、`backend/playlist/{BackendPlaylistSync,M3uPlaylistParser,M3uPlaylistSerializer}.kt`、`data/prefs/RoadmapPreferences.kt`、`player/{ExternalPlaybackController,PlayerManager,SeamlessPolicy}.kt`、`appwidget/{RemotePlaybackWidget,RemotePlaybackWidgetProvider,WidgetState}.kt`、`net/RemoteControlHtml.kt`、`ui/screens/PlaylistSyncDialog.kt`、`ui/viewmodel/{MainViewModel,MetadataCleanupViewModel,PlaylistSyncViewModel}.kt`、`ui/components/branches/{MineBranch,SettingsBranch}.kt`、`util/VoiceQueryNormalizer.kt`、中英 `strings.xml`、`res/xml/remote_playback_widget_info.xml`、对应 `app/src/test/`、`docs/archive/{README.md,feature-roadmap-dev-plan-2026-11-27.md}`、`CHANGELOG.md`。
 
 **版本号**：v2.39.30（versionCode 215）。
+
+### 10.426 网络歌曲未解析播放地址修复（v2.39.32 - 2026-11-29）
+
+**故障现象**：v2.39.31 电视端从搜索结果播放网络歌曲时播放器无进度；日志显示 ExoPlayer 打开空 URI，`DefaultDataSource` 将其当作本地文件并抛出 `FileNotFoundException`。安装包与本地 v2.39.31 release 逐字节一致，应用本身未崩溃。
+
+**根因**：网络搜索结果通常只有歌曲元数据，`streamUrl` 要由 `NetworkMusicManager.resolvePlayUrl()` 懒解析。`PlayerManager.buildMediaItem()` 过去对空 `streamUrl` 直接执行 `Uri.parse("")`，使未解析歌曲以非法 MediaItem 进入 ExoPlayer timeline；首曲入口虽有 ViewModel 解析保护，但队列恢复、后续自动切歌、加入队列与遥控 seek 等路径仍可触达该边界。对比 v2.39.29 至 v2.39.31，Meting、网络源注册、首曲解析与 `PlaybackService` 解析代码均未改动，因此这是既有队列懒加载边界缺陷在当前版本暴露，不是最后两版新改坏了 URL 解析。
+
+**修复口径**：
+
+1. `buildMediaItem()` 统一把空或空白 `streamUrl` 转为合法的 `android.resource://<package>/<R.raw.player_pending>` 静音占位，覆盖 `playQueue`、`replayAt`、加入队列、同步当前曲与恢复队列等所有 MediaItem 构造路径；直接引用 `R.raw`，避免 release 资源压缩将仅由动态字符串拼接引用的 WAV 裁剪。
+2. `playQueue()` 的起始曲未解析时只装载队列并触发 `onNeedResolveStreamUrl`，不提前 `prepare/play`；解析完成后的既有续播路径保持不变。
+3. 自动过渡或 seek 到未解析歌曲时，ExoPlayer 打开静音占位，过渡回调先暂停并请求真实地址，避免在解析前进入错误状态或播完占位后自动跳歌。
+4. 新增 10 秒、8 kHz、单声道、16-bit PCM 全零 WAV 作为占位资源，APK 内确认打包。
+
+**回归测试**：新增 `PlayerQueueUriTest` 两条用例，分别验证后续未解析曲目使用静音资源而非空 URI、起始曲未解析时只请求解析而不启动播放器；两条测试先以旧实现复现失败，再随修复转绿。播放器相关 `PlayerQueueUriTest`、`NetworkResumeTest`、`GaplessRetryTest`、`PrefetchSourceGateTest`、`PlayModeAdjacentTest` 合计 **18 例，0 失败、0 错误、0 跳过**；`assembleDebug` 构建成功，`res/raw/player_pending.wav` 已进入 APK。按所有者要求，release 验证关闭 minify/shrink（该开关已按 §10.427 永久关闭），产物 `app/build/outputs/apk/release/NASMusicTV-release-v2-39-31.apk` **58,561,810 字节**，SHA-256 `c523052976b6042b3f7aba9581408fdeadbe93296a7e773691236e88f32a8571`；资源表仍为 `raw/player_pending`（ID `0x7f110004`），APK 内对应文件与源 WAV 逐字节一致，签名证书 CN=NASMusicTV。Kotlin 注释平衡检查、`git diff --check` 与文档 parity 均通过。电视真机播放复验仍由所有者执行，本轮未自主操作电视。
+
+**涉及文件**：`app/src/main/java/com/nasmusic/tv/player/PlayerManager.kt`、`app/src/main/res/raw/player_pending.wav`、`app/src/test/java/com/nasmusic/tv/player/PlayerQueueUriTest.kt`、`CHANGELOG.md`、本节。
+
+### 10.427 release 关闭 R8、语音入口常驻提示与快选错位修复（v2.39.32 - 2026-11-29）
+
+**一、release 永久不做 R8**（所有者 2026-11-29 裁决：「以后编译release不用R8」）
+
+`app/build.gradle.kts` 的 release 分支改为 `isMinifyEnabled = false` + `isShrinkResources = false`，写死在构建脚本里。此前试过的 `logs_temp/disable-r8-release.gradle` 在 `afterEvaluate` 改这两个开关**不生效**：AGP 9 仍会执行 `minifyReleaseWithR8`，只会造成「看似关掉、其实没关」；那条路已废弃。`proguard-rules.pro` 保留（日后若恢复 minify，规则仍有效），`optimizeReleaseResources` 仍会执行（资源压缩编码，与 shrink 无关）。实测 `assembleRelease` 日志中 `minifyReleaseWithR8` 出现 **0 次**，dex 内 `dialCenterIndex` 等符号名未被混淆。
+
+**二、电视搜索页右上角常驻「当前设备不支持语音搜索」**
+
+根因：`LibraryBranch` 用 `packageManager.resolveActivity(ACTION_RECOGNIZE_SPEECH)` 做能力探测；电视没有识别器 ⇒ `recognizerAvailable = false` ⇒ 旧代码在 SEARCH tab 直接把 `library_voice_unavailable` 渲染成一条常驻 `Text`，于是那句话一直在右上角。修法：语音入口按钮**常显**，能力在点击时判定 —— 无识别器（或 `ActivityNotFoundException`）时把同一文案作为顶部浮动提示显示 **2.5 秒**后自动消失（`LaunchedEffect` + `delay(2500)`）。这符合既定裁决「入口一律常显、失败可见、能力探测假阴性不得让功能看起来不存在」。
+
+**三、Quick Dial 选中文字与实际结果不一致（播放页队列拨盘 + 曲库快选拨盘）**
+
+根因（组件级，两页共用 `ArcDialPicker`）：OK 确认取的是 `selectedIndex`（**动画目标**），而 D-Pad 移动用 `tween(220ms)` 动画、且每次连按都会重启动画 ⇒ 画面持续落后目标数个槽位。用户对着屏幕中央某条文字按 OK 时，`selectedIndex` 已经跑到更后面的一条 ⇒ 实际播放/搜索的不是看到的那条。手机点击路径不受影响，故表现为「有时、较多」。
+
+修法（同一组件内收敛为单一真相源）：
+
+1. 新增纯函数 `dialCenterIndex(scrollPx, itemPx, lastIndex)`：按**画面中心**（滚动偏移四舍五入）取槽位，越界钳制、`itemPx <= 0` 兜底 0。
+2. OK 确认改为 `onConfirm(dialCenterIndex(...), items[idx])` —— 不再使用动画目标索引。
+3. D-Pad 移动以画面中心为基准；`dPadMode` 下 `LaunchedEffect` 改为 `snapTo`（**立即吸附、不做动画**），画面与确认项从机制上不可能分叉；触摸模式仍保留 220ms 动画与松手吸附。
+4. 触摸松手/取消的吸附目标同样复用 `dialCenterIndex`，消除三处重复表达式。
+
+**回归测试**：新增 `ArcDialPickerCenterIndexTest` **3 例**（中心取整含 `.4/.6/.49` 边界、越界与零 `itemPx` 钳制、源码门禁：Enter 必须按中心确认、D-Pad 必须 snap 且不得再出现 `onConfirm(safeIndex, …)`）；`VoiceSearchGateTest` 新增 **1 例**（入口常显、不得把 unavailable 文案作为常驻 Text、点击才提示、2.5 秒自动消失）。与既有 `PlayerQueueUriTest` 合计 **12 例，0 失败、0 错误、0 跳过**（`ArcDialPickerCenterIndexTest` 3 + `VoiceSearchGateTest` 8 + `PlayerQueueUriTest` 2），`testDebugUnitTest` 结果 XML 逐类核对通过。全量 `testDebugUnitTest --rerun-tasks`：**3549 例 / 401 个测试类，0 失败、0 错误、1 跳过**（跳过项为 `ShanShuiArch23GateTest.gPort14_*` 的既有条件跳过，与本次改动无关），**BUILD SUCCESSFUL in 9m 1s**。
+
+**release 产物**：`assembleRelease` **BUILD SUCCESSFUL in 10m 57s**（未出现 `minifyReleaseWithR8`）；`app/build/outputs/apk/release/NASMusicTV-release-v2-39-32.apk` **58,561,640 字节**，SHA-256 `3cb79291b2236ea5e92398449d417fb4a59061ffa5a5c7b366a98851f07f7776`；`versionCode 217 / versionName 2.39.32`，签名证书 CN=NASMusicTV。Kotlin 注释平衡检查 0 不平衡、`git diff --check` 通过。电视真机复验（语音入口提示、两个拨盘的选中一致性）仍由所有者执行，本轮未操作电视。
+
+**涉及文件**：`app/build.gradle.kts`、`app/src/main/java/com/nasmusic/tv/ui/components/picker/ArcDialPicker.kt`、`app/src/main/java/com/nasmusic/tv/ui/components/branches/LibraryBranch.kt`、`app/src/test/java/com/nasmusic/tv/ui/components/ArcDialPickerCenterIndexTest.kt`、`app/src/test/java/com/nasmusic/tv/net/VoiceSearchGateTest.kt`、`CHANGELOG.md`、`AGENTS.md`、本节。
+
+> ⚠️ **本节「三」的修法不完整**（所有者 2026-11-29 真机复验后确认问题仍在）：真机 OK 键是 `KEYCODE_DPAD_CENTER`，从未进入这里改过的 Enter 分支 ⇒ 见 §10.428。
+
+### 10.428 快选拨盘确认错位（OK=DPAD_CENTER 输入路径）与电视语音入口不可用（v2.39.33 - 2026-11-29）
+
+**一、快选拨盘「选的文字 vs 实际结果」仍不一致 —— §10.427 修法的真正缺口**
+
+所有者真机复验：§10.427 改成「按画面中心确认 + D-Pad snap」后，两个页面的快选仍会选 A 出 B，要求换方案。
+
+根因在**输入路径**，不在动画：
+
+1. 电视遥控器 OK 上报 `KEYCODE_DPAD_CENTER` ⇒ Compose `Key.DirectionCenter`。`ArcDialPicker` 的 `onPreviewKeyEvent` 只匹配 `Key.Enter` / `Key.NumPadEnter`（同项目 `PlayerControls.kt:159` 早已两者都匹配），所以 OK **从未进入**「按画面中心确认」分支 —— §10.427 的修法在真机上等于没接线。
+2. 未被拦截的 OK 落到「当前持有焦点」的条目行上：行带 `clickable`（Compose 的 `clickable` 自带 `focusable`，`QueueScreen` 亦有同样注释），而各行经 `graphicsLayer` 平移后**布局框仍全部重叠**在弹窗中心 ⇒ 焦点先后与视觉顺序无关；OK 点中的是碰巧持有焦点的那一行 ⇒ 结果与所选错位。这也解释了「有时、较多」，以及 `requestFocus()` 失败被 `runCatching` 吞掉时初始焦点可能落在任意一行。
+3. 该缺陷与拨盘的位置模型无关 ⇒ 上一轮的中心取值/吸附逻辑继续保留，只补输入链路。
+
+修法：
+
+- OK 分支补 `Key.DirectionCenter`（`Key.Enter, Key.NumPadEnter, Key.DirectionCenter` 同一分支）。
+- TV 模式下条目行 `focusProperties { canFocus = false }` ⇒ 弹窗内唯一焦点是拨盘 Box，OK 只能走拨盘的拦截分支，确认值仍由 `scrollPx`（画面中心）决定 —— **视觉高亮与确认值同源**，不再存在「点到别的行」的通路。
+- 触摸模式不变（行仍 `clickable` 可点，也仍是焦点目标）；`dPadMode` 才排除行。
+
+**二、电视曲库页「语音点歌」常驻且无法选中**
+
+根因：入口渲染条件只有 `tvDevice && SEARCH tab`，与设备是否真有识别器无关。该电视没有 `ACTION_RECOGNIZE_SPEECH` 处理器 ⇒ 按钮既打不开语音、又在右上角常驻；覆盖层位于页面焦点边界之外，焦点搜索到不了 ⇒ 无法选中。三者叠加即「不消失、也无法选中」。
+
+修法：入口渲染条件加入 `recognizerAvailable`（`tvDevice && libraryActiveTab == SEARCH && recognizerAvailable`）—— 没有识别器就整块不出现，不留不可用控件。点击路径删除已不可能命中的「无识别器」分支；启动期 `ActivityNotFoundException`（探测后能力被系统禁用）仍保留一次可见提示，2.5 秒自动消失。
+
+**回归测试**：`ArcDialPickerCenterIndexTest` 新增 1 例（源码门禁：`Key.DirectionCenter` 必须与 Enter 同分支、TV 行必须 `canFocus = false`）；`VoiceSearchGateTest` 的入口用例改为「入口必须与 `recognizerAvailable` 绑定」。两例**先红后绿**（红：`12 tests completed, 2 failed`；绿：BUILD SUCCESSFUL in 4m 17s）。全量 `testDebugUnitTest --rerun-tasks`：**3550 例 / 401 个测试类，0 失败、0 错误、1 跳过**（跳过项为 `ShanShuiArch23GateTest.gPort14_*` 的既有条件跳过），BUILD SUCCESSFUL in 9m 27s。Kotlin 注释平衡检查 0 不平衡，文档 parity 0 差异。
+
+**release 产物**：`assembleRelease`（`-Plofi.city=true`，R8 关闭）**BUILD SUCCESSFUL in 9m 16s**，日志中 `minifyReleaseWithR8` 出现 **0 次**；`app/build/outputs/apk/release/NASMusicTV-release-v2-39-33.apk` **58,562,555 字节**，SHA-256 `bf6af6c1ccd56856ce994be90864626573efb3dbe6da2e95eb0bc6a71fefed99`；`aapt2 dump badging` 为 `versionCode 218 / versionName 2.39.33`，`apksigner` 证书 CN=NASMusicTV。按所有者要求 `adb install -r` 推送到电视（`Success`，安装后 `dumpsys package` 显示 218 / 2.39.33，`lastUpdateTime 2026-11-29 22:28:37`），**未启动应用**；画面复验（两个拨盘的选中一致性、语音入口是否消失）由所有者执行。
+
+**涉及文件**：`app/build.gradle.kts`、`app/src/main/java/com/nasmusic/tv/ui/components/picker/ArcDialPicker.kt`、`app/src/main/java/com/nasmusic/tv/ui/components/branches/LibraryBranch.kt`、`app/src/test/java/com/nasmusic/tv/ui/components/ArcDialPickerCenterIndexTest.kt`、`app/src/test/java/com/nasmusic/tv/net/VoiceSearchGateTest.kt`、`CHANGELOG.md`、本节。
+
+
+### 10.429 曲库搜索只出歌手、列不出歌名 —— 搜索维度绑在子 Tab 上（v2.39.34 - 2026-11-29）
+
+**一、现象与根因**
+
+所有者反馈：曲库页顶部搜索框输入关键词，「只能列出歌手，无法列出包含关键词的歌曲名」。
+
+适配器与匹配器本身都验证过没问题（Jellyfin / Navidrome / 飞牛 / Meting / Jamendo / 百度 / 本地均按歌名列返回；聚合器的子串、全拼、首字母三路匹配都覆盖歌名）。根因在**搜索维度被绑在当前子 Tab 上**：
+
+1. `SearchViewModel.searchSongsOnServer` 用 `libraryActiveTabProvider()` 把子 Tab 映射成 `SearchType`：ALBUMS→`ALBUM`（专辑∨歌手）、ARTISTS→`ARTIST`（**仅歌手**）、SONGS→`SONG_NAME_OR_ARTIST`。
+2. 曲库默认子 Tab 是 ALBUMS（`_libraryActiveTab` 初值）⇒ 一进曲库输入关键词，聚合器的采集期过滤（`matchesBySearchType`）与 PRECISE 阶段（`matchesBySearchTypePrecise` → `matchesSubstringBySearchType` / `matchesPinyinBySearchType`）都按「专辑∨歌手」筛，**只有歌名命中**的行整片被滤掉。
+3. ARTISTS 页签维度更窄（仅歌手）；且 `LibraryScreen` 对搜索结果派生的艺术家再按关键词过滤一次（`PinyinUtils.matchesQuery(it.name, filterQuery)`）—— 歌名命中的歌连它的歌手都补不进网格。
+
+这与输入框占位文案「搜索歌曲、专辑、歌手…」直接矛盾：同一关键词在三个页签得到三套不同命中集合，歌名命中只在 SEARCH/SONGS 页签可见。
+
+**二、修法**
+
+1. 新增 `SearchType.LIBRARY`：歌名 ∨ 歌手 ∨ 专辑 ∨ 路径，四个匹配器（`matchesTokenBySearchType` / `matchesSubstringBySearchType` / `matchesPinyinBySearchType` / 其调用链）同步补分支，子串与全拼/首字母同口径。
+2. `SearchViewModel` 曲库搜索恒用 `SearchType.LIBRARY`；删除 `libraryActiveTabProvider` 与 `lastSearchType`（缓存键只剩「关键词 + 有效点亮源集合」）⇒ 切 Tab 不再改维度、不再重搜。
+3. `MainViewModel.selectLibraryTab` 只更新状态；原「切 Tab 按新维度重搜」整段删除。
+4. `LibraryScreen`：删除搜索结果艺术家的二次关键词过滤（歌名命中的歌，其歌手必须可列出）；专辑 / 艺术家页签在既有卡片网格之后追加「搜索结果」歌行（沿用 GenresTab 口径：`search_header` 跨行标题 + `MediaCardShell` 卡片，显示歌名与歌手）⇒ 任何页签都能直接看到歌名命中。
+5. `PinyinSearchGateTest` T4 改为钉新口径：`selectLibraryTab` 不得含 `searchSongsOnServer`、`SearchViewModel` 必须 `searchType = SearchType.LIBRARY` 且不得出现 `libraryActiveTabProvider` / `SearchType.ALBUM|ARTIST|SONG_NAME_ONLY`（旧门禁恰好钉死了被修复行为，必须反向）。
+
+**三、验证**
+
+- 新回归 `LibrarySearchDimensionTest`（Robolectric + 真实 `SearchAggregator` + 假 `NetworkMusicService`）4 例：仅歌名命中 / 仅歌手命中 / 仅专辑命中 / 仅路径命中。**先红后绿** —— 红（修复前）：`song matched only by title`、`song matched only by path` 两例在 `awaitUntil` 超时（默认页签 = ALBUMS ⇒ ALBUM 维度把两行滤掉），歌手/专辑两例通过；绿（修复后）：4/4 通过。
+- 全量 `testDebugUnitTest --no-daemon`：**3554 例 / 0 失败 / 0 错误 / 1 跳过**（跳过项为既有条件跳过）。
+- `python scripts/kotlin_comment_balance.py` 0 不平衡。
+- release：`assembleRelease -Plofi.city=true`（R8 关闭）**BUILD SUCCESSFUL in 9m 37s**，日志中 `minifyReleaseWithR8` 出现 **0 次**；`NASMusicTV-release-v2-39-34.apk` **58,565,359 字节**，SHA-256 `88768567faf29c55569452b88345622cee6d3ded8bfebd12dd7a29ea5125eef5`；`aapt2 dump badging` 为 `versionCode 219 / versionName 2.39.34`，`apksigner` 证书 CN=NASMusicTV。
+- 本轮未安装到电视、未启动应用（所有者未要求）。
+
+**涉及文件**：`app/src/main/java/com/nasmusic/tv/backend/SearchAggregator.kt`、`app/src/main/java/com/nasmusic/tv/ui/viewmodel/SearchViewModel.kt`、`app/src/main/java/com/nasmusic/tv/ui/viewmodel/MainViewModel.kt`、`app/src/main/java/com/nasmusic/tv/ui/screens/LibraryScreen.kt`、`app/src/main/java/com/nasmusic/tv/ui/screens/library/browse/AlbumGrid.kt`、`app/src/main/java/com/nasmusic/tv/ui/screens/library/browse/ArtistList.kt`、`app/src/test/java/com/nasmusic/tv/ui/viewmodel/LibrarySearchDimensionTest.kt`、`app/src/test/java/com/nasmusic/tv/ui/viewmodel/ArtistExpansionGenerationGateTest.kt`、`app/src/test/java/com/nasmusic/tv/util/PinyinSearchGateTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、本节。

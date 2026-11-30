@@ -3,13 +3,16 @@ package com.nasmusic.tv.ui.screens.library.browse
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -29,11 +32,14 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.data.model.Album
+import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.ui.LocalListBackHandler
+import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.components.adaptiveColumns
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
@@ -46,7 +52,10 @@ internal fun AlbumsTab(
     albums: List<Album>,
     onPlayAlbum: (Album) -> Unit,
     onOpenAlbumDetail: ((Album) -> Unit)? = null,
-    listState: LazyGridState = rememberLazyGridState()
+    listState: LazyGridState = rememberLazyGridState(),
+    /** 搜索结果歌行：非空时在专辑卡片之后追加（曲库共享搜索框的歌名命中不能只出现在搜索页） */
+    searchResults: List<Song> = emptyList(),
+    onPlaySong: ((Song) -> Unit)? = null
 ) {
     val firstItemFocusRequester = remember { FocusRequester() }
     val letterFocusRequester = remember { FocusRequester() }
@@ -145,6 +154,45 @@ internal fun AlbumsTab(
                                         onClick = { onOpenAlbumDetail?.invoke(album) ?: onPlayAlbum(album) },
                                         onPlay = { onPlayAlbum(album) },
                                         focusRequester = if (index == 1) firstItemFocusRequester else null
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    // 搜索结果歌行（顶部共享搜索框有词时由 LibraryScreen 传入）：
+                    // 同一套卡片样式追加在专辑卡之后 —— 歌名命中的歌在这里也必须看得到
+                    if (searchResults.isNotEmpty()) {
+                        item(key = "search_header", span = { GridItemSpan(maxLineSpan) }) {
+                            Text(
+                                text = stringResource(
+                                    R.string.library_search_results_count,
+                                    searchResults.size
+                                ),
+                                color = NasMusicColors.TextPrimary,
+                                fontSize = FontSize.subtitle(),
+                                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                            )
+                        }
+                        itemsIndexed(searchResults, key = { _, song -> "s_${song.id}" }) { _, song ->
+                            MediaCardShell(onClick = { onPlaySong?.invoke(song) }) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = song.title,
+                                        color = NasMusicColors.TextPrimary,
+                                        fontSize = FontSize.button(),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = song.artist,
+                                        color = LocalFocusableContentColor.current,
+                                        fontSize = FontSize.body(),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }

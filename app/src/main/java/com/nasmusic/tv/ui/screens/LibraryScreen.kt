@@ -509,7 +509,7 @@ fun LibraryScreen(
             }
         }
     }
-    // SONGS Tab：有搜索结果时用搜索结果（SearchType.SONG_NAME_ONLY 过滤后的），否则用分页数据
+    // SONGS Tab：有搜索结果时用搜索结果（SearchType.LIBRARY 过滤后的），否则用分页数据
     val displaySongs by remember(filterQuery, songsPaging.songs, searchResults) {
         derivedStateOf {
             if (filterQuery.isNotBlank()) searchResults
@@ -528,12 +528,10 @@ fun LibraryScreen(
                 // 必须先按 ArtistSplitter 拆分合唱名（"古天乐/萱萱" → 古天乐、萱萱），
                 // 否则合唱名会变成一个独立艺术家块，且详情页按整串匹配永远查不到歌
                 //
-                // ⚠️ 这里必须再 filter 一次：聚合结果按**整串歌手名**命中，拆出来的第二个名字
-                //    （上例的「萱萱」）并不匹配关键词，不过滤就会冒出一堆无关艺术家。
-                //    匹配口径统一走 `PinyinUtils`（全拼 + 首字母），⛔ 别再另写一套判据 ——
-                //    旧版这里缺全拼，`zhoujielun` 能搜到歌却搜不到「周杰伦」，艺术家网格全空。
+                // ⚠️ 搜索维度是「歌名 / 歌手 / 专辑 / 路径」的并集（SearchType.LIBRARY），
+                //    歌名命中的歌也要把它的歌手列出来 —— ⛔ 不能再按关键词过滤歌手名，
+                //    否则「搜晴天只看到歌单、搜不到周杰伦」这类歌名命中会被整片抹掉。
                 val searchArtists = MusicMerger.buildArtistsFromSongs(searchResults, "search_artist_")
-                    .filter { PinyinUtils.matchesQuery(it.name, filterQuery) }
                 // 合并本地过滤的艺术家
                 val localFiltered = artists.filter {
                     PinyinUtils.matchesQuery(it.name, filterQuery)
@@ -921,14 +919,19 @@ fun LibraryScreen(
                                 albums = filteredAlbums,
                                 onPlayAlbum = onPlayAlbum,
                                 onOpenAlbumDetail = onOpenAlbumDetail,
-                                listState = albumListState
+                                listState = albumListState,
+                                // 歌名命中的行也在这里列出：搜索维度是歌名/歌手/专辑/路径的并集
+                                searchResults = searchResults,
+                                onPlaySong = onPlaySong
                             )
                             LibraryTab.ARTISTS -> ArtistsTab(
                                 artists = filteredArtists,
                                 artistSongsMap = displayArtistSongsMap,
                                 onPlaySongs = onPlaySongs,
                                 onOpenArtistDetail = onOpenArtistDetail,
-                                listState = artistListState
+                                listState = artistListState,
+                                searchResults = searchResults,
+                                onPlaySong = onPlaySong
                             )
                             LibraryTab.SONGS -> SongsTab(
                                 songs = displaySongs,

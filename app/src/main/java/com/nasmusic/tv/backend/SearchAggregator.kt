@@ -41,12 +41,15 @@ enum class FilterMode {
 /**
  * 搜索维度类型——决定搜索匹配的字段范围
  *
+ * - [LIBRARY]：曲库顶部共享搜索框（**任何子 Tab 都用它**）——歌名 / 歌手 / 专辑 / 路径
+ *   任一命中即可，与输入框占位文案「搜索歌曲、专辑、歌手…」一致
  * - [SONG_NAME_OR_ARTIST]：歌名 OR 艺术家（搜索页用，最宽）
  * - [ALBUM]：专辑名 OR 专辑艺术家（专辑页用）
  * - [ARTIST]：艺术家名（艺术家页用）
  * - [SONG_NAME_ONLY]：仅歌名（歌曲页用，不含艺术家）
  */
 enum class SearchType {
+    LIBRARY,
     SONG_NAME_OR_ARTIST,
     ALBUM,
     ARTIST,
@@ -166,7 +169,8 @@ enum class SearchType {
      * @param baiduKeyword 百度源专用关键词（null 时用 keyword）。
      *                      发现页传维度标签"粤语"，搜索页传 null（用用户输入）
      * @param filterMode 结果过滤模式：PRECISE=精细过滤（搜索页），NONE=不过滤（发现页）
-     * @param searchType 搜索维度：SONG_NAME_OR_ARTIST=歌名+艺术家，ALBUM=专辑，ARTIST=艺术家，SONG_NAME_ONLY=仅歌名
+     * @param searchType 搜索维度：LIBRARY=曲库共享搜索框（歌名/歌手/专辑/路径），
+     *                   SONG_NAME_OR_ARTIST=歌名+艺术家，ALBUM=专辑，ARTIST=艺术家，SONG_NAME_ONLY=仅歌名
      * @param nasLocalSongs 已加载的 NAS 歌曲本地缓存（搜索页传入，用于拼音搜索时客户端过滤）
      * @param localDeviceSongs 已加载的本地音乐歌曲缓存（搜索页传入，用于拼音搜索时客户端过滤）
      * @param baiduLocalSongs 百度网盘本地索引歌曲（搜索页传入，用于拼音搜索时客户端过滤）
@@ -564,6 +568,10 @@ enum class SearchType {
     /** 单词语义：按 searchType 维度，子串 OR 全拼 OR 首字母命中 */
     private fun matchesTokenBySearchType(song: Song, token: String, searchType: SearchType): Boolean =
         when (searchType) {
+            SearchType.LIBRARY ->
+                PinyinUtils.matches(song.title, token) ||
+                        PinyinUtils.matches(song.artist, token) ||
+                        PinyinUtils.matches(song.album, token)
             SearchType.SONG_NAME_OR_ARTIST ->
                 PinyinUtils.matches(song.title, token) ||
                         PinyinUtils.matches(song.artist, token)
@@ -619,6 +627,11 @@ enum class SearchType {
      */
     private fun matchesSubstringBySearchType(song: Song, keyword: String, searchType: SearchType): Boolean {
         return when (searchType) {
+            SearchType.LIBRARY ->
+                song.title.lowercase().contains(keyword) ||
+                        song.artist.lowercase().contains(keyword) ||
+                        song.album.lowercase().contains(keyword) ||
+                        song.path?.lowercase()?.contains(keyword) == true
             SearchType.SONG_NAME_OR_ARTIST ->
                 song.title.lowercase().contains(keyword) ||
                         song.artist.lowercase().contains(keyword) ||
@@ -638,6 +651,13 @@ enum class SearchType {
      */
     private fun matchesPinyinBySearchType(pinyin: SongWithPinyin, keyword: String, searchType: SearchType): Boolean {
         return when (searchType) {
+            SearchType.LIBRARY ->
+                pinyin.pinyin.contains(keyword) ||
+                        pinyin.artistPinyin.contains(keyword) ||
+                        pinyin.albumPinyin.contains(keyword) ||
+                        pinyin.initials.contains(keyword) ||
+                        pinyin.artistInitials.contains(keyword) ||
+                        pinyin.albumInitials.contains(keyword)
             SearchType.SONG_NAME_OR_ARTIST ->
                 pinyin.pinyin.contains(keyword) ||
                         pinyin.artistPinyin.contains(keyword) ||

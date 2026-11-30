@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -52,6 +53,16 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
+ * 拨盘「视觉中心项」：当前滚动偏移四舍五入到的槽位。
+ *
+ * ⛔ 确认取值必须用它，不能用 `selectedIndex` —— 后者是**动画目标**，
+ * tween(220ms) 期间会跑在画面之前（TV 连按方向键时尤其明显），
+ * 按 selectedIndex 确认会播到用户屏幕上根本没看到的那一条（快选错位缺陷的根因）。
+ */
+internal fun dialCenterIndex(scrollPx: Float, itemPx: Float, lastIndex: Int): Int =
+    if (itemPx <= 0f) 0 else (scrollPx / itemPx).roundToInt().coerceIn(0, lastIndex)
+
+/**
  * 弧面锚点（决定放射朝向）：
  * - [LEFT]  圆心在左、向右辐射——弧向右凸「)」，中央项最靠右、上下两端向左收；用于播放页（按钮在最左）。
  * - [RIGHT] 圆心在右、向左辐射——弧向左凸「(」，中央项最靠左、上下两端向右收；用于搜索页（按钮在最右）。
@@ -64,7 +75,10 @@ enum class ArcAnchor { LEFT, RIGHT }
  * 交互模型：垂直内容流 + 中央水平选择带；弧面固定在屏幕空间，内容在其上滚动，
  * 文字沿弧线**放射状旋转**（越靠边缘倾角越大，方向随 [ArcAnchor] 镜像）。
  * - TOUCH：手指纵向滑动时内容**实时跟手**（scrollPx 逐帧 snapTo），松手吸附最近项；点击任一条目即确认；
- * - D_PAD：遥控器下键→内容上顶→下一条进中央行，OK 确认；
+ * - D_PAD：遥控器下键→内容上顶→下一条进中央行（**立即吸附、不做动画**，保证画面与确认项一致），
+ *   OK 确认（Enter / NumPadEnter / **DirectionCenter** —— 电视遥控器 OK 通常是 DPAD_CENTER）；
+ *   TV 模式下条目行不可聚焦（`canFocus = false`），弹窗内唯一焦点是拨盘本身，
+ *   否则 OK 会点中「碰巧持有焦点」的某一行而不是画面中央那一行；
  * - 无标题、无独立确认按钮、无提示文字（保持弹窗干净）；
  * - 条目统一配色（与播放页队列拨盘一致）：中央行 Primary、其余 TextPrimary；
  *   ⛔ 不再按来源着色 —— 曲库候选已统一「只列历史」，没有基础项可比对（方案 §3.2.1）。
@@ -96,7 +110,6 @@ fun <T> ArcDialPicker(
     val density = LocalDensity.current
     val itemPx = with(density) { itemHeight.toPx() }
     val lastIndex = items.lastIndex
-    val safeIndex = selectedIndex.coerceIn(0, lastIndex)
 
     // 放射镜像系数：LEFT 弧向右凸「)」；RIGHT 弧向左凸「(」。
     // 每行仍按 Center 对齐（⛔ 不要贴边：贴边会让上下项内收方向反转、弧面形状错乱）。
@@ -111,9 +124,12 @@ fun <T> ArcDialPicker(
     val dialFocusRequester = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
 
-    // 外部 selectedIndex 变化（D-Pad / 初始 / 松手吸附）→ 动画到对应槽位
-    LaunchedEffect(selectedIndex, itemPx) {
-        scrollPx.animateTo(selectedIndex.coerceIn(0, lastIndex) * itemPx, animationSpec = tween(220))
+    // 外部 selectedIndex 变化（D-Pad / 初始 / 松手吸附）→ 移到对应槽位。
+    // ⛔ D-Pad 必须 snap（无动画）：动画会让画面落后于 selectedIndex，确认时两者对不上。
+    LaunchedEffect(selectedIndex, itemPx, dPadMode) {
+        val target = selectedIndex.coerceIn(0, lastIndex) * itemPx
+        if (dPadMode) scrollPx.snapTo(target)
+        else scrollPx.animateTo(target, animationSpec = tween(220))
     }
 
     // TV 上焦点必须落到拨盘本身，否则 D-Pad 事件不会路由到 onPreviewKeyEvent
@@ -122,8 +138,10 @@ fun <T> ArcDialPicker(
     }
 
     val move: (Int) -> Unit = { delta ->
-        val next = (safeIndex + delta).coerceIn(0, lastIndex)
-        if (next != safeIndex) onSelectedIndexChange(next)
+        // 以**画面中心**为基准：selectedIndex 在快速连按时可能尚未重组到最新值。
+        val current = dialCenterIndex(scrollPx.value, itemPx, lastIndex)
+        val next = (current + delta).coerceIn(0, lastIndex)
+        if (next != current) onSelectedIndexChange(next)
     }
 
     val bandColor = NasMusicColors.Primary.copy(alpha = 0.18f)
@@ -165,7 +183,14 @@ fun <T> ArcDialPicker(
                                 when (event.key) {
                                     Key.DirectionDown -> { move(1); true }
                                     Key.DirectionUp -> { move(-1); true }
-                                    Key.Enter, Key.NumPadEnter -> { onConfirm(safeIndex, items[safeIndex]); true }
+                                    Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> {
+                                        // 电视遥控器 OK 多为 KEYCODE_DPAD_CENTER（Compose Key.DirectionCenter），
+                                        // 只匹配 Enter 的话事件不被拦截、会落到「焦点所在的那一行」的 clickable 上。
+                                        // 按「屏幕上正中那一条」确认，而不是动画目标索引。
+                                        val idx = dialCenterIndex(scrollPx.value, itemPx, lastIndex)
+                                        onConfirm(idx, items[idx])
+                                        true
+                                    }
                                     else -> false
                                 }
                             }
@@ -178,14 +203,14 @@ fun <T> ArcDialPicker(
                         onDragStart = { dragScroll = scrollPx.value },
                         onDragEnd = {
                             // 松手吸附到最近项，并同步选中索引
-                            val target = (dragScroll / itemPx).roundToInt().coerceIn(0, lastIndex)
+                            val target = dialCenterIndex(dragScroll, itemPx, lastIndex)
                             scope.launch {
                                 scrollPx.animateTo(target * itemPx, animationSpec = tween(160))
                             }
                             onSelectedIndexChange(target)
                         },
                         onDragCancel = {
-                            val target = (dragScroll / itemPx).roundToInt().coerceIn(0, lastIndex)
+                            val target = dialCenterIndex(dragScroll, itemPx, lastIndex)
                             scope.launch {
                                 scrollPx.animateTo(target * itemPx, animationSpec = tween(160))
                             }
@@ -246,6 +271,12 @@ fun <T> ArcDialPicker(
                     Row(
                         modifier = Modifier
                             .height(itemHeight)
+                            // TV：条目行不得成为焦点目标。clickable 自带 focusable，而行经 graphicsLayer
+                            // 平移后布局框仍全部重叠在弹窗中心 ⇒ 焦点顺序与视觉中心无关；一旦 OK
+                            // (DPAD_CENTER) 没被拨盘拦截，就会点中「碰巧持有焦点」的那一行（错位根因）。
+                            .then(
+                                if (dPadMode) Modifier.focusProperties { canFocus = false } else Modifier
+                            )
                             .graphicsLayer {
                                 translationY = y
                                 translationX = xShift

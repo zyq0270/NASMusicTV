@@ -102,12 +102,11 @@ class SearchViewModel(
     // --- 按需加载：搜索结果（服务端搜索）---
     private val _searchResults = MutableStateFlow<UiState<List<Song>>>(UiState.Success(emptyList()))
     val searchResults: StateFlow<UiState<List<Song>>> = _searchResults.asStateFlow()
-    /** 上次搜索的关键词：同词 + 同 searchType + 同源集合 + 结果已成功时不重复搜索（跨导航暂存搜索结果） */
+    /** 上次搜索的关键词：同词 + 同源集合 + 结果已成功时不重复搜索（跨导航暂存搜索结果） */
     private var lastSearchedKeyword: String? = null
-    private var lastSearchType: SearchType = SearchType.SONG_NAME_OR_ARTIST
     /**
      * 上次搜索参与的有效点亮源集合。设置里关闭某源后 effectiveEnabledSearchSources 会变，
-     * 缓存键随之失配 ⇒ 同词同维度也会重搜，已关闭源的结果不再残留（原来缓存仅含词+维度）。
+     * 缓存键随之失配 ⇒ 同词也会重搜，已关闭源的结果不再残留。
      */
     private var lastSearchedSources: Set<MusicSourceType> = emptySet()
 
@@ -185,9 +184,6 @@ class SearchViewModel(
     /** 网络音乐"播放全部"单次加入队列的上限（去重后取前 N 首） */
     private val maxNetworkBatchPlayCount = 30
 
-    /** 搜索时当前曲库 Tab（决定 searchType），由 MainViewModel 同步 */
-    var libraryActiveTabProvider: () -> com.nasmusic.tv.ui.screens.LibraryTab = { com.nasmusic.tv.ui.screens.LibraryTab.ALBUMS }
-
     /** 搜索输入提供器（有活动关键词时切源重搜用） */
     var librarySearchKeywordProvider: () -> String = { "" }
 
@@ -220,7 +216,7 @@ class SearchViewModel(
         if (source in current) current.remove(source) else current.add(source)
         _enabledSearchSources.value = current
         // 有活动关键词时按新来源范围立即重新搜索（force 跳过缓存）
-        // recordHistory=false：切来源点亮不是用户"搜了一次"，与切 Tab 同口径，避免刷高热门榜计数
+        // recordHistory=false：切来源点亮不是用户"搜了一次"，避免刷高热门榜计数
         val kw = librarySearchKeywordProvider()
         if (kw.isNotBlank()) searchSongsOnServer(kw, force = true, recordHistory = false)
     }
@@ -256,9 +252,12 @@ class SearchViewModel(
     /**
      * 服务端搜索歌曲（不依赖本地全量数据）
      *
+     * 维度恒为 [SearchType.LIBRARY]（歌名 / 歌手 / 专辑 / 路径），与当前曲库子 Tab 无关 ——
+     * 搜索框占位文案承诺「搜索歌曲、专辑、歌手…」，任何 Tab 下歌名命中都必须可见。
+     *
      * @param force 设为 true 时跳过缓存（来源点亮切换后强制重搜）；默认 false 走缓存
-     * @param recordHistory 是否记录搜索历史。切 Tab 只是换搜索维度、不是用户"搜了一次"，
-     *        传 false 可避免同一关键词的历史计数被 Tab 切换刷高。
+     * @param recordHistory 是否记录搜索历史。切来源点亮 / 内部重搜不是用户"搜了一次"，
+     *        传 false 可避免同一关键词的历史计数被刷高。
      */
     fun searchSongsOnServer(rawQuery: String, force: Boolean = false, recordHistory: Boolean = true) {
         val query = sharedSearchService.normalize(rawQuery)
@@ -266,20 +265,18 @@ class SearchViewModel(
             _searchResults.value = UiState.Success(emptyList())
             return
         }
-        // 缓存命中：同一关键词 + 同一 searchType 且结果已是 Success（含空结果）
+        // 缓存命中：同一关键词 + 同一有效源集合且结果已是 Success（含空结果）
         // P5 修复 2026-11-19：原条件额外要求 data 非空 ⇒ 搜一个无结果的词每次都
         // 重新发起五源并行扇出（含最长 15s 超时等待）。空结果同样是有效结论，命中即可；
-        // 换词/切 Tab/切来源(force)/清空仍各自改键或 force，不受影响。
-        val currentSearchType = when (libraryActiveTabProvider()) {
-            com.nasmusic.tv.ui.screens.LibraryTab.ALBUMS -> SearchType.ALBUM
-            com.nasmusic.tv.ui.screens.LibraryTab.ARTISTS -> SearchType.ARTIST
-            com.nasmusic.tv.ui.screens.LibraryTab.SONGS -> SearchType.SONG_NAME_OR_ARTIST
-            else -> SearchType.SONG_NAME_OR_ARTIST
-        }
-        // 缓存键含有效点亮源集合：设置里关闭某源后集合变化，同词同维度也重新搜索，
+        // 换词/切来源(force)/清空仍各自改键或 force，不受影响。
+        //
+        // ⚠️ 维度不参与缓存键：曲库搜索统一走 SearchType.LIBRARY（歌名/歌手/专辑/路径），
+        // 与当前子 Tab 无关 ⇒ 切 Tab 不会让同一关键词的命中集合变化。
+        // 旧实现按 Tab 映射 ALBUM / ARTIST 维度，歌名命中被静默滤掉（「只能列出歌手」）。
+        // 缓存键含有效点亮源集合：设置里关闭某源后集合变化，同词也重新搜索，
         // 避免已关闭源的结果继续显示（切来源点亮的 force 重搜仍照常跳过缓存）。
         val currentSources = effectiveEnabledSearchSources.value
-        if (!force && query == lastSearchedKeyword && currentSearchType == lastSearchType &&
+        if (!force && query == lastSearchedKeyword &&
             currentSources == lastSearchedSources) {
             val cached = _searchResults.value
             if (cached is UiState.Success) {
@@ -288,7 +285,6 @@ class SearchViewModel(
             }
         }
         lastSearchedKeyword = query
-        lastSearchType = currentSearchType
         lastSearchedSources = currentSources
         val gen = ++searchGeneration
         _searchResults.value = UiState.Loading
@@ -305,7 +301,7 @@ class SearchViewModel(
                     mode = FilterMode.PRECISE,
                     recordHistory = false,
                     availableSources = sources,
-                    searchType = currentSearchType,
+                    searchType = SearchType.LIBRARY,
                 )
                 val songs = result.songs
                 // C1：网络段的判据是 **Meting 家族**（`networkSource == "meting"`，即 NetworkMusicManager 的路由键），
@@ -385,8 +381,7 @@ class SearchViewModel(
         searchJob?.cancel()
         searchJob = null
         lastSearchedKeyword = null
-        // 三处缓存键状态一并复位，避免与 keyword 不对称（虽然 keyword=null 已不会误命中）
-        lastSearchType = SearchType.SONG_NAME_OR_ARTIST
+        // 缓存键状态一并复位，避免与 keyword 不对称（虽然 keyword=null 已不会误命中）
         lastSearchedSources = emptySet()
         artistExpansion.reset()
         lastNonNetworkSongs = emptyList()

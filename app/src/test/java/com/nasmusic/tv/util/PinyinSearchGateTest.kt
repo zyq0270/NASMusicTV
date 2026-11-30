@@ -108,21 +108,45 @@ class PinyinSearchGateTest {
     }
 
     @Test
-    fun `T4 切 Tab 必须按新维度重搜，电台必须有拼音兜底`() {
+    fun `T4 切 Tab 不改搜索维度（统一 LIBRARY），电台必须有拼音兜底`() {
+        // 2026-11-29 所有者反馈：曲库搜索「只能列出歌手，列不出包含关键词的歌曲名」。
+        // 根因是按子 Tab 收窄搜索维度（专辑页 = 专辑∨歌手、艺术家页 = 仅歌手）⇒ 歌名命中
+        // 被 PRECISE 阶段静默滤掉。现口径：曲库搜索恒用 SearchType.LIBRARY（歌名/歌手/专辑/路径），
+        // 切 Tab 只换展示形态、不换命中集合 ⇒ 不得再重搜、不得再按 Tab 映射维度。
         val vm = src("ui/viewmodel/MainViewModel.kt")
         val select = region(vm, "fun selectLibraryTab(tab: LibraryTab)", "// --- 曲库页滚动位置记忆")
-        assertTrue("切 Tab 不重搜：缺 searchSongsOnServer 调用", select.contains("searchVM.searchSongsOnServer(keyword"))
-        assertTrue("切 Tab 不该记搜索历史", select.contains("recordHistory = false"))
-        assertTrue("切 Tab 只对用到搜索结果的 Tab 重搜", select.contains("LibraryTab.SEARCH, LibraryTab.ALBUMS, LibraryTab.ARTISTS, LibraryTab.SONGS"))
+        assertFalse(
+            "切 Tab 又按新维度重搜了（搜索维度必须与子 Tab 解耦）",
+            select.contains("searchSongsOnServer")
+        )
+        val searchVm = src("ui/viewmodel/SearchViewModel.kt")
+        assertTrue(
+            "曲库搜索必须统一走 SearchType.LIBRARY",
+            searchVm.contains("searchType = SearchType.LIBRARY")
+        )
+        assertFalse(
+            "按 Tab 映射搜索维度的 provider 又回来了",
+            searchVm.contains("libraryActiveTabProvider")
+        )
+        // 维度收窄的旧映射必须绝迹（ALBUM / ARTIST / SONG_NAME_ONLY 只允许留在聚合器内部实现里）
+        assertFalse(
+            "搜索维度又绑回子 Tab",
+            searchVm.contains("SearchType.ALBUM") ||
+                searchVm.contains("SearchType.ARTIST") ||
+                searchVm.contains("SearchType.SONG_NAME_ONLY")
+        )
 
         val radio = region(vm, "fun searchRadio(keyword: String)", "private fun loadRadioStations(")
         assertTrue("电台搜索没开拼音兜底", radio.contains("pinyinFallback = true"))
         val load = region(vm, "private fun loadRadioStations(", "fun playRadioStation(")
         assertTrue("电台兜底没走客户端拼音筛", load.contains("PinyinUtils.matchesQuery(station.name, query)"))
         assertTrue("电台兜底没合并去重", load.contains("(direct + fallback).distinctBy { it.uuid }"))
-        assertFalse(
-            "T4 护栏失效：删掉重搜仍判正",
-            select.replace("searchVM.searchSongsOnServer(keyword", "").contains("searchVM.searchSongsOnServer(keyword")
+        assertTrue(
+            "T4 护栏失效：把重搜写回后判据不成立",
+            select.replace(
+                "_libraryActiveTab.value = tab",
+                "_libraryActiveTab.value = tab; searchVM.searchSongsOnServer(keyword)"
+            ).contains("searchSongsOnServer")
         )
     }
 
