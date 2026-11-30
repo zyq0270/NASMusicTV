@@ -29472,3 +29472,11 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 5. **V5 歌词 / 歌曲名 / 歌手不显示**：`CassetteTapeRenderer` 原覆盖 `furniture` 为 `lyricTopBar=false` + `songInfo=false`，把舞台叠加层全关掉；改为**不覆盖**，直接用基类默认 `EffectFurniture.DEFAULT`（两项全开）。`EffectFurnitureGateTest` ③ 的跳过名单移除磁带，③b 改为断言默认家具。
 
 **涉及文件**：`AppSettings.kt`、`strings.xml`（中/英）、`VisualizerRendererFactory.kt`、`RenderContext.kt`、`CassetteTransport.kt`、`CassetteTapeRenderer.kt`、`VisualizerStage.kt`、`AppRoot.kt`、`PlayerViewModel.kt`、4 个新增测试、`VisualizerThemeTest.kt`、`StarrySkyTest.kt`、`FxCoverageScanTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、`docs/visualizer-effects-list.md`、本节。
+
+#### 10.431.7 上机验收两项修订（2026-11-30，同版本 v2.39.35）
+> 所有者第二轮真机反馈，仍为同版本内修复（**不升号**）。新增 `CassetteKeyHitTest`，`CassetteVuGateTest` 增加 V6 门禁。
+
+1. **V6 VU 峰值短线越过表盘最大值**：`drawNeedle` 的指针用 `c.rotate(needleAngle)` 从 12 点起算，峰值短线却用 `cos(a)/sin(a)` 从 3 点起算 —— 高电平时方向向量落到右下、冲出表盘。改为 `(sin a, -cos a)` 与指针同基准，峰值恒在上半圆、不越过末端刻度。`CassetteVuGateTest` 以语句级断言锁住这组分量。
+2. **V7 手机点上一曲/下一曲只暂停**：舞台 `detectTapGestures` 无条件调用 `focusedAction()`（默认焦点 = PLAY），落点完全没参与，与遥控器焦点框混为一谈。新增纯函数 `CassetteKeyHit.actionAtDesign`（命中矩形与焦点框共用同一组常量：中心 250/370/490/610/730、y 774..846）与接口方法 `actionAtCanvas`（画布像素逆变换回设计画幅）；舞台按 `pos` 落点派发，点空白处不动作。遥控器确认键仍走 `focusedAction()`，二者彻底解耦。
+
+**涉及文件**：`CassetteTransport.kt`（接口新方法 + `CassetteKeyHit`）、`CassetteTapeRenderer.kt`（V6 角度基准 + V7 命中实现）、`VisualizerStage.kt`（点击派发）、`CassetteVuGateTest.kt`（V6 门禁）、新增 `CassetteKeyHitTest.kt`、本节。

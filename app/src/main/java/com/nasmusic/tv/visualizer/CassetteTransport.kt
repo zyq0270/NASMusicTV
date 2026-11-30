@@ -14,6 +14,7 @@ enum class TransportAction { PREV, PLAY, PAUSE, STOP, NEXT }
  * 舞台不认识磁带效果的具体实现，只识别本接口：
  * - 上 / 下键 → [moveFocus]
  * - 确认键（DPAD_CENTER / ENTER）→ [focusedAction] 后由舞台转发给 PlayerVM
+ * - 手机点击 → [actionAtCanvas] 按**落点**命中按钮（与焦点框无关）
  *
  * 默认没有实现本接口的渲染器 ⇒ 其余 30+ 效果零改动、按键维持原语义。
  */
@@ -24,8 +25,37 @@ interface CassetteTransport {
      */
     fun moveFocus(delta: Int): Int
 
-    /** 当前焦点按钮对应的动作 */
+    /** 当前焦点按钮对应的动作（仅遥控器确认键使用） */
     fun focusedAction(): TransportAction
+
+    /**
+     * 手机点击命中测试：入参是**画布像素坐标**（与 `detectTapGestures` 的 Offset 同空间），
+     * 由实现方逆变换回设计画幅。点中走带键才返回动作，点在空白处返回 null。
+     * ⛔ 不得回退到 [focusedAction] —— 焦点框属于遥控器，与手指点击无关。
+     */
+    fun actionAtCanvas(canvasX: Float, canvasY: Float): TransportAction?
+}
+
+/**
+ * E56 验收 V7：走带按键命中几何（设计画幅 1200×900，与渲染器焦点框完全一致）。
+ * 抽成纯函数以便单测直接断言「点哪个键就执行哪个动作」。
+ */
+object CassetteKeyHit {
+    const val Y_TOP = 774f
+    const val Y_BOTTOM = 846f
+    const val HALF_W = 48f
+    /** 五个键中心：PREV / PLAY / PAUSE / STOP / NEXT */
+    val CENTERS = floatArrayOf(250f, 370f, 490f, 610f, 730f)
+
+    /** 设计坐标 → 命中的动作；点在按键之外返回 null。 */
+    fun actionAtDesign(x: Float, y: Float): TransportAction? {
+        if (y < Y_TOP || y > Y_BOTTOM) return null
+        for (i in CENTERS.indices) {
+            val d = x - CENTERS[i]
+            if (d >= -HALF_W && d <= HALF_W) return TransportAction.entries[i]
+        }
+        return null
+    }
 }
 
 /**

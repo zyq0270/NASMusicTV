@@ -80,6 +80,23 @@ class CassetteVuGateTest {
     }
 
     @Test
+    fun `验收 V6 峰值短线与指针同角度基准 不越表盘最大值`() {
+        val s = source()
+        // ⛔ 只扫 drawNeedle 块：卷轴接缝线用 3 点起算是正确的，全文否定会误伤。
+        val start = s.indexOf("private fun drawNeedle")
+        assertTrue("找不到 drawNeedle", start >= 0)
+        val next = s.indexOf("private fun ", start + 1)
+        val block = s.substring(start, if (next > 0) next else s.length)
+        // 指针由 c.rotate 从 12 点起算，方向向量必须是 (sin, -cos)。
+        assertTrue("峰值短线 x 分量必须用 sin", block.contains("val ux = sin(a).toFloat()"))
+        assertTrue("峰值短线 y 分量必须用 -cos", block.contains("val uy = -cos(a).toFloat()"))
+        assertFalse("峰值短线不得再用 3 点起算的写法（x）",
+            block.contains("val ux = cos(a).toFloat()"))
+        assertFalse("峰值短线不得再用 3 点起算的写法（y）",
+            block.contains("val uy = sin(a).toFloat()"))
+    }
+
+    @Test
     fun `负自检 注入随机源必须被门禁抓住`() {
         val original = codeLines(source())
         assertFalse("前置条件：原码不应含随机源", original.contains("Math.random"))

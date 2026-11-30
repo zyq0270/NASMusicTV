@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import com.nasmusic.tv.data.model.VisualizerTheme
 import com.nasmusic.tv.visualizer.AudioFrame
+import com.nasmusic.tv.visualizer.CassetteKeyHit
 import com.nasmusic.tv.visualizer.CassetteQueueWindow
 import com.nasmusic.tv.visualizer.CassetteReelGeometry
 import com.nasmusic.tv.visualizer.CassetteTransport
@@ -52,10 +53,19 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
     // ── 焦点 / 走带 ──────────────────────────────────────────────
     /** 纯逻辑委托给 [CassetteTransportState]，单测可脱离 Android 验证循环边界。 */
     private val transport = CassetteTransportState()
-    private val keyCenters = floatArrayOf(250f, 370f, 490f, 610f, 730f)
+    private val keyCenters get() = CassetteKeyHit.CENTERS
 
     override fun moveFocus(delta: Int): Int = transport.moveFocus(delta)
     override fun focusedAction(): TransportAction = transport.focusedAction()
+
+    /** 手机点击：把画布像素逆变换回设计画幅后按落点命中，⛔ 不看焦点。 */
+    override fun actionAtCanvas(canvasX: Float, canvasY: Float): TransportAction? {
+        if (baseScale <= 0f) return null
+        return CassetteKeyHit.actionAtDesign(
+            (canvasX - baseOx) / baseScale,
+            (canvasY - baseOy) / baseScale
+        )
+    }
 
     // ── VU 机械惯性 ──────────────────────────────────────────────
     /** 约 300ms 机械响应：上升 120ms、回落 400ms，峰值保持 1.2s 后缓降。 */
@@ -287,10 +297,12 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
         c.restore()
         c.drawCircle(cx, cy, 7f, pivotPaint)
 
-        // 峰值标记：角度同指针，画在刻度弧外侧一小段
+        // 验收 V6：峰值短线必须与指针共用「12 点为 0°、顺时针为正」的基准。
+        // 指针用 c.rotate(needleAngle) 从朝上方向转 ⇒ 方向向量 (sin, -cos)；
+        // 原先以 3 点为 0° 的正弦余弦会让高电平短线掉进右下、越过表盘最大值。
         val a = Math.toRadians(needleAngle(peak).toDouble())
-        val ux = cos(a).toFloat()
-        val uy = sin(a).toFloat()
+        val ux = sin(a).toFloat()
+        val uy = -cos(a).toFloat()
         c.drawLine(cx + ux * (r - 14f), cy + uy * (r - 14f),
             cx + ux * (r - 2f), cy + uy * (r - 2f), peakPaint)
     }
@@ -385,7 +397,11 @@ class CassetteTapeRenderer : RendererFx(), CassetteTransport {
 
     private fun drawFocus(c: AndroidCanvas) {
         val cx = keyCenters[transport.focusIndex]
-        c.drawRoundRect(RectF(cx - 48f, 774f, cx + 48f, 846f), 12f, 12f, focusPaint)
+        c.drawRoundRect(
+            RectF(cx - CassetteKeyHit.HALF_W, CassetteKeyHit.Y_TOP,
+                cx + CassetteKeyHit.HALF_W, CassetteKeyHit.Y_BOTTOM),
+            12f, 12f, focusPaint
+        )
     }
 
     // ── 静态底图烘焙（按画幅一次）──────────────────────────────────

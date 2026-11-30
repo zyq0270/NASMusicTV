@@ -543,12 +543,15 @@ fun VisualizerStage(
                 )
             }
             .pointerInput(Unit) {
-                // E56 手机端：点击画布 = 遥控器确认键（触发磁带走带动作）。
+                // E56 手机端：按**点击落点**命中走带键。
+                // 验收 V7：⛔ 不得用 focusedAction() —— 那是遥控器焦点框（默认 PLAY），
+                // 与手指点击无关；旧写法导致点上一曲/下一曲都变成暂停/播放。
                 // ⛔ 独立 detector 块：与两个 drag detector 分开，避免互相吞事件。
                 detectTapGestures(
-                    onTap = {
-                        val cassette = swapper.current as? CassetteTransport
-                        if (cassette != null) onTransportAction(cassette.focusedAction())
+                    onTap = { pos ->
+                        val action = (swapper.current as? CassetteTransport)
+                            ?.actionAtCanvas(pos.x, pos.y)
+                        if (action != null) onTransportAction(action)
                     }
                 )
             }
