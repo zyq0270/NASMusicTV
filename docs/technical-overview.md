@@ -29601,3 +29601,36 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 **联动**：`app/build.gradle.kts`（`versionCode 221` / `versionName "2.39.36"`）、`CHANGELOG.md`（`[Unreleased]` 落为 `[v2.39.36] - 2026-12-01`）、本节。`NasMusicVersion.kt` 的版本常量来自 `BuildConfig`，⛔ 无需另改。
 
 **涉及文件**：`app/build.gradle.kts`、`CHANGELOG.md`、本节。
+
+### 10.435 Gitee 发版口径：只建 Release、不发布包（2026-12-01）
+
+**所有者裁决**：「Gitee 以后只建立 release，不用发布包」。
+
+**为什么不需要发布包**：Gitee 侧的 Release 定位是「版本节点 + 更新说明」的公告位，安装包由 GitHub Release 提供（`build.yml` 在 tag 推送时自动构建并挂 `NASMusicTV-release-v*.apk`）。两边都挂包会让「哪份是准的」变得含糊，而 Gitee 的公开包又必须额外跑一次 `lofi.city=false` 的独立构建（本机 `local.properties` 缺省是 `true`），成本高且容易漏配。
+
+**实现**：`scripts/gitee_release.py` 新增 `--no-assets`：
+
+| 步骤 | 缺省（附包） | `--no-assets` |
+|---|---|---|
+| APK 定位 / `output-metadata` 校验 | 必需 | **跳过** |
+| 私有标记扫描（DEX / mapping / E52 资产） | 必需 | **跳过**（不发布包，无需证明包干净） |
+| 公开证明生成与校验 | 必需 | **跳过** |
+| Release 正文 | 附 APK SHA256 / 构建开关证明 | 只标「目标提交 `main@<sha>`」+「不附安装包」 |
+| 附件上传 | APK + 证明 | **无** |
+
+⛔ **仍然保留的发版护栏（一条都不放松）**：目标分支必须是 `main`、拒绝 detached HEAD、拒绝脏工作树、版本号必须与 `app/build.gradle.kts` 一致、同名 tag 必须精确指向当前 HEAD、远端 tag 必须与本地一致、HEAD 在副作用发生前发生变化即中止。
+
+**用法**：
+
+```bash
+python scripts/gitee_release.py <version> --no-assets            # 只建 Release
+python scripts/gitee_release.py <version> --no-assets --dry-run  # 先看将执行的动作
+```
+
+**回归测试**：`scripts.tests.test_release_safety` 由 35 例增至 **37 例**，新增 ——
+① `--no-assets` 在**没有 APK** 时也能建 Release，且不写证明、不上传任何附件、正文标「不附带安装包」；
+② `--no-assets --dry-run` 在没有 APK 时同样能走完全部只读 preflight。缺省行为（带包发布）的 35 例全部保持绿色。
+
+**本次落地**：v2.39.36 的 Gitee Release（id `1392899`）即以此模式创建，无附件。
+
+**涉及文件**：`scripts/gitee_release.py`、`scripts/tests/test_release_safety.py`、本节。
