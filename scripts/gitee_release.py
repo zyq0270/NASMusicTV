@@ -440,13 +440,18 @@ def load_token(root: Path) -> str:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Gitee 自动发版：校验公开包 + 打 tag + 创建 Release + 上传 APK/证明")
+    parser = argparse.ArgumentParser(description="Gitee 自动发版：打 tag + 创建 Release（缺省附公开包与证明；--no-assets 只建 Release）")
     parser.add_argument("version", nargs="?", help="版本号，如 2.39.20；缺省从 app/build.gradle.kts 读取")
     parser.add_argument("--owner", default="hxzhang2000", help="Gitee 用户名（默认 hxzhang2000）")
     parser.add_argument("--repo", default="NASMusicTV", help="Gitee 仓库名（默认 NASMusicTV）")
     parser.add_argument("--target", default="main", help="只允许 main")
     parser.add_argument("--no-push-tag", action="store_true", help="不创建/推送 tag；仍执行全部发布前校验")
     parser.add_argument("--dry-run", action="store_true", help="执行全部只读 preflight，不写证明、不真正发布")
+    parser.add_argument(
+        "--no-assets",
+        action="store_true",
+        help="只建 Release、不挂任何附件（所有者 2026-12-01 裁决：Gitee 只建 Release，不发布包）；跳过 APK 定位/元数据校验/私有标记扫描与公开证明",
+    )
     args = parser.parse_args()
     root = Path(".")
 
@@ -462,27 +467,33 @@ def main():
     # 以下全部是只读 preflight；任何失败都发生在 git tag/push、Gitee API、upload 之前。
     head = validate_repository(args.target, root)
     tag_exists = validate_existing_tag(tag, head, root)
-    apk = resolve_apk_path(version, root)
-    metadata_sha256 = validate_output_metadata(apk, version, version_code)
-    try:
-        apk_data = apk.read_bytes()  # 后续上传只使用这份已验证字节，不重新读盘。
-    except OSError as exc:
-        fail(f"APK 无法读取：{exc}")
-    mapping_path = root / "app/build/outputs/mapping/release/mapping.txt"
-    scan_public_apk(apk.name, apk_data, mapping_path)
-    proof = build_public_proof(apk, apk_data, metadata_sha256, version, version_code, head)
-    proof_path = public_proof_path(apk)
-    proof_data = proof_bytes(proof)
-    proof_existed = proof_path.exists()
-    if proof_existed:
-        proof_data = validate_public_proof(proof_path, proof)
     body = extract_changelog_section(version, root)
+    apk = apk_data = proof = proof_path = proof_data = None
+    proof_existed = False
+    if not args.no_assets:
+        apk = resolve_apk_path(version, root)
+        metadata_sha256 = validate_output_metadata(apk, version, version_code)
+        try:
+            apk_data = apk.read_bytes()  # 后续上传只使用这份已验证字节，不重新读盘。
+        except OSError as exc:
+            fail(f"APK 无法读取：{exc}")
+        mapping_path = root / "app/build/outputs/mapping/release/mapping.txt"
+        scan_public_apk(apk.name, apk_data, mapping_path)
+        proof = build_public_proof(apk, apk_data, metadata_sha256, version, version_code, head)
+        proof_path = public_proof_path(apk)
+        proof_data = proof_bytes(proof)
+        proof_existed = proof_path.exists()
+        if proof_existed:
+            proof_data = validate_public_proof(proof_path, proof)
 
     log(f"版本：{version}  tag：{tag}  target：main@{head}")
-    log(f"APK：{apk} ({len(apk_data) / 1024 / 1024:.1f} MB)")
-    log(f"APK SHA256：{proof['apk']['sha256']}")
-    log("公开构建：lofi.city=false, highway.enabled=false, overlay=null；DEX/mapping/E52 资产扫描通过。")
-    log(f"公开证明：{proof_path}" + ("（已校验）" if proof_existed else "（将在正式发布前生成）"))
+    if args.no_assets:
+        log("附件：--no-assets ⇒ 只建 Release，不挂 APK / 公开证明")
+    else:
+        log(f"APK：{apk} ({len(apk_data) / 1024 / 1024:.1f} MB)")
+        log(f"APK SHA256：{proof['apk']['sha256']}")
+        log("公开构建：lofi.city=false, highway.enabled=false, overlay=null；DEX/mapping/E52 资产扫描通过。")
+        log(f"公开证明：{proof_path}" + ("（已校验）" if proof_existed else "（将在正式发布前生成）"))
     log(f"更新记录（{len(body)} 字符）：")
     for line in body.splitlines()[:12]:
         log(f"    {line}")
@@ -497,7 +508,10 @@ def main():
             log(f"  1. git tag {tag} {head}（若不存在）")
             log(f"  2. git push gitee {head}:refs/heads/main refs/tags/{tag}:refs/tags/{tag}")
         log(f"  3. POST /repos/{args.owner}/{args.repo}/releases (tag={tag}, target={head})")
-        log(f"  4. 上传 {apk.name} 与 {proof_path.name}")
+        if args.no_assets:
+            log("  4. 跳过附件上传（--no-assets）")
+        else:
+            log(f"  4. 上传 {apk.name} 与 {proof_path.name}")
         return
 
     # dry-run 保持纯本地只读；正式发布在产生任何副作用前再次锁定 HEAD/main 与远端 tag。
@@ -509,7 +523,7 @@ def main():
     log(f"  Gitee 远端 tag {tag}：" + (f"已存在并指向 {head}" if remote_tag_exists else "不存在"))
 
     # preflight 全部完成后才生成证明、读取令牌并产生副作用。
-    if not proof_existed:
+    if not args.no_assets and not proof_existed:
         try:
             proof_path.write_bytes(proof_data)
         except OSError as exc:
@@ -533,21 +547,31 @@ def main():
         # 不推 tag 时，Release API 可能直接绑定远端已有 tag；API 前再校验一次，杜绝错版绑定。
         validate_remote_tag(tag, head, root)
 
-    body += (
-        "\n\n---\n公开构建证明\n"
-        f"- APK SHA256: `{proof['apk']['sha256']}`\n"
-        f"- target: `main@{head}`\n"
-        "- lofi.city=false, highway.enabled=false, overlay=null\n"
-        "- DEX/mapping 私有标记扫描与 E52 资产扫描：通过"
-    )
+    if args.no_assets:
+        body += (
+            "\n\n---\n"
+            f"目标提交：`main@{head}`\n"
+            "本 Release 不附带安装包（所有者 2026-12-01 裁决：Gitee 只建 Release，不发布包）。"
+        )
+    else:
+        body += (
+            "\n\n---\n公开构建证明\n"
+            f"- APK SHA256: `{proof['apk']['sha256']}`\n"
+            f"- target: `main@{head}`\n"
+            "- lofi.city=false, highway.enabled=false, overlay=null\n"
+            "- DEX/mapping 私有标记扫描与 E52 资产扫描：通过"
+        )
     release_name = tag
     log(f"  创建 Gitee Release：{release_name}")
     release_id = create_release(token, args.owner, args.repo, tag, release_name, body, head)
 
-    log(f"  上传 APK 到 Release #{release_id}")
-    upload_asset(token, args.owner, args.repo, release_id, apk.name, apk_data)
-    log(f"  上传公开证明到 Release #{release_id}")
-    upload_asset(token, args.owner, args.repo, release_id, proof_path.name, proof_data)
+    if args.no_assets:
+        log("  跳过附件上传（--no-assets）")
+    else:
+        log(f"  上传 APK 到 Release #{release_id}")
+        upload_asset(token, args.owner, args.repo, release_id, apk.name, apk_data)
+        log(f"  上传公开证明到 Release #{release_id}")
+        upload_asset(token, args.owner, args.repo, release_id, proof_path.name, proof_data)
 
     log(f"\n完成。可在 https://gitee.com/{args.owner}/{args.repo}/releases 查看。")
 

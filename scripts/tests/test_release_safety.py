@@ -527,6 +527,43 @@ class GiteeReleasePreflightTest(unittest.TestCase):
         self.assert_only_read_git(calls)
         self.assertIn("lofi.city=false, highway.enabled=false, overlay=null", output)
 
+    def test_no_assets_creates_release_without_apk_or_proof(self):
+        """--no-assets：只建 Release，不挂附件（所有者 2026-12-01 裁决）。
+
+        关键点：**不要求本地存在 APK**（Gitee 不再发布包），也**不写公开证明**，
+        但 Release body 仍要标出目标提交与「不附安装包」。
+        """
+        self.apk.unlink()          # 没有 APK 也应能发布
+        self.metadata.unlink()
+        created = []
+        uploaded = []
+
+        with mock.patch.object(
+            self.module, "create_release", side_effect=lambda *a: created.append(a) or 11
+        ), mock.patch.object(
+            self.module, "upload_asset", side_effect=lambda *a: uploaded.append(a) or {}
+        ):
+            self.run_release("--no-assets", git_runner=self.fake_git(allow_writes=True))
+
+        self.assertEqual(1, len(created), "必须创建 Release")
+        self.assertEqual([], uploaded, "--no-assets 不得上传任何附件")
+        self.assertFalse(self.proof_path().exists(), "--no-assets 不得写公开证明")
+        body = created[0][5]
+        self.assertIn("不附带安装包", body)
+        self.assertIn("main@" + "a" * 40, body)
+        self.assertNotIn("APK SHA256", body, "无附件时正文不该出现 APK 哈希")
+
+    def test_no_assets_dry_run_skips_apk_requirement(self):
+        """--no-assets --dry-run：没有 APK 也要能走完全部只读 preflight。"""
+        self.apk.unlink()
+        self.metadata.unlink()
+        calls = []
+        output = self.run_release("--no-assets", "--dry-run", git_runner=self.fake_git(calls=calls))
+        self.assert_only_read_git(calls)
+        self.assertIn("只建 Release", output)
+        self.assertIn("跳过附件上传", output)
+        self.assertFalse(self.proof_path().exists())
+
     def test_formal_release_generates_hash_bound_proof_and_pushes_only_exact_refs(self):
         calls = []
         created = []
