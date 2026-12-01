@@ -29310,7 +29310,9 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 
 **二、电视搜索页右上角常驻「当前设备不支持语音搜索」**
 
-根因：`LibraryBranch` 用 `packageManager.resolveActivity(ACTION_RECOGNIZE_SPEECH)` 做能力探测；电视没有识别器 ⇒ `recognizerAvailable = false` ⇒ 旧代码在 SEARCH tab 直接把 `library_voice_unavailable` 渲染成一条常驻 `Text`，于是那句话一直在右上角。修法：语音入口按钮**常显**，能力在点击时判定 —— 无识别器（或 `ActivityNotFoundException`）时把同一文案作为顶部浮动提示显示 **2.5 秒**后自动消失（`LaunchedEffect` + `delay(2500)`）。这符合既定裁决「入口一律常显、失败可见、能力探测假阴性不得让功能看起来不存在」。
+根因：`LibraryBranch` 用 `packageManager.resolveActivity(ACTION_RECOGNIZE_SPEECH)` 做能力探测；电视没有识别器 ⇒ `recognizerAvailable = false` ⇒ 旧代码在 SEARCH tab 直接把 `library_voice_unavailable` 渲染成一条常驻 `Text`，于是那句话一直在右上角。修法：语音入口按钮**常显**，能力在点击时判定 —— 无识别器（或 `ActivityNotFoundException`）时把同一文案作为顶部浮动提示显示 **2.5 秒**后自动消失（`LaunchedEffect` + `delay(2500)`）。当时按「入口一律常显、失败可见」落地。
+
+> 🔁 **口径已修正（2026-12-01，所有者裁决，见 §10.432「五」）**：本节「入口常显」的结论**已被 §10.428 取代** —— 电视语音入口**无识别器就不渲染**。真机反馈表明常显换来的是一个点了才说不可用、且覆盖层在焦点边界外根本选不中的死控件，容错收益抵不过这一条。能力探测假阴性（API 30+ 包可见性）的正确修法是补 `<queries>` 声明，**不是**把入口改成常显。
 
 **三、Quick Dial 选中文字与实际结果不一致（播放页队列拨盘 + 曲库快选拨盘）**
 
@@ -29503,3 +29505,87 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 - 门禁 `CassetteDeckChromeGateTest` 7 例：螺丝数量与位置 / 舱盖三件套 / A 面水印 / 三角指针（且断言不再有细线写法）/ 字族套用 5 处 / 反光绘制顺序（窗口高光必须在右卷轴之后、仓门反光必须在标签之后、且都不得进底图）/ 走带双层带宽与轴芯细节 + 带负自检。
 
 **涉及文件**：`CassetteTapeRenderer.kt`、新增 `CassetteDeckChromeGateTest.kt`、`CHANGELOG.md`、`docs/archive/cassette-tape-visualizer-plan.md`（状态行）、本节。
+
+### 10.432 增量审查 8 条缺陷修复（v2.39.35 同版增补 - 2026-12-01）
+
+审阅文档 `docs/code-review-2026-12-01.md`（覆盖 `5720529`→`38dbc73`，8 提交，v2.39.32~v2.39.35）的结论是「可不阻塞发版」。本节把**不需要改产品语义**的 6 条一次修完（P1-①、P2-①、P2-③、P2-④、P3-⑤、P3-⑥，外加 CHANGELOG 一处语义回退），P2-② 按所有者裁决维持现状，§七的私有分支合并属所有者决策、本轮不动。
+
+**一、P1-① 舞台确认键补 `Key.NumPadEnter`（主干 + 私有覆盖层两处）**
+
+`VisualizerStage.kt:492` 的 E56 走带分支只写了 `Key.DirectionCenter, Key.Enter`，而同仓库 `ArcDialPicker.kt:186` 是 `Key.Enter, Key.NumPadEnter, Key.DirectionCenter` 三键 —— E56 是**复制不完整**。缺 `NumPadEnter` 时，外接蓝牙键盘 / 部分遥控的键盘态 Enter 进不了拦截分支，走带动作静默失效。
+
+改法：主干与 `app/src/e51-overlay/ovl/.../VisualizerStage.kt:583` **同步**改成三键。⚠️ 覆盖层会整体遮蔽主干同名文件 ⇒ 只改主干等于没改（本机 main 分支编译只读覆盖层那份）。
+
+**二、P2-① 搜索结果网格 key 加序号前缀**
+
+`AlbumGrid.kt:176` / `ArtistList.kt:207` / `GenreYearLists.kt:155,301` 的 `itemsIndexed(searchResults, key = { _, song -> "s_${song.id}" })` 只按 `song.id` 取 key。LazyGrid 的 key 必须唯一，重复即 **整页 `IllegalArgumentException`**。逐源核对后现有 id 构造点（Jellyfin/Navidrome GUID、`local_`、`ntwk_<源>_`、`ntwk_baidu_`、`feiniu_`、`imported_UUID`）都保证唯一 ⇒ 正常使用触发概率很低（审查因此定级 P2 而非 P1），但这是**隐式契约**：一旦新增源复用裸 id，就以「整页崩溃」而非「显示异常」暴露。
+
+改法：对齐 `SongList.kt:139` 的既有写法，四处统一为 `key = { idx, song -> "s_${idx}_${song.id}" }`。审查只点了 AlbumGrid / ArtistList，流派与年代两页是同一段复制粘贴，**一并改掉**（漏改任一处仍是崩溃面）。
+
+**三、P2-③ 底部计数文案改为「命中歌曲 (N)」**
+
+同一屏顶部是 `library_albums_count` / `library_artists_count`（专辑 / 艺术家个数），底部结果区用的是 `library_search_results_count` = 「搜索结果 (N)」（**歌**的条数）。两个数字单位不同却都像「本次搜索的结果数」。改 `values/strings.xml` 为「命中歌曲 (%d)」、`values-en/strings.xml` 为「Matched songs (%d)」，与上方卡片计数区分。只改文案，不动数字来源。
+
+**四、P2-④ 艺术家网格恢复相关性约束（合取判据）**
+
+§10.429 删掉 `filter { PinyinUtils.matchesQuery(it.name, filterQuery) }` 是**必要**的（否则歌名命中的歌，其歌手补不进来），但副作用是 `buildArtistsFromSongs(searchResults)` 会把**每一条歌的每一位歌手**都建成卡片 —— 搜「晴天」时合唱里的另一位歌手、以及只靠歌手维度命中的结果都会各占一块。
+
+新增纯函数 `MusicMerger.filterSearchArtists(artists, songs, query)`，判据为**合取式**：卡片保留 ⇔ ① 歌手名命中关键词，**或** ② 该歌手名下存在一条**歌名 / 专辑 / 路径**命中关键词的歌。`LibraryScreen.kt:534` 改为 `filterSearchArtists(buildArtistsFromSongs(...), searchResults, filterQuery)`。
+
+- ⛔ 刻意不看 `song.artist`：合唱歌 `"A/B"` 因 B 命中而进结果时，B 的卡片由 ① 成立，A 不该被同样的理由带进来。
+- 保留「搜专辑名 → 该专辑歌手」：审查只写了「歌名命中」，但专辑维度同属 `SearchType.LIBRARY` 的并集，只认歌名会让专辑命中的歌手凭空消失 —— 与 §10.429 修的是同一类「静默丢卡片」。
+- 命中归属先按歌算一次（`hitArtistKeys`），不逐卡片重复扫全量结果。
+
+**五、P2-② 电视语音入口口径：所有者裁决维持 §10.428（无识别器不渲染）**
+
+`LibraryBranch.kt:203` 的实现是 `tvDevice && libraryActiveTab == LibraryTab.SEARCH && recognizerAvailable`，与 §10.428 一致；而 §10.427 记的是「入口一律常显、失败可见」。两条口径互斥，审查要求所有者二选一。
+
+**裁决（2026-12-01，所有者）**：保持 §10.428 —— **无识别器就不渲染**。理由是真机反馈的原始问题就是「按钮永远在那里、又点不动、还选不中」，常显换来的容错抵不过一个点了才说不可用的死控件。**同步改掉 §10.427 的相反口径**（见该节末尾的修正注记），避免下轮再产生同样歧义。已知代价：`resolveActivity` 在 API 30+ 受包可见性限制，探测假阴性会让本可用的设备藏掉入口 —— 此时应补 `<queries>` 声明，而不是把入口改成常显。
+
+**六、P3-⑤ / P3-⑥ 测试断言加固**
+
+- `VoiceSearchGateTest` 的入口用例原先把整行源码当字符串比对，改顺序 / 换行 / 加括号就假红。改为先取 `val showVoiceEntry` 那条赋值，再逐项判 `tvDevice` / `libraryActiveTab == LibraryTab.SEARCH` / `recognizerAvailable` 三个必要条件 —— 锁语义不锁排版。
+- `PinyinSearchGateTest` T1/T2/T3/T4/T5 的「护栏失效」断言全部是**恒真式**（对测试自己 `replace` 出来的常量判 `contains`，与生产代码无关，永远不会失败）。审查确认这是**文件级既有债**（T1/T2/T3/T5 从引入起就是同一写法，T4 只是照抄模板），不计入本批次账。
+  修法：新增 `assertGuardSensitive(message, source, regression, replacement, guard)` —— 断言 `guard` **对生产代码原文成立**、且**把回归注入回去后判负**。判据与代码一旦脱钩就判红。T4 的元自检此前写反了方向（`assertTrue(...contains("searchSongsOnServer"))` 验证的是「注入成功」而非「判据敏感」），现改为把「切 Tab 重搜」注入后要求 `!contains("searchSongsOnServer")` 判负。
+
+**七、`CHANGELOG.md:2431` 恢复「线性交叉」**
+
+`15a043a` 除替换敏感词外，把「等功率 crossfade」段落里的「线性**交叉**」改成了「线性**叠加**」。这是语义变更而非敏感词规避，且原文更准确 —— 对应两路互补系数 `1-frac` / `frac`，「叠加」易被读成相加。已恢复。
+
+**回归测试**：
+
+- `MusicMergerTest` 新增 4 例（歌名命中的歌手保留且合唱伙伴被剔除 / 歌手名命中 / 专辑与路径命中 / 空词原样返回）→ 14 例全绿。
+- 新增 `LibrarySearchConsistencyGateTest` 3 例（`NumPadEnter` 三键 + 覆盖层同步、四处网格 key 带序号、计数文案单位），每条判据都带「注入回归后必须判负」的反向自检。
+- `VoiceSearchGateTest`、`PinyinSearchGateTest` 改写既有用例，例数不变（8 / 5）。前者补了 `declarationOf()`：按续行符（`&&` / `||` / `(` / 单独的 `=`）拼回整条赋值语句，实测把条件折成四行仍判绿。
+- **先红后绿实测**：把 `AlbumGrid.kt` 的 key 还原成裸 `"s_${song.id}"`、把 `VisualizerStage.kt` 改回 `Key.DirectionCenter, Key.Enter` ⇒ `LibrarySearchConsistencyGateTest` **2 例失败**（`17 tests completed, 2 failed`）；还原后重新全绿。
+- 全量 `testDebugUnitTest`：**3597 例 / 410 个测试类，0 错误、1 跳过 · 1 失败**。跳过项仍是 `ShanShuiArch23GateTest.gPort14_*` 的既有条件跳过；唯一失败项是 `PrivateOverlayDriftGateTest`（见下方覆盖层漂移说明，属私有分支未同步，非本轮代码缺陷）。
+- `compileDebugKotlin` BUILD SUCCESSFUL（7m38s / 复跑 13s）；`kotlin_comment_balance.py` 0 不配对；`git diff --check` 干净；`check_doc_parity.py --check` 0 差异。
+
+**八、私有分支落地（`feat/e51-private`，2026-12-01）**
+
+§10.432 的改动先落在 `main` 的工作树里，而本机覆盖层是 `feat/e51-private` 源码的逐字节拷贝 ⇒ P1-① 两处同步改完当场与分支 ref 差 1 行，`PrivateOverlayDriftGateTest` 变红。
+
+已把同一行提交进私有分支（`9e41714 fix: 磁带走带确认键补 NumPadEnter`），并带上本分支可编译的回归门禁 `CassetteConfirmKeyGateTest`（含「删掉 `NumPadEnter` 后判据必须判负」的反向自检）。现 `sync_private_overlay.py --check` **漂移 0 处**。
+
+⚠️ **私有分支只能落地两条，其余随主干合并带入**：该分支不含 v2.39.32~35 的整批代码，实测状态如下 ——
+
+| §10.432 项 | 私有分支状态 | 处置 |
+|---|---|---|
+| P1-① 确认键补 `NumPadEnter` | ✅ 同一个两键分支存在（`:583`） | **已落地** |
+| §七 恢复「线性交叉」 | ✅ 同一句仍在（`CHANGELOG.md:2431`） | **已落地** |
+| P2-① 搜索结果网格 key | ⛔ 分支无 `searchResults` 网格（曲库搜索是 v2.39.34 的改动） | 随主干合并带入 |
+| P2-③ 计数文案 | ⛔ 分支无 `library_search_results_count` | 同上 |
+| P2-④ 艺术家合取判据 | ⛔ 分支仍是旧 `SearchType.SONG_NAME_ONLY` + `PinyinUtils.matches` 过滤 | 同上 |
+| P2-② 语音入口口径 | ⛔ 分支无 `LibraryBranch` 该段 | 文档侧已收敛，代码随合并带入 |
+
+⛔ **刻意不做的两件事**：① 把 `main` 的整批代码 cherry-pick 进私有分支 —— 那等于替所有者决定 §七 的合并范围；② 在私有分支上补一份 P2-* 的局部实现 —— 分支缺前置代码（`SearchType.LIBRARY`、`ArcDialPicker` 等），改了也编译不过。
+
+**涉及文件**：`ui/components/VisualizerStage.kt`（+ 覆盖层同名文件）、`ui/screens/library/browse/AlbumGrid.kt`、`ArtistList.kt`、`GenreYearLists.kt`、`backend/local/MusicMerger.kt`、`ui/screens/LibraryScreen.kt`、`res/values/strings.xml`、`res/values-en/strings.xml`、`app/src/test/.../MusicMergerTest.kt`、`VoiceSearchGateTest.kt`、`PinyinSearchGateTest.kt`、新增 `LibrarySearchConsistencyGateTest.kt`、`CHANGELOG.md`、本节。
+
+> ⚠️ **未处理项**：§七的 `feat/e51-private` 与主干分叉（是否合并 `main`）属所有者决策，本轮**未合并、未推送**；§九的真机画面复验（E56 视觉细节）与全量单测基线仍需所有者/CI 复核。
+
+> ✅ **覆盖层漂移已消除（2026-12-01，随后落私有分支）**：本机覆盖层 `app/src/e51-overlay/ovl/.../VisualizerStage.kt`
+> 是 `feat/e51-private` 源码的逐字节拷贝，P1-① 要求两处同步改三键 ⇒ 改完当场与分支 ref 差 1 行、`PrivateOverlayDriftGateTest` 变红。
+> 已把同一行提交进私有分支（`9e41714 fix: 磁带走带确认键补 NumPadEnter`，含 `CassetteConfirmKeyGateTest`），
+> 现 `sync_private_overlay.py --check` **漂移 0 处**，`main` 与私有分支两个方向的本地包都带修复。
+> 详见 §10.433「二」。

@@ -807,7 +807,8 @@
     <string name="library_songs_parse_failed">Could not parse song data (incompatible server fields)</string>
     <string name="library_load_more">Load more…</string>
     <string name="library_genres_count">Genres (%d)</string>
-    <string name="library_search_results_count">Results (%d)</string>
+    <!-- Search-state result header counts SONGS, unlike the album/artist count above (audit 2026-12-01 P2-③) -->
+    <string name="library_search_results_count">Matched songs (%d)</string>
     <string name="library_song_count_suffix">%d songs</string>
     <string name="library_years_count">Years (%d)</string>
     <string name="library_tap_to_play">Tap to play</string>

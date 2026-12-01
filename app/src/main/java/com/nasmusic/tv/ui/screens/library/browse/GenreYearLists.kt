@@ -152,7 +152,7 @@ internal fun GenresTab(
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
                         )
                     }
-                    itemsIndexed(searchResults, key = { _, song -> "s_${song.id}" }) { _, song ->
+                    itemsIndexed(searchResults, key = { idx, song -> "s_${idx}_${song.id}" }) { _, song ->
                         MediaCardShell(onClick = { onPlaySong?.invoke(song) }) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -298,7 +298,7 @@ internal fun YearsTab(
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
                         )
                     }
-                    itemsIndexed(searchResults, key = { _, song -> "s_${song.id}" }) { _, song ->
+                    itemsIndexed(searchResults, key = { idx, song -> "s_${idx}_${song.id}" }) { _, song ->
                         MediaCardShell(onClick = { onPlaySong?.invoke(song) }) {
                             Column(
                                 modifier = Modifier.fillMaxWidth().padding(12.dp),

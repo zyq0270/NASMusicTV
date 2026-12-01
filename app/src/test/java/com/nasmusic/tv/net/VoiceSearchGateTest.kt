@@ -61,9 +61,18 @@ class VoiceSearchGateTest {
     fun `tv voice entry only renders when a recognizer really exists`() {
         val branch = source("LibraryBranch.kt", "app/src/main/java/com/nasmusic/tv/ui/components/branches")
         // 真机反馈：无识别器的电视上「语音点歌」按钮永远在那里、又点不动 ⇒ 入口必须与能力绑定。
+        // 断言语义而非排版：先取出 `val showVoiceEntry` 那条赋值（按续行符拼回整条语句），
+        // 再逐项判三个必要条件 —— 条件顺序调整 / 换行 / 加括号都不该让本条假红（P3-⑤，§10.432）。
+        assertTrue("找不到入口渲染条件 val showVoiceEntry", branch.contains("val showVoiceEntry"))
+        val declaration = declarationOf(branch, "val showVoiceEntry")
+        assertTrue("入口条件丢了电视判定 tvDevice：$declaration", declaration.contains("tvDevice"))
         assertTrue(
-            "入口渲染条件必须包含 recognizerAvailable",
-            branch.contains("val showVoiceEntry = tvDevice && libraryActiveTab == LibraryTab.SEARCH && recognizerAvailable")
+            "入口条件丢了页签判定 libraryActiveTab == LibraryTab.SEARCH：$declaration",
+            declaration.contains("libraryActiveTab == LibraryTab.SEARCH")
+        )
+        assertTrue(
+            "入口条件丢了能力判定 recognizerAvailable（无识别器必须整块不渲染）：$declaration",
+            declaration.contains("recognizerAvailable")
         )
         assertFalse(
             "不得把 unavailable 文案作为常驻 Text 直接渲染",
@@ -103,6 +112,31 @@ class VoiceSearchGateTest {
         assertTrue(service.contains("offlinePolicyFlow().first()"))
         assertFalse(service.contains("mediaLibraryTree.search(q)"))
         assertTrue(service.contains("Search returned no playable result"))
+    }
+
+    /**
+     * 取出以 `signature` 开头的那条语句：按「行尾仍是续行符」继续拼接，
+     * 使折行写法不会让断言假红（P3-⑤）。
+     *
+     * 续行符 = `&&` / `||` / `(` / 单独的 `=`（Kotlin 允许在等号后换行）。
+     * ⛔ 排除 `==` `!=` `>=` `<=`：它们出现在行尾说明表达式已完整。
+     */
+    private fun declarationOf(source: String, signature: String): String {
+        val lines = source.lines()
+        val start = lines.indexOfFirst { it.contains(signature) }
+        assertTrue("源码里找不到「$signature」", start >= 0)
+        val out = StringBuilder(lines[start].trim())
+        var i = start
+        while (i < lines.lastIndex) {
+            val t = out.trimEnd()
+            val continues = t.endsWith("&&") || t.endsWith("||") || t.endsWith("(") ||
+                (t.endsWith("=") && !t.endsWith("==") && !t.endsWith("!=") &&
+                    !t.endsWith(">=") && !t.endsWith("<="))
+            if (!continues) break
+            i++
+            out.append(' ').append(lines[i].trim())
+        }
+        return out.toString()
     }
 
     private fun source(relative: String, base: String = "app/src/main/java/com/nasmusic/tv/net"): String {

@@ -489,7 +489,7 @@ fun VisualizerStage(
                         }
                         // E56 确认键：触发当前焦点的走带动作。目前舞台未消费确认键
                         //（街机在 View 层自己处理）⇒ 新增本分支无冲突。
-                        Key.DirectionCenter, Key.Enter -> {
+                        Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> {
                             val cassette = swapper.current as? CassetteTransport
                             if (cassette != null) {
                                 onTransportAction(cassette.focusedAction())

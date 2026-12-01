@@ -529,9 +529,15 @@ fun LibraryScreen(
                 // 否则合唱名会变成一个独立艺术家块，且详情页按整串匹配永远查不到歌
                 //
                 // ⚠️ 搜索维度是「歌名 / 歌手 / 专辑 / 路径」的并集（SearchType.LIBRARY），
-                //    歌名命中的歌也要把它的歌手列出来 —— ⛔ 不能再按关键词过滤歌手名，
+                //    歌名命中的歌也要把它的歌手列出来 —— ⛔ 不能再「只」按关键词过滤歌手名，
                 //    否则「搜晴天只看到歌单、搜不到周杰伦」这类歌名命中会被整片抹掉。
-                val searchArtists = MusicMerger.buildArtistsFromSongs(searchResults, "search_artist_")
+                // 但完全不过滤也不对：合唱里的另一位歌手会被顺带建成卡片（P2-④，§10.432）。
+                // 现口径 = 合取式：歌手名命中 ∨ 名下存在歌名/专辑/路径命中的歌。
+                val searchArtists = MusicMerger.filterSearchArtists(
+                    MusicMerger.buildArtistsFromSongs(searchResults, "search_artist_"),
+                    searchResults,
+                    filterQuery,
+                )
                 // 合并本地过滤的艺术家
                 val localFiltered = artists.filter {
                     PinyinUtils.matchesQuery(it.name, filterQuery)

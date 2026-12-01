@@ -323,6 +323,50 @@ object MusicMerger {
     }
 
     /**
+     * 搜索态艺术家卡片的相关性筛选（2026-12-01 审查 P2-④，见 §10.432）。
+     *
+     * 背景：`buildArtistsFromSongs(searchResults)` 会把搜索结果里**每一条歌的每位歌手**
+     * 都建成卡片。删掉「按关键词过滤歌手名」是必要的（否则歌名命中的歌手补不进来，
+     * 见 §10.429），但副作用是**合唱里的另一位歌手**以及只靠「歌手维度」命中的结果
+     * 也会各占一块 —— 搜「晴天」时艺术家页可能被大量无关歌手占满。
+     *
+     * 判据收敛为**合取式**：卡片保留当且仅当
+     * 1. 歌手名本身命中关键词（保留「搜周杰伦 → 周杰伦卡」），**或**
+     * 2. 该歌手名下存在一条**歌名 / 专辑 / 路径**命中关键词的歌
+     *    （保留「搜晴天 → 歌名命中歌的歌手」「搜专辑名 → 该专辑的歌手」）。
+     *
+     * ⛔ 刻意不看 `song.artist`：合唱歌 "A/B" 因歌手 B 命中而进结果时，
+     *    B 的卡片由条件 1 成立，A 不应被同样的理由带进来。
+     *
+     * @param artists 待筛卡片（通常来自 [buildArtistsFromSongs]）
+     * @param songs 本次搜索的结果歌曲（全维度命中集合）
+     * @param query 当前搜索关键词；为空时原样返回
+     */
+    fun filterSearchArtists(
+        artists: List<Artist>,
+        songs: List<Song>,
+        query: String,
+    ): List<Artist> {
+        if (query.isBlank()) return artists
+        // 先算「歌名 / 专辑 / 路径命中」的歌归属哪些歌手（拆分后逐位），避免逐卡片重复扫描
+        val hitArtistKeys = mutableSetOf<String>()
+        for (song in songs) {
+            val songHit = PinyinUtils.matchesQuery(song.title, query) ||
+                (song.album.isNotBlank() && PinyinUtils.matchesQuery(song.album, query)) ||
+                (!song.path.isNullOrBlank() && PinyinUtils.matchesQuery(song.path, query))
+            if (!songHit) continue
+            for (name in ArtistSplitter.split(song.artist)) {
+                val key = ArtistSplitter.normalizeKey(name)
+                if (key.isNotBlank()) hitArtistKeys.add(key)
+            }
+        }
+        return artists.filter { artist ->
+            PinyinUtils.matchesQuery(artist.name, query) ||
+                ArtistSplitter.normalizeKey(artist.name) in hitArtistKeys
+        }
+    }
+
+    /**
      * 从任意歌曲列表构建艺术家列表（按拆分后的艺术家名去重分组）。
      *
      * 合唱艺术家拆分：用 ArtistSplitter 将 "张三/李四" 拆为 "张三"、"李四"，

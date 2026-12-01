@@ -851,7 +851,8 @@
     <string name="library_songs_parse_failed">歌曲数据解析失败（服务端字段不兼容）</string>
     <string name="library_load_more">加载更多…</string>
     <string name="library_genres_count">风格 (%d)</string>
-    <string name="library_search_results_count">搜索结果 (%d)</string>
+    <!-- 搜索态底部结果区标题：单位是「歌」，与上方「专辑/艺术家」计数区分（audit 2026-12-01 P2-③） -->
+    <string name="library_search_results_count">命中歌曲 (%d)</string>
     <string name="library_song_count_suffix">%d首</string>
     <string name="library_years_count">年代 (%d)</string>
     <string name="library_tap_to_play">点击播放</string>

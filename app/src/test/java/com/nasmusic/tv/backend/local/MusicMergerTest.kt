@@ -53,6 +53,57 @@ class MusicMergerTest {
     }
 
     @Test
+    fun `filterSearchArtists keeps artists hit by title but drops unrelated collaboration partners`() {
+        // P2-④（§10.432）：搜「晴天」时歌名命中的歌手必须留下，
+        // 合唱里的另一位歌手不能因为同名歌曲被顺带建成卡片。
+        val songs = listOf(
+            Song(id = "1", title = "晴天", artist = "周杰伦"),
+            Song(id = "2", title = "屋顶", artist = "周杰伦/温岚"),
+        )
+        val artists = MusicMerger.buildArtistsFromSongs(songs, "search_artist_")
+
+        val kept = MusicMerger.filterSearchArtists(artists, songs, "晴天").map { it.name }
+
+        assertEquals(listOf("周杰伦"), kept)
+    }
+
+    @Test
+    fun `filterSearchArtists keeps artist whose own name hits the query`() {
+        val songs = listOf(
+            Song(id = "1", title = "七里香", artist = "周杰伦"),
+            Song(id = "2", title = "屋顶", artist = "周杰伦/温岚"),
+        )
+        val artists = MusicMerger.buildArtistsFromSongs(songs, "search_artist_")
+
+        // 搜歌手名：命中的周杰伦保留；合唱伙伴温岚不因同曲被带出
+        val byArtistName = MusicMerger.filterSearchArtists(artists, songs, "周杰伦").map { it.name }
+        assertEquals(listOf("周杰伦"), byArtistName)
+
+        // 搜另一位歌手名：只有他留下
+        val byPartner = MusicMerger.filterSearchArtists(artists, songs, "温岚").map { it.name }
+        assertEquals(listOf("温岚"), byPartner)
+    }
+
+    @Test
+    fun `filterSearchArtists keeps artist when album or path hits`() {
+        val songs = listOf(
+            Song(id = "1", title = "七里香", artist = "周杰伦", album = "叶惠美"),
+            Song(id = "2", title = "小夜曲", artist = "费玉清", path = "/music/演唱会集/小夜曲.flac"),
+        )
+        val artists = MusicMerger.buildArtistsFromSongs(songs, "search_artist_")
+
+        assertEquals(listOf("周杰伦"), MusicMerger.filterSearchArtists(artists, songs, "叶惠美").map { it.name })
+        assertEquals(listOf("费玉清"), MusicMerger.filterSearchArtists(artists, songs, "演唱会集").map { it.name })
+    }
+
+    @Test
+    fun `filterSearchArtists returns input untouched for blank query`() {
+        val songs = listOf(Song(id = "1", title = "晴天", artist = "周杰伦"))
+        val artists = MusicMerger.buildArtistsFromSongs(songs, "search_artist_")
+        assertSame(artists, MusicMerger.filterSearchArtists(artists, songs, "  "))
+    }
+
+    @Test
     fun `mergeArtists merges nas and local entries by normalized name`() {
         val nas = listOf(
             Artist(id = "nas-1", name = "古天乐", songCount = 5, albumCount = 1),

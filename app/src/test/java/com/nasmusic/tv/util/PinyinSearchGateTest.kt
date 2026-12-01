@@ -30,6 +30,29 @@ class PinyinSearchGateTest {
     private fun count(source: String, fragment: String): Int =
         Regex(Regex.escape(fragment)).findAll(source).count()
 
+    /**
+     * 元自检：断言 `guard` **对生产代码原文成立**，且**把指定回归写回后判负**。
+     *
+     * 为什么需要：`assertFalse(x.replace("A", "").contains("A"))` 这类写法断言的是
+     * 测试自己拼出的常量 —— 与之无关、永远不会失败（P3-⑥，§10.432）。
+     * 这里改成把**本用例使用的判据本身**作用到「注入回归后的源码」上，
+     * 判据若与代码脱钩就判红。
+     */
+    private fun assertGuardSensitive(
+        message: String,
+        source: String,
+        regression: String,
+        replacement: String,
+        guard: (String) -> Boolean,
+    ) {
+        assertTrue("$message：判据对当前源码不成立", guard(source))
+        assertTrue("$message：注入回归失败，源码里找不到「$regression」", source.contains(regression))
+        assertFalse(
+            "$message：把回归写回后判据仍判正（判据与源码脱钩）",
+            guard(source.replace(regression, replacement))
+        )
+    }
+
     @Test
     fun `T1 匹配能力必须只有一套（PinyinUtils），且含全拼与首字母`() {
         assertFalse(
@@ -51,9 +74,9 @@ class PinyinSearchGateTest {
         }
         // 首字母缓存必须真的被读写（§10.89.3 只做了 toPinyin 一半）
         assertTrue("initialsCache 未接上读写", count(utils, "initialsCache[") >= 2)
-        assertFalse(
-            "T1 护栏失效：删掉全拼路径仍判正",
-            body.replace("toPinyin(text).contains(q)", "").contains("toPinyin(text).contains(q)")
+        assertGuardSensitive(
+            "T1 护栏失效", body, "toPinyin(text).contains(q)", "",
+            guard = { s -> listOf("t.contains(q)", "toPinyin(text).contains(q)", "toPinyinInitials(text)").all { s.contains(it) } },
         )
     }
 
@@ -75,9 +98,9 @@ class PinyinSearchGateTest {
             "拼音形态判据必须走 SearchQuery.isPinyinLike（不要内联 keyword.all）",
             aggregator.contains("val isPinyinQuery = SearchQuery.isPinyinLike(keyword)")
         )
-        assertFalse(
-            "T2 护栏失效：删掉回退仍判正",
-            count(aggregator.replace(fallback, ""), fallback) > 0
+        assertGuardSensitive(
+            "T2 护栏失效", aggregator, fallback, "",
+            guard = { s -> count(s, fallback) == 3 },
         )
     }
 
@@ -101,9 +124,9 @@ class PinyinSearchGateTest {
             "baiduLocalSongs 又写成聚合器的实参直调（主线程 3.8 万条拼音匹配）",
             vm.contains("baiduLocalSongs = nasMusicApp.baiduFileIndexCache.searchSongs(")
         )
-        assertFalse(
-            "T3 护栏失效：把 withContext 抹掉仍判正",
-            block.replace("withContext(Dispatchers.Default)", "").contains("withContext(Dispatchers.Default)")
+        assertGuardSensitive(
+            "T3 护栏失效", block, "withContext(Dispatchers.Default)", "",
+            guard = { s -> s.contains("withContext(Dispatchers.Default)") },
         )
     }
 
@@ -141,12 +164,13 @@ class PinyinSearchGateTest {
         val load = region(vm, "private fun loadRadioStations(", "fun playRadioStation(")
         assertTrue("电台兜底没走客户端拼音筛", load.contains("PinyinUtils.matchesQuery(station.name, query)"))
         assertTrue("电台兜底没合并去重", load.contains("(direct + fallback).distinctBy { it.uuid }"))
-        assertTrue(
-            "T4 护栏失效：把重搜写回后判据不成立",
-            select.replace(
-                "_libraryActiveTab.value = tab",
-                "_libraryActiveTab.value = tab; searchVM.searchSongsOnServer(keyword)"
-            ).contains("searchSongsOnServer")
+        // 元自检：把「切 Tab 重搜」写回后，本用例的判据（不得出现 searchSongsOnServer）必须判负。
+        // ⛔ 不要对测试自己拼出来的常量做 contains —— 那是恒真式，与生产代码无关（P3-⑥，§10.432）。
+        assertGuardSensitive(
+            "T4 护栏失效", select,
+            "_libraryActiveTab.value = tab",
+            "_libraryActiveTab.value = tab; searchVM.searchSongsOnServer(keyword)",
+            guard = { s -> !s.contains("searchSongsOnServer") },
         )
     }
 
@@ -158,9 +182,9 @@ class PinyinSearchGateTest {
         assertTrue("本地索引求值没有离开主线程", body.contains("Dispatchers.Default"))
         assertTrue("本地命中未与服务端结果合并", body.contains("mergeNetdiskSearchResults(localHits, remote)"))
         assertTrue("服务端失败时丢了本地命中", body.contains("_netdiskSearchResults.value = localHits"))
-        assertFalse(
-            "T5 护栏失效：删掉合并仍判正",
-            body.replace("mergeNetdiskSearchResults(localHits, remote)", "").contains("mergeNetdiskSearchResults(localHits, remote)")
+        assertGuardSensitive(
+            "T5 护栏失效", body, "mergeNetdiskSearchResults(localHits, remote)", "",
+            guard = { s -> s.contains("mergeNetdiskSearchResults(localHits, remote)") },
         )
     }
 

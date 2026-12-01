@@ -7,6 +7,21 @@
 >
 > 类型：`Added`（新增） | `Changed`（变更） | `Fixed`（修复） | `Removed`（移除）
 
+## [Unreleased]
+
+> 落实 `docs/code-review-2026-12-01.md`（v2.39.32~v2.39.35 增量审查）的修复，详见 `docs/technical-overview.md` §10.432。
+
+### Changed
+
+- 曲库搜索态的结果区标题由「搜索结果 (N)」改为「命中歌曲 (N)」（英文 `Matched songs`），与上方「专辑 / 艺术家 (N)」区分单位。
+- 艺术家页在搜索态恢复相关性约束：只保留「歌手名命中」或「名下存在歌名／专辑／路径命中的歌」的卡片，合唱里的无关伙伴不再占位。
+
+### Fixed
+
+- 磁带效果在蓝牙键盘 / 键盘态遥控上按 Enter 无反应：舞台确认键补上 `Key.NumPadEnter`（主干与私有覆盖层两处）。
+- 专辑 / 艺术家 / 流派 / 年代页的搜索结果网格 key 改带序号，避免跨源同 id 时整页崩溃。
+- 曲库搜索相关源码门禁加固：「护栏失效」断言不再对测试自己拼出的常量判正（恒真式），入口条件断言不再锁死源码排版。
+
 ## [v2.39.35] - 2026-11-30
 
 ### Added
@@ -2428,7 +2443,7 @@
 - **L3 修复（player/ui）**: 播放模式切换回调整改 —— `NasMusicApp` 的 `@Volatile var playModeToggleHandler: (() -> Unit)?` 改为 `MutableSharedFlow<Unit>`（对外暴露 `playModeToggleEvents: SharedFlow<Unit>` + `requestPlayModeToggle(): Boolean`）；`PlaybackService.handleTogglePlayMode()` 由 `handler?.invoke()` 改为 `requestPlayModeToggle()`，返回 false（无订阅者）时打 `w` 级日志，便于现场区分「没调用」与「没生效」；`MainActivity.onCreate` 改为 `lifecycleScope.launch { playModeToggleEvents.collect { viewModel.playerVM.togglePlayMode() } }`，`onDestroy` **删除**手动置 null（作用域取消即自动退订）。**两处刻意偏离报告建议**：① **不用 `extraBufferCapacity = 1`** —— 缓冲会让事件在无订阅者时滞留到下次打开 App 才被消费，表现为「一进应用播放模式自己跳了一档」；零缓冲下 `tryEmit` 仅在有活跃订阅者时成功，丢弃与旧实现 `handler == null` 静默无反应**同义、不退化**。② **不用 `repeatOnLifecycle(STARTED)`** —— 它会在 Activity 退到后台（按 Home）时退订，而那正是用户通过通知栏控制播放的场景，相比旧实现**反而是退化**；改用 `lifecycleScope`（随 Activity 销毁取消），退到后台仍可用、销毁即退订。**报告原描述的失效场景经核实不成立**：配置重建时 `by viewModels()` 的 ViewModelStore 被框架保留，新旧 Activity 共用同一个 `MainViewModel` 实例，旧闭包依旧有效；且 destroy→create 在 `ActivityThread.handleRelaunchActivity` 内连续完成、中间不返回 Looper，广播 `onReceive` 插不进来 → 窗口期实际为 0。真正修掉的是**订阅生命周期无法收敛**：`onDestroy` 的清空被 `if (!isFinishing) return` 前置拦截，非 finishing 的销毁（开发者选项「不保留活动」、内存回收）都不解绑，而此时 `ViewModelStore.clear()` 已执行 → 回调会打在已 `onCleared` 的 ViewModel 上。**切换动作仍必须由 UI 侧执行**：playMode 的真相在 `PlayerViewModel._playMode`（B-13 明确规定不归 PlayerManager，`applyPlayMode` 只是应用、不持有状态），服务侧独立完成会让界面显示与实际脱节，故「无 UI 时该按钮无效」是 B-13 的设计结果而非本项引入的缺陷。新增 `app/src/test/java/com/nasmusic/tv/PlayModeToggleEventTest.kt`（Robolectric 3 用例：无订阅者时丢弃且**不滞留给迟到的订阅者** / 有订阅者时恰好收到 1 次 / 订阅作用域取消后**自动退订**）。⚠️ **单测未实际运行**（本机 worker 环境阻塞）；⚠️ 报告要求的真机验证**均未执行**（`adb shell am restart` 后触发切换确认无 NPE、`dumpsys meminfo` 跑 30 分钟看 Activity 实例数、LeakCanary 检测）。详见 §10.151
 - **T5 死代码清理（player）**: 删除 `player/VocalRemovalProcessor.kt`（348 行，全项目零调用方——`PlaybackService` 实际注入的是 `SpectralMaskProcessor`）。该类是 Mid/Side + 四阶 Linkwitz-Riley 的「精细/温和」版人声消除实现，早已被「激进」取向的 `SpectralMaskProcessor`（一阶低通 250Hz + Side 1.2×）取代。**按「先归档再删」执行**——该类 KDoc 里有、而 `docs/archive/vocal-removal-approach-b-dsp.md` 里没有的内容已写入 §10.152：① **滤波器实为四阶**（`BiquadCascade`：两个同参数 `Q=0.707` 的 biquad 串联，−24 dB/oct），而那份方案文档写的是「二阶」，属**文档与实现不符**；附完整 RBJ 系数公式与差分式；② `midVocal = midF − midLow − midHigh` 这个带提取之所以成立，依赖 LR（偶数阶）分频 LP+HP **幅度互补相加平坦**，换成 Butterworth 单级会在分频点产生约 3dB 鼓包；③ 与 `SpectralMaskProcessor` 的取向对比（Mid 120Hz/8kHz 保留 15% vs 250Hz 一阶全滤；Side 保留 50% vs 1.2× 增益；CPU 约 8×）与选「激进」的产品理由（K 歌用户对残人声零容忍、对低频损失无感）；④ ⚠️ `reset()` 会把 `enabled` 置回 `false` 的历史坑——Media3 切歌/重建 AudioSink 时会调用，曾导致伴唱静默失效但 UI 仍显示开启（见 `docs/archive/code-review-2026-09-03.md` §P7），复原时必须让外部状态成为唯一真相。另同步 4 处 stale 注释（`HqSeparationOrchestrator` / `PcmTapProcessor` / `SpectralMaskProcessor` / `PlaybackService`）指向归档位置，并把 `PlaybackService` 里 `val vocalRemovalProcessor = SpectralMaskProcessor()` **正名为 `spectralMaskProcessor`**（原类名已不存在，留着会误导 grep）。详见 §10.152
 - **P1 性能清单落地 4 项（player/visualizer）**: 全量报告第四章 P1 清单共 8 项（P1#1 已决定不做），本轮取其中**判定为「低风险且收益明确」的 4 项**落地；另 4 项经复核判定不宜按报告原建议直接实施。详见 §10.148
-  - **P1#3 等功率 crossfade（`player/CrossfadeController.kt`）**: 50ms 步进的音量斜坡原为**线性** `(1-frac, frac)`，A/B 等增益下中间点实际响度比端点低约 **3dB**（人耳感知功率而非振幅，线性叠加在 50% 处两路各 −6dB 叠加、总功率反而更小），听感上是「中间塌一下」。改为**等功率曲线** `out=cos(frac·π/2)`、`in=sin(frac·π/2)`，满足 `sin²+cos²=1`；端点仍精确为 (1,0)→(0,1)（`frac=0/1` 时与旧实现逐位相同，不影响起止边界）。新增 `HALF_PI` 常量供两路复用
+  - **P1#3 等功率 crossfade（`player/CrossfadeController.kt`）**: 50ms 步进的音量斜坡原为**线性** `(1-frac, frac)`，A/B 等增益下中间点实际响度比端点低约 **3dB**（人耳感知功率而非振幅，线性交叉在 50% 处两路各 −6dB 叠加、总功率反而更小），听感上是「中间塌一下」。改为**等功率曲线** `out=cos(frac·π/2)`、`in=sin(frac·π/2)`，满足 `sin²+cos²=1`；端点仍精确为 (1,0)→(0,1)（`frac=0/1` 时与旧实现逐位相同，不影响起止边界）。新增 `HALF_PI` 常量供两路复用
   - **P1#4 SleepTimer 协程化（`player/SleepTimerController.kt`）**: 原用 `Handler(Looper.getMainLooper())` + `AtomicLong` 令牌守卫防「cancel 后旧 postDelayed 仍触发」。改为构造注入 `CoroutineScope`（默认 `Dispatchers.Main.immediate + SupervisorJob()`），`start` 内 `scope.launch { delay(...); tickExpired() }` 并持有 `expiryJob`，`cancel()` 直接 `expiryJob?.cancel()`——协程取消天然取代令牌比对，**删除 `AtomicLong` 守卫与 `Handler`/`Looper` 依赖**。新增可选 `nowMsProvider` 注入点，便于测试固定「现在」
   - **P1#6 `hueOf` 零分配（`visualizer/VisualizerMath.kt` + `renderers/LyricsDotMatrixRenderer.kt`）**: 点阵歌词渲染在**每帧绘制路径**上用 `rgbToHsl(accent).first` 只为取一个色相，而 `rgbToHsl` 返回 `Triple` → 每帧一次堆分配，违反项目「绘制循环零分配」铁律。新增 `VisualizerMath.hueOf(color): Float`，算法与 `rgbToHsl` 的 H 分量逐位一致（同一组 max/min 判定与分段公式），但只返回 `Float`、无装箱无 `Triple`。`LyricsDotMatrixRenderer.kt:532` 改用之
   - **P1#7 Milkdrop 预分配 Canvas（`visualizer/renderers/UltraRenderers.kt`）**: Milkdrop 每帧 `Canvas(prev/curr)` 包装 `ImageBitmap` 做反馈混合，每帧新建 `Canvas` 对象。改为在 `onEnter` 随两张 `ImageBitmap` 一并预建 `Canvas(a)`/`Canvas(b)` 存入 `prevCanvas`/`currCanvas`，`draw` 取 `currCanvas` 使用；缓冲互换处**同步互换 Canvas 引用**（保持与 bitmap 一一对应，否则下一帧会画到错误缓冲）；`onExit` 置 null。`draw` 开头 `val cb = currCanvas ?: return` 做空守卫
