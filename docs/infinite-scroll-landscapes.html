@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>无限滚动 · 随机生成的河谷与环礁</title>
+<link rel="icon" href="data:,">
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;overflow:hidden;background:#071019}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    color:#fff;display:grid;place-items:center;-webkit-tap-highlight-color:transparent;
+  }
+  body::before{content:"";position:fixed;inset:-12%;z-index:0;transform:scale(1.12);transition:background .7s ease}
+  body.scene-river::before{background:radial-gradient(circle at 28% 26%,#9CD25A,#3B7C3A 55%,#0D2C24)}
+  body.scene-atoll::before{background:radial-gradient(circle at 28% 26%,#5FD9D2,#0A6FA4 55%,#052B4C)}
+  body::after{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 38%,rgba(0,0,0,.32) 100%)}
+  .app{position:relative;z-index:2;width:100%;height:100%;display:grid;place-items:center}
+  .stage{
+    position:relative;width:min(100vw,calc(100dvh * 9 / 16));height:min(100dvh,calc(100vw * 16 / 9));
+    overflow:hidden;background:#000;isolation:isolate;
+    box-shadow:0 30px 90px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);
+  }
+  .world{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .55s ease,visibility 0s linear .55s}
+  .world.active{opacity:1;visibility:visible;transition-delay:0s}
+  .tiles{position:absolute;inset:0;overflow:hidden}
+  .tile{position:absolute;left:0;top:0;width:100%;height:100%;will-change:transform;backface-visibility:hidden}
+  .tile svg{display:block;width:100%;height:100%}
+  .ocean-tint{
+    position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;opacity:0;
+    background:linear-gradient(90deg,rgba(60,205,205,.45),rgba(13,120,174,0) 52%,rgba(2,35,70,.10));
+    transition:opacity .5s ease;
+  }
+  .world[data-scene="atoll"] .ocean-tint{opacity:1}
+  .vignette{
+    position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(0,0,0,.26) 100%),
+               linear-gradient(180deg,rgba(0,0,0,.18),transparent 18%,transparent 82%,rgba(0,0,0,.30));
+  }
+  .ui{position:absolute;inset:0;pointer-events:none;transition:opacity .35s ease}
+  .ui>*{pointer-events:auto}
+  body.ui-hidden .ui{opacity:0;pointer-events:none}
+  body.ui-hidden .ui>*{pointer-events:none}
+  .topbar{position:absolute;top:max(14px,env(safe-area-inset-top));left:16px;right:16px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .brand{display:flex;flex-direction:column;gap:3px;text-shadow:0 2px 10px rgba(0,0,0,.45)}
+  .brand b{font-size:16px;letter-spacing:.08em;font-weight:650}
+  .brand small{font-size:10px;letter-spacing:.22em;opacity:.72;text-transform:uppercase}
+  .tabs{display:flex;gap:6px;padding:4px;border-radius:999px;background:rgba(8,20,32,.32);backdrop-filter:blur(14px)}
+  .tabs button{border:0;border-radius:999px;padding:7px 12px;font:600 12px/1 inherit;color:rgba(255,255,255,.72);background:transparent;cursor:pointer;transition:background .2s,color .2s}
+  .tabs button[aria-selected="true"]{background:rgba(255,255,255,.92);color:#10202b}
+  .bottombar{position:absolute;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+  .caption{text-shadow:0 2px 12px rgba(0,0,0,.55)}
+  .caption h1{margin:0 0 4px;font-size:22px;font-weight:650;letter-spacing:.04em}
+  .caption p{margin:0;font-size:11px;letter-spacing:.16em;opacity:.72;text-transform:uppercase}
+  .controls{display:flex;gap:6px}
+  .controls button{min-width:40px;height:36px;padding:0 11px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(8,20,32,.34);backdrop-filter:blur(14px);color:#fff;font:600 12px/1 inherit;cursor:pointer;transition:background .2s,transform .2s}
+  .controls button:hover{background:rgba(255,255,255,.20)}
+  .controls button:active{transform:scale(.96)}
+  .hint{position:absolute;left:50%;bottom:64px;transform:translateX(-50%);white-space:nowrap;font-size:10px;letter-spacing:.12em;color:rgba(255,255,255,.58);text-shadow:0 1px 6px rgba(0,0,0,.5)}
+  @media (max-aspect-ratio:3/4){.stage{width:100vw;height:100dvh;border-radius:0;box-shadow:none}}
+  @media (max-width:520px){.brand b{font-size:14px}.brand small{font-size:9px}.tabs button{padding:6px 10px;font-size:11px}.caption h1{font-size:19px}.caption p{font-size:9px}.hint{display:none}}
+  @media (prefers-reduced-motion:reduce){.tile{transition:none!important}.hint::after{content:" · 已按系统设置暂停"}}
+</style>
+</head>
+<body class="scene-river">
+<div class="app">
+  <main class="stage" id="stage" aria-label="随机生成的无缝滚动风景">
+    <section class="world active" data-scene="river" aria-label="河谷牧场">
+      <div class="tiles" data-tiles="river"></div><div class="vignette"></div>
+    </section>
+    <section class="world" data-scene="atoll" aria-label="环礁浅滩">
+      <div class="tiles" data-tiles="atoll"></div><div class="ocean-tint"></div><div class="vignette"></div>
+    </section>
+    <div class="ui" id="ui">
+      <div class="topbar">
+        <div class="brand"><b>无限滚动</b><small>procedural random</small></div>
+        <div class="tabs" role="tablist" aria-label="场景选择">
+          <button role="tab" aria-selected="true" data-go="0">河谷牧场</button>
+          <button role="tab" aria-selected="false" data-go="1">环礁浅滩</button>
+        </div>
+      </div>
+      <div class="hint">空格暂停 · ← → 切换 · R 反向 · F 全屏</div>
+      <div class="bottombar">
+        <div class="caption"><h1 id="sceneName">河谷牧场</h1><p id="sceneEn">River Valley</p></div>
+        <div class="controls">
+          <button id="dirBtn" type="button" title="切换滚动方向">↑ 上滚</button>
+          <button id="pauseBtn" type="button" title="暂停 / 继续">❚❚ 暂停</button>
+          <button id="fullBtn" type="button" title="全屏">⛶ 全屏</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+(function(){
+  "use strict";
+  const UH = 1600;
+  const stage = document.getElementById("stage");
+  const SEED = (Math.random() * 0xffffffff) >>> 0;
+
+  function mulberry32(a){
+    return function(){
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function rngFor(i, salt){ return mulberry32((SEED ^ Math.imul(i + 2048, 374761393) ^ Math.imul(salt, 668265263)) >>> 0); }
+  function rr(rng, a, b){ return a + rng() * (b - a); }
+  function pick(rng, arr){ return arr[Math.floor(rng() * arr.length) % arr.length]; }
+  function smoothPath(pts){
+    if(pts.length < 2) return "";
+    let d = `M ${((pts[0][0]+pts[1][0])/2).toFixed(1)},${((pts[0][1]+pts[1][1])/2).toFixed(1)}`;
+    for(let i=1;i<pts.length-1;i++){
+      const x=pts[i][0], y=pts[i][1], nx=pts[i+1][0], ny=pts[i+1][1];
+      d += ` Q ${x.toFixed(1)},${y.toFixed(1)} ${((x+nx)/2).toFixed(1)},${((y+ny)/2).toFixed(1)}`;
+    }
+    const last=pts[pts.length-1];
+    return d + ` L ${last[0].toFixed(1)},${last[1].toFixed(1)}`;
+  }
+  function sampleCurve(fn, y0, y1, localBase, step){
+    const pts=[];
+    for(let y=y0;y<=y1;y+=step) pts.push([fn(y), y-localBase]);
+    const lastY=Math.min(y1, y0 + Math.ceil((y1-y0)/step)*step);
+    pts.push([fn(lastY), lastY-localBase]);
+    return smoothPath(pts);
+  }
+  function ribbonPath(fn, y0, y1, half, localBase, step){
+    const left=[], right=[];
+    for(let y=y0;y<=y1;y+=step){
+      const x=fn(y);
+      left.push([x-half, y-localBase]);
+      right.push([x+half, y-localBase]);
+    }
+    let d=`M ${left[0][0].toFixed(1)},${left[0][1].toFixed(1)}`;
+    for(let i=1;i<left.length;i++) d+=` L ${left[i][0].toFixed(1)},${left[i][1].toFixed(1)}`;
+    for(let i=right.length-1;i>=0;i--) d+=` L ${right[i][0].toFixed(1)},${right[i][1].toFixed(1)}`;
+    return d+" Z";
+  }
+
+  // 全局连续曲线：不同周期叠加 => 每个图块边界严格对齐，但整体不周期重复
+  const riverX = y => 585 + 78*Math.sin(2*Math.PI*1.2*y/1600 + 0.4) + 26*Math.sin(2*Math.PI*3*y/1600 + 1.7) + 10*Math.sin(y/1310 + 4.3);
+  const roadX  = y => 175 + 34*Math.sin(2*Math.PI*1.2*y/1600 + 1.1) + 14*Math.sin(2*Math.PI*3*y/1600 + 3.4);
+
+  const RIVER_DEFS = `
+  <defs>
+    <filter id="rv-soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
+    <g id="rv-tree">
+      <ellipse cx="3" cy="12" rx="20" ry="8" fill="#2E5A1E" opacity="0.28" filter="url(#rv-soft)"/>
+      <ellipse cx="0" cy="2" rx="6" ry="4" fill="#7A5530"/>
+      <circle cx="0" cy="0" r="26" fill="#2E7D32"/>
+      <circle cx="4" cy="-3" r="14" fill="#388E3C" opacity="0.92"/>
+      <circle cx="-5" cy="2" r="10" fill="#388E3C" opacity="0.96"/>
+      <circle cx="1" cy="-8" r="14" fill="#43A047" opacity="0.88"/>
+      <circle cx="7" cy="5" r="12" fill="#388E3C" opacity="0.94"/>
+      <circle cx="-11" cy="-3" r="13" fill="#388E3C" opacity="0.95"/>
+      <circle cx="10" cy="-7" r="9" fill="#43A047" opacity="0.96"/>
+      <circle cx="-4" cy="9" r="12" fill="#388E3C" opacity="0.84"/>
+      <circle cx="-8" cy="-11" r="12" fill="#43A047" opacity="0.96"/>
+      <circle cx="14" cy="3" r="10" fill="#388E3C" opacity="0.92"/>
+      <circle cx="-15" cy="5" r="12" fill="#388E3C" opacity="0.88"/>
+      <circle cx="7" cy="-13" r="12" fill="#43A047" opacity="0.92"/>
+      <circle cx="6" cy="11" r="10" fill="#388E3C" opacity="0.96"/>
+      <circle cx="-16" cy="-8" r="8" fill="#43A047" opacity="0.90"/>
+      <circle cx="18" cy="-4" r="9" fill="#388E3C" opacity="0.86"/>
+      <circle cx="-12" cy="13" r="11" fill="#388E3C" opacity="0.86"/>
+      <circle cx="-3" cy="-17" r="9" fill="#66BB6A" opacity="0.84"/>
+      <circle cx="16" cy="9" r="11" fill="#388E3C" opacity="0.94"/>
+      <circle cx="-21" cy="1" r="11" fill="#388E3C" opacity="0.92"/>
+      <circle cx="15" cy="-13" r="11" fill="#43A047" opacity="0.87"/>
+      <circle cx="-1" cy="18" r="7" fill="#2E7D32" opacity="0.84"/>
+      <circle cx="-15" cy="-15" r="11" fill="#43A047" opacity="0.93"/>
+      <circle cx="23" cy="3" r="9" fill="#388E3C" opacity="0.88"/>
+      <circle cx="-20" cy="11" r="11" fill="#388E3C" opacity="0.87"/>
+      <circle cx="5" cy="-20" r="10" fill="#66BB6A" opacity="0.88"/>
+      <circle cx="-9" cy="-15" r="5" fill="#81C784" opacity="0.86"/>
+      <circle cx="9" cy="-11" r="4" fill="#66BB6A" opacity="0.82"/>
+      <circle cx="0" cy="-19" r="4" fill="#81C784" opacity="0.84"/>
+      <circle cx="-16" cy="-4" r="3.5" fill="#66BB6A" opacity="0.80"/>
+    </g>
+    <g id="rv-cow">
+      <ellipse cx="3" cy="11" rx="26" ry="9" fill="#2E5A1E" opacity="0.26" filter="url(#rv-soft)"/>
+      <path d="M -18,10 l -4,9 M -10,10 l -3,9 M 10,10 l 3,9 M 18,10 l 4,9" fill="none" stroke="#6B4226" stroke-width="3.2" stroke-linecap="round"/>
+      <ellipse cx="0" cy="0" rx="29" ry="15" fill="#F5F0E4"/>
+      <path d="M -27,-6 C -20,-17 -2,-15 5,-7 C 12,0 2,8 -10,6 C -22,4 -30,0 -27,-6 Z" fill="#A0522D"/>
+      <path d="M -22,-3 C -16,-10 -8,-8 -5,-2" fill="none" stroke="#8B4513" stroke-width="2.4" opacity="0.5"/>
+      <ellipse cx="27" cy="-2" rx="11" ry="9" fill="#F5F0E4"/>
+      <path d="M 25,-11 l -3,-7 M 30,-10 l 4,-6" stroke="#8B4513" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="34" cy="-1" rx="6" ry="5" fill="#EACBA8"/>
+      <circle cx="32" cy="-5" r="1.6" fill="#222"/>
+      <circle cx="36" cy="-4" r="1.2" fill="#222"/>
+      <path d="M 34,2 q 2,2 0,3" fill="none" stroke="#6B4226" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M -24,-9 Q -30,-14 -31,-7" fill="none" stroke="#8B4513" stroke-width="2.6" stroke-linecap="round"/>
+    </g>
+    <g id="rv-cow-bw">
+      <ellipse cx="4" cy="13" rx="30" ry="9" fill="#2E5A1E" opacity="0.28" filter="url(#rv-soft)"/>
+      <path d="M -18,10 l -4,9 M -10,10 l -3,9 M 10,10 l 3,9 M 18,10 l 4,9" fill="none" stroke="#D5D5CE" stroke-width="3" stroke-linecap="round"/>
+      <ellipse cx="0" cy="0" rx="28" ry="15" fill="#F7F7F1"/>
+      <path d="M -24,-7 C -17,-18 -3,-14 -7,-3 C -10,7 -21,4 -24,-7 Z" fill="#2D2D2D"/>
+      <path d="M 8,-10 C 17,-14 25,-8 21,0 C 17,8 7,3 8,-10 Z" fill="#2D2D2D"/>
+      <ellipse cx="7" cy="8" rx="7" ry="4" fill="#2D2D2D"/>
+      <ellipse cx="-3" cy="1" rx="7" ry="4" fill="#C9C9C2" opacity="0.45"/>
+      <ellipse cx="27" cy="-2" rx="10" ry="8" fill="#F7F7F1"/>
+      <path d="M 28,-11 l -3,-6 M 32,-10 l 4,-5" stroke="#F7F7F1" stroke-width="2.6" stroke-linecap="round"/>
+      <ellipse cx="34" cy="-1" rx="6" ry="5" fill="#8E9A95"/>
+      <circle cx="32" cy="-5" r="1.6" fill="#1A1A1A"/>
+      <circle cx="36" cy="-4" r="1.2" fill="#1A1A1A"/>
+      <path d="M 34,2 q 2,2 0,3" fill="none" stroke="#8E9A95" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M -25,-9 Q -31,-14 -32,-7" fill="none" stroke="#F7F7F1" stroke-width="2.6" stroke-linecap="round"/>
+    </g>
+    <g id="rv-sheep">
+      <ellipse cx="2" cy="9" rx="17" ry="7" fill="#2E5A1E" opacity="0.22" filter="url(#rv-soft)"/>
+      <path d="M -8,8 l -2,6 M 8,8 l 2,6" fill="none" stroke="#5A5A5A" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="0" cy="0" r="15" fill="#F7F7F1"/>
+      <circle cx="-10" cy="-4" r="11" fill="#FFFFFF"/>
+      <circle cx="8" cy="-6" r="11" fill="#FFFFFF"/>
+      <circle cx="-11" cy="5" r="10" fill="#FDFDF9"/>
+      <circle cx="8" cy="7" r="10" fill="#FDFDF9"/>
+      <circle cx="-3" cy="-13" r="9" fill="#FFFFFF"/>
+      <circle cx="5" cy="-1" r="10" fill="#FFFFFF" opacity="0.92"/>
+      <circle cx="-6" cy="8" r="9" fill="#F5F5F0" opacity="0.9"/>
+      <circle cx="10" cy="-2" r="8" fill="#FFFFFF" opacity="0.88"/>
+      <circle cx="-1" cy="-4" r="9" fill="#FFFFFF"/>
+      <ellipse cx="16" cy="-1" rx="5" ry="4" fill="#6B6B6B"/>
+      <circle cx="18" cy="-2" r="1.2" fill="#111"/>
+      <path d="M 17,2 l 1,2" fill="none" stroke="#6B6B6B" stroke-width="1" stroke-linecap="round"/>
+    </g>
+    <g id="rv-cloud">
+      <g transform="translate(-28,20)" opacity="0.42" filter="url(#rv-soft)">
+        <circle cx="-8" cy="0" r="36" fill="#2E5A1E"/>
+        <circle cx="32" cy="-11" r="29" fill="#2E5A1E"/>
+        <circle cx="-42" cy="8" r="26" fill="#2E5A1E"/>
+        <circle cx="14" cy="18" r="29" fill="#2E5A1E"/>
+        <circle cx="-22" cy="-15" r="24" fill="#2E5A1E"/>
+        <circle cx="-30" cy="6" r="21" fill="#2E5A1E"/>
+        <circle cx="22" cy="6" r="23" fill="#2E5A1E"/>
+        <circle cx="-50" cy="-2" r="19" fill="#2E5A1E"/>
+        <circle cx="40" cy="4" r="20" fill="#2E5A1E"/>
+      </g>
+      <ellipse cx="0" cy="14" rx="54" ry="14" fill="#8A9A8E" opacity="0.72"/>
+      <circle cx="-8" cy="0" r="32" fill="#FFFFFF"/>
+      <circle cx="32" cy="-11" r="25" fill="#FFFFFF"/>
+      <circle cx="-42" cy="8" r="23" fill="#F8FBFD"/>
+      <circle cx="14" cy="18" r="25" fill="#FFFFFF"/>
+      <circle cx="-22" cy="-15" r="21" fill="#FFFFFF"/>
+      <circle cx="-30" cy="6" r="18" fill="#F8FBFD"/>
+      <circle cx="22" cy="6" r="20" fill="#FFFFFF"/>
+      <circle cx="-50" cy="-2" r="16" fill="#F8FBFD"/>
+      <circle cx="40" cy="4" r="17" fill="#FFFFFF"/>
+    </g>
+  </defs>`;
+
+  function riverTile(index){
+    const rng = rngFor(index, 1);
+    const y0 = index * UH;
+    const p = [RIVER_DEFS, `<rect width="900" height="${UH}" fill="#7CB342"/>`];
+    // 田块色斑：把相邻图块的色斑也画进来，保证边界颜色连续
+    for(let j=index-1;j<=index+1;j++){
+      const prng=rngFor(j,3);
+      for(let k=0;k<12;k++){
+        const ry=rr(prng,45,125), localCy=rr(prng,ry+10,UH-ry-10), cy=j*UH+localCy, dy=cy-y0;
+        if(dy+ry<0||dy-ry>UH) continue;
+        const cx=rr(prng,-30,930), rx=rr(prng,80,190);
+        const col=pick(prng,["#689F38","#7CB342","#8BC34A","#558B2F","#9CCC65"]);
+        p.push(`<ellipse cx="${cx.toFixed(1)}" cy="${dy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${col}" opacity="${rr(prng,.10,.26).toFixed(2)}"/>`);
+      }
+    }
+    // 田垄
+    for(let k=0;k<16;k++){
+      const y=rr(rng,0,UH), c1=y+rr(rng,-60,60), c2=y+rr(rng,-60,60), c3=y+rr(rng,-40,40);
+      p.push(`<path d="M -20,${y.toFixed(1)} C 240,${c1.toFixed(1)} 650,${c2.toFixed(1)} 920,${c3.toFixed(1)}" fill="none" stroke="#5F9432" stroke-width="2" opacity="0.09"/>`);
+    }
+    // 草地颗粒：同样按相邻图块取样，保证边界连续
+    for(let j=index-1;j<=index+1;j++){
+      const prng=rngFor(j,4);
+      for(let k=0;k<1100;k++){
+        const y=rr(prng,0,UH), x=rr(prng,0,900);
+        const absY=j*UH+y, dy=absY-y0;
+        if(dy<0||dy>=UH) continue;
+        if(Math.abs(x-riverX(absY))<58 || Math.abs(x-roadX(absY))<26) continue;
+        const t=prng();
+        const col=t<.42?"#558B2F":(t<.82?"#8BC34A":"#FFF8E1");
+        const rad=t<.82?rr(prng,.8,2.4):rr(prng,.7,1.7);
+        p.push(`<circle cx="${x.toFixed(1)}" cy="${dy.toFixed(1)}" r="${rad.toFixed(1)}" fill="${col}" opacity="${rr(prng,.18,.62).toFixed(2)}"/>`);
+      }
+    }
+    // 土路
+    const road=sampleCurve(roadX,y0-40,y0+UH+40,y0,34);
+    p.push(`<path d="${road}" fill="none" stroke="#5A7A30" stroke-width="52" opacity="0.18"/>`);
+    p.push(`<path d="${road}" fill="none" stroke="#C9A87A" stroke-width="42"/>`);
+    p.push(`<path d="${road}" fill="none" stroke="#D7B58A" stroke-width="34"/>`);
+    p.push(`<path d="${road}" fill="none" stroke="#E3C49A" stroke-width="26" opacity="0.9"/>`);
+    p.push(`<path d="${road}" fill="none" stroke="#EFD8AE" stroke-width="14" opacity="0.7"/>`);
+    p.push(`<path d="${road}" fill="none" stroke="#B89568" stroke-width="2" opacity="0.35" transform="translate(0,-12)"/>`);
+    p.push(`<path d="${road}" fill="none" stroke="#B89568" stroke-width="2" opacity="0.35" transform="translate(0,12)"/>`);
+    // 河流：沙滩 + 深浅水色 + 岸边石头
+    const river=sampleCurve(riverX,y0-40,y0+UH+40,y0,30);
+    const clipId=`rv-clip-${index}`;
+    const band=ribbonPath(riverX,y0-40,y0+UH+40,50,y0,16);
+    p.push(`<clipPath id="${clipId}"><path d="${band}"/></clipPath>`);
+    p.push(`<path d="${river}" fill="none" stroke="#E8D5A8" stroke-width="138"/>`);
+    p.push(`<path d="${river}" fill="none" stroke="#F0E0BC" stroke-width="122" opacity="0.72"/>`);
+    p.push(`<path d="${river}" fill="none" stroke="#8BC34A" stroke-width="108" opacity="0.85"/>`);
+    p.push(`<path d="${river}" fill="none" stroke="#2196F3" stroke-width="98"/>`);
+    p.push(`<path d="${river}" fill="none" stroke="#1976D2" stroke-width="76"/>`);
+    p.push(`<path d="${river}" fill="none" stroke="#1565C0" stroke-width="36" opacity="0.38"/>`);
+    p.push(`<g clip-path="url(#${clipId})">`);
+    p.push(`<path d="${river}" fill="none" stroke="#90CAF9" stroke-width="96" opacity="0.2"/>`);
+    for(let k=0;k<46;k++){
+      const y=rr(rng,0,UH), x=riverX(y0+y)+rr(rng,-34,34);
+      p.push(`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rr(rng,10,46).toFixed(1)}" ry="${rr(rng,22,86).toFixed(1)}" fill="${pick(rng,["#64B5F6","#2196F3","#1565C0","#1976D2"])}" opacity="${rr(rng,.12,.38).toFixed(2)}"/>`);
+    }
+    for(let k=0;k<130;k++){
+      const y=rr(rng,0,UH), x=riverX(y0+y)+rr(rng,-32,32), len=rr(rng,5,16);
+      const lift=rr(rng,1.5,4.5);
+      const ang=rr(rng,-22,22);
+      p.push(`<path d="M ${(x-len/2).toFixed(1)},${y.toFixed(1)} q ${(len/2).toFixed(1)},-${lift.toFixed(1)} ${len.toFixed(1)},0" fill="none" stroke="#EAF8FF" stroke-width="${rr(rng,.8,1.8).toFixed(1)}" opacity="${rr(rng,.14,.4).toFixed(2)}" transform="rotate(${ang.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`);
+    }
+    // 水中石头
+    for(let k=0;k<11;k++){
+      const y=rr(rng,20,UH-20), x=riverX(y0+y)+rr(rng,-28,28);
+      const rx=rr(rng,6,16), ry=rr(rng,4,10);
+      p.push(`<ellipse cx="${(x+2).toFixed(1)}" cy="${(y+3).toFixed(1)}" rx="${(rx+1).toFixed(1)}" ry="${(ry+1).toFixed(1)}" fill="#0B5E8A" opacity="0.4"/>`);
+      p.push(`<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="#BFC8C4"/>`);
+      p.push(`<ellipse cx="${(x-1.5).toFixed(1)}" cy="${(y-1.5).toFixed(1)}" rx="${(rx*.6).toFixed(1)}" ry="${(ry*.5).toFixed(1)}" fill="#EDEFE9" opacity="0.88"/>`);
+    }
+    p.push(`</g>`);
+    // 河岸沙滩颗粒
+    for(let y=10;y<UH;y+=18){
+      const cx=riverX(y0+y);
+      for(const side of [-1,1]) for(let k=0;k<2;k++){
+        const sx=cx+side*rr(rng,56,72)+rr(rng,-6,6), sy=y+rr(rng,-8,8);
+        p.push(`<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${rr(rng,.8,2.2).toFixed(1)}" fill="${pick(rng,["#F5E8C0","#E8D5A8","#FFF5D8"])}" opacity="${rr(rng,.35,.75).toFixed(2)}"/>`);
+      }
+    }
+    // 河边石头
+    for(let y=32;y<UH;y+=74){
+      const cx=riverX(y0+y);
+      for(const side of [-1,1]){
+        if(rng()<.32) continue;
+        const rx=rr(rng,5,12), ry=rr(rng,4,9);
+        const sx=cx+side*rr(rng,56,70)+rr(rng,-7,7), sy=y+rr(rng,-10,10);
+        p.push(`<ellipse cx="${(sx+3).toFixed(1)}" cy="${(sy+5).toFixed(1)}" rx="${(rx+1).toFixed(1)}" ry="${ry.toFixed(1)}" fill="#0B5E8A" opacity="0.36"/>`);
+        p.push(`<ellipse cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="#BFC8C4"/>`);
+        p.push(`<ellipse cx="${(sx-1).toFixed(1)}" cy="${(sy-1).toFixed(1)}" rx="${(rx*.62).toFixed(1)}" ry="${(ry*.55).toFixed(1)}" fill="#EDEFE9" opacity="0.86"/>`);
+      }
+    }
+    // 河岸灌木
+    for(let y=12;y<UH;y+=26){
+      const cx=riverX(y0+y);
+      for(const side of [-1,1]) for(let k=0;k<2;k++){
+        const bx=cx+side*(52+rr(rng,-3,18))+rr(rng,-9,9), by=y+rr(rng,-14,14);
+        p.push(`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${rr(rng,6,16).toFixed(1)}" fill="${pick(rng,["#388E3C","#43A047","#66BB6A","#8BC34A"])}" opacity="${rr(rng,.5,.88).toFixed(2)}"/>`);
+      }
+    }
+    // 花朵
+    for(let k=0;k<200;k++){
+      const y=rr(rng,25,UH-25), x=rr(rng,15,885);
+      if(Math.abs(x-riverX(y0+y))<75 || Math.abs(x-roadX(y0+y))<35) continue;
+      const fl=rng();
+      const fx=x.toFixed(1), fy=y.toFixed(1);
+      if(fl<.55){
+        p.push(`<circle cx="${fx}" cy="${fy}" r="${rr(rng,4.5,6.5).toFixed(1)}" fill="#FFFFFF" opacity="${rr(rng,.75,.95).toFixed(2)}"/>`);
+        p.push(`<circle cx="${fx}" cy="${fy}" r="${rr(rng,2,3).toFixed(1)}" fill="#FFD93D"/>`);
+      } else if(fl<.8){
+        p.push(`<circle cx="${fx}" cy="${fy}" r="${rr(rng,4,6).toFixed(1)}" fill="#FFFFFF" opacity="${rr(rng,.7,.9).toFixed(2)}"/>`);
+        p.push(`<circle cx="${fx}" cy="${fy}" r="${rr(rng,1.8,2.8).toFixed(1)}" fill="#FFC107"/>`);
+      } else {
+        p.push(`<circle cx="${fx}" cy="${fy}" r="${rr(rng,3.5,5.5).toFixed(1)}" fill="#FFB6C1" opacity="${rr(rng,.6,.85).toFixed(2)}"/>`);
+        p.push(`<circle cx="${fx}" cy="${fy}" r="${rr(rng,1.5,2.5).toFixed(1)}" fill="#FFD93D"/>`);
+      }
+    }
+    // 碰撞检测辅助
+    const placed=[];
+    function tooClose(x,y,r){ for(const q of placed){ const dx=x-q[0],dy=y-q[1]; if(dx*dx+dy*dy < (r+q[2])*(r+q[2])) return true; } return false; }
+    // 树木
+    for(let k=0;k<48;k++){
+      let x,y;
+      if(rng()<0.62){ y=rr(rng,30,UH-30); x=riverX(y0+y)+(rng()<.5?-1:1)*rr(rng,78,190); }
+      else { y=rr(rng,40,UH-40); x=rr(rng,30,870); }
+      if(x<20||x>880) continue;
+      if(Math.abs(x-riverX(y0+y))<70) continue;
+      if(Math.abs(x-roadX(y0+y))<30) continue;
+      if(tooClose(x,y,35)) continue;
+      const sc=rr(rng,.65,1.25);
+      placed.push([x,y,35]);
+      p.push(`<ellipse cx="${(x+3*sc).toFixed(1)}" cy="${(y+12*sc).toFixed(1)}" rx="${(20*sc).toFixed(1)}" ry="${(8*sc).toFixed(1)}" fill="#2E5A1E" opacity="0.28" filter="url(#rv-soft)"/>`);
+      p.push(`<use href="#rv-tree" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${sc.toFixed(2)})"/>`);
+    }
+    // 牛、羊
+    for(let k=0;k<16;k++){
+      let x,y,ok=false;
+      for(let t=0;t<12;t++){
+        y=rr(rng,45,UH-45); x=rr(rng,40,860);
+        if(Math.abs(x-riverX(y0+y))<62) continue;
+        if(Math.abs(x-roadX(y0+y))<38) continue;
+        if(tooClose(x,y,32)) continue;
+        ok=true; break;
+      }
+      if(!ok) continue;
+      const sym=rng()<.62?"rv-cow":"rv-cow-bw";
+      const flip=rng()<.5?-1:1;
+      const rot=rr(rng,-20,20);
+      placed.push([x,y,32]);
+      p.push(`<ellipse cx="${(x+3).toFixed(1)}" cy="${(y+11).toFixed(1)}" rx="26" ry="9" fill="#2E5A1E" opacity="0.26" filter="url(#rv-soft)"/>`);
+      p.push(`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(0)}) scale(${flip},1)"><use href="#${sym}"/></g>`);
+    }
+    for(let k=0;k<16;k++){
+      let x,y,ok=false;
+      for(let t=0;t<12;t++){
+        y=rr(rng,40,UH-40); x=rr(rng,40,860);
+        if(Math.abs(x-riverX(y0+y))<60) continue;
+        if(Math.abs(x-roadX(y0+y))<35) continue;
+        if(tooClose(x,y,22)) continue;
+        ok=true; break;
+      }
+      if(!ok) continue;
+      const flip=rng()<.5?-1:1;
+      const rot=rr(rng,-18,18);
+      placed.push([x,y,22]);
+      p.push(`<ellipse cx="${(x+2).toFixed(1)}" cy="${(y+9).toFixed(1)}" rx="17" ry="7" fill="#2E5A1E" opacity="0.22" filter="url(#rv-soft)"/>`);
+      p.push(`<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(0)}) scale(${flip},1)"><use href="#rv-sheep"/></g>`);
+    }
+    // 云
+    for(let k=0;k<4;k++){
+      const y=rr(rng,80,UH-80), x=rr(rng,90,810);
+      p.push(`<use href="#rv-cloud" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${rr(rng,.7,1.05).toFixed(2)})"/>`);
+    }
+    return `<svg viewBox="0 0 900 ${UH}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${p.join("")}</svg>`;
+  }
+
+  const ATOLL_DEFS = `
+  <defs>
+    <linearGradient id="at-ocean" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3DD4D0"/>
+      <stop offset="0.45" stop-color="#16A8CC"/>
+      <stop offset="1" stop-color="#0B68A8"/>
+    </linearGradient>
+    <radialGradient id="at-lagoon"><stop offset="0" stop-color="#8CE7DC" stop-opacity="0.62"/><stop offset="0.62" stop-color="#63D2CE" stop-opacity="0.25"/><stop offset="1" stop-color="#63D2CE" stop-opacity="0"/></radialGradient>
+    <radialGradient id="at-lagoon2"><stop offset="0" stop-color="#B6F0E2" stop-opacity="0.52"/><stop offset="0.7" stop-color="#7FE3D3" stop-opacity="0.2"/><stop offset="1" stop-color="#7FE3D3" stop-opacity="0"/></radialGradient>
+    <radialGradient id="at-shadow"><stop offset="0" stop-color="#043A55" stop-opacity="0.46"/><stop offset="1" stop-color="#043A55" stop-opacity="0"/></radialGradient>
+    <filter id="at-soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="12"/></filter>
+    <g id="at-palm">
+      <ellipse cx="5" cy="12" rx="15" ry="5" fill="#064A86" opacity="0.32" filter="url(#at-soft)"/>
+      <path d="M0,8 Q-3,-10 3,-28" fill="none" stroke="#8B5E34" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M3,-28 Q-16,-40 -27,-28 M3,-28 Q-10,-46 6,-47 M3,-28 Q15,-43 26,-32 M3,-28 Q21,-31 24,-18 M3,-28 Q-21,-26 -22,-13" fill="none" stroke="#2E8B3B" stroke-width="6.5" stroke-linecap="round"/>
+      <path d="M3,-28 Q-16,-40 -27,-28 M3,-28 Q-10,-46 6,-47 M3,-28 Q15,-43 26,-32" fill="none" stroke="#5CBE4D" stroke-width="3.5" stroke-linecap="round"/>
+      <circle cx="3" cy="-28" r="3" fill="#388E3C"/>
+    </g>
+    <g id="at-cloud">
+      <g transform="translate(-30,22)" opacity="0.38" filter="url(#at-soft)">
+        <circle cx="-8" cy="0" r="37" fill="#064A86"/>
+        <circle cx="32" cy="-11" r="30" fill="#064A86"/>
+        <circle cx="-42" cy="8" r="27" fill="#064A86"/>
+        <circle cx="14" cy="18" r="30" fill="#064A86"/>
+        <circle cx="-22" cy="-15" r="25" fill="#064A86"/>
+        <circle cx="-30" cy="6" r="22" fill="#064A86"/>
+        <circle cx="22" cy="6" r="24" fill="#064A86"/>
+        <circle cx="-50" cy="-2" r="20" fill="#064A86"/>
+        <circle cx="40" cy="4" r="21" fill="#064A86"/>
+      </g>
+      <ellipse cx="0" cy="13" rx="56" ry="14" fill="#A8B5AE" opacity="0.58"/>
+      <circle cx="-8" cy="0" r="33" fill="#FFFFFF"/>
+      <circle cx="32" cy="-11" r="26" fill="#FFFFFF"/>
+      <circle cx="-42" cy="8" r="24" fill="#F8FBFD"/>
+      <circle cx="14" cy="18" r="26" fill="#FFFFFF"/>
+      <circle cx="-22" cy="-15" r="22" fill="#FFFFFF"/>
+      <circle cx="-30" cy="6" r="19" fill="#F8FBFD"/>
+      <circle cx="22" cy="6" r="21" fill="#FFFFFF"/>
+      <circle cx="-50" cy="-2" r="17" fill="#F8FBFD"/>
+      <circle cx="40" cy="4" r="18" fill="#FFFFFF"/>
+    </g>
+  </defs>`;
+
+  function blob(cx, cy, rx, ry, rng, amp){
+    const n=26, pts=[];
+    const ph=rng()*6.28, ph2=rng()*6.28;
+    for(let i=0;i<n;i++){
+      const a=2*Math.PI*i/n;
+      const f=1+amp*Math.sin(3*a+ph)+amp*.55*Math.sin(7*a+ph2)+rr(rng,-.035,.035);
+      pts.push([cx+rx*f*Math.cos(a), cy+ry*f*Math.sin(a)]);
+    }
+    let d=`M ${((pts[0][0]+pts[n-1][0])/2).toFixed(1)},${((pts[0][1]+pts[n-1][1])/2).toFixed(1)}`;
+    for(let i=0;i<n;i++){
+      const x=pts[i][0],y=pts[i][1],nx=pts[(i+1)%n][0],ny=pts[(i+1)%n][1];
+      d+=` Q ${x.toFixed(1)},${y.toFixed(1)} ${((x+nx)/2).toFixed(1)},${((y+ny)/2).toFixed(1)}`;
+    }
+    return d+" Z";
+  }
+
+  function placeIsland(rng, rx, ry, islands, gap){
+    for(let t=0;t<60;t++){
+      const cx=rr(rng,rx+30,900-rx-30), cy=rr(rng,ry+30,UH-ry-30);
+      let ok=true;
+      for(const [ox,oy,orx,ory] of islands){
+        const sx=rx+orx+gap, sy=ry+ory+gap;
+        if(((cx-ox)/sx)**2+((cy-oy)/sy)**2<1){ok=false;break;}
+      }
+      if(ok) return [cx,cy];
+    }
+    return [450, UH/2];
+  }
+
+  function atollTile(index){
+    const rng=rngFor(index,2);
+    const p=[ATOLL_DEFS, `<rect width="900" height="${UH}" fill="url(#at-ocean)"/>`];
+    // 泻湖（径向渐变，边缘前淡出，避免接缝）
+    for(let k=0;k<6;k++){
+      const rx=rr(rng,190,390), ry=rr(rng,140,280), cx=rr(rng,rx*.55,900-rx*.55), cy=rr(rng,ry*.55,UH-ry*.55);
+      p.push(`<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${k%2?"url(#at-lagoon2)":"url(#at-lagoon)"}"/>`);
+    }
+    // 大沙洲：沙为主，植被成片
+    const islands=[];
+    const bars=1;
+    for(let k=0;k<bars;k++){
+      const rx=rr(rng,230,340), ry=rr(rng,150,215);
+      const pos=placeIsland(rng,rx,ry,islands,26), cx=pos[0], cy=pos[1];
+      const rot=rr(rng,-28,28);
+      islands.push([cx,cy,rx,ry]);
+      const sand=blob(0,0,rx,ry,rng,.12);
+      p.push(`<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)}) rotate(${rot.toFixed(1)})">`);
+      p.push(`<g transform="translate(9,16)"><path d="${sand}" fill="#064A86" opacity="0.24"/></g>`);
+      p.push(`<path d="${sand}" fill="#F8E8C4"/>`);
+      p.push(`<path d="${sand}" fill="#FAF0D2" opacity="0.6" transform="scale(0.94)"/>`);
+      p.push(`<path d="${sand}" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.26" transform="scale(1.03)"/>`);
+      const patches=2+Math.floor(rng()*3);
+      for(let j=0;j<patches;j++){
+        const gx=rr(rng,-rx*.45,rx*.45), gy=rr(rng,-ry*.45,ry*.45);
+        const grx=rr(rng,50,110), gry=rr(rng,38,78);
+        const gd=blob(gx,gy,grx,gry,rng,.14);
+        p.push(`<path d="${gd}" fill="${pick(rng,["#7CC63C","#8BD348","#6BB534"])}" opacity="${rr(rng,.78,.95).toFixed(2)}"/>`);
+        const dots=Math.floor(grx*gry/16);
+        for(let m=0;m<dots;m++){
+          const dx=gx+rr(rng,-grx*.8,grx*.8), dy=gy+rr(rng,-gry*.8,gry*.8);
+          if(((dx-gx)/(grx*.85))**2+((dy-gy)/(gry*.85))**2>1) continue;
+          p.push(`<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="${rr(rng,1,3).toFixed(1)}" fill="${pick(rng,["#5AA832","#B6E86A","#3F8B2A"])}" opacity="${rr(rng,.35,.8).toFixed(2)}"/>`);
+        }
+      }
+      const palms=2+Math.floor(rng()*3);
+      for(let j=0;j<palms;j++) p.push(`<use href="#at-palm" transform="translate(${rr(rng,-rx*.55,rx*.55).toFixed(1)},${rr(rng,-ry*.5,ry*.5).toFixed(1)}) scale(${rr(rng,.65,1.05).toFixed(2)})"/>`);
+      p.push(`</g>`);
+    }
+    // 小岛
+    const count=3+Math.floor(rng()*3);
+    for(let k=0;k<count;k++){
+      const small=rng()<.4, elongated=rng()<.7;
+      const rx=small?rr(rng,45,95):(elongated?rr(rng,110,220):rr(rng,70,145));
+      const ry=small?rr(rng,35,75):(elongated?rr(rng,50,100):rr(rng,55,110));
+      const pos=placeIsland(rng,rx,ry,islands,18), cx=pos[0], cy=pos[1];
+      const rot=rr(rng,-35,35);
+      islands.push([cx,cy,rx,ry]);
+      const sand=blob(0,0,rx,ry,rng,.13), green=blob(-6,-3,rx*.8,ry*.76,rng,.11);
+      p.push(`<g transform="translate(${cx.toFixed(1)},${cy.toFixed(1)}) rotate(${rot.toFixed(1)})">`);
+      p.push(`<g transform="translate(8,14)"><path d="${sand}" fill="#064A86" opacity="0.24"/></g>`);
+      p.push(`<path d="${sand}" fill="#F5E2B0"/>`);
+      p.push(`<path d="${green}" fill="#7CC63C"/>`);
+      p.push(`<path d="${sand}" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.24" transform="scale(1.04)"/>`);
+      const dots=Math.floor(rx*ry/50);
+      for(let j=0;j<dots;j++){
+        const dx=rr(rng,-rx*.76,rx*.76), dy=rr(rng,-ry*.74,ry*.74);
+        if((dx/(rx*.82))**2+(dy/(ry*.8))**2>1) continue;
+        p.push(`<circle cx="${dx.toFixed(1)}" cy="${dy.toFixed(1)}" r="${rr(rng,1,3).toFixed(1)}" fill="${pick(rng,["#5AA832","#8BD348","#B6E86A","#3F8B2A"])}" opacity="${rr(rng,.35,.8).toFixed(2)}"/>`);
+      }
+      const palms=1+Math.floor(rng()*4);
+      for(let j=0;j<palms;j++) p.push(`<use href="#at-palm" transform="translate(${rr(rng,-rx*.5,rx*.5).toFixed(1)},${rr(rng,-ry*.45,ry*.45).toFixed(1)}) scale(${rr(rng,.6,1.05).toFixed(2)})"/>`);
+      p.push(`</g>`);
+    }
+    // 云影
+    for(let k=0;k<3;k++){
+      const rx=rr(rng,120,210), ry=rr(rng,70,120);
+      p.push(`<ellipse cx="${rr(rng,rx,UH-rx).toFixed(1)}" cy="${rr(rng,ry,UH-ry).toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="url(#at-shadow)"/>`);
+    }
+    // 水面纹理
+    const tex=[];
+    for(let k=0;k<430;k++){
+      const x=rr(rng,0,900), y=rr(rng,0,UH);
+      let inside=false;
+      for(const [cx,cy,rx,ry] of islands) if(((x-cx)/(rx*1.15))**2+((y-cy)/(ry*1.15))**2<1){inside=true;break;}
+      if(inside) continue;
+      if(rng()<.6) tex.push(`<path d="M ${x.toFixed(1)},${y.toFixed(1)} q ${rr(rng,6,11).toFixed(1)},-${rr(rng,2,5).toFixed(1)} ${rr(rng,13,20).toFixed(1)},0" fill="none" stroke="#EAFDFF" stroke-width="${rr(rng,1,2.4).toFixed(1)}" opacity="${rr(rng,.22,.62).toFixed(2)}"/>`);
+      else tex.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rr(rng,.8,1.8).toFixed(1)}" fill="#FFFFFF" opacity="${rr(rng,.18,.5).toFixed(2)}"/>`);
+    }
+    p.push(`<g>${tex.join("")}</g>`);
+    for(let k=0;k<3;k++){
+      const y=rr(rng,70,UH-70), x=rr(rng,90,810);
+      p.push(`<use href="#at-cloud" transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${rr(rng,.7,1.05).toFixed(2)})"/>`);
+    }
+    return `<svg viewBox="0 0 900 ${UH}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${p.join("")}</svg>`;
+  }
+
+  const defs={
+    river:{gen:riverTile, salt:1, container:document.querySelector('[data-tiles="river"]'), tiles:new Map(), offset:0, H:0},
+    atoll:{gen:atollTile, salt:2, container:document.querySelector('[data-tiles="atoll"]'), tiles:new Map(), offset:0, H:0}
+  };
+  let current="river", paused=false, reverse=false, raf=null, lastTime=0, hideTimer=null;
+  const speed=24; // 每图块秒数
+
+  function updateScene(s){
+    const H=stage.clientHeight;
+    if(!H) return;
+    s.H=H;
+    const first=Math.floor(s.offset/H)-1, last=Math.ceil((s.offset+H)/H)+1;
+    for(let i=first;i<=last;i++){
+      if(s.tiles.has(i)) continue;
+      const el=document.createElement("div");
+      el.className="tile"; el.innerHTML=s.gen(i);
+      s.container.appendChild(el);
+      s.tiles.set(i,el);
+    }
+    for(const [i,el] of s.tiles){
+      if(i<first-1||i>last+1){ el.remove(); s.tiles.delete(i); }
+    }
+    s.tiles.forEach((el,i)=>{ el.style.transform=`translate3d(0,${(i*H-s.offset).toFixed(2)}px,0)`; });
+  }
+  function frame(now){
+    const dt=Math.min(.05,(now-lastTime)/1000); lastTime=now;
+    const s=defs[current], H=stage.clientHeight||1;
+    s.offset += (H/speed)*dt*(reverse?-1:1);
+    updateScene(s);
+    raf=requestAnimationFrame(frame);
+  }
+  function start(){ if(raf===null&&!paused&&!document.hidden){ lastTime=performance.now(); raf=requestAnimationFrame(frame); } }
+  function stop(){ if(raf!==null){ cancelAnimationFrame(raf); raf=null; } }
+
+  function poke(){
+    document.body.classList.remove("ui-hidden");
+    clearTimeout(hideTimer);
+    hideTimer=setTimeout(()=>document.body.classList.add("ui-hidden"),3600);
+  }
+  document.addEventListener("pointermove",poke,{passive:true});
+  document.addEventListener("pointerdown",poke,{passive:true});
+  poke();
+
+  const tabs=[...document.querySelectorAll("[data-go]")], worlds=[...document.querySelectorAll(".world")];
+  const sceneName=document.getElementById("sceneName"), sceneEn=document.getElementById("sceneEn");
+  const pauseBtn=document.getElementById("pauseBtn"), dirBtn=document.getElementById("dirBtn"), fullBtn=document.getElementById("fullBtn");
+  function setScene(n){
+    current=n===0?"river":"atoll";
+    worlds.forEach((w,i)=>w.classList.toggle("active",i===n));
+    tabs.forEach((b,i)=>b.setAttribute("aria-selected",String(i===n)));
+    document.body.classList.toggle("scene-river",n===0);
+    document.body.classList.toggle("scene-atoll",n===1);
+    sceneName.textContent=n===0?"河谷牧场":"环礁浅滩";
+    sceneEn.textContent=n===0?"River Valley":"Tidal Atoll";
+    updateScene(defs[current]); stop(); start(); poke();
+  }
+  tabs.forEach(b=>b.addEventListener("click",()=>setScene(Number(b.dataset.go))));
+
+  function setPaused(v){
+    paused=v; document.body.classList.toggle("paused",v);
+    pauseBtn.textContent=v?"▶ 继续":"❚❚ 暂停";
+    pauseBtn.setAttribute("aria-pressed",String(v));
+    v?stop():start(); poke();
+  }
+  pauseBtn.addEventListener("click",()=>setPaused(!paused));
+  function toggleDir(){
+    reverse=!reverse; dirBtn.textContent=reverse?"↓ 下滚":"↑ 上滚"; poke();
+  }
+  dirBtn.addEventListener("click",toggleDir);
+  fullBtn.addEventListener("click",()=>{
+    if(!document.fullscreenElement){ if(document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(()=>{}); }
+    else if(document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+    poke();
+  });
+  document.addEventListener("keydown",e=>{
+    if(e.target&&/input|textarea/i.test(e.target.tagName))return;
+    if(e.code==="Space"){e.preventDefault();setPaused(!paused);}
+    else if(e.key==="ArrowRight"){setScene(current==="river"?1:0);}
+    else if(e.key==="ArrowLeft"){setScene(current==="river"?1:0);}
+    else if(e.key==="r"||e.key==="R"){toggleDir();}
+    else if(e.key==="f"||e.key==="F"){fullBtn.click();}
+  });
+  document.addEventListener("visibilitychange",()=>{ document.hidden?stop():start(); });
+  window.addEventListener("resize",()=>{ updateScene(defs[current]); },{passive:true});
+
+  updateScene(defs.river);
+  start();
+  if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPaused(true);
+})();
+</script>
+</body>
+</html>
