@@ -39,6 +39,7 @@
 | `code-review-2026-09-03.md` + `.docx` | 审查报告；问题已修复并记录于 `technical-overview.md` §10.14x |
 | `code-review-2026-09-07.md` | 离线下载功能审查报告；结论已落地 |
 | `code-review-2026-09-16.md` + `.html` | 审查报告；问题已修复 |
+| `code-review-2026-12-01.md` | 增量审查报告（v2.39.32~v2.39.35，8 提交）；6 条修复已实施并记录于 `technical-overview.md` §10.432 |
 | `code-review-deferred-analysis-2026-09-04.md` + `.docx` | 复审暂缓项分析；三项均已处理 |
 | `codebase-architecture.html` | 架构快照，一次性产物 |
 | `lyrics-stage-plan.md` | E53「歌词舞台」**定稿**（2026-11-07 所有者定稿）⇒ 方案文档不再维护；实现与验证记录见 `technical-overview.md` §10.282（主节）、§10.344（点阵扫光与合批）、§10.346（换行推进改由歌词时间线驱动）；逐行移植说明与 5 个子模式的算法细节保留在本文件内 |

@@ -9,7 +9,7 @@
 
 ## [v2.39.36] - 2026-12-01
 
-> 落实 `docs/code-review-2026-12-01.md`（v2.39.32~v2.39.35 增量审查）的修复，详见 `docs/technical-overview.md` §10.432。
+> 落实 `docs/archive/code-review-2026-12-01.md`（v2.39.32~v2.39.35 增量审查）的修复，详见 `docs/technical-overview.md` §10.432。
 
 ### Changed
 
