@@ -29589,3 +29589,15 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 > 已把同一行提交进私有分支（`9e41714 fix: 磁带走带确认键补 NumPadEnter`，含 `CassetteConfirmKeyGateTest`），
 > 现 `sync_private_overlay.py --check` **漂移 0 处**，`main` 与私有分支两个方向的本地包都带修复。
 > 详见 §10.433「二」。
+
+### 10.434 v2.39.36 发版收口（2026-12-01）
+
+§10.432 的 6 条修复以 `v2.39.36` / `versionCode 221` 出货。
+
+**为什么升号而不是复用 v2.39.35**：`v2.39.35` 已打在父提交 `38dbc73` 上（远端 GitHub/Gitee 都有该 tag）。`scripts/gitee_release.py` 的 `validate_existing_tag()` 会强制「同名 tag 必须精确指向当前 HEAD，否则拒绝发布」，因此把修复直接附在 2.39.35 下会产生「Release 内容与代码不一致」——下载到的源码不含修复。
+
+**号段口径**：`185 + 36 = 221`，与 §10.432 核算的 `2.39.35 → 220` 连续。
+
+**联动**：`app/build.gradle.kts`（`versionCode 221` / `versionName "2.39.36"`）、`CHANGELOG.md`（`[Unreleased]` 落为 `[v2.39.36] - 2026-12-01`）、本节。`NasMusicVersion.kt` 的版本常量来自 `BuildConfig`，⛔ 无需另改。
+
+**涉及文件**：`app/build.gradle.kts`、`CHANGELOG.md`、本节。

@@ -7,7 +7,7 @@
 >
 > 类型：`Added`（新增） | `Changed`（变更） | `Fixed`（修复） | `Removed`（移除）
 
-## [Unreleased]
+## [v2.39.36] - 2026-12-01
 
 > 落实 `docs/code-review-2026-12-01.md`（v2.39.32~v2.39.35 增量审查）的修复，详见 `docs/technical-overview.md` §10.432。
 
