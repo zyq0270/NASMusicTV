@@ -3,6 +3,10 @@
 build/
 local.properties
 
+# 本地编译工具（从 logs_temp 迁出的运行时，不入库）
+.gradle-runtime/
+.jadx/
+
 # IDE
 .idea/
 *.iml
@@ -171,3 +175,5 @@ app/src/main/java/com/nasmusic/tv/visualizer/e51/scenes/*.bak
 
 # 本地记忆 / 会话工作笔记（agent 工作记忆，不入仓）
 memory/
+
+
