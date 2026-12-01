@@ -130,7 +130,7 @@ assert s.count(old) == 1
 s = s.replace(old, new)
 p.write_text(s, encoding="utf-8")
 
-# ── 4. docs/e54-contra-porting-plan.md：第四轮说明 ──────────────────────────
+# ── 4. docs/archive/e54-contra-porting-plan.md：第四轮说明 ─────────────────
 p = Path("docs/archive/e54-contra-porting-plan.md")
 s = p.read_text(encoding="utf-8")
 

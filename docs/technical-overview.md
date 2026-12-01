@@ -10890,7 +10890,7 @@ at `at0.invokeSuspend(...:133)`，线程 `DefaultDispatcher-worker-N`。**09-22 
 
 ### 10.184 v2.37.1 — 09-26 三路复审阻断项与建议项修复（2026-09-26）
 
-**来源**：`docs/code-review-2026-09-26.md`（对 v2.37.1 未提交修复批次的三路并行复审：后端/数据层、播放器/ViewModel、UI/可视化）。复审确认 17 条 High 修复中 15 条正确，另发现 2 条阻断项 + 若干建议项，本批一并返工。
+**来源**：`docs/archive/code-review-2026-09-26.md`（对 v2.37.1 未提交修复批次的三路并行复审：后端/数据层、播放器/ViewModel、UI/可视化）。复审确认 17 条 High 修复中 15 条正确，另发现 2 条阻断项 + 若干建议项，本批一并返工。
 
 **背景**：09-25 批次引入 `AppPreferences.stripVolatileStreamUrl()` 后 NAS 歌凭据 URL 不再落盘（安全收益真实），但 `PlayerViewModel.playQueue` 的 `needsResolve` 谓词未覆盖 NAS 歌——本地歌单/最近播放含 NAS 歌时 streamUrl 为 null 却走「有 URL 直接播」分支，空 URI 建 MediaItem → `onPlayerError` 把空 URL 当预期静默吞掉 → **不播、无提示、不跳曲**。另一条 High #3（遥控删除队列项跨线程崩溃）是 09-25 批次漏修。
 
@@ -10902,7 +10902,7 @@ at `at0.invokeSuspend(...:133)`，线程 `DefaultDispatcher-worker-N`。**09-22 
 - **High #7 同族（Medium）**（MainViewModel.kt `replayCurrentWithQuality`）：回写 `playSong` 前重读 `currentSong` 比对 id，不一致则丢弃（异步质量档重解析期间切歌不再被旧歌整队回滚）；回写基座用重读后的 current（id 一致、字段更新鲜）。
 - **Low**：VisualizerViewModel.dispose 补 `faceScanObserver?.cancel()`；MainActivity 真退出对称置空 `exportCoordinator.treePickLauncher`；SongExporter.export 返回 Boolean + ExportCoordinator 只在真正发起时清回调（二次触发不再清在跑进度）；MvPersistentCache.clear 纳入 saveLock（消除与 save 的 toMap 快照竞态）；WaterfallRenderer onExit 补 releaseBuffers（asAndroidBitmap().recycle()，同 Milkdrop 模式）；CacheSettingsSection 清理缓存后 refreshKey 触发重算尺寸；删死串 `mine_remove_song`；PlayerControls/JamendoTab 注释编号修正。
 
-**验证**：`:app:assembleDebug` + `:app:testDebugUnitTest --rerun-tasks` 全量 **BUILD SUCCESSFUL**（5m 50s）；**1177 tests / 0 failures / 0 errors**。复查报告 `docs/code-review-2026-09-26.md` V1.1 记录逐项复验结论。
+**验证**：`:app:assembleDebug` + `:app:testDebugUnitTest --rerun-tasks` 全量 **BUILD SUCCESSFUL**（5m 50s）；**1177 tests / 0 failures / 0 errors**。复查报告 `docs/archive/code-review-2026-09-26.md` V1.1 记录逐项复验结论。
 
 **版本**：v2.37.1（versionCode 163，未提交批次内）。
 
@@ -24966,7 +24966,7 @@ CURRENT（drawPoints + Plus）/ FIXED（drawPoints + SrcOver），输出 `logs_t
 
 ### 10.347 v2.39.14 — — 生态地球四季重做（实测驱动：交界跳变 + 树色不生效 + 夜面花朵不变暗）（2026-11-07）
 
-本轮全部改动只落在 `docs/globe-present.html`（演示页，非 App 运行时），
+本轮全部改动只落在 `docs/archive/globe-present.html`（演示页，非 App 运行时），
 Android App 的任何代码路径都未触及。 ⇒ 按仓库惯例（见 §10.336～§10.340）：演示页原型只记在本文档并标「未升版」，**不写 CHANGELOG 条目、不升版本号**。
 
 #### 一、四个真根因（都是「看起来改了、其实没生效」）
@@ -25027,7 +25027,7 @@ Puppeteer + 本机 Edge 真实渲染：四季钉档截图 + 自动轮转每 200 
 
 ### 10.348 v2.39.14 —— 生态地球山脉层（路线 B：叠加山体，不动球面假设）（2026-11-07）
 
-本轮改动只落在 `docs/globe-present.html`（演示页，非 App 运行时），Android App 代码路径未触及。
+本轮改动只落在 `docs/archive/globe-present.html`（演示页，非 App 运行时），Android App 代码路径未触及。
 
 #### 一、路线选择：为什么是「叠加山体」而不是「真位移地形」
 
@@ -25095,7 +25095,7 @@ Puppeteer + 本机 Edge 真实渲染：
 
 ### 10.349 v2.39.14 —— 生态地球山脉层（审查后清理：死变量 + header 注释去重）
 
-对 §10.348 交付后的 `docs/globe-present.html` 做独立代码审查后的小清理（无功能性改动）：
+对 §10.348 交付后的 `docs/archive/globe-present.html` 做独立代码审查后的小清理（无功能性改动）：
 
 1. **`mtnLand` 死变量**：原第 1379 行 `var mtnPeak = 0, mtnLand = 0` 中的 `mtnLand`
    声明后从未使用（既不赋值也不进 `window.__globeDebug` 输出）⇒ 删除该声明。
@@ -25108,7 +25108,7 @@ Puppeteer + 本机 Edge 真实渲染：
 
 ### 10.350 v2.39.14 —— 生态地球审查修复轮（6 项：调试分支门控 + 山高注释纠偏 + 草地变量误导清理 + 脚印 alpha 即时 + S 曲线注释）（2026-11-08）
 
-对 §10.349 交付后的 `docs/globe-present.html` 做独立审阅（审阅报告：`logs_temp/glb_probe/_review_report.md`），
+对 §10.349 交付后的 `docs/archive/globe-present.html` 做独立审阅（审阅报告：`logs_temp/glb_probe/_review_report.md`），
 逐条处理 6 项发现（**全为文档/注释级修复，running behavior 零变化**）：
 
 1. **P0-1 调试分支门控**（line 452-455）：`frame()` 里 `flowerLight` / `flowerD` 调试分支
@@ -25131,9 +25131,9 @@ Puppeteer + 本机 Edge 真实渲染：
 
 ### 10.351 v2.39.14 —— 新频谱效果开发文档 —— 星际四季频谱方案（基于 globe-present 美学体系的纯 2D 频谱）（2026-11-08）
 
-创建 `docs/stellar-spectrum-plan.md`：一份完整的频谱可视化效果开发方案。
+创建 `docs/archive/stellar-spectrum-plan.md`：一份完整的频谱可视化效果开发方案。
 
-**设计思路**：将 `docs/globe-present.html`（生态地球）的视觉美学体系（星空、大气光晕、四季色调、流星、昼夜交替）
+**设计思路**：将 `docs/archive/globe-present.html`（生态地球）的视觉美学体系（星空、大气光晕、四季色调、流星、昼夜交替）
 移植到一个**独立的音乐频谱可视化器**中。视觉灵感来自生态地球，但技术路线**完全独立**：
 
 - **禁止路线**：不使用 three-globe / WebView / 3D 球面 ⇒ 与 E41「世界」效果（已发货）零技术栈重叠
@@ -25159,7 +25159,7 @@ Puppeteer + 本机 Edge 真实渲染：
 
 ### 10.352 v2.39.14 —— 频谱开发文档 v1.1 —— 按代码审阅对齐仓库真实接口（11 项修正）（2026-11-08）
 
-对 §10.351 的 `docs/stellar-spectrum-plan.md` v1.0 做代码审阅后，逐条对齐仓库真实接口并重写（v1.0 → v1.1）：
+对 §10.351 的 `docs/archive/stellar-spectrum-plan.md` v1.0 做代码审阅后，逐条对齐仓库真实接口并重写（v1.0 → v1.1）：
 
 1. **`VisualizerRenderer` API**：v1.0 用 `onAudioFrame` + `draw(canvas, deltaTime)`（不存在）⇒ 改为真实接口
    `fun DrawScope.draw(frame: AudioFrame, ctx: RenderContext)` + `onEnter/onExit`；`dt` 改由 `frame.timeMs` 推导。
@@ -25223,7 +25223,7 @@ Puppeteer + 本机 Edge 真实渲染：
 「不能给所有渲染器同一个常量种子 —— 那样每个渲染器的首帧图案会完全一致（交叉淡入时两层图案重合），且每次进入都重复同一套图案」
 （`VisualizerRandom.kt:17-19`）⇒ v1.2 改用基类 `protected val rng`；单测需要可复现时**另起名**注入种子（⛔ 不得命名为 `rng`）。
 
-### 10.354 v2.39.14 —— E41「世界」原生 OpenGL ES 重写方案（新建 `docs/e41-globe-opengl-plan.md`）（2026-11-08）
+### 10.354 v2.39.14 —— E41「世界」原生 OpenGL ES 重写方案（新建 `docs/archive/e41-globe-opengl-plan.md`）（2026-11-08）
 
 所有者指示「除 E41 的技术路线外还有没有别的 3D 地球实现方式」后，做了全仓渲染技术栈盘点并起草 GL 重写方案。
 
@@ -25234,7 +25234,7 @@ Puppeteer + 本机 Edge 真实渲染：
 - **Canvas 2D 伪 3D**：旧 E41 2D 版（`WorldRenderer.kt`，2106 行 / 12 层 / Robinson 平面地图）于 2026-09-28 引入 →
   09-29 被 3D 版取代 → 10-06 作为零实例化死代码删除 ⇒ **已被 D6 裁决封死**（`docs/archive/visualizer-texture-upgrade-plan.md:4476`）。
 
-**方案要点**（`docs/e41-globe-opengl-plan.md`）：
+**方案要点**（`docs/archive/e41-globe-opengl-plan.md`）：
 1. **动机**：§10.215 记录 E41 曾把地球整体重写为原生 three.js 并真机验证画面正确，随后**全部回退** ——
    阻断点不在 three-globe 而在**宿主**（电视系统 WebView 被 Compose `AndroidView` 承载时只画首帧，
    已排除 `preserveDrawingBuffer`/`LAYER_TYPE_SOFTWARE`/`onResume`）⇒ **只要还用 WebView 就有这个天花板**。
@@ -25259,7 +25259,7 @@ Puppeteer + 本机 Edge 真实渲染：
 
 ### 10.355 v2.39.14 —— 频谱开发文档 v2.0 —— 渲染栈由 Compose Canvas 改为原生 OpenGL ES（2026-11-08）
 
-按所有者指示「用 OpenGL ES 方案改本文档」，`docs/stellar-spectrum-plan.md` 由 v1.2（Canvas 2D）重写为 v2.0（原生 GL）。
+按所有者指示「用 OpenGL ES 方案改本文档」，`docs/archive/stellar-spectrum-plan.md` 由 v1.2（Canvas 2D）重写为 v2.0（原生 GL）。
 
 **视觉规格逐条保留**（星空 / 大气 / 频谱条 / 波形 / 粒子 / 流星 / 季节 / 昼夜全部不变），**渲染实现整体换栈**：
 
@@ -25313,7 +25313,7 @@ Puppeteer + 本机 Edge 真实渲染：
 
 ### 10.357 v2.39.14 —— E41 GL 方案 D4 裁决：航线改为**固定的细实线**（⛔ 不用虚线体现飞行效果）（2026-11-08）
 
-所有者指示「e41方案中，航线改为固定的细线，不要用虚线体现飞行效果」⇒ `docs/e41-globe-opengl-plan.md` 记为 **D4 裁决**并改写 §5.6。
+所有者指示「e41方案中，航线改为固定的细线，不要用虚线体现飞行效果」⇒ `docs/archive/e41-globe-opengl-plan.md` 记为 **D4 裁决**并改写 §5.6。
 
 **变更内容**：
 
@@ -25341,7 +25341,7 @@ Puppeteer + 本机 Edge 真实渲染：
 
 ### 10.358 v2.39.14 —— 频谱开发文档 v2.1 —— 去掉频谱条 + 季节周期缩到 5 分钟 + 粒子改微弱（2026-11-08）
 
-所有者三项指示落到 `docs/stellar-spectrum-plan.md`（v2.0 → **v2.1**），记为 **D5 / D6 / D7**：
+所有者三项指示落到 `docs/archive/stellar-spectrum-plan.md`（v2.0 → **v2.1**），记为 **D5 / D6 / D7**：
 
 1. **D5 —— 季节节奏**：**一年 = 300 s（5 分钟）**，四季各 **75 s** ⇒ **一首歌（3~5 分钟）基本看完四季**
    （3 分钟歌覆盖 2.4 季、4 分钟歌 3.2 季、5 分钟歌正好一轮）。
@@ -25378,7 +25378,7 @@ M4 任何元素不得盖过大气 + 星空 / M5 昼夜只作用于背景与大�
 - 粒子「微弱化六条硬约束」：数量 10/5/0 与 14/7/0 与 36/18/0、尺寸 1.0~2.4 dp、alpha ≤ 0.42、触发阈值 `treble > 0.88` ⇒ **全部作废**；
 - 星空「1880 点 / 三档亮度 / 球面半径 900 / 逐颗闪烁 6~10 s」⇒ **全部作废**。
 
-**v2.2 的正解（全部取自 `docs/globe-present.html` 真实值）**：
+**v2.2 的正解（全部取自 `docs/archive/globe-present.html` 真实值）**：
 
 1. **粒子四类，逐位移植**（数量 / 尺寸 / 颜色 / 混合 / 贴图 / 种子 / 运动系数全部照搬）：
    - 漂浮光点 **150**、尺寸 `0.018`、`0xfff0b8`、Additive、`glowTex()`、种子 4421（`:2436-2457`）
@@ -25409,8 +25409,8 @@ M4 任何元素不得盖过大气 + 星空 / M5 昼夜只作用于背景与大�
 
 ### 10.360 v2.39.14 —— 频谱开发文档 v2.3 —— 全量数据来源审计：补回漏移植的极光带层、换掉自拟配色/大气/流星、删除不可移植的昼夜层（2026-11-08）
 
-所有者要求「检查开发文档中，还有哪些数据和内容是自己编的？应该逐行从 html 移植」⇒ 对 `docs/stellar-spectrum-plan.md`
-做了**全量数值来源审计**（`docs/globe-present.html` 逐段抽取比对），结果记为 **v2.3**。
+所有者要求「检查开发文档中，还有哪些数据和内容是自己编的？应该逐行从 html 移植」⇒ 对 `docs/archive/stellar-spectrum-plan.md`
+做了**全量数值来源审计**（`docs/archive/globe-present.html` 逐段抽取比对），结果记为 **v2.3**。
 
 **审计出的问题与处置**：
 
@@ -25467,7 +25467,7 @@ HTML 的核心数据（`ELEV` 高程/类别 **equirect 网格**、昼面贴图�
 
 **关键结论**：不移植 B/C 类的理由是**效果定位**（本效果是平面氛围层、**画面里没有地球** ⇒ B 类无处可贴；
 C 类移植后画面主体会从「星空」变成「一张世界地图」），**不是技术能力问题**。
-⇒ **若目标是要一颗地球**，正确路线是 `docs/e41-globe-opengl-plan.md`（原生 OpenGL ES 做**真球面**），
+⇒ **若目标是要一颗地球**，正确路线是 `docs/archive/e41-globe-opengl-plan.md`（原生 OpenGL ES 做**真球面**），
 在那里 **A/B/C 全部要素都能正确显示**。
 
 **文档改动**：§0.4 新增「HTML 其余要素的处置（三分类，v2.3 订正）」小节，替换原「⛔ 已确认不可移植的 HTML 要素」清单；
@@ -25478,7 +25478,7 @@ C 类移植后画面主体会从「星空」变成「一张世界地图」），
 所有者问「用『世界』这个效果的技术方案，是不是这些全都可以完美移植？」⇒ 复核后确认：
 **可以，且是三条路里最省事的一条**（目标运行时就是同一套 three.js ⇒ `globe.js` 可近乎逐行搬）。
 
-**新建 `docs/archive/eco-globe-webview-plan.md`**：把 `docs/globe-present.html`（生态地球演示页）作为 App 里的**新主题**搬进来，
+**新建 `docs/archive/eco-globe-webview-plan.md`**：把 `docs/archive/globe-present.html`（生态地球演示页）作为 App 里的**新主题**搬进来，
 **复用 E41「世界」现有的 WebView + three-globe 技术方案**。
 
 **方案要点**：
@@ -25509,7 +25509,7 @@ C 类移植后画面主体会从「星空」变成「一张世界地图」），
 **工作量：约 4~6.5 天**（5 个 Phase），对比原生 GL 重写的 31~45 天。
 **两条路线不冲突**：本方案先落地并产出「观感基准」，原生 GL 重写以它为逐元素对账的参照，其唯一价值是解决电视端可用性。
 
-### 10.363 v2.39.14 —— 实现 E54「生态地球」：`docs/globe-present.html` 搬进 App（2026-11-08）
+### 10.363 v2.39.14 —— 实现 E54「生态地球」：`docs/archive/globe-present.html` 搬进 App（2026-11-08）
 
 按 §10.362 的方案落地。**新主题 `ECO_GLOBE`（E54）与 E41「世界」并列**，互不影响：
 E41 的 `assets/globe/` 与 `WorldGlobeRenderer.kt` **零改动**。
@@ -25540,7 +25540,7 @@ E41 的 `assets/globe/` 与 `WorldGlobeRenderer.kt` **零改动**。
 3. **宿主自带 `WebViewClient`，路由两个前缀**（`/globe/` 共享库 + `/eco-globe/` 本主题）。
    ⛔ 不改 `WorldGlobeRenderer.kt` ⇒ E41 零风险。资产域内**任何路径都不返回 `null`**
    （返回 `null` 会让 WebView fallback 真联网，该保留域无公网 DNS ⇒ `ERR_NAME_NOT_RESOLVED`）。
-4. **页面由幂等脚本生成**：`scripts/build_eco_globe_page.py` 从 `docs/globe-present.html` 生成，
+4. **页面由幂等脚本生成**：`scripts/build_eco_globe_page.py` 从 `docs/archive/globe-present.html` 生成，
    ⛔ 不手改 3600 行产物。脚本内含**五处硬断言**（GLB 路径必须正好 16 处、CDN `url` 字段必须正好 16 个、
    `bakedDir` 必须存在、`renderer.render` 锚点必须存在、`static.poly.pizza` 必须清零）⇒
    源文件结构一变就立刻失败，而不是静默产出残页。
@@ -25573,7 +25573,7 @@ E41 的 `assets/globe/` 与 `WorldGlobeRenderer.kt` **零改动**。
 2. **`StarrySkyTest`（E42 的门禁）** —— 「注册链 枚举 工厂 计数三处一致」里又一处硬编码 `27` → `28`。
 3. **`UpstreamOriginalsHygieneTest` 白名单补 `assets/eco-globe/`** —— 它只允许 `assets/globe/` 与
    `assets/lx/`，新增目录会被判「上游原件混入」。**依据**（AGENTS.md 的授权判据）：
-   `globe.js` 由本项目自己的 `scripts/build_eco_globe_page.py` 从 `docs/globe-present.html`
+   `globe.js` 由本项目自己的 `scripts/build_eco_globe_page.py` 从 `docs/archive/globe-present.html`
    （本项目自有演示页）生成；`loaders.es5.js` 是把 **MIT 授权**的 three.js addons
    （GLTFLoader / SkeletonUtils）用本项目自己的 `build_loaders.mjs` 打包而成
    ⇒ **不是「无授权的上游原件」**（MIT 允许再发布），补进白名单并写明理由。
@@ -26824,7 +26824,7 @@ CI 上没有私有分支 ref ⇒ 退出码 2 ⇒ 跳过（与 `PrivateOverlayDri
 
 - E54 自己的方案是 `docs/archive/eco-globe-webview-plan.md`（WebView + three.js r160，随 v2.39.14 定稿归档）；
 - `stellar-spectrum-plan.md` 描述的是**另一个独立效果**（枚举拟名 `STELLAR_SPECTRUM`），
-  只**借鉴** `docs/globe-present.html`（生态地球**演示页**）的氛围语言（星空 / 极光 / 大气 / 粒子 / 流星 / 季节），
+  只**借鉴** `docs/archive/globe-present.html`（生态地球**演示页**）的氛围语言（星空 / 极光 / 大气 / 粒子 / 流星 / 季节），
   技术路线是**原生 OpenGL ES**、**画面里没有地球**（§1.2「归因澄清」原本就写明了这一点）。
 
 ⇒ 两篇文档**同批归档**，但**不是同一件事**。

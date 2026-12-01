@@ -7,7 +7,7 @@
 
 ## 为什么要脚本
 
-`docs/settings-reorganization-plan.md` §5.2 的开关尺寸**只能由这张图量出来**，
+`docs/archive/settings-reorganization-plan.md` §5.2 的开关尺寸**只能由这张图量出来**，
 不许凭眼看写「大概一半宽」。脚本自带自检：识别不到 3 个开关带、或中间带中线
 白色游程 <3 段（左描边 / 滑块实心 / 右描边）即退出码 1 —— 空转的测量比没有测量更危险。
 

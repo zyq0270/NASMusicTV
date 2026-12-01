@@ -9,7 +9,7 @@
 //     node docs/archive/verification/scripts/e47_snow_golden.js
 //
 // 做法（与同目录 `e47_snow_harness.js` 同一套 vm 沙箱思路）：
-//   1. 读 `docs/e47-snow-cedar-preview.html` 的**原文脚本**，桩掉 DOM/canvas 后整体载入
+//   1. 读 `docs/archive/e47-snow-cedar-preview.html` 的**原文脚本**，桩掉 DOM/canvas 后整体载入
 //      （`boot()` 因此完整跑过：applyTier → layout → bakeAll → allocFlakes → allocGlints）；
 //   2. 探针表达式**在原型作用域内**求值（`vm.runInContext`）⇒ 取的是页面自己的
 //      `mulberry32` / `hash2` / `fbm` / `buildTree` / `meshTable` / `personSil` / `FL` / `GL` / `PR`，

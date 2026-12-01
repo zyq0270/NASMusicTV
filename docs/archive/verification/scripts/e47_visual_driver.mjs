@@ -1,4 +1,4 @@
-// E47「雪松」原型的**真截图驱动**：headless Edge + CDP 打开 docs/e47-snow-cedar-preview.html，
+// E47「雪松」原型的**真截图驱动**：headless Edge + CDP 打开 docs/archive/e47-snow-cedar-preview.html，
 // 用 __E47_capture(w,h,t) 出**定稿帧**给所有者判读观感。
 //
 // ⚠️ 数值对账（自检 + 图元/铺屏计量）不走这里，走 e47_snow_harness.js（纯 vm 沙箱，无图形设备）。

@@ -24,7 +24,7 @@ s = s.replace(old, new)
 assert "（10 条：" in s and "52,641 步" in s
 p.write_text(s, encoding="utf-8")
 
-# ── 2. docs/e54-contra-porting-plan.md ──────────────────────────────────────
+# ── 2. docs/archive/e54-contra-porting-plan.md ──────────────────────────────────────
 p = root / "docs/archive/e54-contra-porting-plan.md"
 s = p.read_text(encoding="utf-8")
 

@@ -1,7 +1,7 @@
 // 「生态地球」loader 打包入口（esbuild --bundle --format=iife --target=es5）。
 //
 // 产出两个全局：window.GLTFLoader / window.SkeletonUtils，
-// 与演示页 `docs/globe-present.html` 的两种用法一一对应：
+// 与演示页 `docs/archive/globe-present.html` 的两种用法一一对应：
 //   import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'      → window.GLTFLoader
 //   import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 //                                                                        → window.SkeletonUtils.clone

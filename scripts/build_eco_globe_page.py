@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把 docs/globe-present.html 拆成 App 内的 index.html + globe.js。
+"""把 docs/archive/globe-present.html 拆成 App 内的 index.html + globe.js。
 
 用法（仓库根目录）：
     python scripts/build_eco_globe_page.py
@@ -20,7 +20,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, 'docs', 'globe-present.html')
+SRC = os.path.join(ROOT, 'docs', 'archive', 'globe-present.html')
 OUT_DIR = os.path.join(ROOT, 'app', 'src', 'main', 'assets', 'eco-globe')
 OUT_HTML = os.path.join(OUT_DIR, 'index.html')
 OUT_JS = os.path.join(OUT_DIR, 'globe.js')
@@ -160,7 +160,7 @@ def main():
     js = [
         '// ⛔ 已去掉 ESM import：THREE 来自 /globe/three.es5.js 的 UMD 全局，',
         '//    GLTFLoader / SkeletonUtils 来自 /eco-globe/loaders.es5.js（本页 esbuild 产物）。',
-        '//    由 scripts/build_eco_globe_page.py 从 docs/globe-present.html 生成。',
+        '//    由 scripts/build_eco_globe_page.py 从 docs/archive/globe-present.html 生成。',
         '',
         '/* ---------- ESM 具名导入 → 局部绑定 ----------',
         '   ⚠️ 少了这一行，动物会**一只都出不来**（树不受影响）：',
@@ -282,8 +282,8 @@ def main():
     ]
     globe_js = (
         '/* 生态地球 · 业务代码\n'
-        '   由 scripts/build_eco_globe_page.py 从 docs/globe-present.html 自动生成，⛔ 不要手改。\n'
-        '   改动请改源文件（docs/globe-present.html）后重跑脚本。 */\n'
+        '   由 scripts/build_eco_globe_page.py 从 docs/archive/globe-present.html 自动生成，⛔ 不要手改。\n'
+        '   改动请改源文件（docs/archive/globe-present.html）后重跑脚本。 */\n'
         '(function () {\n'
         "'use strict';\n"
         + text

@@ -151,7 +151,7 @@ fun navigationBarSurfaceColor(darkTheme: Boolean): Color =
  * 全部属性为 **composable getter**：1228 处 `NasMusicColors.X` 调用点零改动，
  * 在组合期自动读当前调色板。代价是非组合上下文（`remember` / `DrawScope` /
  * 顶层 `val`）会**编译失败**，必须把读取上提到 `@Composable` 作用域 —— 这是特性，
- * 不是缺陷（见 `docs/light-theme-plan.md` §2.3）。
+ * 不是缺陷（见 `docs/archive/light-theme-plan.md` §2.3）。
  */
 object NasMusicColors {
     // 背景

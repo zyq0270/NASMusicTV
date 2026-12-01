@@ -1,6 +1,6 @@
 /* 生态地球 · 业务代码
-   由 scripts/build_eco_globe_page.py 从 docs/globe-present.html 自动生成，⛔ 不要手改。
-   改动请改源文件（docs/globe-present.html）后重跑脚本。 */
+   由 scripts/build_eco_globe_page.py 从 docs/archive/globe-present.html 自动生成，⛔ 不要手改。
+   改动请改源文件（docs/archive/globe-present.html）后重跑脚本。 */
 (function () {
 'use strict';
 
@@ -24,7 +24,7 @@ function setAudio(json) {
 }
 // ⛔ 已去掉 ESM import：THREE 来自 /globe/three.es5.js 的 UMD 全局，
 //    GLTFLoader / SkeletonUtils 来自 /eco-globe/loaders.es5.js（本页 esbuild 产物）。
-//    由 scripts/build_eco_globe_page.py 从 docs/globe-present.html 生成。
+//    由 scripts/build_eco_globe_page.py 从 docs/archive/globe-present.html 生成。
 
 /* ---------- ESM 具名导入 → 局部绑定 ----------
    ⚠️ 少了这一行，动物会**一只都出不来**（树不受影响）：

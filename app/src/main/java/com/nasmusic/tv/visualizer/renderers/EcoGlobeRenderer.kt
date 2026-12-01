@@ -26,7 +26,7 @@ import com.nasmusic.tv.visualizer.RenderContext
 import com.nasmusic.tv.visualizer.VisualizerRenderer
 
 /**
- * E54「生态地球」渲染器 —— 把 `docs/globe-present.html` 那份演示页搬进 App。
+ * E54「生态地球」渲染器 —— 把 `docs/archive/globe-present.html` 那份演示页搬进 App。
  *
  * 方案与改造清单：`docs/archive/eco-globe-webview-plan.md`（§4.5 六处改造 / §5 宿主接线）。
  *

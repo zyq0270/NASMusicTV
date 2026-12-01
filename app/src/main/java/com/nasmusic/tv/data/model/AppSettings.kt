@@ -514,7 +514,7 @@ enum class VisualizerTheme(
     LYRICS_STAGE(R.string.visualizer_theme_lyrics_stage, "歌词舞台", Tier.ADV, "53", needsParticleBudget = false),
 
     /**
-     * E54「生态地球」——移植自 `docs/globe-present.html`（150 棵树 / 19 只动物 / 山脉 /
+     * E54「生态地球」——移植自 `docs/archive/globe-present.html`（150 棵树 / 19 只动物 / 山脉 /
      * 龙卷风 / 三层云 / 极光 / 流星 / 四季），与 E41「世界」**并列**的两个独立场景。
      *
      * 实现走 WebView + WebGL（three.js r160），宿主 = `EcoGlobeRenderer`；
