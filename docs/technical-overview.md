@@ -29649,3 +29649,25 @@ python scripts/gitee_release.py <version> --no-assets --dry-run  # 先看将执�
 **本次落地**：v2.39.36 的 Gitee Release（id `1392899`）即以此模式创建，无附件。
 
 **涉及文件**：`scripts/gitee_release.py`、`scripts/tests/test_release_safety.py`、本节。
+
+### 10.436 「我的页面」歌曲条目歌名截断修复：时长与操作按钮移至歌名下一行（2026-12-01，版本号不升）
+
+**问题**（所有者 2026-12-01 反馈）：「我的页面」左栏「收藏」与右栏「歌单」（展开歌单后的歌曲列表）中，歌曲条目的**歌名显示不全**（长度不够）。
+
+**根因**：两栏歌曲行共用 `UnifiedSongRow`（`MODE_ROW` → `SongRowModeRow`）。歌名虽带 `weight(1f, fill = false)`，但它与**行内时长 Text + 最多 4 个 `RowActionButton`**（下载 / 收藏 / 队列 / 加歌单 / 删除）**挤在同一 Row** 里争宽；左侧内容列自身还要被封面 92dp、序号 36dp、角标（非 weight 子项）吃掉一块 ⇒ TV 双栏（每栏约 480dp 可用宽）下长歌名必然被 `Ellipsis` 截断。不是固定宽度写死，是同点多元素争宽。
+
+**方案**（所有者指定：参照手机版竖屏设计，按钮放歌名下一行）：复用同文件竖屏已有的「第二行」手法（`UnifiedSongRow.kt:503-519` 一系），把非竖屏分支也改成两行：
+
+- 第一行只留「封面 + 序号 + 歌名 / 艺术家 + 角标」，行内时长块与行内 `actionButtons()` 块**删除**；
+- 第二行「时长 Text + `Spacer(weight 1f)` + `actionButtons()`」**对所有形态（TV / 手机横屏 / 手机竖屏）统一渲染** —— 竖屏分支的 `if (isPortraitPhone)` 包裹去掉，两个分支合成统一实现；
+- 保留分档：第一行高度（竖屏 `heightIn(min = 88.dp)` vs 非竖屏固定 `120.dp`）、封面尺寸（64 vs 92dp）、`actionButtons` 局部 composable、焦点视觉链路（`shouldShowFocusVisuals()` / `activeFocus`）均不动。
+
+**连带效应**（所有者知悉）：`UnifiedSongRow(MODE_ROW)` 被 10+ 屏幕共用（Mine / 曲库 `SongList` / 专辑 / 艺人 / 歌单管理 / 天气电台 / 发现 / 搜索 / 网盘 ×2）⇒ 以上屏幕的歌曲条目**全部**变为两行布局；**手机横屏同步变化**（同病根，且竖屏方案 §4.3 本就要求统一走 `UnifiedSongRow`）。行高约 +40%，遥控器焦点遍历路径从「行内右侧」变为「下一行右侧」，需真机回归。
+
+**验证**：`compileDebugKotlin` BUILD SUCCESSFUL；`testDebugUnitTest` **3597 例 / 410 类 / 0 失败**（实测执行）；`python scripts/kotlin_comment_balance.py` 0 异常。
+
+**过程留痕**：首次提交丢了一处外层 Row 闭合括号（编译级联报错 11 条），单点补回后全绿。
+
+**版本号**：所有者明示「本次不升级版本号」⇒ CHANGELOG 条目追加在当前版本段内，`app/build.gradle.kts` 未动。
+
+**涉及文件**：`app/src/main/java/com/nasmusic/tv/ui/components/song/UnifiedSongRow.kt`（唯一代码改动）、`CHANGELOG.md`、本节；方案文档 `docs/mine-song-row-title-overflow-fix.md` 已随实施归档（`docs/archive/`）。

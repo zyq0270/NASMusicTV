@@ -987,6 +987,18 @@
 
 **文档一致性（未完成）**：本轮只在 `main` 侧归档，尚未镜像到 `feat/e51-private`；未同步前 `python scripts/check_doc_parity.py` 会报 docs 树差异。待所有者指示后按惯例补镜像。
 
+## 第三十二轮（2026-12-02 归档，1 篇）—— 「我的页面」歌曲条目歌名截断修复方案，随实施归档
+
+| 文档 | 判定依据 | 备注 |
+|---|---|---|
+| `mine-song-row-title-overflow-fix.md` | ✅ **已实施**：fixer 按方案落地（第一行移除时长与操作按钮，第二行「时长 + 按钮」对所有形态统一渲染），orchestrator 补回 fixer 丢失的一处外层 Row 闭合括号；`compileDebugKotlin` BUILD SUCCESSFUL、`testDebugUnitTest` 3597 例 / 410 类 / 0 失败、`kotlin_comment_balance.py` 0 异常。落地记录 = `technical-overview.md` **§10.436**；CHANGELOG 条目追加在当前版本段（所有者明示**不升级版本号**） | 版本号未升（所有者指示）⇒ 属样式 / UI 微调口径。⏳ 真机回归项：TV 双栏歌名完整显示、遥控器焦点可遍历到第二行按钮、行高 +40% 后的滚动体验；连带 10+ 共用屏幕（含手机横屏）同步变为两行布局 |
+
+**为什么归档**：方案已按文实施并验证通过，留在 `docs/` 根会持续读作「在办」。
+
+**引用同步**：全仓无外部指向 `docs/mine-song-row-title-overflow-fix` 的引用（本篇为当会话新建 ⇒ `grep` 零命中，无需改写）。
+
+**文档一致性**：本归档文件与本节同时覆盖到私有分支 `feat/e51-private`，`python scripts/check_doc_parity.py` 复核通过。
+
 ## 回滚
 
 归档为**纯移动**（`git mv`，历史保留），未删除任何内容。整体回滚：
