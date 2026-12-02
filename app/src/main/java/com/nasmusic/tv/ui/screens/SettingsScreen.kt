@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -123,257 +124,201 @@ import com.nasmusic.tv.ui.theme.UiMode
  * TV 与手机横屏**保持现状左右分栏，零改动**（方案 §3.1 B1 硬规则）。
  */
 
+// 全部 176 个原参数收敛进一个 data class（ dex 实测：指令数随参数数平方增长，
+// 单方法带 176 参 = 450+ 寄存器 x 15000+ 指令必爆；收敛后 General/Router 只持 5 参）。
+internal data class SettingsScreenParams(
+    val settings: AppSettings,
+    val onChangeThemeMode: (ThemeMode) -> Unit,
+    val onToggleAutoPlayNext: (Boolean) -> Unit,
+    val onChangePlayMode: (PlayMode) -> Unit,
+    val onToggleCacheLyrics: (Boolean) -> Unit,
+    val onToggleCacheCover: (Boolean) -> Unit,
+    val onClearLyricsCache: (() -> Unit)? = null,
+    val onClearCoverCache: (() -> Unit)? = null,
+    val onClearMvCache: (() -> Unit)? = null,
+    val onClearSeparationArtifacts: (() -> Unit)? = null,
+    val onClearCoverUrlCache: (() -> Unit)? = null,
+    val onClearExtractedCoverCache: (() -> Unit)? = null,
+    val storageAvailableBytes: Long = 0L,
+    val cacheLimits: com.nasmusic.tv.data.cache.CacheLimitsSnapshot = com.nasmusic.tv.data.cache.CacheLimits.current(),
+    val offlinePolicy: com.nasmusic.tv.data.model.OfflinePolicy = com.nasmusic.tv.data.model.OfflinePolicy.OFF,
+    val onSetCacheLimit: (suspend (com.nasmusic.tv.data.cache.CacheLimitKind, Int) -> Boolean)? = null,
+    val onSetOfflinePolicy: ((com.nasmusic.tv.data.model.OfflinePolicy) -> Unit)? = null,
+    val onOpenEqualizer: (() -> Unit)? = null,
+    val onOpenPlayStats: (() -> Unit)? = null,
+    val quickPickStats: List<com.nasmusic.tv.data.model.QuickPickStat> = emptyList(),
+    val quickPickCategories: List<String> = emptyList(),
+    val onOpenQuickPickStats: ((String) -> Unit)? = null,
+    val crossfadeEnabled: Boolean = false,
+    val crossfadeDurationSec: Int = 4,
+    val onToggleCrossfade: (Boolean) -> Unit = {},
+    val onChangeCrossfadeDuration: (Int) -> Unit = {},
+    val seamlessMode: com.nasmusic.tv.data.model.SeamlessMode = com.nasmusic.tv.data.model.SeamlessMode.OFF,
+    val onChangeSeamlessMode: (com.nasmusic.tv.data.model.SeamlessMode) -> Unit = {},
+    val replayGainEnabled: Boolean = false,
+    val onToggleReplayGain: (Boolean) -> Unit = {},
+    val appVolume: Float = 1f,
+    val onChangeAppVolume: (Float) -> Unit = {},
+    val qualityTier: Int = 0,
+    val onChangeQualityTier: (Int) -> Unit = {},
+    val onClearQualityOverrides: (() -> Unit)? = null,
+    val onChangeMetingApiBaseUrl: ((String) -> Unit)? = null,
+    val mvApiBaseUrl: String = "",
+    val onChangeMvApiBaseUrl: ((String) -> Unit)? = null,
+    val lyricsKugouBaseUrl: String = "",
+    val onChangeLyricsKugouBaseUrl: ((String) -> Unit)? = null,
+    val lyricsNeteaseBaseUrl: String = "",
+    val onChangeLyricsNeteaseBaseUrl: ((String) -> Unit)? = null,
+    val jamendoClientId: String = "",
+    val onChangeJamendoClientId: ((String) -> Unit)? = null,
+    val coverFilterEnabled: Boolean = false,
+    val coverFilterBlurRadius: Float = 8f,
+    val coverFilterDarkOverlay: Float = 0.3f,
+    val onToggleCoverFilter: (Boolean) -> Unit = {},
+    val onChangeCoverBlurRadius: (Float) -> Unit = {},
+    val onChangeCoverDarkOverlay: (Float) -> Unit = {},
+    val weatherApiKey: String = "",
+    val onChangeWeatherApiKey: ((String) -> Unit)? = null,
+    val tencentMapKey: String = "",
+    val onChangeTencentMapKey: ((String) -> Unit)? = null,
+    val isNetworkTesting: Boolean = false,
+    val networkTestStatus: String = "",
+    val onRunNetworkProbe: () -> Unit = {},
+    val fontAdjustment: Int = 0,
+    val onChangeFontAdjustment: (Int) -> Unit = {},
+    val language: String = "system",
+    val onChangeLanguage: ((String) -> Unit)? = null,
+    val separationMode: com.nasmusic.tv.player.SeparationMode = com.nasmusic.tv.player.SeparationMode.FAST,
+    val onChangeSeparationMode: ((com.nasmusic.tv.player.SeparationMode) -> Unit)? = null,
+    val karaokeDefaultVocalRemoval: Boolean = true,
+    val onChangeKaraokeDefaultVocalRemoval: (Boolean) -> Unit = {},
+    val downloadEnabled: Boolean = true,
+    val autoDownloadOnPlay: Boolean = false,
+    val autoDownloadLimit: Int = 50,
+    val downloadLocation: String = "INTERNAL",
+    val onToggleDownloadEnabled: ((Boolean) -> Unit)? = null,
+    val onToggleAutoDownloadOnPlay: ((Boolean) -> Unit)? = null,
+    val onChangeAutoDownloadLimit: ((Int) -> Unit)? = null,
+    val onChangeDownloadLocation: ((String) -> Unit)? = null,
+    val downloadCustomAvailable: Boolean = true,
+    val downloadResolvedRootPath: String = "",
+    val onClearAllDownloads: (() -> Unit)? = null,
+    val downloadStats: com.nasmusic.tv.backend.download.DownloadStats = com.nasmusic.tv.backend.download.DownloadStats(),
+    val exportState: com.nasmusic.tv.backend.export.ExportState = com.nasmusic.tv.backend.export.ExportState.Idle,
+    val onExportToDevice: (() -> Unit)? = null,
+    val onCancelExport: (() -> Unit)? = null,
+    val onResetExportState: (() -> Unit)? = null,
+    val modelDownloaded: Boolean = false,
+    val modelDownloading: Boolean = false,
+    val modelDownloadProgress: Float = 0f,
+    val modelDownloadedMB: Long = 0L,
+    val modelTotalMB: Long = 0L,
+    val modelSizeMB: Double = 0.0,
+    val modelDownloadError: String? = null,
+    val modelPath: String = "",
+    val hqErrorDetail: String? = null,
+    val onDownloadModel: (() -> Unit)? = null,
+    val onDeleteModel: (() -> Unit)? = null,
+    val onRefreshModelStatus: (() -> Unit)? = null,
+    val onScanTransferModel: (() -> Unit)? = null,
+    val onImportModelFile: (() -> Unit)? = null,
+    val lyricsFontScale: Float = 1f,
+    val lyricsHighlightMode: com.nasmusic.tv.data.model.LyricsHighlightMode =
+        com.nasmusic.tv.data.model.LyricsHighlightMode.LINE_BY_LINE,
+    val onChangeLyricsFontScale: (Float) -> Unit = {},
+    val onChangeLyricsHighlightMode: (com.nasmusic.tv.data.model.LyricsHighlightMode) -> Unit = {},
+    val customModelUrl: String = "",
+    val onChangeCustomModelUrl: ((String) -> Unit)? = null,
+    val onResetCustomModelUrl: (() -> Unit)? = null,
+    val visualizerQuality: VisualQuality = VisualQuality.Default,
+    val onChangeVisualizerQuality: (VisualQuality) -> Unit = {},
+    val equalizerPresetName: String = "",
+    val backupFiles: List<com.nasmusic.tv.util.BackupFileUtils.BackupFile> = emptyList(),
+    val backupMessage: com.nasmusic.tv.data.model.BackupMessage? = null,
+    val onRefreshBackupFiles: (() -> Unit)? = null,
+    val onExportBackup: (() -> Unit)? = null,
+    val onImportBackup: ((Uri) -> Unit)? = null,
+    val onDeleteBackup: ((Uri) -> Unit)? = null,
+    val onConsumeBackupMessage: (() -> Unit)? = null,
+    val onScanTransferBackup: (() -> Unit)? = null,
+    val onImportBackupFile: (() -> Unit)? = null,
+    val playlistImportHistory: List<com.nasmusic.tv.data.model.PlaylistImportHistoryItem> = emptyList(),
+    val playlistImportMessage: com.nasmusic.tv.data.model.BackupMessage? = null,
+    val onImportPlaylistFile: (() -> Unit)? = null,
+    val onImportPlaylistLocalFile: (() -> Unit)? = null,
+    val onExportPlaylist: (() -> Unit)? = null,
+    val onPullPlaylist: (() -> Unit)? = null,
+    val playlistPullEnabled: Boolean = true,
+    val playlistPullUnavailableReason: String? = null,
+    val onOpenImportedPlaylist: ((String) -> Unit)? = null,
+    val onConsumePlaylistImportMessage: (() -> Unit)? = null,
+    val serverConfig: com.nasmusic.tv.data.model.ServerConfig = com.nasmusic.tv.data.model.ServerConfig.Empty,
+    val isConnected: Boolean = false,
+    val serverDisplayName: String = "",
+    val backendApiVersion: String = "Unknown",
+    val apiVersions: List<com.nasmusic.tv.data.model.VersionInfo> = emptyList(),
+    val isConnecting: Boolean = false,
+    val onConnect: ((com.nasmusic.tv.data.model.ServerConfig) -> Unit)? = null,
+    val onDisconnect: (() -> Unit)? = null,
+    val baiduEnabled: Boolean = false,
+    val baiduLoggedIn: Boolean = false,
+    val baiduConnecting: Boolean = false,
+    val baiduConnectionState: com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState = com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState.Off,
+    val baiduDeviceCode: com.nasmusic.tv.backend.network.baidu.BaiduOAuthClient.DeviceCodeResult? = null,
+    val baiduMusicRootDir: String = com.nasmusic.tv.backend.network.baidu.BaiduNetdiskConfig.APP_DIR,
+    val baiduMvDir: String? = null,
+    val baiduIndexScanned: Int = 0,
+    val baiduIndexScanning: Boolean = false,
+    val baiduApicExtracting: Boolean = false,
+    val baiduApicExtracted: Int = 0,
+    val baiduApicTotal: Int = 0,
+    val onToggleBaiduEnabled: ((Boolean) -> Unit)? = null,
+    val onStartBaiduDeviceCode: (() -> Unit)? = null,
+    val onCancelBaiduDeviceCode: (() -> Unit)? = null,
+    val onLogoutBaidu: (() -> Unit)? = null,
+    val onChangeBaiduMusicRootDir: ((String) -> Unit)? = null,
+    val onChangeBaiduMvDir: ((String?) -> Unit)? = null,
+    val onListBaiduDirs: (suspend (String) -> List<BaiduFile>)? = null,
+    val onRebuildBaiduIndex: (() -> Unit)? = null,
+    val onNavigateToServerConnect: (() -> Unit)? = null,
+    val onChangeDefaultNetworkSource: (String) -> Unit = {},
+    val onToggleSourceEnabled: (String, Boolean) -> Unit = { _, _ -> },
+    val networkPlatformKey: String = com.nasmusic.tv.data.model.MusicSource.DEFAULT_API_KEY,
+    val lxSubBlock: LxSubBlockState = LxSubBlockState(),
+    val lxActions: LxSubBlockActions = LxSubBlockActions(),
+    val selectedSection: SettingsSection? = null,
+    val onOpenSection: (SettingsSection) -> Unit = {},
+    val onCloseSection: () -> Unit = {},
+    val screenOrientation: String = "auto",
+    val onChangeScreenOrientation: ((String) -> Unit)? = null,
+    val focusHighlightEnabled: Boolean = true,
+    val onChangeFocusHighlight: ((Boolean) -> Unit)? = null,
+    val photoWallActions: PhotoWallSettingsActions = PhotoWallSettingsActions(),
+    val photoWallRuntime: PhotoWallRuntimeState = PhotoWallRuntimeState(),
+    val localMusicLibraryCount: Int = 0,
+    val onSetLocalMusicEnabled: (Boolean) -> Unit = {},
+    val onRescanLocalMusic: () -> Unit = {},
+    val logs: LogSnapshot = LogSnapshot(),
+    val onRefreshLogs: () -> Unit = {},
+    val onClearLogs: () -> Unit = {},
+    val logsMinLevel: String = LogStore.LEVEL_DEBUG,
+    val onSelectLogsMinLevel: (String) -> Unit = {},
+    val modifier: Modifier = Modifier
+)
+
+// 老 ART（Android 5.1）VerifyError 拆分（2026-12-02）：原单一 SettingsScreen
+// 439 寄存器 x 17636 指令超旧验证器上限（dexdump 实测，进设置页即崩）
+// => 176 参收敛进 SettingsScreenParams；SettingsScreenGeneral 只持状态与 Row 骨架；
+// 五个头部分区搬进 SettingsXxxSection、七个尾部分区搬进 SettingsScreenNetworkTail /
+// SettingsScreenDataTail、侧栏搬进 SettingsSidebar、右栏 when 搬进 SettingsSectionRouter，
+// 布局顺序与取值零改动。
 @OptIn(
     ExperimentalTvMaterial3Api::class,
     androidx.compose.ui.ExperimentalComposeUiApi::class
 )
 @Composable
-internal fun SettingsScreen(
-    settings: AppSettings,
-    onChangeThemeMode: (ThemeMode) -> Unit,
-    onToggleAutoPlayNext: (Boolean) -> Unit,
-    onChangePlayMode: (PlayMode) -> Unit,
-    onToggleCacheLyrics: (Boolean) -> Unit,
-    onToggleCacheCover: (Boolean) -> Unit,
-    onClearLyricsCache: (() -> Unit)? = null,
-    onClearCoverCache: (() -> Unit)? = null,
-    onClearMvCache: (() -> Unit)? = null,
-    /** T8b：分离产物与临时残留（原「清除全部缓存」改名 + 扩容后的真正入口） */
-    onClearSeparationArtifacts: (() -> Unit)? = null,
-    /** T8b：封面地址表 / 解包封面两个新增清理入口 */
-    onClearCoverUrlCache: (() -> Unit)? = null,
-    onClearExtractedCoverCache: (() -> Unit)? = null,
-    /** T8b：剩余空间（StorageGuard.availableBytes，⛔ 不要再起一个 StatFs） */
-    storageAvailableBytes: Long = 0L,
-    cacheLimits: com.nasmusic.tv.data.cache.CacheLimitsSnapshot = com.nasmusic.tv.data.cache.CacheLimits.current(),
-    offlinePolicy: com.nasmusic.tv.data.model.OfflinePolicy = com.nasmusic.tv.data.model.OfflinePolicy.OFF,
-    onSetCacheLimit: (suspend (com.nasmusic.tv.data.cache.CacheLimitKind, Int) -> Boolean)? = null,
-    onSetOfflinePolicy: ((com.nasmusic.tv.data.model.OfflinePolicy) -> Unit)? = null,
-    onOpenEqualizer: (() -> Unit)? = null,
-    onOpenPlayStats: (() -> Unit)? = null,
-    // 快捷选择按类别统计（Quick Dial）
-    quickPickStats: List<com.nasmusic.tv.data.model.QuickPickStat> = emptyList(),
-    quickPickCategories: List<String> = emptyList(),
-    onOpenQuickPickStats: ((String) -> Unit)? = null,
-    // F2-5：跨曲交叉淡入淡出
-    crossfadeEnabled: Boolean = false,
-    crossfadeDurationSec: Int = 4,
-    onToggleCrossfade: (Boolean) -> Unit = {},
-    onChangeCrossfadeDuration: (Int) -> Unit = {},
-    seamlessMode: com.nasmusic.tv.data.model.SeamlessMode = com.nasmusic.tv.data.model.SeamlessMode.OFF,
-    onChangeSeamlessMode: (com.nasmusic.tv.data.model.SeamlessMode) -> Unit = {},
-    replayGainEnabled: Boolean = false,
-    onToggleReplayGain: (Boolean) -> Unit = {},
-    // F2-7：应用内音量（应用级增益 0.0–1.0，独立于系统音量）
-    appVolume: Float = 1f,
-    onChangeAppVolume: (Float) -> Unit = {},
-    // F2-6：音质档位
-    qualityTier: Int = 0,
-    onChangeQualityTier: (Int) -> Unit = {},
-    /** v2.35.0 多码率：清除全部单曲音质覆盖（方案 §5.3） */
-    onClearQualityOverrides: (() -> Unit)? = null,
-    onChangeMetingApiBaseUrl: ((String) -> Unit)? = null,
-    // MTV 视频搜索端点配置
-    mvApiBaseUrl: String = "",
-    onChangeMvApiBaseUrl: ((String) -> Unit)? = null,
-    // 网络歌词端点配置
-    lyricsKugouBaseUrl: String = "",
-    onChangeLyricsKugouBaseUrl: ((String) -> Unit)? = null,
-    lyricsNeteaseBaseUrl: String = "",
-    onChangeLyricsNeteaseBaseUrl: ((String) -> Unit)? = null,
-    // Jamendo（CC 独立音乐）Client ID
-    jamendoClientId: String = "",
-    onChangeJamendoClientId: ((String) -> Unit)? = null,
-    // 封面滤镜设置
-    coverFilterEnabled: Boolean = false,
-    coverFilterBlurRadius: Float = 8f,
-    coverFilterDarkOverlay: Float = 0.3f,
-    onToggleCoverFilter: (Boolean) -> Unit = {},
-    onChangeCoverBlurRadius: (Float) -> Unit = {},
-    onChangeCoverDarkOverlay: (Float) -> Unit = {},
-    // 天气 API Key 设置
-    weatherApiKey: String = "",
-    onChangeWeatherApiKey: ((String) -> Unit)? = null,
-    // 腾讯位置服务 key（IP 定位，可选）
-    tencentMapKey: String = "",
-    onChangeTencentMapKey: ((String) -> Unit)? = null,
-    // ── T16（方案 §5.4）：网络探针状态由 MainViewModel 持有，UI 只渲染 + 发意图 ──
-    isNetworkTesting: Boolean = false,
-    networkTestStatus: String = "",
-    onRunNetworkProbe: () -> Unit = {},
-    // 频谱显示设置
-    // 全局字体字号调整
-    fontAdjustment: Int = 0,
-    onChangeFontAdjustment: (Int) -> Unit = {},
-    // 语言设置
-    language: String = "system",
-    onChangeLanguage: ((String) -> Unit)? = null,
-    // 分离模式设置
-    separationMode: com.nasmusic.tv.player.SeparationMode = com.nasmusic.tv.player.SeparationMode.FAST,
-    onChangeSeparationMode: ((com.nasmusic.tv.player.SeparationMode) -> Unit)? = null,
-    // 歌曲离线下载设置
-    downloadEnabled: Boolean = true,
-    autoDownloadOnPlay: Boolean = false,
-    autoDownloadLimit: Int = 50,
-    downloadLocation: String = "INTERNAL",
-    onToggleDownloadEnabled: ((Boolean) -> Unit)? = null,
-    onToggleAutoDownloadOnPlay: ((Boolean) -> Unit)? = null,
-    onChangeAutoDownloadLimit: ((Int) -> Unit)? = null,
-    onChangeDownloadLocation: ((String) -> Unit)? = null,
-    // §10.411：下载位置真实状态（外部卷是否可用 + 当前实际写入根）
-    downloadCustomAvailable: Boolean = true,
-    downloadResolvedRootPath: String = "",
-    onClearAllDownloads: (() -> Unit)? = null,
-    // 下载统计信息
-    downloadStats: com.nasmusic.tv.backend.download.DownloadStats = com.nasmusic.tv.backend.download.DownloadStats(),
-    // 导出到外接设备
-    exportState: com.nasmusic.tv.backend.export.ExportState = com.nasmusic.tv.backend.export.ExportState.Idle,
-    onExportToDevice: (() -> Unit)? = null,
-    onCancelExport: (() -> Unit)? = null,
-    onResetExportState: (() -> Unit)? = null,
-    // 高质量分离模型下载状态
-    modelDownloaded: Boolean = false,
-    modelDownloading: Boolean = false,
-    modelDownloadProgress: Float = 0f,
-    modelDownloadedMB: Long = 0L,
-    modelTotalMB: Long = 0L,
-    modelSizeMB: Double = 0.0,
-    modelDownloadError: String? = null,
-    modelPath: String = "",
-    /** 高质量分离失败的完整诊断详情（设置页长期留存，供用户截图回传） */
-    hqErrorDetail: String? = null,
-    onDownloadModel: (() -> Unit)? = null,
-    onDeleteModel: (() -> Unit)? = null,
-    onRefreshModelStatus: (() -> Unit)? = null,
-    onScanTransferModel: (() -> Unit)? = null,
-    /** 从本地文件导入分离模型（SAF 选择器，所有设备都显示） */
-    onImportModelFile: (() -> Unit)? = null,
-    // ── T10：歌词显示（与播放页弹窗共用同一份持久化 key）──
-    lyricsFontScale: Float = 1f,
-    lyricsHighlightMode: com.nasmusic.tv.data.model.LyricsHighlightMode =
-        com.nasmusic.tv.data.model.LyricsHighlightMode.LINE_BY_LINE,
-    onChangeLyricsFontScale: (Float) -> Unit = {},
-    onChangeLyricsHighlightMode: (com.nasmusic.tv.data.model.LyricsHighlightMode) -> Unit = {},
-    // ── T10：分离模型自定义下载源（空串 = 内置默认源）──
-    customModelUrl: String = "",
-    onChangeCustomModelUrl: ((String) -> Unit)? = null,
-    onResetCustomModelUrl: (() -> Unit)? = null,
-    // T1.6.4（§十三 裁决项 9=A）：可视化画质三档（低/中/高）
-    visualizerQuality: VisualQuality = VisualQuality.Default,
-    onChangeVisualizerQuality: (VisualQuality) -> Unit = {},
-    /** 当前均衡器预设显示名（只读；PLAYBACK 卡④呈现，改预要在 EqualizerScreen） */
-    equalizerPresetName: String = "",
-    // 数据管理（备份/恢复）
-    backupFiles: List<com.nasmusic.tv.util.BackupFileUtils.BackupFile> = emptyList(),
-    backupMessage: com.nasmusic.tv.data.model.BackupMessage? = null,
-    onRefreshBackupFiles: (() -> Unit)? = null,
-    onExportBackup: (() -> Unit)? = null,
-    onImportBackup: ((Uri) -> Unit)? = null,
-    onDeleteBackup: ((Uri) -> Unit)? = null,
-    onConsumeBackupMessage: (() -> Unit)? = null,
-    onScanTransferBackup: (() -> Unit)? = null,
-    /** 本地文件导入备份（SAF，launcher 由 SettingsBranch 持有） */
-    onImportBackupFile: (() -> Unit)? = null,
-    // 歌单导入（2026-09-18：§4.4.2 导入入口 + 最近导入记录 + 消息）
-    playlistImportHistory: List<com.nasmusic.tv.data.model.PlaylistImportHistoryItem> = emptyList(),
-    playlistImportMessage: com.nasmusic.tv.data.model.BackupMessage? = null,
-    onImportPlaylistFile: (() -> Unit)? = null,
-    /** 从本地文件导入歌单（SAF 选择器） */
-    onImportPlaylistLocalFile: (() -> Unit)? = null,
-    onExportPlaylist: (() -> Unit)? = null,
-    onPullPlaylist: (() -> Unit)? = null,
-    playlistPullEnabled: Boolean = true,
-    playlistPullUnavailableReason: String? = null,
-    onOpenImportedPlaylist: ((String) -> Unit)? = null,
-    onConsumePlaylistImportMessage: (() -> Unit)? = null,
-    // 服务器连接设置
-    serverConfig: com.nasmusic.tv.data.model.ServerConfig = com.nasmusic.tv.data.model.ServerConfig.Empty,
-    isConnected: Boolean = false,
-    serverDisplayName: String = "",
-    backendApiVersion: String = "Unknown",
-    // 全量后端/服务的 API 版本号聚合（供关于页展示）
-    apiVersions: List<com.nasmusic.tv.data.model.VersionInfo> = emptyList(),
-    isConnecting: Boolean = false,
-    onConnect: ((com.nasmusic.tv.data.model.ServerConfig) -> Unit)? = null,
-    onDisconnect: (() -> Unit)? = null,
-    // 百度网盘设置
-    baiduEnabled: Boolean = false,
-    baiduLoggedIn: Boolean = false,
-    baiduConnecting: Boolean = false,
-    baiduConnectionState: com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState = com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState.Off,
-    baiduDeviceCode: com.nasmusic.tv.backend.network.baidu.BaiduOAuthClient.DeviceCodeResult? = null,
-    baiduMusicRootDir: String = com.nasmusic.tv.backend.network.baidu.BaiduNetdiskConfig.APP_DIR,
-    baiduMvDir: String? = null,
-    baiduIndexScanned: Int = 0,
-    baiduIndexScanning: Boolean = false,
-    baiduApicExtracting: Boolean = false,
-    baiduApicExtracted: Int = 0,
-    baiduApicTotal: Int = 0,
-    onToggleBaiduEnabled: ((Boolean) -> Unit)? = null,
-    onStartBaiduDeviceCode: (() -> Unit)? = null,
-    onCancelBaiduDeviceCode: (() -> Unit)? = null,
-    onLogoutBaidu: (() -> Unit)? = null,
-    onChangeBaiduMusicRootDir: ((String) -> Unit)? = null,
-    onChangeBaiduMvDir: ((String?) -> Unit)? = null,
-    onListBaiduDirs: (suspend (String) -> List<BaiduFile>)? = null,
-    onRebuildBaiduIndex: (() -> Unit)? = null,
-    onNavigateToServerConnect: (() -> Unit)? = null,
-    // T7：改网络搜索默认源（SOURCES 卡⑤，写 DataStore）
-    // v2.39.8：类型改为 services map 的 key（`meting` / `baidu` / `jamendo`，方案 §7.5）
-    onChangeDefaultNetworkSource: (String) -> Unit = {},
-    // v2.39.8：卡④ 启停单个源（方案 §7.5）
-    onToggleSourceEnabled: (String, Boolean) -> Unit = { _, _ -> },
-    /** 当前网络音乐平台（`MusicSource.apiKey`），用于卡④ Meting 行的「当前平台」 */
-    networkPlatformKey: String = com.nasmusic.tv.data.model.MusicSource.DEFAULT_API_KEY,
-    // v2.39.8：卡④ 洛雪子块（方案 §7.1；紧贴 Meting 行下方，状态与动作由 MainViewModel 提供）
-    lxSubBlock: LxSubBlockState = LxSubBlockState(),
-    lxActions: LxSubBlockActions = LxSubBlockActions(),
-    // v2.36.0 竖屏两级页（方案 §4.6 / §8.7）：当前进入的分区（null = 一级列表）
-    selectedSection: SettingsSection? = null,
-    onOpenSection: (SettingsSection) -> Unit = {},
-    onCloseSection: () -> Unit = {},
-    // v2.36.0 屏幕方向（L1 全局策略；L2 顶部栏按钮只是快捷改它）
-    screenOrientation: String = "auto",
-    onChangeScreenOrientation: ((String) -> Unit)? = null,
-    // v2.39.7 焦点高亮（遥控器导航时画不画焦点环/缩放）；默认值必须与偏好默认值 true 一致
-    focusHighlightEnabled: Boolean = true,
-    onChangeFocusHighlight: ((Boolean) -> Unit)? = null,
-    /**
-     * 照片墙分区的动作（§7.2）。
-     *
-     * ⚠️ **设置状态不在这里**：17 个 `photoWall*` 字段全在 [settings]（`AppSettings`）里，
-     * 分区直接读它 ⇒ 只多这一个参数，而不是 17 个字段 + 19 个回调。
-     */
-    photoWallActions: PhotoWallSettingsActions = PhotoWallSettingsActions(),
-    /**
-     * 照片墙的**运行时派生状态**（阶段 9 引入）：权限三态、目录拒绝原因、
-     * 各来源照片数、人脸检测进度。
-     *
-     * ⚠️ 单独成参数而不是塞进 [settings]：这些值**不落盘、不进备份**，
-     * 与 `AppSettings` 的语义完全不同（`AppSettings` 是「用户选的」）。
-     * 阶段 10/11 只需往 [PhotoWallRuntimeState] 里加字段，**不再动本签名**。
-     */
-    photoWallRuntime: PhotoWallRuntimeState = PhotoWallRuntimeState(),
-    /**
-     * 本地音乐（SOURCES 卡②，§5.6 权限瘦身）：开关值在 [settings]（localMusicEnabled）里，
-     * 这里只传运行时计数（Room 已入库数，不落盘）与两个动作 ——
-     * v2.39.0 起三个旧分区并为 SOURCES，不再需要 LocalMusicSettingsState/Actions 载体。
-     */
-    localMusicLibraryCount: Int = 0,
-    onSetLocalMusicEnabled: (Boolean) -> Unit = {},
-    onRescanLocalMusic: () -> Unit = {},
-    /**
-     * v2.39.4：运行日志快照（LOGS 分区）。
-     *
-     * 数据来自 `LogStore` 的落盘文件，**重启后仍在**；与 [settings] 分开传
-     * ——它是运行时事实，不落盘、不进备份（同 [photoWallRuntime] 的口径）。
-     */
-    logs: LogSnapshot = LogSnapshot(),
-    onRefreshLogs: () -> Unit = {},
-    onClearLogs: () -> Unit = {},
-    logsMinLevel: String = LogStore.LEVEL_DEBUG,
-    onSelectLogsMinLevel: (String) -> Unit = {},
-    modifier: Modifier = Modifier
+internal fun SettingsScreenGeneral(
+    params: SettingsScreenParams,
 ) {
 var activeSection by remember { mutableStateOf(SettingsSection.GENERAL) }
     // 结果消息的屏幕级落点：分区内那一行会被列表滚动甩出视野（真机上「导入成功却毫无提示」
@@ -381,9 +326,9 @@ var activeSection by remember { mutableStateOf(SettingsSection.GENERAL) }
     val toastContext = LocalContext.current.applicationContext
     // 竖屏只认 PhonePortrait；TV 与手机横屏走现状两栏（B1 硬规则）
     val isPortraitPhone = LocalUiMode.current == UiMode.PhonePortrait
-    // 分区路由主体：竖屏用 navVM 的 selectedSection（非空时才会渲染内容），否则用两栏的 activeSection
+    // 分区路由主体：竖屏用 navVM 的 params.selectedSection（非空时才会渲染内容），否则用两栏的 activeSection
     val displaySection: SettingsSection = if (isPortraitPhone) {
-        selectedSection ?: SettingsSection.GENERAL
+        params.selectedSection ?: SettingsSection.GENERAL
     } else {
         activeSection
     }
@@ -391,9 +336,9 @@ var activeSection by remember { mutableStateOf(SettingsSection.GENERAL) }
     // activeSection 跟随同步 ⇒ 竖屏二级页 → 旋转/切横屏时侧栏高亮与内容不丢分区。
     // ⛔ 反向不行：activeSection 是两栏局部状态，**不写回 navVM.settingsSection**——
     //    TV 端 settingsSection 恒为 null（AppRoot BACK 语义约束，见 AppRoot.kt:229 注释）。
-    //    selectedSection 为 null（一级列表）时不覆盖，保留横屏上次停留分区。
-    LaunchedEffect(selectedSection) {
-        if (selectedSection != null) activeSection = selectedSection
+    //    params.selectedSection 为 null（一级列表）时不覆盖，保留横屏上次停留分区。
+    LaunchedEffect(params.selectedSection) {
+        if (params.selectedSection != null) activeSection = params.selectedSection
     }
 
     // D-Pad 焦点修复：内容区按左键移回左侧导航栏
@@ -430,17 +375,978 @@ var activeSection by remember { mutableStateOf(SettingsSection.GENERAL) }
     // 校验失败的真实反馈只有「对话框不关」）随收敛删除；打开对话框 = 构造一个
     // [EndpointEditor]，确认/取消逻辑整体搬进它的 onConfirm。
     // 百度目录的文本回退分支同样走本宿主（目录树形态仍由 showBaidu*Dialog 布尔承载）。
-    var endpointEditor by remember { mutableStateOf<EndpointEditor?>(null) }
+    val sectionListState = rememberLazyListState()
 
-    // P1-17: 清空所有下载确认弹窗
-    var showClearDownloadsConfirm by remember { mutableStateOf(false) }
+    Row(
+        modifier = params.modifier.fillMaxSize().padding(pagePadding(uniform = true))
+    ) {
+            SettingsSidebar(
+                activeSection = activeSection,
+                onSelectSection = { activeSection = it },
+                navFocusRequesters = navFocusRequesters,
+            )
 
-    // 待删除的备份文件（非空时显示确认弹窗）
-    var backupToDelete by remember {
-        mutableStateOf<com.nasmusic.tv.util.BackupFileUtils.BackupFile?>(null)
+        // --- 右侧：具体设置项（R-2：各分区已迁至 settings/ 子包，按域组装 State/Actions）---
+        // v2.36.0 竖屏两级页（方案 §4.6）：
+        //   一级（params.selectedSection == null）→ 分区列表
+        //   二级（非 null）→ 返回头 + 单列分区内容（复用下方同一份 when 实现）
+        if (isPortraitPhone && params.selectedSection == null) {
+            SettingsSectionList(onPick = params.onOpenSection)
+        } else {
+            SettingsSectionRouter(
+                params = params,
+                displaySection = displaySection,
+                sectionListState = sectionListState,
+                navFocusRequesters = navFocusRequesters,
+                activeSection = activeSection,
+            )
+        }
+    }
+}
+
+@OptIn(
+    ExperimentalTvMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class
+)
+@Composable
+internal fun SettingsSidebar(
+    activeSection: SettingsSection,
+    onSelectSection: (SettingsSection) -> Unit,
+    navFocusRequesters: Map<SettingsSection, FocusRequester>,
+) {
+    val isPortraitPhone = LocalUiMode.current == UiMode.PhonePortrait
+// --- 左侧：侧边导航栏（bg2 Surface 背景）---
+// v2.36.0：竖屏两级页不显示侧栏（改为分区列表 → 二级全屏内容）
+if (!isPortraitPhone) {
+Column(
+    modifier = Modifier
+        .width(240.dp)
+        .fillMaxHeight()
+        .clip(RoundedCornerShape(20.dp))
+        .background(NasMusicColors.Surface)
+        .padding(20.dp)
+        .verticalScroll(rememberScrollState())
+) {
+    // 头部
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 16.dp)) {
+        Box(
+            modifier = Modifier.size(32.dp).background(
+                NasMusicColors.Primary,
+                shape = RoundedCornerShape(8.dp)
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(imageVector = Icons.Default.Settings, contentDescription = null, tint = NasMusicColors.TextPrimary, modifier = Modifier.size(18.dp))
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(text = stringResource(R.string.nav_settings), color = NasMusicColors.TextPrimary, fontSize = FontSize.title())
     }
 
-    // 百度网盘设备码授权对话框显隐
+    Spacer(modifier = Modifier.height(12.dp))
+
+    SettingsSection.entries.forEach { section ->
+        val selected = section == activeSection
+        FocusableSurface(
+            onClick = { onSelectSection(section) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+                .focusRequester(navFocusRequesters.getValue(section)),
+            shape = RoundedCornerShape(12.dp),
+            focusedScale = 1.08f,
+            animationDurationMs = 250,
+            containerColor = if (selected) NasMusicColors.Primary.copy(alpha = 0.18f) else Color.Transparent,
+            contentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+            focusedContainerColor = if (selected) NasMusicColors.Primary.copy(alpha = 0.3f) else NasMusicColors.SurfaceVariant,
+            focusedContentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+            pressedScale = 0.97f
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(imageVector = section.icon, contentDescription = null, tint = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(text = stringResource(section.titleRes), color = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary, fontSize = FontSize.button())
+            }
+        }
+    }
+}
+} // if (!isPortraitPhone) 侧栏结束
+}
+
+@OptIn(
+    ExperimentalTvMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class
+)
+@Composable
+internal fun SettingsSectionRouter(
+    params: SettingsScreenParams,
+    displaySection: SettingsSection,
+    sectionListState: LazyListState,
+    navFocusRequesters: Map<SettingsSection, FocusRequester>,
+    activeSection: SettingsSection,
+) {
+    val isPortraitPhone = LocalUiMode.current == UiMode.PhonePortrait
+    var endpointEditor by remember { mutableStateOf<EndpointEditor?>(null) }
+    Row(Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
+    if (isPortraitPhone) {
+        SettingsSectionBackHeader(section = displaySection, onBack = params.onCloseSection)
+    }
+    // focusGroup + 左向 exit 重定向：任何分区内容按左键无法继续左移时，焦点回到导航栏当前分区项
+    LazyColumn(
+        // v2.36.2：备份结果消息出现在分区顶部时滚回顶部（见上方 LaunchedEffect）
+        state = sectionListState,
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
+            .padding(start = if (isPortraitPhone) 0.dp else 24.dp)
+            .focusGroup()
+            .focusProperties {
+                exit = {
+                    if (it == FocusDirection.Left) {
+                        if (!isPortraitPhone) navFocusRequesters.getValue(activeSection).requestFocus()
+                        FocusRequester.Default
+                    } else {
+                        FocusRequester.Default
+                    }
+                }
+            }
+    ) {
+        when (displaySection) {
+                SettingsSection.GENERAL -> item {
+            SettingsGeneralSection(
+                settings = params.settings,
+                onChangeThemeMode = params.onChangeThemeMode,
+                fontAdjustment = params.fontAdjustment,
+                onChangeFontAdjustment = params.onChangeFontAdjustment,
+                language = params.language,
+                onChangeLanguage = params.onChangeLanguage,
+                screenOrientation = params.screenOrientation,
+                onChangeScreenOrientation = params.onChangeScreenOrientation,
+                focusHighlightEnabled = params.focusHighlightEnabled,
+                onChangeFocusHighlight = params.onChangeFocusHighlight,
+            )
+                }
+                SettingsSection.PLAYBACK -> item {
+            SettingsPlaybackSection(
+                settings = params.settings,
+                onToggleAutoPlayNext = params.onToggleAutoPlayNext,
+                onChangePlayMode = params.onChangePlayMode,
+                onOpenEqualizer = params.onOpenEqualizer,
+                crossfadeEnabled = params.crossfadeEnabled,
+                crossfadeDurationSec = params.crossfadeDurationSec,
+                onToggleCrossfade = params.onToggleCrossfade,
+                onChangeCrossfadeDuration = params.onChangeCrossfadeDuration,
+                seamlessMode = params.seamlessMode,
+                onChangeSeamlessMode = params.onChangeSeamlessMode,
+                replayGainEnabled = params.replayGainEnabled,
+                onToggleReplayGain = params.onToggleReplayGain,
+                appVolume = params.appVolume,
+                onChangeAppVolume = params.onChangeAppVolume,
+                qualityTier = params.qualityTier,
+                onChangeQualityTier = params.onChangeQualityTier,
+                onClearQualityOverrides = params.onClearQualityOverrides,
+                equalizerPresetName = params.equalizerPresetName,
+            )
+                }
+                SettingsSection.PHOTO_WALL -> item {
+            SettingsPhotoWallSection(
+                settings = params.settings,
+                isConnected = params.isConnected,
+                photoWallActions = params.photoWallActions,
+                photoWallRuntime = params.photoWallRuntime,
+            )
+                }
+                SettingsSection.LYRICS_KARAOKE -> item {
+            SettingsLyricsKaraokeSection(
+                settings = params.settings,
+                separationMode = params.separationMode,
+                onChangeSeparationMode = params.onChangeSeparationMode,
+                karaokeDefaultVocalRemoval = params.karaokeDefaultVocalRemoval,
+                onChangeKaraokeDefaultVocalRemoval = params.onChangeKaraokeDefaultVocalRemoval,
+                modelDownloaded = params.modelDownloaded,
+                modelDownloading = params.modelDownloading,
+                modelDownloadProgress = params.modelDownloadProgress,
+                modelDownloadedMB = params.modelDownloadedMB,
+                modelTotalMB = params.modelTotalMB,
+                modelSizeMB = params.modelSizeMB,
+                modelDownloadError = params.modelDownloadError,
+                modelPath = params.modelPath,
+                hqErrorDetail = params.hqErrorDetail,
+                onDownloadModel = params.onDownloadModel,
+                onDeleteModel = params.onDeleteModel,
+                onScanTransferModel = params.onScanTransferModel,
+                onImportModelFile = params.onImportModelFile,
+                lyricsFontScale = params.lyricsFontScale,
+                lyricsHighlightMode = params.lyricsHighlightMode,
+                onChangeLyricsFontScale = params.onChangeLyricsFontScale,
+                onChangeLyricsHighlightMode = params.onChangeLyricsHighlightMode,
+                customModelUrl = params.customModelUrl,
+                onChangeCustomModelUrl = params.onChangeCustomModelUrl,
+                onResetCustomModelUrl = params.onResetCustomModelUrl,
+                endpointEditor = endpointEditor,
+                onEndpointEditorChange = { endpointEditor = it },
+            )
+                }
+                SettingsSection.VISUAL_EFFECTS -> item {
+            SettingsVisualEffectsSection(
+                settings = params.settings,
+                coverFilterEnabled = params.coverFilterEnabled,
+                coverFilterBlurRadius = params.coverFilterBlurRadius,
+                coverFilterDarkOverlay = params.coverFilterDarkOverlay,
+                onToggleCoverFilter = params.onToggleCoverFilter,
+                onChangeCoverBlurRadius = params.onChangeCoverBlurRadius,
+                onChangeCoverDarkOverlay = params.onChangeCoverDarkOverlay,
+                visualizerQuality = params.visualizerQuality,
+                onChangeVisualizerQuality = params.onChangeVisualizerQuality,
+            )
+                }
+                SettingsSection.SOURCES -> item {
+            SettingsScreenNetworkTail(
+                settings = params.settings,
+                onChangeMetingApiBaseUrl = params.onChangeMetingApiBaseUrl,
+                mvApiBaseUrl = params.mvApiBaseUrl,
+                onChangeMvApiBaseUrl = params.onChangeMvApiBaseUrl,
+                lyricsKugouBaseUrl = params.lyricsKugouBaseUrl,
+                onChangeLyricsKugouBaseUrl = params.onChangeLyricsKugouBaseUrl,
+                lyricsNeteaseBaseUrl = params.lyricsNeteaseBaseUrl,
+                onChangeLyricsNeteaseBaseUrl = params.onChangeLyricsNeteaseBaseUrl,
+                jamendoClientId = params.jamendoClientId,
+                onChangeJamendoClientId = params.onChangeJamendoClientId,
+                weatherApiKey = params.weatherApiKey,
+                onChangeWeatherApiKey = params.onChangeWeatherApiKey,
+                tencentMapKey = params.tencentMapKey,
+                onChangeTencentMapKey = params.onChangeTencentMapKey,
+                isNetworkTesting = params.isNetworkTesting,
+                networkTestStatus = params.networkTestStatus,
+                onRunNetworkProbe = params.onRunNetworkProbe,
+                isConnected = params.isConnected,
+                serverDisplayName = params.serverDisplayName,
+                backendApiVersion = params.backendApiVersion,
+                apiVersions = params.apiVersions,
+                onDisconnect = params.onDisconnect,
+                baiduEnabled = params.baiduEnabled,
+                baiduLoggedIn = params.baiduLoggedIn,
+                baiduConnectionState = params.baiduConnectionState,
+                baiduDeviceCode = params.baiduDeviceCode,
+                baiduMusicRootDir = params.baiduMusicRootDir,
+                baiduMvDir = params.baiduMvDir,
+                baiduIndexScanned = params.baiduIndexScanned,
+                baiduIndexScanning = params.baiduIndexScanning,
+                baiduApicExtracting = params.baiduApicExtracting,
+                baiduApicExtracted = params.baiduApicExtracted,
+                baiduApicTotal = params.baiduApicTotal,
+                onToggleBaiduEnabled = params.onToggleBaiduEnabled,
+                onStartBaiduDeviceCode = params.onStartBaiduDeviceCode,
+                onCancelBaiduDeviceCode = params.onCancelBaiduDeviceCode,
+                onLogoutBaidu = params.onLogoutBaidu,
+                onChangeBaiduMusicRootDir = params.onChangeBaiduMusicRootDir,
+                onChangeBaiduMvDir = params.onChangeBaiduMvDir,
+                onListBaiduDirs = params.onListBaiduDirs,
+                onRebuildBaiduIndex = params.onRebuildBaiduIndex,
+                onNavigateToServerConnect = params.onNavigateToServerConnect,
+                onChangeDefaultNetworkSource = params.onChangeDefaultNetworkSource,
+                onToggleSourceEnabled = params.onToggleSourceEnabled,
+                networkPlatformKey = params.networkPlatformKey,
+                lxSubBlock = params.lxSubBlock,
+                lxActions = params.lxActions,
+                localMusicLibraryCount = params.localMusicLibraryCount,
+                onSetLocalMusicEnabled = params.onSetLocalMusicEnabled,
+                onRescanLocalMusic = params.onRescanLocalMusic,
+                displaySection = displaySection,
+                endpointEditor = endpointEditor,
+                onEndpointEditorChange = { endpointEditor = it },
+            )
+                }
+                SettingsSection.DOWNLOAD -> item {
+            SettingsScreenDataTail(
+                settings = params.settings,
+                onToggleCacheLyrics = params.onToggleCacheLyrics,
+                onToggleCacheCover = params.onToggleCacheCover,
+                onClearLyricsCache = params.onClearLyricsCache,
+                onClearCoverCache = params.onClearCoverCache,
+                onClearMvCache = params.onClearMvCache,
+                onClearSeparationArtifacts = params.onClearSeparationArtifacts,
+                onClearCoverUrlCache = params.onClearCoverUrlCache,
+                onClearExtractedCoverCache = params.onClearExtractedCoverCache,
+                storageAvailableBytes = params.storageAvailableBytes,
+                cacheLimits = params.cacheLimits,
+                offlinePolicy = params.offlinePolicy,
+                onSetCacheLimit = params.onSetCacheLimit,
+                onSetOfflinePolicy = params.onSetOfflinePolicy,
+                onOpenPlayStats = params.onOpenPlayStats,
+                quickPickStats = params.quickPickStats,
+                quickPickCategories = params.quickPickCategories,
+                onOpenQuickPickStats = params.onOpenQuickPickStats,
+                downloadEnabled = params.downloadEnabled,
+                autoDownloadOnPlay = params.autoDownloadOnPlay,
+                autoDownloadLimit = params.autoDownloadLimit,
+                downloadLocation = params.downloadLocation,
+                onToggleDownloadEnabled = params.onToggleDownloadEnabled,
+                onToggleAutoDownloadOnPlay = params.onToggleAutoDownloadOnPlay,
+                onChangeAutoDownloadLimit = params.onChangeAutoDownloadLimit,
+                onChangeDownloadLocation = params.onChangeDownloadLocation,
+                downloadCustomAvailable = params.downloadCustomAvailable,
+                downloadResolvedRootPath = params.downloadResolvedRootPath,
+                onClearAllDownloads = params.onClearAllDownloads,
+                downloadStats = params.downloadStats,
+                exportState = params.exportState,
+                onExportToDevice = params.onExportToDevice,
+                onCancelExport = params.onCancelExport,
+                onResetExportState = params.onResetExportState,
+                backupFiles = params.backupFiles,
+                backupMessage = params.backupMessage,
+                onRefreshBackupFiles = params.onRefreshBackupFiles,
+                onExportBackup = params.onExportBackup,
+                onImportBackup = params.onImportBackup,
+                onDeleteBackup = params.onDeleteBackup,
+                onConsumeBackupMessage = params.onConsumeBackupMessage,
+                onScanTransferBackup = params.onScanTransferBackup,
+                onImportBackupFile = params.onImportBackupFile,
+                playlistImportHistory = params.playlistImportHistory,
+                playlistImportMessage = params.playlistImportMessage,
+                onImportPlaylistFile = params.onImportPlaylistFile,
+                onImportPlaylistLocalFile = params.onImportPlaylistLocalFile,
+                onExportPlaylist = params.onExportPlaylist,
+                onPullPlaylist = params.onPullPlaylist,
+                playlistPullEnabled = params.playlistPullEnabled,
+                playlistPullUnavailableReason = params.playlistPullUnavailableReason,
+                onOpenImportedPlaylist = params.onOpenImportedPlaylist,
+                onConsumePlaylistImportMessage = params.onConsumePlaylistImportMessage,
+                selectedSection = params.selectedSection,
+                logs = params.logs,
+                onRefreshLogs = params.onRefreshLogs,
+                onClearLogs = params.onClearLogs,
+                logsMinLevel = params.logsMinLevel,
+                onSelectLogsMinLevel = params.onSelectLogsMinLevel,
+                displaySection = displaySection,
+                sectionListState = sectionListState,
+            )
+                }
+                SettingsSection.ABOUT -> item {
+            SettingsScreenNetworkTail(
+                settings = params.settings,
+                onChangeMetingApiBaseUrl = params.onChangeMetingApiBaseUrl,
+                mvApiBaseUrl = params.mvApiBaseUrl,
+                onChangeMvApiBaseUrl = params.onChangeMvApiBaseUrl,
+                lyricsKugouBaseUrl = params.lyricsKugouBaseUrl,
+                onChangeLyricsKugouBaseUrl = params.onChangeLyricsKugouBaseUrl,
+                lyricsNeteaseBaseUrl = params.lyricsNeteaseBaseUrl,
+                onChangeLyricsNeteaseBaseUrl = params.onChangeLyricsNeteaseBaseUrl,
+                jamendoClientId = params.jamendoClientId,
+                onChangeJamendoClientId = params.onChangeJamendoClientId,
+                weatherApiKey = params.weatherApiKey,
+                onChangeWeatherApiKey = params.onChangeWeatherApiKey,
+                tencentMapKey = params.tencentMapKey,
+                onChangeTencentMapKey = params.onChangeTencentMapKey,
+                isNetworkTesting = params.isNetworkTesting,
+                networkTestStatus = params.networkTestStatus,
+                onRunNetworkProbe = params.onRunNetworkProbe,
+                isConnected = params.isConnected,
+                serverDisplayName = params.serverDisplayName,
+                backendApiVersion = params.backendApiVersion,
+                apiVersions = params.apiVersions,
+                onDisconnect = params.onDisconnect,
+                baiduEnabled = params.baiduEnabled,
+                baiduLoggedIn = params.baiduLoggedIn,
+                baiduConnectionState = params.baiduConnectionState,
+                baiduDeviceCode = params.baiduDeviceCode,
+                baiduMusicRootDir = params.baiduMusicRootDir,
+                baiduMvDir = params.baiduMvDir,
+                baiduIndexScanned = params.baiduIndexScanned,
+                baiduIndexScanning = params.baiduIndexScanning,
+                baiduApicExtracting = params.baiduApicExtracting,
+                baiduApicExtracted = params.baiduApicExtracted,
+                baiduApicTotal = params.baiduApicTotal,
+                onToggleBaiduEnabled = params.onToggleBaiduEnabled,
+                onStartBaiduDeviceCode = params.onStartBaiduDeviceCode,
+                onCancelBaiduDeviceCode = params.onCancelBaiduDeviceCode,
+                onLogoutBaidu = params.onLogoutBaidu,
+                onChangeBaiduMusicRootDir = params.onChangeBaiduMusicRootDir,
+                onChangeBaiduMvDir = params.onChangeBaiduMvDir,
+                onListBaiduDirs = params.onListBaiduDirs,
+                onRebuildBaiduIndex = params.onRebuildBaiduIndex,
+                onNavigateToServerConnect = params.onNavigateToServerConnect,
+                onChangeDefaultNetworkSource = params.onChangeDefaultNetworkSource,
+                onToggleSourceEnabled = params.onToggleSourceEnabled,
+                networkPlatformKey = params.networkPlatformKey,
+                lxSubBlock = params.lxSubBlock,
+                lxActions = params.lxActions,
+                localMusicLibraryCount = params.localMusicLibraryCount,
+                onSetLocalMusicEnabled = params.onSetLocalMusicEnabled,
+                onRescanLocalMusic = params.onRescanLocalMusic,
+                displaySection = displaySection,
+                endpointEditor = endpointEditor,
+                onEndpointEditorChange = { endpointEditor = it },
+            )
+                }
+                SettingsSection.CACHE -> item {
+            SettingsScreenDataTail(
+                settings = params.settings,
+                onToggleCacheLyrics = params.onToggleCacheLyrics,
+                onToggleCacheCover = params.onToggleCacheCover,
+                onClearLyricsCache = params.onClearLyricsCache,
+                onClearCoverCache = params.onClearCoverCache,
+                onClearMvCache = params.onClearMvCache,
+                onClearSeparationArtifacts = params.onClearSeparationArtifacts,
+                onClearCoverUrlCache = params.onClearCoverUrlCache,
+                onClearExtractedCoverCache = params.onClearExtractedCoverCache,
+                storageAvailableBytes = params.storageAvailableBytes,
+                cacheLimits = params.cacheLimits,
+                offlinePolicy = params.offlinePolicy,
+                onSetCacheLimit = params.onSetCacheLimit,
+                onSetOfflinePolicy = params.onSetOfflinePolicy,
+                onOpenPlayStats = params.onOpenPlayStats,
+                quickPickStats = params.quickPickStats,
+                quickPickCategories = params.quickPickCategories,
+                onOpenQuickPickStats = params.onOpenQuickPickStats,
+                downloadEnabled = params.downloadEnabled,
+                autoDownloadOnPlay = params.autoDownloadOnPlay,
+                autoDownloadLimit = params.autoDownloadLimit,
+                downloadLocation = params.downloadLocation,
+                onToggleDownloadEnabled = params.onToggleDownloadEnabled,
+                onToggleAutoDownloadOnPlay = params.onToggleAutoDownloadOnPlay,
+                onChangeAutoDownloadLimit = params.onChangeAutoDownloadLimit,
+                onChangeDownloadLocation = params.onChangeDownloadLocation,
+                downloadCustomAvailable = params.downloadCustomAvailable,
+                downloadResolvedRootPath = params.downloadResolvedRootPath,
+                onClearAllDownloads = params.onClearAllDownloads,
+                downloadStats = params.downloadStats,
+                exportState = params.exportState,
+                onExportToDevice = params.onExportToDevice,
+                onCancelExport = params.onCancelExport,
+                onResetExportState = params.onResetExportState,
+                backupFiles = params.backupFiles,
+                backupMessage = params.backupMessage,
+                onRefreshBackupFiles = params.onRefreshBackupFiles,
+                onExportBackup = params.onExportBackup,
+                onImportBackup = params.onImportBackup,
+                onDeleteBackup = params.onDeleteBackup,
+                onConsumeBackupMessage = params.onConsumeBackupMessage,
+                onScanTransferBackup = params.onScanTransferBackup,
+                onImportBackupFile = params.onImportBackupFile,
+                playlistImportHistory = params.playlistImportHistory,
+                playlistImportMessage = params.playlistImportMessage,
+                onImportPlaylistFile = params.onImportPlaylistFile,
+                onImportPlaylistLocalFile = params.onImportPlaylistLocalFile,
+                onExportPlaylist = params.onExportPlaylist,
+                onPullPlaylist = params.onPullPlaylist,
+                playlistPullEnabled = params.playlistPullEnabled,
+                playlistPullUnavailableReason = params.playlistPullUnavailableReason,
+                onOpenImportedPlaylist = params.onOpenImportedPlaylist,
+                onConsumePlaylistImportMessage = params.onConsumePlaylistImportMessage,
+                selectedSection = params.selectedSection,
+                logs = params.logs,
+                onRefreshLogs = params.onRefreshLogs,
+                onClearLogs = params.onClearLogs,
+                logsMinLevel = params.logsMinLevel,
+                onSelectLogsMinLevel = params.onSelectLogsMinLevel,
+                displaySection = displaySection,
+                sectionListState = sectionListState,
+            )
+                }
+                SettingsSection.NETWORK -> item {
+            SettingsScreenNetworkTail(
+                settings = params.settings,
+                onChangeMetingApiBaseUrl = params.onChangeMetingApiBaseUrl,
+                mvApiBaseUrl = params.mvApiBaseUrl,
+                onChangeMvApiBaseUrl = params.onChangeMvApiBaseUrl,
+                lyricsKugouBaseUrl = params.lyricsKugouBaseUrl,
+                onChangeLyricsKugouBaseUrl = params.onChangeLyricsKugouBaseUrl,
+                lyricsNeteaseBaseUrl = params.lyricsNeteaseBaseUrl,
+                onChangeLyricsNeteaseBaseUrl = params.onChangeLyricsNeteaseBaseUrl,
+                jamendoClientId = params.jamendoClientId,
+                onChangeJamendoClientId = params.onChangeJamendoClientId,
+                weatherApiKey = params.weatherApiKey,
+                onChangeWeatherApiKey = params.onChangeWeatherApiKey,
+                tencentMapKey = params.tencentMapKey,
+                onChangeTencentMapKey = params.onChangeTencentMapKey,
+                isNetworkTesting = params.isNetworkTesting,
+                networkTestStatus = params.networkTestStatus,
+                onRunNetworkProbe = params.onRunNetworkProbe,
+                isConnected = params.isConnected,
+                serverDisplayName = params.serverDisplayName,
+                backendApiVersion = params.backendApiVersion,
+                apiVersions = params.apiVersions,
+                onDisconnect = params.onDisconnect,
+                baiduEnabled = params.baiduEnabled,
+                baiduLoggedIn = params.baiduLoggedIn,
+                baiduConnectionState = params.baiduConnectionState,
+                baiduDeviceCode = params.baiduDeviceCode,
+                baiduMusicRootDir = params.baiduMusicRootDir,
+                baiduMvDir = params.baiduMvDir,
+                baiduIndexScanned = params.baiduIndexScanned,
+                baiduIndexScanning = params.baiduIndexScanning,
+                baiduApicExtracting = params.baiduApicExtracting,
+                baiduApicExtracted = params.baiduApicExtracted,
+                baiduApicTotal = params.baiduApicTotal,
+                onToggleBaiduEnabled = params.onToggleBaiduEnabled,
+                onStartBaiduDeviceCode = params.onStartBaiduDeviceCode,
+                onCancelBaiduDeviceCode = params.onCancelBaiduDeviceCode,
+                onLogoutBaidu = params.onLogoutBaidu,
+                onChangeBaiduMusicRootDir = params.onChangeBaiduMusicRootDir,
+                onChangeBaiduMvDir = params.onChangeBaiduMvDir,
+                onListBaiduDirs = params.onListBaiduDirs,
+                onRebuildBaiduIndex = params.onRebuildBaiduIndex,
+                onNavigateToServerConnect = params.onNavigateToServerConnect,
+                onChangeDefaultNetworkSource = params.onChangeDefaultNetworkSource,
+                onToggleSourceEnabled = params.onToggleSourceEnabled,
+                networkPlatformKey = params.networkPlatformKey,
+                lxSubBlock = params.lxSubBlock,
+                lxActions = params.lxActions,
+                localMusicLibraryCount = params.localMusicLibraryCount,
+                onSetLocalMusicEnabled = params.onSetLocalMusicEnabled,
+                onRescanLocalMusic = params.onRescanLocalMusic,
+                displaySection = displaySection,
+                endpointEditor = endpointEditor,
+                onEndpointEditorChange = { endpointEditor = it },
+            )
+                }
+                SettingsSection.DATA -> item {
+            SettingsScreenDataTail(
+                settings = params.settings,
+                onToggleCacheLyrics = params.onToggleCacheLyrics,
+                onToggleCacheCover = params.onToggleCacheCover,
+                onClearLyricsCache = params.onClearLyricsCache,
+                onClearCoverCache = params.onClearCoverCache,
+                onClearMvCache = params.onClearMvCache,
+                onClearSeparationArtifacts = params.onClearSeparationArtifacts,
+                onClearCoverUrlCache = params.onClearCoverUrlCache,
+                onClearExtractedCoverCache = params.onClearExtractedCoverCache,
+                storageAvailableBytes = params.storageAvailableBytes,
+                cacheLimits = params.cacheLimits,
+                offlinePolicy = params.offlinePolicy,
+                onSetCacheLimit = params.onSetCacheLimit,
+                onSetOfflinePolicy = params.onSetOfflinePolicy,
+                onOpenPlayStats = params.onOpenPlayStats,
+                quickPickStats = params.quickPickStats,
+                quickPickCategories = params.quickPickCategories,
+                onOpenQuickPickStats = params.onOpenQuickPickStats,
+                downloadEnabled = params.downloadEnabled,
+                autoDownloadOnPlay = params.autoDownloadOnPlay,
+                autoDownloadLimit = params.autoDownloadLimit,
+                downloadLocation = params.downloadLocation,
+                onToggleDownloadEnabled = params.onToggleDownloadEnabled,
+                onToggleAutoDownloadOnPlay = params.onToggleAutoDownloadOnPlay,
+                onChangeAutoDownloadLimit = params.onChangeAutoDownloadLimit,
+                onChangeDownloadLocation = params.onChangeDownloadLocation,
+                downloadCustomAvailable = params.downloadCustomAvailable,
+                downloadResolvedRootPath = params.downloadResolvedRootPath,
+                onClearAllDownloads = params.onClearAllDownloads,
+                downloadStats = params.downloadStats,
+                exportState = params.exportState,
+                onExportToDevice = params.onExportToDevice,
+                onCancelExport = params.onCancelExport,
+                onResetExportState = params.onResetExportState,
+                backupFiles = params.backupFiles,
+                backupMessage = params.backupMessage,
+                onRefreshBackupFiles = params.onRefreshBackupFiles,
+                onExportBackup = params.onExportBackup,
+                onImportBackup = params.onImportBackup,
+                onDeleteBackup = params.onDeleteBackup,
+                onConsumeBackupMessage = params.onConsumeBackupMessage,
+                onScanTransferBackup = params.onScanTransferBackup,
+                onImportBackupFile = params.onImportBackupFile,
+                playlistImportHistory = params.playlistImportHistory,
+                playlistImportMessage = params.playlistImportMessage,
+                onImportPlaylistFile = params.onImportPlaylistFile,
+                onImportPlaylistLocalFile = params.onImportPlaylistLocalFile,
+                onExportPlaylist = params.onExportPlaylist,
+                onPullPlaylist = params.onPullPlaylist,
+                playlistPullEnabled = params.playlistPullEnabled,
+                playlistPullUnavailableReason = params.playlistPullUnavailableReason,
+                onOpenImportedPlaylist = params.onOpenImportedPlaylist,
+                onConsumePlaylistImportMessage = params.onConsumePlaylistImportMessage,
+                selectedSection = params.selectedSection,
+                logs = params.logs,
+                onRefreshLogs = params.onRefreshLogs,
+                onClearLogs = params.onClearLogs,
+                logsMinLevel = params.logsMinLevel,
+                onSelectLogsMinLevel = params.onSelectLogsMinLevel,
+                displaySection = displaySection,
+                sectionListState = sectionListState,
+            )
+                }
+                SettingsSection.LOGS -> item {
+            SettingsScreenDataTail(
+                settings = params.settings,
+                onToggleCacheLyrics = params.onToggleCacheLyrics,
+                onToggleCacheCover = params.onToggleCacheCover,
+                onClearLyricsCache = params.onClearLyricsCache,
+                onClearCoverCache = params.onClearCoverCache,
+                onClearMvCache = params.onClearMvCache,
+                onClearSeparationArtifacts = params.onClearSeparationArtifacts,
+                onClearCoverUrlCache = params.onClearCoverUrlCache,
+                onClearExtractedCoverCache = params.onClearExtractedCoverCache,
+                storageAvailableBytes = params.storageAvailableBytes,
+                cacheLimits = params.cacheLimits,
+                offlinePolicy = params.offlinePolicy,
+                onSetCacheLimit = params.onSetCacheLimit,
+                onSetOfflinePolicy = params.onSetOfflinePolicy,
+                onOpenPlayStats = params.onOpenPlayStats,
+                quickPickStats = params.quickPickStats,
+                quickPickCategories = params.quickPickCategories,
+                onOpenQuickPickStats = params.onOpenQuickPickStats,
+                downloadEnabled = params.downloadEnabled,
+                autoDownloadOnPlay = params.autoDownloadOnPlay,
+                autoDownloadLimit = params.autoDownloadLimit,
+                downloadLocation = params.downloadLocation,
+                onToggleDownloadEnabled = params.onToggleDownloadEnabled,
+                onToggleAutoDownloadOnPlay = params.onToggleAutoDownloadOnPlay,
+                onChangeAutoDownloadLimit = params.onChangeAutoDownloadLimit,
+                onChangeDownloadLocation = params.onChangeDownloadLocation,
+                downloadCustomAvailable = params.downloadCustomAvailable,
+                downloadResolvedRootPath = params.downloadResolvedRootPath,
+                onClearAllDownloads = params.onClearAllDownloads,
+                downloadStats = params.downloadStats,
+                exportState = params.exportState,
+                onExportToDevice = params.onExportToDevice,
+                onCancelExport = params.onCancelExport,
+                onResetExportState = params.onResetExportState,
+                backupFiles = params.backupFiles,
+                backupMessage = params.backupMessage,
+                onRefreshBackupFiles = params.onRefreshBackupFiles,
+                onExportBackup = params.onExportBackup,
+                onImportBackup = params.onImportBackup,
+                onDeleteBackup = params.onDeleteBackup,
+                onConsumeBackupMessage = params.onConsumeBackupMessage,
+                onScanTransferBackup = params.onScanTransferBackup,
+                onImportBackupFile = params.onImportBackupFile,
+                playlistImportHistory = params.playlistImportHistory,
+                playlistImportMessage = params.playlistImportMessage,
+                onImportPlaylistFile = params.onImportPlaylistFile,
+                onImportPlaylistLocalFile = params.onImportPlaylistLocalFile,
+                onExportPlaylist = params.onExportPlaylist,
+                onPullPlaylist = params.onPullPlaylist,
+                playlistPullEnabled = params.playlistPullEnabled,
+                playlistPullUnavailableReason = params.playlistPullUnavailableReason,
+                onOpenImportedPlaylist = params.onOpenImportedPlaylist,
+                onConsumePlaylistImportMessage = params.onConsumePlaylistImportMessage,
+                selectedSection = params.selectedSection,
+                logs = params.logs,
+                onRefreshLogs = params.onRefreshLogs,
+                onClearLogs = params.onClearLogs,
+                logsMinLevel = params.logsMinLevel,
+                onSelectLogsMinLevel = params.onSelectLogsMinLevel,
+                displaySection = displaySection,
+                sectionListState = sectionListState,
+            )
+                }
+        }
+        }
+        } // Column（竖屏二级 / 横屏右栏）
+
+    }
+    // ===================== T16（§5.3）：端点/文本编辑通用宿主（唯一） =====================
+    // 所有「点行 → 弹输入框 → 确认回调」形态的对话框都从这里走：百度目录文本回退、
+    // 天气 Key（masked）、Meting / MV / 酷狗 / 网易云端点、Jamendo Client ID、分离模型自定义源。
+    // 确认与否由 [EndpointEditor.onConfirm] 自己决定（校验失败不置 null = 对话框保持打开）。
+    endpointEditor?.let { editor ->
+        TextInputDialog(
+            title = stringResource(editor.titleRes),
+            hint = stringResource(editor.hintRes),
+            initialValue = editor.value,
+            masked = editor.masked,
+            onConfirm = editor.onConfirm,
+            onDismiss = { endpointEditor = null }
+        )
+    }
+    // 删除备份文件确认弹窗
+}
+
+@OptIn(
+    ExperimentalTvMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class
+)
+@Composable
+internal fun SettingsGeneralSection(
+    settings: AppSettings,
+    onChangeThemeMode: (ThemeMode) -> Unit,
+    fontAdjustment: Int = 0,
+    onChangeFontAdjustment: (Int) -> Unit = {},
+    language: String = "system",
+    onChangeLanguage: ((String) -> Unit)? = null,
+    screenOrientation: String = "auto",
+    onChangeScreenOrientation: ((String) -> Unit)? = null,
+    focusHighlightEnabled: Boolean = true,
+    onChangeFocusHighlight: ((Boolean) -> Unit)? = null,
+) {
+            GeneralSettingsSection(
+                state = GeneralSettingsState(
+                    settings = settings,
+                    language = language,
+                    fontAdjustment = fontAdjustment,
+                    screenOrientation = screenOrientation,
+                    focusHighlightEnabled = focusHighlightEnabled,
+                ),
+                actions = GeneralSettingsActions(
+                    onChangeLanguage = onChangeLanguage,
+                    onChangeThemeMode = onChangeThemeMode,
+                    onChangeFontAdjustment = onChangeFontAdjustment,
+                    onChangeScreenOrientation = onChangeScreenOrientation,
+                    onChangeFocusHighlight = onChangeFocusHighlight,
+                )
+            )
+}
+
+@OptIn(
+    ExperimentalTvMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class
+)
+@Composable
+internal fun SettingsPlaybackSection(
+    settings: AppSettings,
+    onToggleAutoPlayNext: (Boolean) -> Unit,
+    onChangePlayMode: (PlayMode) -> Unit,
+    onOpenEqualizer: (() -> Unit)? = null,
+    crossfadeEnabled: Boolean = false,
+    crossfadeDurationSec: Int = 4,
+    onToggleCrossfade: (Boolean) -> Unit = {},
+    onChangeCrossfadeDuration: (Int) -> Unit = {},
+    seamlessMode: com.nasmusic.tv.data.model.SeamlessMode = com.nasmusic.tv.data.model.SeamlessMode.OFF,
+    onChangeSeamlessMode: (com.nasmusic.tv.data.model.SeamlessMode) -> Unit = {},
+    replayGainEnabled: Boolean = false,
+    onToggleReplayGain: (Boolean) -> Unit = {},
+    appVolume: Float = 1f,
+    onChangeAppVolume: (Float) -> Unit = {},
+    qualityTier: Int = 0,
+    onChangeQualityTier: (Int) -> Unit = {},
+    onClearQualityOverrides: (() -> Unit)? = null,
+    equalizerPresetName: String = "",
+) {
+            PlayerSettingsSection(
+                state = PlayerSettingsState(
+                    settings = settings,
+                    // F2-5：crossfade
+                    crossfadeEnabled = crossfadeEnabled,
+                    crossfadeDurationSec = crossfadeDurationSec,
+                    seamlessMode = seamlessMode,
+                    replayGainEnabled = replayGainEnabled,
+                    // F2-7：应用内音量
+                    appVolume = appVolume,
+                    // F2-6：音质档位
+                    qualityTier = qualityTier,
+                    equalizerPresetName = equalizerPresetName,
+                ),
+                actions = PlayerSettingsActions(
+                    onToggleAutoPlayNext = onToggleAutoPlayNext,
+                    onChangePlayMode = onChangePlayMode,
+                    onOpenEqualizer = onOpenEqualizer,
+                    onToggleCrossfade = onToggleCrossfade,
+                    onChangeCrossfadeDuration = onChangeCrossfadeDuration,
+                    onChangeSeamlessMode = onChangeSeamlessMode,
+                    onToggleReplayGain = onToggleReplayGain,
+                    onChangeAppVolume = onChangeAppVolume,
+                    onChangeQualityTier = onChangeQualityTier,
+                    onClearQualityOverrides = onClearQualityOverrides,
+                )
+            )
+}
+
+@OptIn(
+    ExperimentalTvMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class
+)
+@Composable
+internal fun SettingsPhotoWallSection(
+    settings: AppSettings,
+    isConnected: Boolean = false,
+    photoWallActions: PhotoWallSettingsActions = PhotoWallSettingsActions(),
+    photoWallRuntime: PhotoWallRuntimeState = PhotoWallRuntimeState(),
+) {
+            PhotoWallSettingsSection(
+                state = PhotoWallSettingsState(
+                    settings = settings,
+                    // ⚠️ 直接用 isTVDevice()（@Composable，进程内缓存），
+                    //   不新增签名参数：设备类型不是「设置状态」，加参数只会
+                    //   让本来就很长的签名再长一行，且所有调用点都要跟着改。
+                    isTV = com.nasmusic.tv.ui.components.isTVDevice(),
+                    nasConnected = isConnected,
+                    runtime = photoWallRuntime,
+                ),
+                actions = photoWallActions,
+            )
+}
+
+@OptIn(
+    ExperimentalTvMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class
+)
+@Composable
+internal fun SettingsLyricsKaraokeSection(
+    settings: AppSettings,
+    separationMode: com.nasmusic.tv.player.SeparationMode = com.nasmusic.tv.player.SeparationMode.FAST,
+    onChangeSeparationMode: ((com.nasmusic.tv.player.SeparationMode) -> Unit)? = null,
+    karaokeDefaultVocalRemoval: Boolean = true,
+    onChangeKaraokeDefaultVocalRemoval: (Boolean) -> Unit = {},
+    modelDownloaded: Boolean = false,
+    modelDownloading: Boolean = false,
+    modelDownloadProgress: Float = 0f,
+    modelDownloadedMB: Long = 0L,
+    modelTotalMB: Long = 0L,
+    modelSizeMB: Double = 0.0,
+    modelDownloadError: String? = null,
+    modelPath: String = "",
+    hqErrorDetail: String? = null,
+    onDownloadModel: (() -> Unit)? = null,
+    onDeleteModel: (() -> Unit)? = null,
+    onScanTransferModel: (() -> Unit)? = null,
+    onImportModelFile: (() -> Unit)? = null,
+    lyricsFontScale: Float = 1f,
+    lyricsHighlightMode: com.nasmusic.tv.data.model.LyricsHighlightMode =
+        com.nasmusic.tv.data.model.LyricsHighlightMode.LINE_BY_LINE,
+    onChangeLyricsFontScale: (Float) -> Unit = {},
+    onChangeLyricsHighlightMode: (com.nasmusic.tv.data.model.LyricsHighlightMode) -> Unit = {},
+    customModelUrl: String = "",
+    onChangeCustomModelUrl: ((String) -> Unit)? = null,
+    onResetCustomModelUrl: (() -> Unit)? = null,
+    endpointEditor: EndpointEditor?,
+    onEndpointEditorChange: (EndpointEditor?) -> Unit,
+) {
+            LyricsKaraokeSettingsSection(
+                state = LyricsKaraokeSettingsState(
+                    settings = settings,
+                    separationMode = separationMode,
+                    modelDownloaded = modelDownloaded,
+                    modelDownloading = modelDownloading,
+                    modelDownloadProgress = modelDownloadProgress,
+                    modelDownloadedMB = modelDownloadedMB,
+                    modelTotalMB = modelTotalMB,
+                    modelSizeMB = modelSizeMB,
+                    modelDownloadError = modelDownloadError,
+                    modelPath = modelPath,
+                    hqErrorDetail = hqErrorDetail,
+                    lyricsFontScale = lyricsFontScale,
+                    lyricsHighlightMode = lyricsHighlightMode,
+                    customModelUrl = customModelUrl,
+                    karaokeDefaultVocalRemoval = karaokeDefaultVocalRemoval,
+                ),
+                actions = LyricsKaraokeActions(
+                    onChangeSeparationMode = onChangeSeparationMode,
+                    onChangeKaraokeDefaultVocalRemoval = onChangeKaraokeDefaultVocalRemoval,
+                    onDownloadModel = onDownloadModel,
+                    onDeleteModel = onDeleteModel,
+                    onScanTransferModel = onScanTransferModel,
+                    onImportModelFile = onImportModelFile,
+                    onChangeLyricsFontScale = onChangeLyricsFontScale,
+                    onChangeLyricsHighlightMode = onChangeLyricsHighlightMode,
+                    // T16：自定义源编辑并入通用宿主（原 showCustomModelUrlDialog）
+                    onEditCustomModelUrl = {
+                        onEndpointEditorChange(EndpointEditor(
+                            titleRes = R.string.settings_model_custom_url,
+                            hintRes = R.string.settings_model_custom_url_desc,
+                            value = customModelUrl,
+                        ) { input ->
+                            val trimmed = input.trim()
+                            // scheme 不合法时**不关闭对话框**（用户可继续改）；真正的取值校验仍在
+                            // `AppPreferences.setModelDownloadUrl` → `normalizeEndpointUrl`，这里只是提前挡一下。
+                            // 空串 = 恢复内置默认源（与「恢复默认源」按钮同一条路径）
+                            if (trimmed.isEmpty() || trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                                onChangeCustomModelUrl?.invoke(trimmed)
+                                onEndpointEditorChange(null)
+                            }
+                        }
+)                    },
+                    onResetCustomModelUrl = onResetCustomModelUrl,
+                )
+            )
+}
+
+@OptIn(
+    ExperimentalTvMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class
+)
+@Composable
+internal fun SettingsVisualEffectsSection(
+    settings: AppSettings,
+    coverFilterEnabled: Boolean = false,
+    coverFilterBlurRadius: Float = 8f,
+    coverFilterDarkOverlay: Float = 0.3f,
+    onToggleCoverFilter: (Boolean) -> Unit = {},
+    onChangeCoverBlurRadius: (Float) -> Unit = {},
+    onChangeCoverDarkOverlay: (Float) -> Unit = {},
+    visualizerQuality: VisualQuality = VisualQuality.Default,
+    onChangeVisualizerQuality: (VisualQuality) -> Unit = {},
+) {
+            VisualEffectsSettingsSection(
+                state = VisualEffectsSettingsState(
+                    settings = settings,
+                    visualizerQuality = visualizerQuality,
+                    coverFilterEnabled = coverFilterEnabled,
+                    coverFilterBlurRadius = coverFilterBlurRadius,
+                    coverFilterDarkOverlay = coverFilterDarkOverlay,
+                ),
+                actions = VisualEffectsActions(
+                    onChangeVisualizerQuality = onChangeVisualizerQuality,
+                    onToggleCoverFilter = onToggleCoverFilter,
+                    onChangeCoverBlurRadius = onChangeCoverBlurRadius,
+                    onChangeCoverDarkOverlay = onChangeCoverDarkOverlay,
+                )
+            )
+}
+
+@OptIn(
+    ExperimentalTvMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class
+)
+@Composable
+internal fun SettingsScreenNetworkTail(
+    settings: AppSettings,
+    onChangeMetingApiBaseUrl: ((String) -> Unit)? = null,
+    mvApiBaseUrl: String = "",
+    onChangeMvApiBaseUrl: ((String) -> Unit)? = null,
+    lyricsKugouBaseUrl: String = "",
+    onChangeLyricsKugouBaseUrl: ((String) -> Unit)? = null,
+    lyricsNeteaseBaseUrl: String = "",
+    onChangeLyricsNeteaseBaseUrl: ((String) -> Unit)? = null,
+    jamendoClientId: String = "",
+    onChangeJamendoClientId: ((String) -> Unit)? = null,
+    weatherApiKey: String = "",
+    onChangeWeatherApiKey: ((String) -> Unit)? = null,
+    tencentMapKey: String = "",
+    onChangeTencentMapKey: ((String) -> Unit)? = null,
+    isNetworkTesting: Boolean = false,
+    networkTestStatus: String = "",
+    onRunNetworkProbe: () -> Unit = {},
+    isConnected: Boolean = false,
+    serverDisplayName: String = "",
+    backendApiVersion: String = "Unknown",
+    apiVersions: List<com.nasmusic.tv.data.model.VersionInfo> = emptyList(),
+    onDisconnect: (() -> Unit)? = null,
+    baiduEnabled: Boolean = false,
+    baiduLoggedIn: Boolean = false,
+    baiduConnectionState: com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState = com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState.Off,
+    baiduDeviceCode: com.nasmusic.tv.backend.network.baidu.BaiduOAuthClient.DeviceCodeResult? = null,
+    baiduMusicRootDir: String = com.nasmusic.tv.backend.network.baidu.BaiduNetdiskConfig.APP_DIR,
+    baiduMvDir: String? = null,
+    baiduIndexScanned: Int = 0,
+    baiduIndexScanning: Boolean = false,
+    baiduApicExtracting: Boolean = false,
+    baiduApicExtracted: Int = 0,
+    baiduApicTotal: Int = 0,
+    onToggleBaiduEnabled: ((Boolean) -> Unit)? = null,
+    onStartBaiduDeviceCode: (() -> Unit)? = null,
+    onCancelBaiduDeviceCode: (() -> Unit)? = null,
+    onLogoutBaidu: (() -> Unit)? = null,
+    onChangeBaiduMusicRootDir: ((String) -> Unit)? = null,
+    onChangeBaiduMvDir: ((String?) -> Unit)? = null,
+    onListBaiduDirs: (suspend (String) -> List<BaiduFile>)? = null,
+    onRebuildBaiduIndex: (() -> Unit)? = null,
+    onNavigateToServerConnect: (() -> Unit)? = null,
+    onChangeDefaultNetworkSource: (String) -> Unit = {},
+    onToggleSourceEnabled: (String, Boolean) -> Unit = { _, _ -> },
+    networkPlatformKey: String = com.nasmusic.tv.data.model.MusicSource.DEFAULT_API_KEY,
+    lxSubBlock: LxSubBlockState = LxSubBlockState(),
+    lxActions: LxSubBlockActions = LxSubBlockActions(),
+    localMusicLibraryCount: Int = 0,
+    onSetLocalMusicEnabled: (Boolean) -> Unit = {},
+    onRescanLocalMusic: () -> Unit = {},
+    displaySection: SettingsSection,
+    endpointEditor: EndpointEditor?,
+    onEndpointEditorChange: (EndpointEditor?) -> Unit,
+) {
     var showBaiduAuthDialog by remember { mutableStateOf(false) }
 
     // 百度目录**树选择**对话框显隐（T16 后只承载 BaiduDirPickerDialog 形态；
@@ -452,669 +1358,290 @@ var activeSection by remember { mutableStateOf(SettingsSection.GENERAL) }
     var baiduMusicRootLocal by remember { mutableStateOf(baiduMusicRootDir) }
     var baiduMvDirLocal by remember { mutableStateOf(baiduMvDir) }
 
-    // 进入"数据管理"分区时刷新备份文件列表
-    // 2026-09-25 审查修复（8-2）：竖屏两级页下 activeSection 恒为 GENERAL（侧栏不渲染），
-    // key 用 activeSection 会让手机进 DATA 分区永不刷新。displaySection 横屏==activeSection、
-    // 竖屏==selectedSection，两端语义统一。
-    LaunchedEffect(displaySection) {
-        if (displaySection == SettingsSection.DATA) onRefreshBackupFiles?.invoke()
-    }
-
-    // v2.39.4：进入「日志」分区时刷新一次 —— 日志是外部（AppLog / 崩溃处理器）随时
-    // 追加的，不在进页时读一次，页面会一直停在进页前的旧快照上。
-    LaunchedEffect(displaySection) {
-        if (displaySection == SettingsSection.LOGS) onRefreshLogs()
-    }
-
-    // 备份操作结果消息显示后自动消费
-    //
-    // ⚠️ v2.36.2：**失败消息不自动消费**（真机反馈「点恢复静默失败无提示」）。
-    // 恢复入口在备份文件列表的每一行里，用户点完仍停在列表位置；若消息 4s 就消失，
-    // 等于什么提示都没有。失败信息保留到用户离开该分区 / 下一次操作覆盖它为止，
-    // 配合下方「有新消息就滚到分区顶部」保证一定看得见。成功提示仍 4s 自动消失。
-    LaunchedEffect(backupMessage) {
-        val msg = backupMessage
-        if (msg != null) {
-            // 屏幕级落点：分区内那一行在列表顶部，SAF 返回时列表还在惯性滚动、
-            // `animateScrollToItem` 会被取消并被 runCatching 吞掉 ⇒ 只靠那一行等于没提示。
-            Toast.makeText(toastContext, msg.text, Toast.LENGTH_LONG).show()
-            if (!msg.isError) {
-                kotlinx.coroutines.delay(4000)
-                onConsumeBackupMessage?.invoke()
+    when (displaySection) {
+        SettingsSection.SOURCES -> {
+            // 卡④ 源行（方案 §7.5）：顺序固定 Meting → 百度网盘 → Jamendo；
+            // 洛雪子块由 Phase 3 插在 Meting 与「百度网盘」之间。
+            val endpointLabel = run {
+                val current = settings.metingApiBaseUrl.trim().trimEnd('/')
+                com.nasmusic.tv.backend.network.MetingApiService.PRESET_ENDPOINTS
+                    .firstOrNull { it.second.trimEnd('/') == current }
+                    ?.let { stringResource(it.first) }
+                    ?: stringResource(R.string.settings_meting_custom_endpoint)
             }
-        }
-    }
-
-    // 备份结果消息出现在分区**顶部** → 把分区列表滚回顶部，否则用户在列表下方看不到它
-    // （备份文件列表可能很长；DATA 分区整体是一个 item，故下标 0 即分区顶部）
-    val sectionListState = rememberLazyListState()
-    LaunchedEffect(backupMessage) {
-        if (backupMessage != null) {
-            runCatching { sectionListState.animateScrollToItem(0) }
-        }
-    }
-
-    // 歌单导入结果消息：与 backupMessage 同口径（v2.36.2）——
-    // 失败消息不自动消费，避免「导入失败静默无提示」；成功消息 4s 自动消失。
-    LaunchedEffect(playlistImportMessage) {
-        val msg = playlistImportMessage
-        if (msg != null) {
-            // 同 backupMessage：结果必须有一处不随列表滚动的落点
-            Toast.makeText(toastContext, msg.text, Toast.LENGTH_LONG).show()
-            if (!msg.isError) {
-                kotlinx.coroutines.delay(4000)
-                onConsumePlaylistImportMessage?.invoke()
-            }
-        }
-    }
-
-    // 歌单导入结果消息出现在分区顶部 → 滚回顶部（对齐 backupMessage）
-    LaunchedEffect(playlistImportMessage) {
-        if (playlistImportMessage != null) {
-            runCatching { sectionListState.animateScrollToItem(0) }
-        }
-    }
-
-    // T16：预解析字符串区已清空 —— 端点对话框的 title/hint 一律存 resId，
-    // 由通用宿主在 Composable 作用域内 stringResource 解析（onShow 回调是非
-    // Composable 上下文，不能调 stringResource）
-
-    Row(
-        modifier = modifier.fillMaxSize().padding(pagePadding(uniform = true))
-    ) {
-        // --- 左侧：侧边导航栏（bg2 Surface 背景）---
-        // v2.36.0：竖屏两级页不显示侧栏（改为分区列表 → 二级全屏内容）
-        if (!isPortraitPhone) {
-        Column(
-            modifier = Modifier
-                .width(240.dp)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(20.dp))
-                .background(NasMusicColors.Surface)
-                .padding(20.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            // 头部
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 16.dp)) {
-                Box(
-                    modifier = Modifier.size(32.dp).background(
-                        NasMusicColors.Primary,
-                        shape = RoundedCornerShape(8.dp)
-                    ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(imageVector = Icons.Default.Settings, contentDescription = null, tint = NasMusicColors.TextPrimary, modifier = Modifier.size(18.dp))
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(text = stringResource(R.string.nav_settings), color = NasMusicColors.TextPrimary, fontSize = FontSize.title())
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            SettingsSection.entries.forEach { section ->
-                val selected = section == activeSection
-                FocusableSurface(
-                    onClick = { activeSection = section },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .focusRequester(navFocusRequesters.getValue(section)),
-                    shape = RoundedCornerShape(12.dp),
-                    focusedScale = 1.08f,
-                    animationDurationMs = 250,
-                    containerColor = if (selected) NasMusicColors.Primary.copy(alpha = 0.18f) else Color.Transparent,
-                    contentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-                    focusedContainerColor = if (selected) NasMusicColors.Primary.copy(alpha = 0.3f) else NasMusicColors.SurfaceVariant,
-                    focusedContentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-                    pressedScale = 0.97f
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(imageVector = section.icon, contentDescription = null, tint = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(text = stringResource(section.titleRes), color = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary, fontSize = FontSize.button())
-                    }
-                }
-            }
-        }
-        } // if (!isPortraitPhone) 侧栏结束
-
-        // --- 右侧：具体设置项（R-2：各分区已迁至 settings/ 子包，按域组装 State/Actions）---
-        // v2.36.0 竖屏两级页（方案 §4.6）：
-        //   一级（selectedSection == null）→ 分区列表
-        //   二级（非 null）→ 返回头 + 单列分区内容（复用下方同一份 when 实现）
-        if (isPortraitPhone && selectedSection == null) {
-            SettingsSectionList(onPick = onOpenSection)
-        } else {
-        Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
-        if (isPortraitPhone) {
-            SettingsSectionBackHeader(section = displaySection, onBack = onCloseSection)
-        }
-        // focusGroup + 左向 exit 重定向：任何分区内容按左键无法继续左移时，焦点回到导航栏当前分区项
-        LazyColumn(
-            // v2.36.2：备份结果消息出现在分区顶部时滚回顶部（见上方 LaunchedEffect）
-            state = sectionListState,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(start = if (isPortraitPhone) 0.dp else 24.dp)
-                .focusGroup()
-                .focusProperties {
-                    exit = {
-                        if (it == FocusDirection.Left) {
-                            if (!isPortraitPhone) navFocusRequesters.getValue(activeSection).requestFocus()
-                            FocusRequester.Default
-                        } else {
-                            FocusRequester.Default
-                        }
-                    }
-                }
-        ) {
-            when (displaySection) {
-                SettingsSection.GENERAL -> item {
-                    GeneralSettingsSection(
-                        state = GeneralSettingsState(
-                            settings = settings,
-                            language = language,
-                            fontAdjustment = fontAdjustment,
-                            screenOrientation = screenOrientation,
-                            focusHighlightEnabled = focusHighlightEnabled,
-                        ),
-                        actions = GeneralSettingsActions(
-                            onChangeLanguage = onChangeLanguage,
-                            onChangeThemeMode = onChangeThemeMode,
-                            onChangeFontAdjustment = onChangeFontAdjustment,
-                            onChangeScreenOrientation = onChangeScreenOrientation,
-                            onChangeFocusHighlight = onChangeFocusHighlight,
-                        )
-                    )
-                }
-                SettingsSection.PLAYBACK -> item {
-                    PlayerSettingsSection(
-                        state = PlayerSettingsState(
-                            settings = settings,
-                            // F2-5：crossfade
-                            crossfadeEnabled = crossfadeEnabled,
-                            crossfadeDurationSec = crossfadeDurationSec,
-                            seamlessMode = seamlessMode,
-                            replayGainEnabled = replayGainEnabled,
-                            // F2-7：应用内音量
-                            appVolume = appVolume,
-                            // F2-6：音质档位
-                            qualityTier = qualityTier,
-                            equalizerPresetName = equalizerPresetName,
-                        ),
-                        actions = PlayerSettingsActions(
-                            onToggleAutoPlayNext = onToggleAutoPlayNext,
-                            onChangePlayMode = onChangePlayMode,
-                            onOpenEqualizer = onOpenEqualizer,
-                            onToggleCrossfade = onToggleCrossfade,
-                            onChangeCrossfadeDuration = onChangeCrossfadeDuration,
-                            onChangeSeamlessMode = onChangeSeamlessMode,
-                            onToggleReplayGain = onToggleReplayGain,
-                            onChangeAppVolume = onChangeAppVolume,
-                            onChangeQualityTier = onChangeQualityTier,
-                            onClearQualityOverrides = onClearQualityOverrides,
-                        )
-                    )
-                }
-                SettingsSection.PHOTO_WALL -> item {
-                    PhotoWallSettingsSection(
-                        state = PhotoWallSettingsState(
-                            settings = settings,
-                            // ⚠️ 直接用 isTVDevice()（@Composable，进程内缓存），
-                            //   不新增签名参数：设备类型不是「设置状态」，加参数只会
-                            //   让本来就很长的签名再长一行，且所有调用点都要跟着改。
-                            isTV = com.nasmusic.tv.ui.components.isTVDevice(),
-                            nasConnected = isConnected,
-                            runtime = photoWallRuntime,
-                        ),
-                        actions = photoWallActions,
-                    )
-                }
-                SettingsSection.LYRICS_KARAOKE -> item {
-                    LyricsKaraokeSettingsSection(
-                        state = LyricsKaraokeSettingsState(
-                            settings = settings,
-                            separationMode = separationMode,
-                            modelDownloaded = modelDownloaded,
-                            modelDownloading = modelDownloading,
-                            modelDownloadProgress = modelDownloadProgress,
-                            modelDownloadedMB = modelDownloadedMB,
-                            modelTotalMB = modelTotalMB,
-                            modelSizeMB = modelSizeMB,
-                            modelDownloadError = modelDownloadError,
-                            modelPath = modelPath,
-                            hqErrorDetail = hqErrorDetail,
-                            lyricsFontScale = lyricsFontScale,
-                            lyricsHighlightMode = lyricsHighlightMode,
-                            customModelUrl = customModelUrl,
-                        ),
-                        actions = LyricsKaraokeActions(
-                            onChangeSeparationMode = onChangeSeparationMode,
-                            onDownloadModel = onDownloadModel,
-                            onDeleteModel = onDeleteModel,
-                            onScanTransferModel = onScanTransferModel,
-                            onImportModelFile = onImportModelFile,
-                            onChangeLyricsFontScale = onChangeLyricsFontScale,
-                            onChangeLyricsHighlightMode = onChangeLyricsHighlightMode,
-                            // T16：自定义源编辑并入通用宿主（原 showCustomModelUrlDialog）
-                            onEditCustomModelUrl = {
-                                endpointEditor = EndpointEditor(
-                                    titleRes = R.string.settings_model_custom_url,
-                                    hintRes = R.string.settings_model_custom_url_desc,
-                                    value = customModelUrl,
-                                ) { input ->
-                                    val trimmed = input.trim()
-                                    // scheme 不合法时**不关闭对话框**（用户可继续改）；真正的取值校验仍在
-                                    // `AppPreferences.setModelDownloadUrl` → `normalizeEndpointUrl`，这里只是提前挡一下。
-                                    // 空串 = 恢复内置默认源（与「恢复默认源」按钮同一条路径）
-                                    if (trimmed.isEmpty() || trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-                                        onChangeCustomModelUrl?.invoke(trimmed)
-                                        endpointEditor = null
-                                    }
-                                }
-                            },
-                            onResetCustomModelUrl = onResetCustomModelUrl,
-                        )
-                    )
-                }
-                SettingsSection.VISUAL_EFFECTS -> item {
-                    VisualEffectsSettingsSection(
-                        state = VisualEffectsSettingsState(
-                            settings = settings,
-                            visualizerQuality = visualizerQuality,
-                            coverFilterEnabled = coverFilterEnabled,
-                            coverFilterBlurRadius = coverFilterBlurRadius,
-                            coverFilterDarkOverlay = coverFilterDarkOverlay,
-                        ),
-                        actions = VisualEffectsActions(
-                            onChangeVisualizerQuality = onChangeVisualizerQuality,
-                            onToggleCoverFilter = onToggleCoverFilter,
-                            onChangeCoverBlurRadius = onChangeCoverBlurRadius,
-                            onChangeCoverDarkOverlay = onChangeCoverDarkOverlay,
-                        )
-                    )
-                }
-                SettingsSection.SOURCES -> item {
-                    // 卡④ 源行（方案 §7.5）：顺序固定 Meting → 百度网盘 → Jamendo；
-                    // 洛雪子块由 Phase 3 插在 Meting 与「百度网盘」之间。
-                    val endpointLabel = run {
-                        val current = settings.metingApiBaseUrl.trim().trimEnd('/')
-                        com.nasmusic.tv.backend.network.MetingApiService.PRESET_ENDPOINTS
-                            .firstOrNull { it.second.trimEnd('/') == current }
-                            ?.let { stringResource(it.first) }
-                            ?: stringResource(R.string.settings_meting_custom_endpoint)
-                    }
-                    // v2.39.8（用户 2026-10-28）：卡④ **只留 Meting 一行**。
-                    // 百度网盘（卡③）与 Jamendo（卡⑤）各有自己的卡与开关，
-                    // ⛔ 不要再出现在这里 —— 那正是「百度网盘开关重复」的来源。
-                    val defaultSuffix = " · " + stringResource(R.string.settings_source_is_default)
-                    val metingDefault = settings.defaultNetworkSource == com.nasmusic.tv.backend.network.NetworkSongId.METING_SOURCE
-                    val musicSources = listOf(
-                        MusicSourceRow(
-                            key = com.nasmusic.tv.backend.network.NetworkSongId.METING_SOURCE,
-                            title = stringResource(R.string.settings_source_meting),
-                            status = stringResource(
-                                R.string.settings_source_meting_status,
-                                com.nasmusic.tv.data.model.MusicSource.fromApiKey(networkPlatformKey).displayName,
-                                endpointLabel,
-                            ) + if (metingDefault) defaultSuffix else "",
-                            enabled = settings.metingEnabled,
-                            // 歌单 / 艺人 / 封面目录：当前只有 Meting 真实现了这三个接口
-                            // （BaiduNetdiskService / JamendoService 的 getPlaylist 直接返回空）。
-                            providesCatalog = true,
-                        ),
-                    )
-                    SourcesSettingsSection(
-                        state = SourcesSettingsState(
-                            isConnected = isConnected,
-                            serverDisplayName = serverDisplayName,
-                            settings = settings,
-                            libraryCount = localMusicLibraryCount,
-                            baiduEnabled = baiduEnabled,
-                            baiduLoggedIn = baiduLoggedIn,
-                            baiduConnectionState = baiduConnectionState,
-                            baiduMusicRootDirLocal = baiduMusicRootLocal,
-                            baiduMvDirLocal = baiduMvDirLocal,
-                            baiduIndexScanned = baiduIndexScanned,
-                            baiduIndexScanning = baiduIndexScanning,
-                            baiduApicExtracting = baiduApicExtracting,
-                            baiduApicExtracted = baiduApicExtracted,
-                            baiduApicTotal = baiduApicTotal,
-                            defaultNetworkSource = settings.defaultNetworkSource,
-                            musicSources = musicSources,
-                            jamendoClientId = jamendoClientId,
-                        ),
-                        actions = SourcesActions(
-                            onNavigateToServerConnect = onNavigateToServerConnect,
-                            onDisconnect = onDisconnect,
-                            onSetEnabled = onSetLocalMusicEnabled,
-                            onRescan = onRescanLocalMusic,
-                            onToggleBaiduEnabled = onToggleBaiduEnabled,
-                            onStartBaiduDeviceCode = onStartBaiduDeviceCode,
-                            onLogoutBaidu = onLogoutBaidu,
-                            onRebuildBaiduIndex = onRebuildBaiduIndex,
-                            onChangeDefaultNetworkSource = onChangeDefaultNetworkSource,
-                            onToggleSourceEnabled = onToggleSourceEnabled,
-                            // 卡⑤ Jamendo 的 Client ID 编辑：复用本页唯一的 endpointEditor 对话框宿主。
-                            // ⚠️ NODE 前提：`jamendoClientId` 是经 `remember` 逐字段保存的局部值，只能在首次取值。
-                            onEditJamendoClientId = if (onChangeJamendoClientId != null) {
-                                {
-                                    endpointEditor = EndpointEditor(
-                                        titleRes = R.string.settings_jamendo_client_id,
-                                        hintRes = R.string.settings_jamendo_client_id,
-                                        value = jamendoClientId,
-                                    ) { input ->
-                                        onChangeJamendoClientId.invoke(input.trim())
-                                        endpointEditor = null
-                                    }
-                                }
-                            } else null,
-                        ),
-                        lxState = lxSubBlock,
-                        // 洛雪脚本订阅地址的输入框复用本页唯一对话框宿主（§7.1：无嵌套弹窗）
-                        lxActions = lxActions.copy(
-                            onImport = {
-                                endpointEditor = EndpointEditor(
-                                    titleRes = R.string.lx_import_dialog_title,
-                                    hintRes = R.string.lx_import_dialog_hint,
-                                    value = "",
-                                ) { input ->
-                                    val trimmed = input.trim()
-                                    // scheme 不合法时不关闭对话框（用户可继续改）
-                                    if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-                                        lxActions.onImportUrl(trimmed)
-                                        endpointEditor = null
-                                    }
-                                }
+            // v2.39.8（用户 2026-10-28）：卡④ **只留 Meting 一行**。
+            // 百度网盘（卡③）与 Jamendo（卡⑤）各有自己的卡与开关，
+            // ⛔ 不要再出现在这里 —— 那正是「百度网盘开关重复」的来源。
+            val defaultSuffix = " · " + stringResource(R.string.settings_source_is_default)
+            val metingDefault = settings.defaultNetworkSource == com.nasmusic.tv.backend.network.NetworkSongId.METING_SOURCE
+            val musicSources = listOf(
+                MusicSourceRow(
+                    key = com.nasmusic.tv.backend.network.NetworkSongId.METING_SOURCE,
+                    title = stringResource(R.string.settings_source_meting),
+                    status = stringResource(
+                        R.string.settings_source_meting_status,
+                        com.nasmusic.tv.data.model.MusicSource.fromApiKey(networkPlatformKey).displayName,
+                        endpointLabel,
+                    ) + if (metingDefault) defaultSuffix else "",
+                    enabled = settings.metingEnabled,
+                    // 歌单 / 艺人 / 封面目录：当前只有 Meting 真实现了这三个接口
+                    // （BaiduNetdiskService / JamendoService 的 getPlaylist 直接返回空）。
+                    providesCatalog = true,
+                ),
+            )
+            SourcesSettingsSection(
+                state = SourcesSettingsState(
+                    isConnected = isConnected,
+                    serverDisplayName = serverDisplayName,
+                    settings = settings,
+                    libraryCount = localMusicLibraryCount,
+                    baiduEnabled = baiduEnabled,
+                    baiduLoggedIn = baiduLoggedIn,
+                    baiduConnectionState = baiduConnectionState,
+                    baiduMusicRootDirLocal = baiduMusicRootLocal,
+                    baiduMvDirLocal = baiduMvDirLocal,
+                    baiduIndexScanned = baiduIndexScanned,
+                    baiduIndexScanning = baiduIndexScanning,
+                    baiduApicExtracting = baiduApicExtracting,
+                    baiduApicExtracted = baiduApicExtracted,
+                    baiduApicTotal = baiduApicTotal,
+                    defaultNetworkSource = settings.defaultNetworkSource,
+                    musicSources = musicSources,
+                    jamendoClientId = jamendoClientId,
+                ),
+                actions = SourcesActions(
+                    onNavigateToServerConnect = onNavigateToServerConnect,
+                    onDisconnect = onDisconnect,
+                    onSetEnabled = onSetLocalMusicEnabled,
+                    onRescan = onRescanLocalMusic,
+                    onToggleBaiduEnabled = onToggleBaiduEnabled,
+                    onStartBaiduDeviceCode = onStartBaiduDeviceCode,
+                    onLogoutBaidu = onLogoutBaidu,
+                    onRebuildBaiduIndex = onRebuildBaiduIndex,
+                    onChangeDefaultNetworkSource = onChangeDefaultNetworkSource,
+                    onToggleSourceEnabled = onToggleSourceEnabled,
+                    // 卡⑤ Jamendo 的 Client ID 编辑：复用本页唯一的 endpointEditor 对话框宿主。
+                    // ⚠️ NODE 前提：`jamendoClientId` 是经 `remember` 逐字段保存的局部值，只能在首次取值。
+                    onEditJamendoClientId = if (onChangeJamendoClientId != null) {
+                        {
+                            onEndpointEditorChange(EndpointEditor(
+                                titleRes = R.string.settings_jamendo_client_id,
+                                hintRes = R.string.settings_jamendo_client_id,
+                                value = jamendoClientId,
+                            ) { input ->
+                                onChangeJamendoClientId.invoke(input.trim())
+                                onEndpointEditorChange(null)
                             }
-                        ),
-                        dialogs = SourcesDialogActions(
-                            onShowBaiduAuthDialog = { showBaiduAuthDialog = true },
-                            // T16：有目录树回调 → 目录树形态；否则回退通用端点宿主（文本输入），
-                            // 原 else 分支的独立 TextInputDialog 已删除（§5.3）
-                            onShowMusicRootDialog = {
-                                if (onListBaiduDirs != null) {
-                                    showBaiduMusicRootDialog = true
-                                } else if (onChangeBaiduMusicRootDir != null) {
-                                    // 与原对话框外层条件 `&& onChangeBaiduMusicRootDir != null` 等价：
-                                    // 回退为 null 时点击无反应，不弹输入框
-                                    endpointEditor = EndpointEditor(
-                                        titleRes = R.string.settings_netdisk_music_root,
-                                        hintRes = R.string.settings_netdisk_hint_dir,
-                                        value = baiduMusicRootLocal,
-                                    ) { input ->
-                                        val trimmed = input.trim()
-                                        if (trimmed.isNotEmpty()) {
-                                            baiduMusicRootLocal = trimmed
-                                            onChangeBaiduMusicRootDir?.invoke(trimmed)
-                                        }
-                                        endpointEditor = null
-                                    }
+)                        }
+                    } else null,
+                ),
+                lxState = lxSubBlock,
+                // 洛雪脚本订阅地址的输入框复用本页唯一对话框宿主（§7.1：无嵌套弹窗）
+                lxActions = lxActions.copy(
+                    onImport = {
+                        onEndpointEditorChange(EndpointEditor(
+                            titleRes = R.string.lx_import_dialog_title,
+                            hintRes = R.string.lx_import_dialog_hint,
+                            value = "",
+                        ) { input ->
+                            val trimmed = input.trim()
+                            // scheme 不合法时不关闭对话框（用户可继续改）
+                            if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                                lxActions.onImportUrl(trimmed)
+                                onEndpointEditorChange(null)
+                            }
+                        }
+)                    }
+                ),
+                dialogs = SourcesDialogActions(
+                    onShowBaiduAuthDialog = { showBaiduAuthDialog = true },
+                    // T16：有目录树回调 → 目录树形态；否则回退通用端点宿主（文本输入），
+                    // 原 else 分支的独立 TextInputDialog 已删除（§5.3）
+                    onShowMusicRootDialog = {
+                        if (onListBaiduDirs != null) {
+                            showBaiduMusicRootDialog = true
+                        } else if (onChangeBaiduMusicRootDir != null) {
+                            // 与原对话框外层条件 `&& onChangeBaiduMusicRootDir != null` 等价：
+                            // 回退为 null 时点击无反应，不弹输入框
+                            onEndpointEditorChange(EndpointEditor(
+                                titleRes = R.string.settings_netdisk_music_root,
+                                hintRes = R.string.settings_netdisk_hint_dir,
+                                value = baiduMusicRootLocal,
+                            ) { input ->
+                                val trimmed = input.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    baiduMusicRootLocal = trimmed
+                                    onChangeBaiduMusicRootDir?.invoke(trimmed)
                                 }
-                            },
-                            onShowMvDirDialog = {
-                                if (onListBaiduDirs != null) {
-                                    showBaiduMvDirDialog = true
-                                } else if (onChangeBaiduMvDir != null) {
-                                    endpointEditor = EndpointEditor(
-                                        titleRes = R.string.settings_netdisk_mv_dir,
-                                        hintRes = R.string.settings_netdisk_hint_dir,
-                                        value = baiduMvDirLocal.orEmpty(),
-                                    ) { input ->
-                                        val trimmed = input.trim()
-                                        baiduMvDirLocal = trimmed.ifEmpty { null }
-                                        onChangeBaiduMvDir?.invoke(baiduMvDirLocal)
-                                        endpointEditor = null
-                                    }
-                                }
-                            },
-                        )
-                    )
-                }
-                SettingsSection.DOWNLOAD -> item {
-                    DownloadSettingsSection(
-                        state = DownloadSettingsState(
-                            downloadStats = downloadStats,
-                            downloadEnabled = downloadEnabled,
-                            autoDownloadOnPlay = autoDownloadOnPlay,
-                            autoDownloadLimit = autoDownloadLimit,
-                            downloadLocation = downloadLocation,
-                            exportState = exportState,
-                            customAvailable = downloadCustomAvailable,
-                            resolvedRootPath = downloadResolvedRootPath,
-                        ),
-                        actions = DownloadSettingsActions(
-                            onToggleDownloadEnabled = onToggleDownloadEnabled,
-                            onToggleAutoDownloadOnPlay = onToggleAutoDownloadOnPlay,
-                            onChangeAutoDownloadLimit = onChangeAutoDownloadLimit,
-                            onChangeDownloadLocation = onChangeDownloadLocation,
-                            onClearAllDownloads = onClearAllDownloads,
-                            onExportToDevice = onExportToDevice,
-                            onCancelExport = onCancelExport,
-                            onResetExportState = onResetExportState,
-                        ),
-                        onClearAllDownloadsRequested = { showClearDownloadsConfirm = true }
-                    )
-                }
-                SettingsSection.ABOUT -> item {
-                    AboutSettingsSection(
-                        state = AboutSettingsState(
-                            isConnected = isConnected,
-                            serverDisplayName = serverDisplayName,
-                            backendApiVersion = backendApiVersion,
-                            apiVersions = apiVersions,
-                        )
-                    )
-                }
-                SettingsSection.CACHE -> item {
-                    CacheSettingsSection(
-                        state = CacheSettingsState(
-                            settings = settings,
-                            availableBytes = storageAvailableBytes,
-                            cacheLimits = cacheLimits,
-                            offlinePolicy = offlinePolicy,
-                        ),
-                        actions = CacheSettingsActions(
-                            onToggleCacheLyrics = onToggleCacheLyrics,
-                            onToggleCacheCover = onToggleCacheCover,
-                            onClearLyricsCache = onClearLyricsCache,
-                            onClearCoverCache = onClearCoverCache,
-                            onClearMvCache = onClearMvCache,
-                            onClearSeparationArtifacts = onClearSeparationArtifacts,
-                            onClearCoverUrlCache = onClearCoverUrlCache,
-                            onClearExtractedCoverCache = onClearExtractedCoverCache,
-                            onSetCacheLimit = onSetCacheLimit,
-                            onSetOfflinePolicy = onSetOfflinePolicy,
-                        )
-                    )
-                }
-                SettingsSection.NETWORK -> item {
-                    NetworkMusicSection(
-                        state = NetworkMusicSettingsState(
-                            metingApiBaseUrl = settings.metingApiBaseUrl,
-                            mvApiBaseUrl = mvApiBaseUrl,
-                            lyricsKugouBaseUrl = lyricsKugouBaseUrl,
-                            lyricsNeteaseBaseUrl = lyricsNeteaseBaseUrl,
-                            weatherApiKey = weatherApiKey,
-                            tencentMapKey = tencentMapKey,
-                            isNetworkTesting = isNetworkTesting,
-                            networkTestStatus = networkTestStatus,
-                        ),
-                        actions = NetworkMusicSettingsActions(
-                            onChangeMetingApiBaseUrl = onChangeMetingApiBaseUrl,
-                            onChangeMvApiBaseUrl = onChangeMvApiBaseUrl,
-                            onChangeLyricsKugouBaseUrl = onChangeLyricsKugouBaseUrl,
-                            onChangeLyricsNeteaseBaseUrl = onChangeLyricsNeteaseBaseUrl,
-                            onChangeWeatherApiKey = onChangeWeatherApiKey,
-                            onChangeTencentMapKey = onChangeTencentMapKey,
-                            // T16：探针 I/O 已下沉 MainViewModel.runNetworkProbe()（§5.4），UI 只发意图
-                            onRunNetworkTest = onRunNetworkProbe,
-                        ),
-                        dialogs = NetworkMusicDialogActions(
-                            // T16（§5.3）：6 个端点/Key 编辑入口全部构造通用宿主。
-                            // scheme 校验失败的反馈 = 对话框不关（用户可改）——原 3 个 error
-                            // 状态只写不读（幽灵），随收敛删除，用户可感知行为不变。
-                            onShowMetingUrlDialog = {
-                                endpointEditor = EndpointEditor(
-                                    titleRes = R.string.settings_meting_api_url,
-                                    hintRes = R.string.settings_meting_api_url_hint,
-                                    value = settings.metingApiBaseUrl,
-                                ) { input ->
-                                    val trimmed = input.trim()
-                                    if (trimmed.isEmpty()) {
-                                        onChangeMetingApiBaseUrl?.invoke(
-                                            com.nasmusic.tv.backend.network.MetingApiService.DEFAULT_BASE_URL
-                                        )
-                                        endpointEditor = null
-                                    } else if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-                                        // 校验失败：保持对话框打开
-                                    } else {
-                                        onChangeMetingApiBaseUrl?.invoke(trimmed)
-                                        endpointEditor = null
-                                    }
-                                }
-                            },
-                            onShowMvUrlDialog = {
-                                endpointEditor = EndpointEditor(
-                                    titleRes = R.string.settings_mv_api_url,
-                                    hintRes = R.string.settings_mv_api_url_hint,
-                                    value = mvApiBaseUrl,
-                                ) { input ->
-                                    val trimmed = input.trim()
-                                    if (trimmed.isEmpty()) {
-                                        onChangeMvApiBaseUrl?.invoke(
-                                            com.nasmusic.tv.backend.network.mv.BilibiliMvService.DEFAULT_BASE_URL
-                                        )
-                                        endpointEditor = null
-                                    } else if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-                                        // 校验失败：保持对话框打开
-                                    } else {
-                                        onChangeMvApiBaseUrl?.invoke(trimmed)
-                                        endpointEditor = null
-                                    }
-                                }
-                            },
-                            onShowLyricsKugouDialog = {
-                                endpointEditor = EndpointEditor(
-                                    titleRes = R.string.settings_lyrics_kugou_url,
-                                    hintRes = R.string.settings_lyrics_url_hint,
-                                    value = lyricsKugouBaseUrl,
-                                ) { input ->
-                                    val trimmed = input.trim()
-                                    if (trimmed.isEmpty()) {
-                                        onChangeLyricsKugouBaseUrl?.invoke(
-                                            com.nasmusic.tv.lyrics.LyricsNetworkProvider.DEFAULT_KUGOU_BASE_URL
-                                        )
-                                        endpointEditor = null
-                                    } else if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-                                        // 校验失败：保持对话框打开
-                                    } else {
-                                        onChangeLyricsKugouBaseUrl?.invoke(trimmed)
-                                        endpointEditor = null
-                                    }
-                                }
-                            },
-                            onShowLyricsNeteaseDialog = {
-                                endpointEditor = EndpointEditor(
-                                    titleRes = R.string.settings_lyrics_netease_url,
-                                    hintRes = R.string.settings_lyrics_url_hint,
-                                    value = lyricsNeteaseBaseUrl,
-                                ) { input ->
-                                    val trimmed = input.trim()
-                                    if (trimmed.isEmpty()) {
-                                        onChangeLyricsNeteaseBaseUrl?.invoke(
-                                            com.nasmusic.tv.lyrics.LyricsNetworkProvider.DEFAULT_NETEASE_BASE_URL
-                                        )
-                                        endpointEditor = null
-                                    } else if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
-                                        // 校验失败：保持对话框打开
-                                    } else {
-                                        onChangeLyricsNeteaseBaseUrl?.invoke(trimmed)
-                                        endpointEditor = null
-                                    }
-                                }
-                            },
-                            onShowWeatherApiKeyDialog = {
-                                endpointEditor = EndpointEditor(
-                                    titleRes = R.string.settings_weather_api_key,
-                                    hintRes = R.string.settings_weather_api_key_hint,
-                                    value = weatherApiKey,
-                                    masked = true,
-                                ) { input ->
-                                    onChangeWeatherApiKey?.invoke(input.trim())
-                                    endpointEditor = null
-                                }
-                            },
-                            onShowTencentMapKeyDialog = {
-                                endpointEditor = EndpointEditor(
-                                    titleRes = R.string.settings_tencent_map_key,
-                                    hintRes = R.string.settings_tencent_map_key_hint,
-                                    value = tencentMapKey,
-                                    masked = true,
-                                ) { input ->
-                                    onChangeTencentMapKey?.invoke(input.trim())
-                                    endpointEditor = null
-                                }
-                            },
-                        )
-                    )
-                }
-                SettingsSection.DATA -> item {
-                    DataSettingsSection(
-                        state = DataSettingsState(
-                            backupFiles = backupFiles,
-                            backupMessage = backupMessage,
-                            playlistImportHistory = playlistImportHistory,
-                            playlistImportMessage = playlistImportMessage,
-                            quickPickStats = quickPickStats,
-                            quickPickCategories = quickPickCategories,
-                        ),
-                        actions = DataSettingsActions(
-                            onExportBackup = onExportBackup,
-                            onImportBackup = onImportBackup,
-                            onScanTransferBackup = onScanTransferBackup,
-                            onImportBackupFile = onImportBackupFile,
-                            onOpenPlayStats = onOpenPlayStats,
-                            onImportPlaylistFile = onImportPlaylistFile,
-                            onImportPlaylistLocalFile = onImportPlaylistLocalFile,
-                            onExportPlaylist = onExportPlaylist,
-                            onPullPlaylist = onPullPlaylist,
-                            playlistPullEnabled = playlistPullEnabled,
-                            playlistPullUnavailableReason = playlistPullUnavailableReason,
-                            onOpenImportedPlaylist = onOpenImportedPlaylist,
-                            onConsumePlaylistImportMessage = onConsumePlaylistImportMessage,
-                            onOpenQuickPickStats = onOpenQuickPickStats,
-                        ),
-                        onDeleteRequested = { file -> backupToDelete = file }
-                    )
-                }
-                SettingsSection.LOGS -> item {
-                    LogsSettingsSection(
-                        state = LogsSettingsState(
-                            entries = logs.entries,
-                            fileSizeBytes = logs.fileSizeBytes,
-                            minLevel = logsMinLevel,
-                        ),
-                        actions = LogsSettingsActions(
-                            onRefresh = onRefreshLogs,
-                            onClear = onClearLogs,
-                            onSelectMinLevel = onSelectLogsMinLevel,
-                        ),
-                    )
-                }
-            }
+                                onEndpointEditorChange(null)
+                            }
+)                        }
+                    },
+                    onShowMvDirDialog = {
+                        if (onListBaiduDirs != null) {
+                            showBaiduMvDirDialog = true
+                        } else if (onChangeBaiduMvDir != null) {
+                            onEndpointEditorChange(EndpointEditor(
+                                titleRes = R.string.settings_netdisk_mv_dir,
+                                hintRes = R.string.settings_netdisk_hint_dir,
+                                value = baiduMvDirLocal.orEmpty(),
+                            ) { input ->
+                                val trimmed = input.trim()
+                                baiduMvDirLocal = trimmed.ifEmpty { null }
+                                onChangeBaiduMvDir?.invoke(baiduMvDirLocal)
+                                onEndpointEditorChange(null)
+                            }
+)                        }
+                    },
+                )
+            )
+
         }
-        } // Column（竖屏二级 / 横屏右栏）
-        } // else（非竖屏一级列表）
+        SettingsSection.ABOUT -> {
+            AboutSettingsSection(
+                state = AboutSettingsState(
+                    isConnected = isConnected,
+                    serverDisplayName = serverDisplayName,
+                    backendApiVersion = backendApiVersion,
+                    apiVersions = apiVersions,
+                )
+            )
+
+        }
+        SettingsSection.NETWORK -> {
+            NetworkMusicSection(
+                state = NetworkMusicSettingsState(
+                    metingApiBaseUrl = settings.metingApiBaseUrl,
+                    mvApiBaseUrl = mvApiBaseUrl,
+                    lyricsKugouBaseUrl = lyricsKugouBaseUrl,
+                    lyricsNeteaseBaseUrl = lyricsNeteaseBaseUrl,
+                    weatherApiKey = weatherApiKey,
+                    tencentMapKey = tencentMapKey,
+                    isNetworkTesting = isNetworkTesting,
+                    networkTestStatus = networkTestStatus,
+                ),
+                actions = NetworkMusicSettingsActions(
+                    onChangeMetingApiBaseUrl = onChangeMetingApiBaseUrl,
+                    onChangeMvApiBaseUrl = onChangeMvApiBaseUrl,
+                    onChangeLyricsKugouBaseUrl = onChangeLyricsKugouBaseUrl,
+                    onChangeLyricsNeteaseBaseUrl = onChangeLyricsNeteaseBaseUrl,
+                    onChangeWeatherApiKey = onChangeWeatherApiKey,
+                    onChangeTencentMapKey = onChangeTencentMapKey,
+                    // T16：探针 I/O 已下沉 MainViewModel.runNetworkProbe()（§5.4），UI 只发意图
+                    onRunNetworkTest = onRunNetworkProbe,
+                ),
+                dialogs = NetworkMusicDialogActions(
+                    // T16（§5.3）：6 个端点/Key 编辑入口全部构造通用宿主。
+                    // scheme 校验失败的反馈 = 对话框不关（用户可改）——原 3 个 error
+                    // 状态只写不读（幽灵），随收敛删除，用户可感知行为不变。
+                    onShowMetingUrlDialog = {
+                        onEndpointEditorChange(EndpointEditor(
+                            titleRes = R.string.settings_meting_api_url,
+                            hintRes = R.string.settings_meting_api_url_hint,
+                            value = settings.metingApiBaseUrl,
+                        ) { input ->
+                            val trimmed = input.trim()
+                            if (trimmed.isEmpty()) {
+                                onChangeMetingApiBaseUrl?.invoke(
+                                    com.nasmusic.tv.backend.network.MetingApiService.DEFAULT_BASE_URL
+                                )
+                                onEndpointEditorChange(null)
+                            } else if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+                                // 校验失败：保持对话框打开
+                            } else {
+                                onChangeMetingApiBaseUrl?.invoke(trimmed)
+                                onEndpointEditorChange(null)
+                            }
+                        }
+)                    },
+                    onShowMvUrlDialog = {
+                        onEndpointEditorChange(EndpointEditor(
+                            titleRes = R.string.settings_mv_api_url,
+                            hintRes = R.string.settings_mv_api_url_hint,
+                            value = mvApiBaseUrl,
+                        ) { input ->
+                            val trimmed = input.trim()
+                            if (trimmed.isEmpty()) {
+                                onChangeMvApiBaseUrl?.invoke(
+                                    com.nasmusic.tv.backend.network.mv.BilibiliMvService.DEFAULT_BASE_URL
+                                )
+                                onEndpointEditorChange(null)
+                            } else if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+                                // 校验失败：保持对话框打开
+                            } else {
+                                onChangeMvApiBaseUrl?.invoke(trimmed)
+                                onEndpointEditorChange(null)
+                            }
+                        }
+)                    },
+                    onShowLyricsKugouDialog = {
+                        onEndpointEditorChange(EndpointEditor(
+                            titleRes = R.string.settings_lyrics_kugou_url,
+                            hintRes = R.string.settings_lyrics_url_hint,
+                            value = lyricsKugouBaseUrl,
+                        ) { input ->
+                            val trimmed = input.trim()
+                            if (trimmed.isEmpty()) {
+                                onChangeLyricsKugouBaseUrl?.invoke(
+                                    com.nasmusic.tv.lyrics.LyricsNetworkProvider.DEFAULT_KUGOU_BASE_URL
+                                )
+                                onEndpointEditorChange(null)
+                            } else if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+                                // 校验失败：保持对话框打开
+                            } else {
+                                onChangeLyricsKugouBaseUrl?.invoke(trimmed)
+                                onEndpointEditorChange(null)
+                            }
+                        }
+)                    },
+                    onShowLyricsNeteaseDialog = {
+                        onEndpointEditorChange(EndpointEditor(
+                            titleRes = R.string.settings_lyrics_netease_url,
+                            hintRes = R.string.settings_lyrics_url_hint,
+                            value = lyricsNeteaseBaseUrl,
+                        ) { input ->
+                            val trimmed = input.trim()
+                            if (trimmed.isEmpty()) {
+                                onChangeLyricsNeteaseBaseUrl?.invoke(
+                                    com.nasmusic.tv.lyrics.LyricsNetworkProvider.DEFAULT_NETEASE_BASE_URL
+                                )
+                                onEndpointEditorChange(null)
+                            } else if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+                                // 校验失败：保持对话框打开
+                            } else {
+                                onChangeLyricsNeteaseBaseUrl?.invoke(trimmed)
+                                onEndpointEditorChange(null)
+                            }
+                        }
+)                    },
+                    onShowWeatherApiKeyDialog = {
+                        onEndpointEditorChange(EndpointEditor(
+                            titleRes = R.string.settings_weather_api_key,
+                            hintRes = R.string.settings_weather_api_key_hint,
+                            value = weatherApiKey,
+                            masked = true,
+                        ) { input ->
+                            onChangeWeatherApiKey?.invoke(input.trim())
+                            onEndpointEditorChange(null)
+                        }
+)                    },
+                    onShowTencentMapKeyDialog = {
+                        onEndpointEditorChange(EndpointEditor(
+                            titleRes = R.string.settings_tencent_map_key,
+                            hintRes = R.string.settings_tencent_map_key_hint,
+                            value = tencentMapKey,
+                            masked = true,
+                        ) { input ->
+                            onChangeTencentMapKey?.invoke(input.trim())
+                            onEndpointEditorChange(null)
+                        }
+)                    },
+                )
+            )
+
+        }
+        else -> {}
     }
-
-    // ===================== 对话框宿主（R-2：保持在主文件，状态与分区共享） =====================
-
-    // 百度网盘设备码授权对话框
     if (showBaiduAuthDialog && onStartBaiduDeviceCode != null) {
         BaiduAuthDialog(
             deviceCode = baiduDeviceCode,
@@ -1159,21 +1686,249 @@ var activeSection by remember { mutableStateOf(SettingsSection.GENERAL) }
         )
     }
 
-    // ===================== T16（§5.3）：端点/文本编辑通用宿主（唯一） =====================
-    // 所有「点行 → 弹输入框 → 确认回调」形态的对话框都从这里走：百度目录文本回退、
-    // 天气 Key（masked）、Meting / MV / 酷狗 / 网易云端点、Jamendo Client ID、分离模型自定义源。
-    // 确认与否由 [EndpointEditor.onConfirm] 自己决定（校验失败不置 null = 对话框保持打开）。
-    endpointEditor?.let { editor ->
-        TextInputDialog(
-            title = stringResource(editor.titleRes),
-            hint = stringResource(editor.hintRes),
-            initialValue = editor.value,
-            masked = editor.masked,
-            onConfirm = editor.onConfirm,
-            onDismiss = { endpointEditor = null }
-        )
+}
+
+@OptIn(
+    ExperimentalTvMaterial3Api::class,
+    androidx.compose.ui.ExperimentalComposeUiApi::class
+)
+@Composable
+internal fun SettingsScreenDataTail(
+    settings: AppSettings,
+    onToggleCacheLyrics: (Boolean) -> Unit,
+    onToggleCacheCover: (Boolean) -> Unit,
+    onClearLyricsCache: (() -> Unit)? = null,
+    onClearCoverCache: (() -> Unit)? = null,
+    onClearMvCache: (() -> Unit)? = null,
+    onClearSeparationArtifacts: (() -> Unit)? = null,
+    onClearCoverUrlCache: (() -> Unit)? = null,
+    onClearExtractedCoverCache: (() -> Unit)? = null,
+    storageAvailableBytes: Long = 0L,
+    cacheLimits: com.nasmusic.tv.data.cache.CacheLimitsSnapshot = com.nasmusic.tv.data.cache.CacheLimits.current(),
+    offlinePolicy: com.nasmusic.tv.data.model.OfflinePolicy = com.nasmusic.tv.data.model.OfflinePolicy.OFF,
+    onSetCacheLimit: (suspend (com.nasmusic.tv.data.cache.CacheLimitKind, Int) -> Boolean)? = null,
+    onSetOfflinePolicy: ((com.nasmusic.tv.data.model.OfflinePolicy) -> Unit)? = null,
+    onOpenPlayStats: (() -> Unit)? = null,
+    quickPickStats: List<com.nasmusic.tv.data.model.QuickPickStat> = emptyList(),
+    quickPickCategories: List<String> = emptyList(),
+    onOpenQuickPickStats: ((String) -> Unit)? = null,
+    downloadEnabled: Boolean = true,
+    autoDownloadOnPlay: Boolean = false,
+    autoDownloadLimit: Int = 50,
+    downloadLocation: String = "INTERNAL",
+    onToggleDownloadEnabled: ((Boolean) -> Unit)? = null,
+    onToggleAutoDownloadOnPlay: ((Boolean) -> Unit)? = null,
+    onChangeAutoDownloadLimit: ((Int) -> Unit)? = null,
+    onChangeDownloadLocation: ((String) -> Unit)? = null,
+    downloadCustomAvailable: Boolean = true,
+    downloadResolvedRootPath: String = "",
+    onClearAllDownloads: (() -> Unit)? = null,
+    downloadStats: com.nasmusic.tv.backend.download.DownloadStats = com.nasmusic.tv.backend.download.DownloadStats(),
+    exportState: com.nasmusic.tv.backend.export.ExportState = com.nasmusic.tv.backend.export.ExportState.Idle,
+    onExportToDevice: (() -> Unit)? = null,
+    onCancelExport: (() -> Unit)? = null,
+    onResetExportState: (() -> Unit)? = null,
+    backupFiles: List<com.nasmusic.tv.util.BackupFileUtils.BackupFile> = emptyList(),
+    backupMessage: com.nasmusic.tv.data.model.BackupMessage? = null,
+    onRefreshBackupFiles: (() -> Unit)? = null,
+    onExportBackup: (() -> Unit)? = null,
+    onImportBackup: ((Uri) -> Unit)? = null,
+    onDeleteBackup: ((Uri) -> Unit)? = null,
+    onConsumeBackupMessage: (() -> Unit)? = null,
+    onScanTransferBackup: (() -> Unit)? = null,
+    onImportBackupFile: (() -> Unit)? = null,
+    playlistImportHistory: List<com.nasmusic.tv.data.model.PlaylistImportHistoryItem> = emptyList(),
+    playlistImportMessage: com.nasmusic.tv.data.model.BackupMessage? = null,
+    onImportPlaylistFile: (() -> Unit)? = null,
+    onImportPlaylistLocalFile: (() -> Unit)? = null,
+    onExportPlaylist: (() -> Unit)? = null,
+    onPullPlaylist: (() -> Unit)? = null,
+    playlistPullEnabled: Boolean = true,
+    playlistPullUnavailableReason: String? = null,
+    onOpenImportedPlaylist: ((String) -> Unit)? = null,
+    onConsumePlaylistImportMessage: (() -> Unit)? = null,
+    selectedSection: SettingsSection? = null,
+    logs: LogSnapshot = LogSnapshot(),
+    onRefreshLogs: () -> Unit = {},
+    onClearLogs: () -> Unit = {},
+    logsMinLevel: String = LogStore.LEVEL_DEBUG,
+    onSelectLogsMinLevel: (String) -> Unit = {},
+    displaySection: SettingsSection,
+    sectionListState: LazyListState,
+) {
+    val toastContext = LocalContext.current.applicationContext
+    var showClearDownloadsConfirm by remember { mutableStateOf(false) }
+
+    // 待删除的备份文件（非空时显示确认弹窗）
+    var backupToDelete by remember {
+        mutableStateOf<com.nasmusic.tv.util.BackupFileUtils.BackupFile?>(null)
     }
-    // 删除备份文件确认弹窗
+
+
+    // 进入"数据管理"分区时刷新备份文件列表
+    // 2026-09-25 审查修复（8-2）：竖屏两级页下 activeSection 恒为 GENERAL（侧栏不渲染），
+    // key 用 activeSection 会让手机进 DATA 分区永不刷新。displaySection 横屏==activeSection、
+    // 竖屏==selectedSection，两端语义统一。
+    LaunchedEffect(displaySection) {
+        if (displaySection == SettingsSection.DATA) onRefreshBackupFiles?.invoke()
+    }
+
+    // v2.39.4：进入「日志」分区时刷新一次 —— 日志是外部（AppLog / 崩溃处理器）随时
+    // 追加的，不在进页时读一次，页面会一直停在进页前的旧快照上。
+    LaunchedEffect(displaySection) {
+        if (displaySection == SettingsSection.LOGS) onRefreshLogs()
+    }
+
+    // 备份操作结果消息显示后自动消费
+    //
+    // ⚠️ v2.36.2：**失败消息不自动消费**（真机反馈「点恢复静默失败无提示」）。
+    // 恢复入口在备份文件列表的每一行里，用户点完仍停在列表位置；若消息 4s 就消失，
+    // 等于什么提示都没有。失败信息保留到用户离开该分区 / 下一次操作覆盖它为止，
+    // 配合下方「有新消息就滚到分区顶部」保证一定看得见。成功提示仍 4s 自动消失。
+    LaunchedEffect(backupMessage) {
+        val msg = backupMessage
+        if (msg != null) {
+            // 屏幕级落点：分区内那一行在列表顶部，SAF 返回时列表还在惯性滚动、
+            // `animateScrollToItem` 会被取消并被 runCatching 吞掉 ⇒ 只靠那一行等于没提示。
+            Toast.makeText(toastContext, msg.text, Toast.LENGTH_LONG).show()
+            if (!msg.isError) {
+                kotlinx.coroutines.delay(4000)
+                onConsumeBackupMessage?.invoke()
+            }
+        }
+    }
+
+    // 备份结果消息出现在分区**顶部** → 把分区列表滚回顶部，否则用户在列表下方看不到它
+    // （备份文件列表可能很长；DATA 分区整体是一个 item，故下标 0 即分区顶部）
+    LaunchedEffect(backupMessage) {
+        if (backupMessage != null) {
+            runCatching { sectionListState.animateScrollToItem(0) }
+        }
+    }
+
+    // 歌单导入结果消息：与 backupMessage 同口径（v2.36.2）——
+    // 失败消息不自动消费，避免「导入失败静默无提示」；成功消息 4s 自动消失。
+    LaunchedEffect(playlistImportMessage) {
+        val msg = playlistImportMessage
+        if (msg != null) {
+            // 同 backupMessage：结果必须有一处不随列表滚动的落点
+            Toast.makeText(toastContext, msg.text, Toast.LENGTH_LONG).show()
+            if (!msg.isError) {
+                kotlinx.coroutines.delay(4000)
+                onConsumePlaylistImportMessage?.invoke()
+            }
+        }
+    }
+
+    // 歌单导入结果消息出现在分区顶部 → 滚回顶部（对齐 backupMessage）
+    LaunchedEffect(playlistImportMessage) {
+        if (playlistImportMessage != null) {
+            runCatching { sectionListState.animateScrollToItem(0) }
+        }
+    }
+
+    // T16：预解析字符串区已清空 —— 端点对话框的 title/hint 一律存 resId，
+    // 由通用宿主在 Composable 作用域内 stringResource 解析（onShow 回调是非
+    // Composable 上下文，不能调 stringResource）
+
+
+    when (displaySection) {
+        SettingsSection.DOWNLOAD -> {
+            DownloadSettingsSection(
+                state = DownloadSettingsState(
+                    downloadStats = downloadStats,
+                    downloadEnabled = downloadEnabled,
+                    autoDownloadOnPlay = autoDownloadOnPlay,
+                    autoDownloadLimit = autoDownloadLimit,
+                    downloadLocation = downloadLocation,
+                    exportState = exportState,
+                    customAvailable = downloadCustomAvailable,
+                    resolvedRootPath = downloadResolvedRootPath,
+                ),
+                actions = DownloadSettingsActions(
+                    onToggleDownloadEnabled = onToggleDownloadEnabled,
+                    onToggleAutoDownloadOnPlay = onToggleAutoDownloadOnPlay,
+                    onChangeAutoDownloadLimit = onChangeAutoDownloadLimit,
+                    onChangeDownloadLocation = onChangeDownloadLocation,
+                    onClearAllDownloads = onClearAllDownloads,
+                    onExportToDevice = onExportToDevice,
+                    onCancelExport = onCancelExport,
+                    onResetExportState = onResetExportState,
+                ),
+                onClearAllDownloadsRequested = { showClearDownloadsConfirm = true }
+            )
+
+        }
+        SettingsSection.CACHE -> {
+            CacheSettingsSection(
+                state = CacheSettingsState(
+                    settings = settings,
+                    availableBytes = storageAvailableBytes,
+                    cacheLimits = cacheLimits,
+                    offlinePolicy = offlinePolicy,
+                ),
+                actions = CacheSettingsActions(
+                    onToggleCacheLyrics = onToggleCacheLyrics,
+                    onToggleCacheCover = onToggleCacheCover,
+                    onClearLyricsCache = onClearLyricsCache,
+                    onClearCoverCache = onClearCoverCache,
+                    onClearMvCache = onClearMvCache,
+                    onClearSeparationArtifacts = onClearSeparationArtifacts,
+                    onClearCoverUrlCache = onClearCoverUrlCache,
+                    onClearExtractedCoverCache = onClearExtractedCoverCache,
+                    onSetCacheLimit = onSetCacheLimit,
+                    onSetOfflinePolicy = onSetOfflinePolicy,
+                )
+            )
+
+        }
+        SettingsSection.DATA -> {
+            DataSettingsSection(
+                state = DataSettingsState(
+                    backupFiles = backupFiles,
+                    backupMessage = backupMessage,
+                    playlistImportHistory = playlistImportHistory,
+                    playlistImportMessage = playlistImportMessage,
+                    quickPickStats = quickPickStats,
+                    quickPickCategories = quickPickCategories,
+                ),
+                actions = DataSettingsActions(
+                    onExportBackup = onExportBackup,
+                    onImportBackup = onImportBackup,
+                    onScanTransferBackup = onScanTransferBackup,
+                    onImportBackupFile = onImportBackupFile,
+                    onOpenPlayStats = onOpenPlayStats,
+                    onImportPlaylistFile = onImportPlaylistFile,
+                    onImportPlaylistLocalFile = onImportPlaylistLocalFile,
+                    onExportPlaylist = onExportPlaylist,
+                    onPullPlaylist = onPullPlaylist,
+                    playlistPullEnabled = playlistPullEnabled,
+                    playlistPullUnavailableReason = playlistPullUnavailableReason,
+                    onOpenImportedPlaylist = onOpenImportedPlaylist,
+                    onConsumePlaylistImportMessage = onConsumePlaylistImportMessage,
+                    onOpenQuickPickStats = onOpenQuickPickStats,
+                ),
+                onDeleteRequested = { file -> backupToDelete = file }
+            )
+
+        }
+        SettingsSection.LOGS -> {
+            LogsSettingsSection(
+                state = LogsSettingsState(
+                    entries = logs.entries,
+                    fileSizeBytes = logs.fileSizeBytes,
+                    minLevel = logsMinLevel,
+                ),
+                actions = LogsSettingsActions(
+                    onRefresh = onRefreshLogs,
+                    onClear = onClearLogs,
+                    onSelectMinLevel = onSelectLogsMinLevel,
+                ),
+            )
+
+        }
+        else -> {}
+    }
     backupToDelete?.let { file ->
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { backupToDelete = null },
@@ -1259,6 +2014,7 @@ var activeSection by remember { mutableStateOf(SettingsSection.GENERAL) }
     }
 
     // P1-17: 清空所有下载确认弹窗
+
     if (showClearDownloadsConfirm) {
         Dialog(
             onDismissRequest = { showClearDownloadsConfirm = false },
@@ -1302,7 +2058,7 @@ title = stringResource(R.string.settings_clear_downloads_title),
  * 并新增 [masked]。方案未覆盖的两个百度目录回退分支也并入了本宿主（目录树形态
  * 仍由 `showBaidu*Dialog` 布尔 + `BaiduDirPickerDialog` 承载，不同构不硬并）。
  */
-private data class EndpointEditor(
+internal data class EndpointEditor(
     val titleRes: Int,
     val hintRes: Int,
     val value: String,

@@ -33,6 +33,7 @@ import com.nasmusic.tv.ui.theme.NasMusicColors
 data class LyricsKaraokeSettingsState(
     val settings: AppSettings,
     val separationMode: SeparationMode,
+    val karaokeDefaultVocalRemoval: Boolean = true,
     val modelDownloaded: Boolean,
     val modelDownloading: Boolean,
     val modelDownloadProgress: Float,
@@ -53,6 +54,7 @@ data class LyricsKaraokeSettingsState(
 /** 歌词与 K 歌分区动作（可空性与默认值同 `PlayerSettingsActions` 原样） */
 data class LyricsKaraokeActions(
     val onChangeSeparationMode: ((SeparationMode) -> Unit)?,
+    val onChangeKaraokeDefaultVocalRemoval: (Boolean) -> Unit = {},
     val onDownloadModel: (() -> Unit)?,
     val onDeleteModel: (() -> Unit)?,
     val onScanTransferModel: (() -> Unit)?,
@@ -165,6 +167,15 @@ internal fun LyricsKaraokeSettingsSection(
                     onClick = { actions.onChangeSeparationMode?.invoke(if (isHq) SeparationMode.FAST else SeparationMode.HIGH_QUALITY) }
                 )
             }
+        }
+        // 卡④ K 歌页面默认模式（进入 K 歌页时默认伴唱 / 原唱）
+        SettingsGroupCard(title = stringResource(R.string.settings_group_karaoke)) {
+            SettingSwitch(
+                label = stringResource(R.string.settings_karaoke_default_accompaniment),
+                description = stringResource(R.string.settings_karaoke_default_accompaniment_desc),
+                checked = state.karaokeDefaultVocalRemoval,
+                onClick = { actions.onChangeKaraokeDefaultVocalRemoval(!state.karaokeDefaultVocalRemoval) }
+            )
         }
         // 卡③ 分离模型（下载中进度 / 已下载路径+删除 / 未下载下载按钮，三态互斥）
         // §4.5：三个按钮各自已有 description，这里补的是**卡级**说明（分离的代价与预期）

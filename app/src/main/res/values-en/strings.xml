@@ -267,6 +267,9 @@
     <string name="settings_reset_custom_model_url">Reset to Default Source</string>
     <string name="settings_reset_custom_model_url_desc">Clear the custom URL and use the built-in source</string>
     <string name="settings_group_separation">Vocal Separation</string>
+    <string name="settings_group_karaoke">Karaoke</string>
+    <string name="settings_karaoke_default_accompaniment">Default to accompaniment when entering karaoke</string>
+    <string name="settings_karaoke_default_accompaniment_desc">When on, entering karaoke starts with vocal removal (accompaniment); when off, it starts with original vocals. Still switchable on the page.</string>
     <string name="settings_group_model">Separation Model</string>
     <string name="settings_group_visualizer">Visualizer</string>
     <string name="settings_group_cover_filter">Cover Filter</string>

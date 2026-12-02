@@ -272,6 +272,9 @@
     <string name="settings_reset_custom_model_url">恢复默认源</string>
     <string name="settings_reset_custom_model_url_desc">清空自定义地址，回到内置下载源</string>
     <string name="settings_group_separation">人声分离</string>
+    <string name="settings_group_karaoke">K歌页面</string>
+    <string name="settings_karaoke_default_accompaniment">进入K歌时默认伴唱</string>
+    <string name="settings_karaoke_default_accompaniment_desc">开启后进入K歌页面默认开启人声消除（伴唱），关闭则默认原唱；页面内仍可随时切换</string>
     <string name="settings_group_model">分离模型</string>
     <string name="settings_group_visualizer">可视化</string>
     <string name="settings_group_cover_filter">封面滤镜</string>

@@ -63,6 +63,17 @@ class VocalSeparationViewModel(
     private val _vocalRemovalEnabled = MutableStateFlow(false)
     val vocalRemovalEnabled: StateFlow<Boolean> = _vocalRemovalEnabled.asStateFlow()
 
+    /** K 歌页面默认模式（true=进入K歌默认伴唱，false=默认原唱；默认 true，只影响 K 歌页进入态） */
+    val karaokeDefaultVocalRemoval: StateFlow<Boolean> = prefs.karaokeDefaultVocalRemoval.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = true
+    )
+
+    fun setKaraokeDefaultVocalRemoval(enabled: Boolean) {
+        viewModelScope.launch { prefs.setKaraokeDefaultVocalRemoval(enabled) }
+    }
+
     fun toggleVocalRemoval() {
         val newValue = !_vocalRemovalEnabled.value
 
@@ -255,9 +266,10 @@ class VocalSeparationViewModel(
     /** 进入 K 歌页面：开启人声消除 + 启动遥控服务器 */
     fun enterKaraoke() {
         _showKaraoke.value = true
-        if (!_vocalRemovalEnabled.value) {
-            toggleVocalRemoval()
-        }
+        val defaultAccompaniment = karaokeDefaultVocalRemoval.value
+        AppLog.d("VocalSeparationViewModel", "enterKaraoke: defaultAccompaniment=$defaultAccompaniment")
+        // 默认伴唱且当前原唱 ⇒ 切到伴唱；默认原唱且当前伴唱 ⇒ 切回原唱；状态一致则不动
+        if (_vocalRemovalEnabled.value != defaultAccompaniment) toggleVocalRemoval()
         onEnsureRemoteControlStarted?.invoke()
         AppLog.d("VocalSeparationViewModel", "enterKaraoke")
     }

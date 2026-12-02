@@ -7,6 +7,18 @@
 >
 > 类型：`Added`（新增） | `Changed`（变更） | `Fixed`（修复） | `Removed`（移除）
 
+## [v2.39.38] - 2026-12-02
+
+> K 歌页面默认模式设置项（详见 `docs/technical-overview.md` §10.437）。
+
+### Added
+
+- 设置页「歌词与 K 歌」分区新增「K歌页面」开关：进入 K 歌页面时默认伴唱（开启，默认）或原唱（关闭）；页面内仍可随时切换原唱/伴唱。
+
+### Fixed
+
+- 设置页进页即崩（老电视 Android 5.1 ART 校验拒绝 `SettingsScreenKt`）：该 Composable 439 寄存器 × 17636 指令超旧验证器上限（v2.39.37 起已潜伏，dex 实测确认），按分区边界拆分为 `SettingsScreenGeneral` + 5 个分区 composable + 侧栏/路由 composable，176 参数收敛进 `SettingsScreenParams`；dex 探针复核全部方法达标（详见 `docs/technical-overview.md` §10.437）。
+
 ## [v2.39.37] - 2026-12-01
 
 > 电视退出慢 + 黑屏等待修复（详见 `docs/technical-overview.md` §10.433）。

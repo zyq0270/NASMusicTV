@@ -202,6 +202,9 @@ internal fun SettingsBranch(
                         )
                     }
                     val separationMode by viewModel.vocalVM.separationMode.collectAsState()
+                    // K 歌页面默认模式（true=进入K歌默认伴唱，false=默认原唱）
+                    val karaokeDefaultVocalRemoval by
+                        viewModel.vocalVM.karaokeDefaultVocalRemoval.collectAsState()
                     // T10：歌词字号 / 高亮（与播放页 NowPlayingBranch 读的是同一份持久化 key）
                     val lyricsFontScale by viewModel.prefs.lyrics.lyricsFontScale.collectAsState(initial = 1.0f)
                     val lyricsHighlightMode by viewModel.lyricsHighlightMode.collectAsState()
@@ -289,13 +292,15 @@ internal fun SettingsBranch(
                     // v2.39.4：运行日志快照（LOGS 分区；进页/刷新时由 VM 读 LogStore）
                     val logs by viewModel.logs.collectAsState()
                     val logsMinLevel by viewModel.logsMinLevel.collectAsState()
-                    SettingsScreen(
+SettingsScreenGeneral(
+                        params =
+SettingsScreenParams(
                         selectedSection = settingsSection,
                         onOpenSection = { viewModel.navVM.openSettingsSection(it) },
                         onCloseSection = { viewModel.navVM.closeSettingsSection() },
                         screenOrientation = screenOrientation,
                         onChangeScreenOrientation = { value ->
-                            coroutineScope.launch { viewModel.prefs.display.setScreenOrientation(value) }
+                        coroutineScope.launch { viewModel.prefs.display.setScreenOrientation(value) }
                         },
                         focusHighlightEnabled = focusHighlightEnabled,
                         onChangeFocusHighlight = { viewModel.updateFocusHighlightEnabled(it) },
@@ -311,7 +316,6 @@ internal fun SettingsBranch(
                         onClearSeparationArtifacts = { viewModel.clearSeparationArtifacts() },
                         onClearCoverUrlCache = { viewModel.clearCoverUrlCache() },
                         onClearExtractedCoverCache = { viewModel.clearExtractedCoverCache() },
-                        // T8b：CACHE「占用与存储」首行剩余空间（StorageGuard 的 30s 轮询值）
                         storageAvailableBytes = storageAvailableBytes,
                         cacheLimits = cacheLimits,
                         offlinePolicy = offlinePolicy,
@@ -322,7 +326,6 @@ internal fun SettingsBranch(
                         quickPickStats = viewModel.quickPickStats.collectAsState(initial = emptyList()).value,
                         quickPickCategories = viewModel.quickPickCategories,
                         onOpenQuickPickStats = { category -> viewModel.openQuickPickStats(category) },
-                        // F2-5：crossfade 设置接线
                         crossfadeEnabled = crossfadeEnabled,
                         crossfadeDurationSec = crossfadeDurationSec,
                         onToggleCrossfade = { viewModel.setCrossfadeEnabled(it) },
@@ -331,10 +334,8 @@ internal fun SettingsBranch(
                         onChangeSeamlessMode = { viewModel.setSeamlessMode(it) },
                         replayGainEnabled = replayGainEnabled,
                         onToggleReplayGain = { viewModel.setReplayGainEnabled(it) },
-                        // F2-7：应用内音量接线
                         appVolume = appVolume,
                         onChangeAppVolume = { viewModel.playerVM.setAppVolume(it) },
-                        // F2-6：音质档位接线
                         qualityTier = qualityTier,
                         onChangeQualityTier = { viewModel.setQualityTier(it) },
                         equalizerPresetName = stringResource(equalizerPreset.displayNameRes),
@@ -346,42 +347,34 @@ internal fun SettingsBranch(
                         onChangeLyricsKugouBaseUrl = { viewModel.updateLyricsKugouBaseUrl(it) },
                         lyricsNeteaseBaseUrl = settings.lyricsNeteaseBaseUrl,
                         onChangeLyricsNeteaseBaseUrl = { viewModel.updateLyricsNeteaseBaseUrl(it) },
-                        // Jamendo（CC 独立音乐）
                         jamendoClientId = jamendoClientId,
                         onChangeJamendoClientId = { viewModel.updateJamendoClientId(it) },
                         weatherApiKey = weatherApiKey,
                         onChangeWeatherApiKey = { viewModel.updateWeatherApiKey(it) },
                         tencentMapKey = tencentMapKey,
                         onChangeTencentMapKey = { viewModel.updateTencentMapKey(it) },
-                        // T16：网络探针（I/O 在 MainViewModel.runNetworkProbe，§5.4）
                         isNetworkTesting = networkProbeRunning,
                         networkTestStatus = networkProbeStatus,
                         onRunNetworkProbe = { viewModel.runNetworkProbe() },
-                        // T1.6.4（§十三 裁决项 9=A）：接已有的 setQuality（写 DataStore ⇒ 立即生效）。
-                        // ⛔ 不走 MainViewModel.updateVisualizerQuality（它没有降档回退主题的逻辑）。
                         visualizerQuality = settings.visualizerQuality,
                         onChangeVisualizerQuality = { viewModel.visualizerVM.setQuality(it) },
                         fontAdjustment = settings.fontAdjustment,
                         onChangeFontAdjustment = { viewModel.updateFontAdjustment(it) },
-                        // 语言设置
                         language = settings.language,
                         onChangeLanguage = { lang ->
-                            coroutineScope.launch {
-                                viewModel.updateLanguage(lang)
-                                // 用 finish + 新 Intent 重启，避免 recreate() 导致双 DataStore 冲突。
-                                // 不调用 Runtime.exit(0) —— 进程自然回收，避免中断 PlaybackService 播放。
-                                val activity = context as? android.app.Activity
-                                if (activity != null) {
-                                    val pkg = activity.packageName
-                                    val mgr = activity.packageManager
-                                    val intent = mgr.getLaunchIntentForPackage(pkg)
-                                    intent?.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    if (intent != null) activity.startActivity(intent)
-                                    activity.finish()
-                                }
-                            }
+                        coroutineScope.launch {
+                        viewModel.updateLanguage(lang)
+                        val activity = context as? android.app.Activity
+                        if (activity != null) {
+                        val pkg = activity.packageName
+                        val mgr = activity.packageManager
+                        val intent = mgr.getLaunchIntentForPackage(pkg)
+                        intent?.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        if (intent != null) activity.startActivity(intent)
+                        activity.finish()
+                        }
+                        }
                         },
-                        // 数据管理（备份/恢复）
                         backupFiles = viewModel.backupVM.backupFiles.collectAsState(initial = emptyList()).value,
                         backupMessage = viewModel.backupVM.backupMessage.collectAsState(initial = null).value,
                         onRefreshBackupFiles = { viewModel.backupVM.refreshBackupFiles() },
@@ -391,42 +384,41 @@ internal fun SettingsBranch(
                         onConsumeBackupMessage = { viewModel.backupVM.consumeBackupMessage() },
                         onScanTransferBackup = { showBackupTransferDialog = true },
                         onImportBackupFile = {
-                            launchDocumentPicker(backupFileLauncher, LocalFilePicker.BACKUP_MIME_TYPES) {
-                                viewModel.backupVM.reportBackupFailure(it)
-                            }
+                        launchDocumentPicker(backupFileLauncher, LocalFilePicker.BACKUP_MIME_TYPES) {
+                        viewModel.backupVM.reportBackupFailure(it)
+                        }
                         },
-                        // 歌单导入（阶段5）
                         playlistImportHistory = playlistImportHistory,
                         playlistImportMessage = playlistImportMessage,
                         onImportPlaylistFile = { showPlaylistImportDialog = true },
                         onImportPlaylistLocalFile = {
-                            launchOpenDocument(playlistFileLauncher, LocalFilePicker.PLAYLIST_MIME_TYPES) {
-                                viewModel.playlistImportVM.reportImportFailure(it)
-                            }
+                        launchOpenDocument(playlistFileLauncher, LocalFilePicker.PLAYLIST_MIME_TYPES) {
+                        viewModel.playlistImportVM.reportImportFailure(it)
+                        }
                         },
                         onExportPlaylist = {
-                            if (!playlistSyncState.busy) {
-                                playlistSyncVM.prepare()
-                                playlistSyncMode = PlaylistSyncDialogMode.EXPORT
-                            }
+                        if (!playlistSyncState.busy) {
+                        playlistSyncVM.prepare()
+                        playlistSyncMode = PlaylistSyncDialogMode.EXPORT
+                        }
                         },
                         onPullPlaylist = if (isConnected) ({
-                            if (canPullPlaylists && !playlistSyncState.busy) {
-                                playlistSyncVM.prepare()
-                                playlistSyncMode = PlaylistSyncDialogMode.PULL
-                                playlistSyncVM.loadRemotePlaylists()
-                            }
+                        if (canPullPlaylists && !playlistSyncState.busy) {
+                        playlistSyncVM.prepare()
+                        playlistSyncMode = PlaylistSyncDialogMode.PULL
+                        playlistSyncVM.loadRemotePlaylists()
+                        }
                         }) else null,
                         playlistPullEnabled = canPullPlaylists,
                         playlistPullUnavailableReason = pullUnavailableReason,
                         onOpenImportedPlaylist = { _ -> viewModel.navVM.navigateTo(Screen.Mine) },
                         onConsumePlaylistImportMessage = { viewModel.playlistImportVM.consumeImportMessage() },
-                        // 百度网盘设置
                         baiduEnabled = baiduConfig.enabled,
                         baiduLoggedIn = baiduConnectionState is com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState.LoggedIn
-                            || baiduConnectionState is com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState.DirMissing,
+                        || baiduConnectionState is com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState.DirMissing,
                         baiduConnecting = baiduConnectionState is com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState.Connecting,
                         baiduConnectionState = baiduConnectionState,
+                        // —— 尾部运行时值并入（原 SettingsScreen 的 viewModel/照片墙等参数） ——
                         baiduDeviceCode = baiduDeviceCode,
                         baiduMusicRootDir = baiduConfig.musicRootDir,
                         baiduMvDir = baiduConfig.mvDir,
@@ -435,10 +427,7 @@ internal fun SettingsBranch(
                         baiduApicExtracting = baiduApicExtracting,
                         baiduApicExtracted = baiduApicExtracted,
                         baiduApicTotal = baiduApicTotal,
-                        // v2.39.8：卡③ 与卡④ 的百度开关走同一条路径（含默认源自愈与一次性提示）
-                        onToggleBaiduEnabled = {
-                            viewModel.setSourceEnabled(com.nasmusic.tv.data.prefs.AppPreferences.SOURCE_BAIDU, it)
-                        },
+                        onToggleBaiduEnabled = { viewModel.setSourceEnabled(com.nasmusic.tv.data.prefs.AppPreferences.SOURCE_BAIDU, it) },
                         onStartBaiduDeviceCode = { viewModel.netVM.startBaiduDeviceCodeFlow() },
                         onCancelBaiduDeviceCode = { viewModel.netVM.cancelBaiduDeviceCode() },
                         onLogoutBaidu = { viewModel.netVM.logoutBaidu() },
@@ -447,13 +436,11 @@ internal fun SettingsBranch(
                         onListBaiduDirs = { viewModel.listBaiduDirs(it) },
                         onRebuildBaiduIndex = { viewModel.netVM.rebuildBaiduIndex() },
                         onNavigateToServerConnect = { viewModel.navVM.navigateTo(Screen.ServerConnect) },
-                        // T7：默认网络搜索源（写 DataStore，方案 §6-10）
                         onChangeDefaultNetworkSource = { viewModel.updateDefaultNetworkSource(it) },
                         onToggleSourceEnabled = { key, enabled -> viewModel.setSourceEnabled(key, enabled) },
                         networkPlatformKey = networkPlatformKey,
                         lxSubBlock = lxSubBlockState,
                         lxActions = lxSubBlockActions,
-                        // 服务器连接设置
                         serverConfig = serverConfig,
                         isConnected = isConnected,
                         serverDisplayName = serverDisplayName,
@@ -462,156 +449,104 @@ internal fun SettingsBranch(
                         isConnecting = isLoading,
                         onConnect = onConnect,
                         onDisconnect = { viewModel.serverVM.disconnect() },
-                        // 封面滤镜设置
-                    coverFilterEnabled = coverFilterEnabled,
-                    coverFilterBlurRadius = coverFilterBlurRadius,
-                    coverFilterDarkOverlay = coverFilterDarkOverlay,
-                    onToggleCoverFilter = { viewModel.updateCoverFilterEnabled(it) },
-                    onChangeCoverBlurRadius = { viewModel.updateCoverFilterBlurRadius(it) },
-                    onChangeCoverDarkOverlay = { viewModel.updateCoverFilterDarkOverlay(it) },
-                    // 分离模式设置
-                    separationMode = separationMode,
-                    onChangeSeparationMode = { viewModel.vocalVM.setSeparationMode(it) },
-                    // 高质量分离模型下载状态
-                    modelDownloaded = modelDownloaded,
-                    modelDownloading = modelDownloadingVal,
-                    modelDownloadProgress = modelDownloadProgress,
-                    modelDownloadedMB = modelDownloadedMB,
-                    modelTotalMB = modelTotalMB,
-                    modelSizeMB = modelSizeMB,
-                    modelDownloadError = modelDownloadError,
-                    modelPath = modelPath,
-                    hqErrorDetail = hqErrorDetail,
-                    onDownloadModel = { viewModel.downloadVM.downloadModel() },
-                    onDeleteModel = { viewModel.deleteModel() },
-                    onRefreshModelStatus = { viewModel.downloadVM.refreshModelStatus() },
-                    onScanTransferModel = { showModelTransferDialog = true },
-                    onImportModelFile = {
-                        launchDocumentPicker(modelFileLauncher, LocalFilePicker.ANY_MIME_TYPES) {
-                            viewModel.downloadVM.reportModelImportFailure(it)
-                        }
-                    },
-                    // T10：歌词显示（与播放页弹窗读同一条 Flow，改完立刻对播放页生效）
-                    lyricsFontScale = lyricsFontScale,
-                    lyricsHighlightMode = lyricsHighlightMode,
-                    onChangeLyricsFontScale = { viewModel.updateLyricsFontScale(it) },
-                    onChangeLyricsHighlightMode = { viewModel.setLyricsHighlightMode(it) },
-                    // T10：分离模型自定义下载源（空串 = 内置默认源）
-                    customModelUrl = settings.modelDownloadUrl,
-                    onChangeCustomModelUrl = { viewModel.saveCustomModelUrl(it) },
-                    onResetCustomModelUrl = { viewModel.saveCustomModelUrl("") },
-                    // 歌曲离线下载设置
-                    downloadEnabled = settings.downloadEnabled,
-                    autoDownloadOnPlay = settings.autoDownloadOnPlay,
-                    autoDownloadLimit = settings.autoDownloadLimit,
-                    downloadLocation = settings.downloadLocation,
-                    downloadCustomAvailable = downloadRootInfo.first,
-                    downloadResolvedRootPath = downloadRootInfo.second,
-                    onToggleDownloadEnabled = { viewModel.updateDownloadEnabled(it) },
-                    onToggleAutoDownloadOnPlay = { viewModel.updateAutoDownloadOnPlay(it) },
-                    onChangeAutoDownloadLimit = { viewModel.updateAutoDownloadLimit(it) },
-                    onChangeDownloadLocation = { viewModel.updateDownloadLocation(it) },
-                    onClearAllDownloads = { viewModel.downloadVM.clearAllDownloads() },
-                    downloadStats = viewModel.downloadVM.downloadStats.collectAsState().value,
-                    // 导出到外接设备
-                    exportState = viewModel.exportState.collectAsState().value,
-                    onExportToDevice = { viewModel.showExportDeviceDialog() },
-                    onCancelExport = { viewModel.cancelExport() },
-                    onResetExportState = { viewModel.resetExportState() },
-                    // 照片墙（§7.2）：写值一律走 prefs.photoWall.* 的 setter，
-                    // 与「屏幕方向」同款写法（直接 coroutineScope.launch），
-                    // 不必在 MainViewModel 上再加 17 个纯转发方法。
-                    // ⚠️ 读值不在这里 —— PhotoWallSettingsSection 直接读 settings（AppSettings）。
-                    //
-                    // 阶段 9：授权相关动作走 `visualizerVM`（它不是纯 setter ——
-                    // 「打开图库」要判权限、拉起系统对话框、被拒后回弹），
-                    // 状态与逻辑都收口在那个 ViewModel 里，这里只做接线。
-                    //
-                    // ⚠️ 阶段 11 已把人脸检测三个动作接上（`visualizerVM.startFaceScan` /
-                    //   `stopFaceScan` / `clearFaceScan`）；本阶段不再有留空动作。
-                    photoWallRuntime = PhotoWallRuntimeState(
-                        permissionState = photoWallPermissionState,
-                        directoryReject = photoWallDirectoryReject,
-                        galleryCount = photoWallPerSource[PhotoSourceKind.GALLERY] ?: 0,
-                        externalCount = photoWallPerSource[PhotoSourceKind.EXTERNAL] ?: 0,
-                        jellyfinCount = photoWallPerSource[PhotoSourceKind.JELLYFIN] ?: 0,
-                        jellyfinStatus = photoWallStatuses[PhotoSourceKind.JELLYFIN],
-                        scanning = photoWallScanning,
-                        mergedCount = photoWallMerged,
-                        displayCount = photoWallDisplay,
-                        faceScanDone = photoWallFaceScan.done,
-                        faceScanTotal = photoWallFaceScan.total,
-                        faceScanPhase = photoWallFaceScan.phase,
-                        faceScanSupported = faceScanSupported,
-                    ),
-                    photoWallActions = PhotoWallSettingsActions(
-                        // ⛔ 图库开关是授权的**唯一触发点**（§6.2）：
-                        //    ViewModel 内部会判断「已授权直接开 / 未授权先申请」。
-                        onToggleGallery = { v -> viewModel.visualizerVM.setGallerySourceEnabled(v) },
-                        onReselectPhotos = { viewModel.visualizerVM.requestGalleryPermission() },
-                        onPickDirectory = { viewModel.visualizerVM.requestPhotoDirectoryPick() },
-                        // 阶段 10：重扫三个来源（§6.8）。⚠️ 会**取消**正在跑的扫描重来一次，
-                        // 因为用户是显式点的按钮，不该被「上一次还没扫完」吞掉。
-                        onRescan = { viewModel.visualizerVM.photoWall.rescan() },
-                        onToggleExternal = { v ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setExternalEnabled(v) }
+                        coverFilterEnabled = coverFilterEnabled,
+                        coverFilterBlurRadius = coverFilterBlurRadius,
+                        coverFilterDarkOverlay = coverFilterDarkOverlay,
+                        onToggleCoverFilter = { viewModel.updateCoverFilterEnabled(it) },
+                        onChangeCoverBlurRadius = { viewModel.updateCoverFilterBlurRadius(it) },
+                        onChangeCoverDarkOverlay = { viewModel.updateCoverFilterDarkOverlay(it) },
+                        separationMode = separationMode,
+                        onChangeSeparationMode = { viewModel.vocalVM.setSeparationMode(it) },
+                        karaokeDefaultVocalRemoval = karaokeDefaultVocalRemoval,
+                        onChangeKaraokeDefaultVocalRemoval = { viewModel.vocalVM.setKaraokeDefaultVocalRemoval(it) },
+                        modelDownloaded = modelDownloaded,
+                        modelDownloading = modelDownloadingVal,
+                        modelDownloadProgress = modelDownloadProgress,
+                        modelDownloadedMB = modelDownloadedMB,
+                        modelTotalMB = modelTotalMB,
+                        modelSizeMB = modelSizeMB,
+                        modelDownloadError = modelDownloadError,
+                        modelPath = modelPath,
+                        hqErrorDetail = hqErrorDetail,
+                        onDownloadModel = { viewModel.downloadVM.downloadModel() },
+                        onDeleteModel = { viewModel.deleteModel() },
+                        onRefreshModelStatus = { viewModel.downloadVM.refreshModelStatus() },
+                        onScanTransferModel = { showModelTransferDialog = true },
+                        onImportModelFile = {
+                            launchDocumentPicker(modelFileLauncher, LocalFilePicker.ANY_MIME_TYPES) {
+                                viewModel.downloadVM.reportModelImportFailure(it)
+                            }
                         },
-                        onToggleJellyfin = { v ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setJellyfinEnabled(v) }
-                        },
-                        onToggleSourceBalance = { v ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setSourceBalance(v) }
-                        },
-                        onToggleCommonDirsOnly = { v ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setCommonDirsOnly(v) }
-                        },
-                        onToggleFacesOnly = { v ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setFacesOnly(v) }
-                        },
-                        // 阶段 11：人脸检测（§10.2 后台分片 + 可中断 + 可续跑）。
-                        // ⚠️ 「开始」在没有任何照片时会先触发一次重扫（设置页不在照片墙上）。
-                        onStartFaceScan = { viewModel.visualizerVM.startFaceScan() },
-                        onStopFaceScan = { viewModel.visualizerVM.stopFaceScan() },
-                        onClearFaceScan = { viewModel.visualizerVM.clearFaceScan() },
-                        onToggleRandomTransition = { v ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setRandomTransition(v) }
-                        },
-                        onChangeFixedTransition = { id ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setFixedTransition(id) }
-                        },
-                        onChangeTransitionMs = { ms ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setTransitionMs(ms) }
-                        },
-                        onChangeHoldMs = { ms ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setHoldMs(ms) }
-                        },
-                        onChangeScaleMode = { mode ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setScaleMode(mode) }
-                        },
-                        onToggleKenBurns = { v ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setKenBurns(v) }
-                        },
-                        onToggleAudioReactive = { v ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setAudioReactive(v) }
-                        },
-                        onTogglePulseZoom = { v ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setPulseZoom(v) }
-                        },
-                        onToggleBreathe = { v ->
-                            coroutineScope.launch { viewModel.prefs.photoWall.setBreathe(v) }
-                        }
-                    ),
-                    // 本地音乐（§5.6）：开关是音乐权限的**唯一触发点**（§5.5）——
-                    // 「已授权直接开 / 未授权先申请、被拒回弹」全在 MainViewModel 里判。
-                    localMusicLibraryCount = localMusicSongs.size,
-                    onSetLocalMusicEnabled = { v -> viewModel.setLocalMusicEnabled(v) },
-                    onRescanLocalMusic = { viewModel.refreshLocalMusic() },
-                    // v2.39.4：运行日志（LOGS 分区）—— 快照来自 LogStore 落盘文件
-                    logs = logs,
-                    onRefreshLogs = { viewModel.refreshLogs() },
-                    onClearLogs = { viewModel.clearLogs() },
-                    logsMinLevel = logsMinLevel,
-                    onSelectLogsMinLevel = { viewModel.setLogsMinLevel(it) },
+                        lyricsFontScale = lyricsFontScale,
+                        lyricsHighlightMode = lyricsHighlightMode,
+                        onChangeLyricsFontScale = { viewModel.updateLyricsFontScale(it) },
+                        onChangeLyricsHighlightMode = { viewModel.setLyricsHighlightMode(it) },
+                        customModelUrl = settings.modelDownloadUrl,
+                        onChangeCustomModelUrl = { viewModel.saveCustomModelUrl(it) },
+                        onResetCustomModelUrl = { viewModel.saveCustomModelUrl("") },
+                        downloadEnabled = settings.downloadEnabled,
+                        autoDownloadOnPlay = settings.autoDownloadOnPlay,
+                        autoDownloadLimit = settings.autoDownloadLimit,
+                        downloadLocation = settings.downloadLocation,
+                        downloadCustomAvailable = downloadRootInfo.first,
+                        downloadResolvedRootPath = downloadRootInfo.second,
+                        onToggleDownloadEnabled = { viewModel.updateDownloadEnabled(it) },
+                        onToggleAutoDownloadOnPlay = { viewModel.updateAutoDownloadOnPlay(it) },
+                        onChangeAutoDownloadLimit = { viewModel.updateAutoDownloadLimit(it) },
+                        onChangeDownloadLocation = { viewModel.updateDownloadLocation(it) },
+                        onClearAllDownloads = { viewModel.downloadVM.clearAllDownloads() },
+                        downloadStats = viewModel.downloadVM.downloadStats.collectAsState().value,
+                        exportState = viewModel.exportState.collectAsState().value,
+                        onExportToDevice = { viewModel.showExportDeviceDialog() },
+                        onCancelExport = { viewModel.cancelExport() },
+                        onResetExportState = { viewModel.resetExportState() },
+                        photoWallRuntime = PhotoWallRuntimeState(
+                            permissionState = photoWallPermissionState,
+                            directoryReject = photoWallDirectoryReject,
+                            galleryCount = photoWallPerSource[PhotoSourceKind.GALLERY] ?: 0,
+                            externalCount = photoWallPerSource[PhotoSourceKind.EXTERNAL] ?: 0,
+                            jellyfinCount = photoWallPerSource[PhotoSourceKind.JELLYFIN] ?: 0,
+                            jellyfinStatus = photoWallStatuses[PhotoSourceKind.JELLYFIN],
+                            scanning = photoWallScanning,
+                            mergedCount = photoWallMerged,
+                            displayCount = photoWallDisplay,
+                            faceScanDone = photoWallFaceScan.done,
+                            faceScanTotal = photoWallFaceScan.total,
+                            faceScanPhase = photoWallFaceScan.phase,
+                            faceScanSupported = faceScanSupported,
+                        ),
+                        photoWallActions = PhotoWallSettingsActions(
+                            onToggleGallery = { v -> viewModel.visualizerVM.setGallerySourceEnabled(v) },
+                            onReselectPhotos = { viewModel.visualizerVM.requestGalleryPermission() },
+                            onPickDirectory = { viewModel.visualizerVM.requestPhotoDirectoryPick() },
+                            onRescan = { viewModel.visualizerVM.photoWall.rescan() },
+                            onToggleExternal = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setExternalEnabled(v) } },
+                            onToggleJellyfin = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setJellyfinEnabled(v) } },
+                            onToggleSourceBalance = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setSourceBalance(v) } },
+                            onToggleCommonDirsOnly = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setCommonDirsOnly(v) } },
+                            onToggleFacesOnly = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setFacesOnly(v) } },
+                            onStartFaceScan = { viewModel.visualizerVM.startFaceScan() },
+                            onStopFaceScan = { viewModel.visualizerVM.stopFaceScan() },
+                            onClearFaceScan = { viewModel.visualizerVM.clearFaceScan() },
+                            onToggleRandomTransition = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setRandomTransition(v) } },
+                            onChangeFixedTransition = { id -> coroutineScope.launch { viewModel.prefs.photoWall.setFixedTransition(id) } },
+                            onChangeTransitionMs = { ms -> coroutineScope.launch { viewModel.prefs.photoWall.setTransitionMs(ms) } },
+                            onChangeHoldMs = { ms -> coroutineScope.launch { viewModel.prefs.photoWall.setHoldMs(ms) } },
+                            onChangeScaleMode = { mode -> coroutineScope.launch { viewModel.prefs.photoWall.setScaleMode(mode) } },
+                            onToggleKenBurns = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setKenBurns(v) } },
+                            onToggleAudioReactive = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setAudioReactive(v) } },
+                            onTogglePulseZoom = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setPulseZoom(v) } },
+                            onToggleBreathe = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setBreathe(v) } }
+                        ),
+                        localMusicLibraryCount = localMusicSongs.size,
+                        onSetLocalMusicEnabled = { v -> viewModel.setLocalMusicEnabled(v) },
+                        onRescanLocalMusic = { viewModel.refreshLocalMusic() },
+                        logs = logs,
+                        onRefreshLogs = { viewModel.refreshLogs() },
+                        onClearLogs = { viewModel.clearLogs() },
+                        logsMinLevel = logsMinLevel,
+                        onSelectLogsMinLevel = { viewModel.setLogsMinLevel(it) },
+                    )
                     )
                     // 扫码传输备份弹窗
                     if (showBackupTransferDialog) {

@@ -260,9 +260,9 @@ android {
         applicationId = "com.nasmusic.tv"
         minSdk = 22
         targetSdk = 34
-        // versionCode 口径：= 185 + 次版本号（... / 2.39.34→219 / 2.39.35→220 / 2.39.36→221 / 2.39.37→222）。
-        versionCode = 222
-        versionName = "2.39.37"
+        // versionCode 口径：= 185 + 次版本号（... / 2.39.34→219 / 2.39.35→220 / 2.39.36→221 / 2.39.37→222 / 2.39.38→223）。
+        versionCode = 223
+        versionName = "2.39.38"
 
         // 洛雪宿主的引擎测试依赖 native 库，只能在设备上跑（见文件末尾 androidTestImplementation 注释）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

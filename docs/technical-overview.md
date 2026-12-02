@@ -29672,3 +29672,33 @@ python scripts/gitee_release.py <version> --no-assets --dry-run  # 先看将执�
 **版本号**：所有者明示「本次不升级版本号」⇒ CHANGELOG 条目追加在当前版本段内，`app/build.gradle.kts` 未动。
 
 **涉及文件**：`app/src/main/java/com/nasmusic/tv/ui/components/song/UnifiedSongRow.kt`（开关参数）、`app/src/main/java/com/nasmusic/tv/ui/screens/MineScreen.kt`（两处 TV 调用传 `true`）、`CHANGELOG.md`、本节；方案文档 `docs/archive/mine-song-row-title-overflow-fix.md` 已随实施归档。
+
+### 10.437 设置页新增「K歌页面默认模式」开关（2026-12-02，v2.39.38）
+
+**需求**（所有者 2026-12-02）：设置窗口增加一个可选项 —— K 歌页面默认是**原唱**还是**伴唱**；初始值 = 伴唱；只影响 K 歌页面的进入态。
+
+**实现**：
+
+- 持久化：`AppPreferences` 在「K 歌模式」段（`k_pitch_semitones` / `k_playback_speed` 同段）新增 `k_karaoke_default_vocal_removal`（booleanDataStore key），Flow 缺省 `true`（伴唱），与升降调/变速同一套模式；
+- ViewModel：`VocalSeparationViewModel` 暴露 `karaokeDefaultVocalRemoval: StateFlow<Boolean>`（`SharingStarted.Eagerly`，初始 `true`）+ `setKaraokeDefaultVocalRemoval()`；
+- 进入逻辑：`enterKaraoke()` 由「无条件 `toggleVocalRemoval()` 开伴唱」改为「读默认值，仅当当前态与默认态不一致才切换」——默认伴唱且当前原唱 ⇒ 切伴唱；默认原唱且当前伴唱 ⇒ 切回原唱；一致则不动（避免无谓重分离）。`toggleVocalRemoval()` 自带 `isSeparating` 守卫，重入 K 歌页不重复触发；
+- 设置 UI：`LyricsKaraokeSettingsSection` 在卡②人声分离之后新增卡④「K歌页面」（`SettingSwitch`：标签「进入K歌时默认伴唱」+ 说明「开启后进入K歌页面默认开启人声消除（伴唱），关闭则默认原唱；页面内仍可随时切换」），接线走 `SettingsScreen` 参数 + `SettingsBranch` 的 `collectAsState`；
+- 字符串：`settings_group_karaoke` / `settings_karaoke_default_accompaniment` / `settings_karaoke_default_accompaniment_desc` 中英齐备（`VisualizerThemeStringsGateTest` 之外的分区标题由 `SettingsSectionWiringGateTest` 口径覆盖，本节新增的三个 key 已同步两处 strings.xml）。
+
+**验证**：`compileDebugKotlin` + `testDebugUnitTest`（`SettingsGroupCoverageTest` / `SettingsSectionWiringGateTest` / `KaraokeFlowFixGateTest` / `SettingsGroupCardContractTest`）BUILD SUCCESSFUL —— 新开关行落在卡④ `SettingsGroupCard` 内（`SettingsGroupCoverageTest` G1 全量扫描通过）、分区标题中英齐备、`enterKaraoke` 既有门禁（复位升降调/变速、不写持久化）全绿；`python scripts/kotlin_comment_balance.py` 0 异常。
+
+**版本号**：Minor 升 v2.39.37 → **v2.39.38**（versionCode 222 → 223）；CHANGELOG 当前版本段新增条目。
+
+**涉及文件**：`app/src/main/java/com/nasmusic/tv/data/prefs/AppPreferences.kt`、`app/src/main/java/com/nasmusic/tv/ui/viewmodel/VocalSeparationViewModel.kt`、`app/src/main/java/com/nasmusic/tv/ui/screens/settings/LyricsKaraokeSettingsSection.kt`、`app/src/main/java/com/nasmusic/tv/ui/screens/SettingsScreen.kt`、`app/src/main/java/com/nasmusic/tv/ui/components/branches/SettingsBranch.kt`、`app/src/main/res/values/strings.xml` + `values-en/strings.xml`、`app/build.gradle.kts`、`CHANGELOG.md`、本节。
+
+### 10.437.1 同日追加：设置页 VerifyError 崩溃修复（dex 实测定位）
+
+**问题**（所有者 2026-12-02 真机反馈）：装 v2.39.38 后进设置页即崩溃。logcat：`java.lang.VerifyError: Rejecting class com.nasmusic.tv.ui.screens.SettingsScreenKt because it failed compile-time verification`（Android 5.1 老电视 ART 校验拒绝）。
+
+**根因**（dexdump 实测 installed APK，非推测）：`SettingsScreen` = **439 寄存器 × 17636 指令 = 7.74M**，超旧 ART 验证器上限（Dalvik 系 2^21 / ART method_verifier 4MB 量级）。全应用对照：LibraryScreen 3.17M、SettingsBranch 2.31M 均在电视上正常运行 —— 只有 SettingsScreen 独大。对照历史 APK：v2.39.35/37 已是 428×17378=7.44M（**超限自 v2.39.35 起潜伏**，K 歌开关只是 +3% 压垮了最后一根稻草）；本地 JVM/D8 构建从不模拟老 ART 校验 ⇒ 编译/单测全绿掩盖了它。
+
+**修复**：按分区边界拆分 —— `SettingsScreenGeneral`（Row 骨架 + `SettingsSectionRouter` 路由 when）+ 5 个头部分区 composable（`SettingsGeneralSection` / `SettingsPlaybackSection` / `SettingsPhotoWallSection` / `SettingsLyricsKaraokeSection` / `SettingsVisualEffectsSection`）+ 2 个尾部分区 composable（`SettingsScreenNetworkTail` / `SettingsScreenDataTail`）+ `SettingsSidebar`；176 参数收敛进 `internal data class SettingsScreenParams`（含 K 歌开关），调用点（SettingsBranch 唯一一处）构造 params 后调用 General。布局顺序与取值零改动。
+
+**验证**：`compileDebugKotlin` BUILD SUCCESSFUL；4 个设置门禁测试全绿；release 重编后 dex 探针复核 —— `SettingsScreenGeneral` 已从超限名单消失（剩余超限项 LibraryScreen 3.17M / SettingsBranch 2.26M / 第三方 ISOCountry 1.4M 均为电视上已验证正常的存量）；`kotlin_comment_balance.py` 0 异常；重装电视待所有者进设置页确认。
+
+**教训留痕**：① Compose 超大 composable 是老电视（minSdk 22，ART 校验保守）的定时炸弹，**新增设置参数前应先看 dex 探针**（`logs_temp/scan_current_full.py`，oracle 建议固化为 Gradle 门禁）；② 本轮 @fixer 拆分连续 6 轮引入语法断裂（手写大段拼接不可靠），最终由编排者以「调用点内联合并 + 脚本截断孤儿函数」收尾 —— 大文件机械重构应优先脚本化 diff 而非逐段手拼。

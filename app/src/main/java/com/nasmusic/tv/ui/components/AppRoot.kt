@@ -73,7 +73,6 @@ import com.nasmusic.tv.ui.screens.PlaylistManagementScreen
 import com.nasmusic.tv.ui.screens.PlaylistPickerDialog
 import com.nasmusic.tv.ui.screens.QueueScreen
 import com.nasmusic.tv.ui.screens.ServerConnectScreen
-import com.nasmusic.tv.ui.screens.SettingsScreen
 import com.nasmusic.tv.ui.screens.BackupTransferDialog
 import com.nasmusic.tv.ui.screens.ModelTransferDialog
 import com.nasmusic.tv.ui.theme.NASMusicTVTheme

@@ -640,6 +640,15 @@ class AppPreferences internal constructor(private val context: Context) {
         dataStore.edit { it[keyPlaybackSpeed] = speed }
     }
 
+    // --- K 歌页面默认模式（true=进入K歌默认伴唱，false=默认原唱；默认 true）---
+    private val keyKaraokeDefaultVocalRemoval = booleanPreferencesKey("k_karaoke_default_vocal_removal")
+
+    val karaokeDefaultVocalRemoval: Flow<Boolean> = dataStore.data.map { it[keyKaraokeDefaultVocalRemoval] ?: true }
+
+    suspend fun setKaraokeDefaultVocalRemoval(enabled: Boolean) {
+        dataStore.edit { it[keyKaraokeDefaultVocalRemoval] = enabled }
+    }
+
     // --- 伴奏分离模式（快速/高质量）---
     private val keySeparationMode = stringPreferencesKey("k_separation_mode")
 
