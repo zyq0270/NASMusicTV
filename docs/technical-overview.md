@@ -29510,6 +29510,21 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 
 审阅文档 `docs/archive/code-review-2026-12-01.md`（覆盖 `5720529`→`38dbc73`，8 提交，v2.39.32~v2.39.35）的结论是「可不阻塞发版」。本节把**不需要改产品语义**的 6 条一次修完（P1-①、P2-①、P2-③、P2-④、P3-⑤、P3-⑥，外加 CHANGELOG 一处语义回退），P2-② 按所有者裁决维持现状，§七的私有分支合并属所有者决策、本轮不动。
 
+### 10.433 电视退出慢 + 黑屏等待修复（v2.39.37，2026-12-01）
+
+**现象**：电视上按 BACK → 退出确认 → 确定后，程序退出很慢，且黑屏等待（黑色半透明遮罩一直盖着）。
+
+**成因**（`MainActivity.kt` 退出确认 onConfirm 路径）：确认键按下后 `showExitConfirm.value = false` 本应让对话框立即消失，但随后 `playerManager.release()`（主线程同步）与 `stopService()`（同进程同步触发 `PlaybackService.onDestroy`，含 ExoPlayer / MediaSession 释放——电视上可达数百 ms~1s+）把主线程占住，Compose 重组排在消息队列后面 ⇒ `ExitConfirmDialog` 的 70% 黑 scrim 一直盖到主线程腾出来。体感即「黑幕干等 1~2s」。另有 IO 协程 disconnect 限时 1.5s（OkHttp 超时上限 15s，异常网络下卡满）。
+
+**修复**（`ui/MainActivity.kt`）：
+
+- 主线程只做轻量状态更新：`showExitConfirm.value = false`，scrim 立即收掉；
+- 重清理移出确认路径：IO 协程 `withTimeout(500) { backendRegistry.disconnect() }`（HTTP 注销是礼貌性操作，进程反正要死，限时收紧到 500ms），再回主线程一次做完 `playerManager.release()`（runCatching 留痕）→ `stopService`（runCatching）→ `finishAffinity()` → `killProcess()`；
+- 幂等：`release()` 置空字段、`stopService` 服务已停即空转，与 `onDestroy` 兜底块重复调用无副作用；
+- `onDestroy` 的 isFinishing 兜底清理块保留（异常退出路径仍需要）。
+
+**验证**：`compileDebugKotlin` 通过；`PlayerThreadAccessGateTest`（3 例）/ `ExternalPlaybackControllerTest`（5 例）全绿；真机待用户在电视上复测（黑幕窗口应消失，退出时长缩短约 0.5~1s）。
+
 **一、P1-① 舞台确认键补 `Key.NumPadEnter`（主干 + 私有覆盖层两处）**
 
 `VisualizerStage.kt:492` 的 E56 走带分支只写了 `Key.DirectionCenter, Key.Enter`，而同仓库 `ArcDialPicker.kt:186` 是 `Key.Enter, Key.NumPadEnter, Key.DirectionCenter` 三键 —— E56 是**复制不完整**。缺 `NumPadEnter` 时，外接蓝牙键盘 / 部分遥控的键盘态 Enter 进不了拦截分支，走带动作静默失效。

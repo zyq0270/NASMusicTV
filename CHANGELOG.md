@@ -7,6 +7,14 @@
 >
 > 类型：`Added`（新增） | `Changed`（变更） | `Fixed`（修复） | `Removed`（移除）
 
+## [v2.39.37] - 2026-12-01
+
+> 电视退出慢 + 黑屏等待修复（详见 `docs/technical-overview.md` §10.433）。
+
+### Fixed
+
+- 退出确认对话框确认后，主线程只做轻量状态更新（对话框含 70% 黑色遮罩，立即收掉）；播放器释放、`stopService`、disconnect 等待全部移出确认路径（IO 协程 + 回主线程收尾），disconnect 限时由 1.5s 收紧到 500ms。电视上 ExoPlayer 释放可达数百 ms~1s+，此前清理留在主线程会把黑色遮罩一直卡在重组队列上（黑幕干等），现在对话框收掉后看到的是主界面闪一下就退出。
+
 ## [v2.39.36] - 2026-12-01
 
 > 落实 `docs/archive/code-review-2026-12-01.md`（v2.39.32~v2.39.35 增量审查）的修复，详见 `docs/technical-overview.md` §10.432。

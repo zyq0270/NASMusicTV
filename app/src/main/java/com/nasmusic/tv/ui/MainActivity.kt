@@ -411,28 +411,34 @@ class MainActivity : ComponentActivity() {
                         if (showExitConfirm.value) {
                             ExitConfirmDialog(
                                 onConfirm = {
+                                    // ① 主线程只做轻量状态更新：对话框（含 70% 黑色遮罩）立即收掉，
+                                    //    用户看到的是主界面闪一下，而不是黑幕干等（电视上 ExoPlayer
+                                    //    释放可达数百 ms~1s+，若清理留在主线程，scrim 会被重组队列卡住）。
                                     showExitConfirm.value = false
                                     val app = application as NasMusicApp
-                                    // 释放播放器资源
-                                    app.playerManager.release()
-                                    stopService(Intent(this@MainActivity, PlaybackService::class.java))
-                                    // 注销 Jellyfin session，确保 HTTP 请求完成后再杀进程。
-                                    // 修复（M-1）：logout 网络请求限时 1.5s——OkHttp 超时最长 15s，
-                                    // 无限等待会在网络异常时造成主线程 ANR；超时仍照常退出。
-                                    // P3：整段移出主线程（原 runBlocking 会让 UI 冻结至多 1.5s），
-                                    // 改为 IO 协程等待完成，再回主线程做收尾。
+                                    // ② 重清理全部移出确认路径：IO 协程等 disconnect（HTTP 注销，
+                                    //    进程反正要死，限时收紧到 500ms），再回主线程做一次
+                                    //    release + stopService + finishAffinity + killProcess。
+                                    //    幂等说明：playerManager.release() / stopService 与 onDestroy
+                                    //    兜底块重复调用无副作用（release 置空字段、stopService 空转）。
                                     lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                         try {
-                                            kotlinx.coroutines.withTimeout(1500) {
+                                            kotlinx.coroutines.withTimeout(500) {
                                                 app.backendRegistry.disconnect()
                                             }
                                             AppLog.d("MainActivity", "exit: backend disconnected")
                                         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                                            AppLog.w("MainActivity", "exit: disconnect timeout (1.5s), exiting anyway")
+                                            AppLog.w("MainActivity", "exit: disconnect timeout (500ms), exiting anyway")
                                         } catch (e: Exception) {
                                             AppLog.w("MainActivity", "exit: disconnect failed", e)
                                         } finally {
                                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                                // 释放播放器资源（Handler/listener/均衡器/Demucs ONNX 会话）
+                                                runCatching { app.playerManager.release() }
+                                                    .onFailure { AppLog.w("MainActivity", "exit: playerManager.release failed: ${it.javaClass.simpleName}: ${it.message}") }
+                                                // 停止播放服务（触发 onDestroy：ExoPlayer / MediaSession 释放）
+                                                runCatching { stopService(Intent(this@MainActivity, PlaybackService::class.java)) }
+                                                    .onFailure { AppLog.w("MainActivity", "exit: stopService failed: ${it.javaClass.simpleName}: ${it.message}") }
                                                 finishAffinity()
                                                 android.os.Process.killProcess(android.os.Process.myPid())
                                             }
