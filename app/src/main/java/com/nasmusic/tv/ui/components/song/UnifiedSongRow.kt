@@ -229,7 +229,9 @@ private fun SongRowModeRow(
     val activeFocus = isRowFocused && tvDevice
 
     // v2.36.0 竖屏体验修复：时长与操作按钮要**单独一行**，不能挤占歌名/艺术家的宽度。
-    // 抽成局部 composable 由两个布局分支共用：统一放到第一行下方的独立操作行。
+    // 抽成局部 composable 由两个布局分支共用：
+    // - 非竖屏（TV / 手机横屏）：仍作为行内右侧第二列，与改动前逐字等价
+    // - 竖屏：放到第一行下方的独立操作行
     val actionButtons: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // 下载按钮（None 不渲染；Idle ⬇ 下载 / Queued ⋯ / Downloading ⇣ / Completed ✓ 删除 / Failed ✕ 重试）
@@ -324,7 +326,7 @@ private fun SongRowModeRow(
             )
     ) {
         // v2.36.0 竖屏体验修复：外层用 Column 承载「第二行（时长 + 操作按钮）」。
-        // 所有形态（TV / 手机横屏 / 手机竖屏）统一两行布局：第二行不再挤占第一行宽度。
+        // 非竖屏下 Column 只有原 Row 一个子项 → 渲染结果与改动前逐字等价（B1）。
         Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -332,7 +334,7 @@ private fun SongRowModeRow(
                 .then(
                     // 竖屏用 `heightIn(min)` 而非固定高度：字号调节（-8 ~ +8 sp）放大后
                     // 「歌名 + 艺术家」两行可能超过 88dp，固定高度会把文字裁掉。
-                    // 非竖屏（TV / 手机横屏）仍走固定 120dp。
+                    // 非竖屏仍走固定 120dp —— 与改动前逐字等价（B1）。
                     if (isPortraitPhone) Modifier.heightIn(min = PORTRAIT_SONG_ROW_LINE1_HEIGHT)
                     else Modifier.height(120.dp)
                 )
@@ -481,25 +483,41 @@ private fun SongRowModeRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                // 非竖屏：时长仍在行内右侧；竖屏见下方独立操作行
+                if (!isPortraitPhone) {
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = TimeUtils.formatDuration(song.durationMs),
+                        color = NasMusicColors.TextSecondary,
+                        fontSize = FontSize.button()
+                    )
+                }
             }
-            }   // 外层 Row（第一行：封面 + 序号 + 歌名 / 艺术家）
 
-        // 第二行：时长 + 操作按钮（所有形态统一独立成行，不再挤占歌名 / 艺术家的宽度）
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = TimeUtils.formatDuration(song.durationMs),
-                color = NasMusicColors.TextSecondary,
-                fontSize = FontSize.button()
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            actionButtons()
+            // 非竖屏（TV / 手机横屏）：操作按钮仍在行内右侧 —— 与改动前逐字等价
+            if (!isPortraitPhone) {
+                actionButtons()
+            }
         }
-        }   // Column（两行布局的外层容器，所有形态统一）
+
+        if (isPortraitPhone) {
+            // 第二行：时长 + 操作按钮（独立一行，不再挤占歌名 / 艺术家的宽度）
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = TimeUtils.formatDuration(song.durationMs),
+                    color = NasMusicColors.TextSecondary,
+                    fontSize = FontSize.button()
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                actionButtons()
+            }
+        }
+        }   // Column（竖屏两行布局的外层容器）
     }
 
     // P1-16: Completed 状态点击弹出删除确认
