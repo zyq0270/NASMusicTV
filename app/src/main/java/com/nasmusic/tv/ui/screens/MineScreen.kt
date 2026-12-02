@@ -547,7 +547,8 @@ private fun FavoritesPane(
                         onAddToPlaylist = { onAddToPlaylist(song) },
                         downloadState = downloadStates.stateOfSong(song),
                         onDownload = { onDownloadSong(song) },
-                        onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } }
+                        onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } },
+                        actionRowBelowTitle = true
                     )
                 }
             }
@@ -693,7 +694,8 @@ private fun PlaylistsPane(
                                     onDelete = { onRemoveSong(playlist.id, song) },
                                     downloadState = downloadStates.stateOfSong(song),
                                     onDownload = { onDownloadSong(song) },
-                                    onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } }
+                                    onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } },
+                                    actionRowBelowTitle = true
                                 )
                             }
                         }

@@ -150,7 +150,8 @@ fun UnifiedSongRow(
     isStub: Boolean = false,
     urlStatus: UrlStatus = UrlStatus.NONE,
     possiblyUnplayable: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    actionRowBelowTitle: Boolean = false
 ) {
     when (mode) {
         SongRowMode.MODE_ROW -> SongRowModeRow(
@@ -170,7 +171,8 @@ fun UnifiedSongRow(
             isStub = isStub,
             urlStatus = urlStatus,
             possiblyUnplayable = possiblyUnplayable,
-            modifier = modifier
+            modifier = modifier,
+            actionRowBelowTitle = actionRowBelowTitle
         )
         SongRowMode.MODE_COMPACT -> SongRowModeCompact(
             song = song,
@@ -204,7 +206,8 @@ private fun SongRowModeRow(
     isStub: Boolean = false,
     urlStatus: UrlStatus = UrlStatus.NONE,
     possiblyUnplayable: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    actionRowBelowTitle: Boolean = false
 ) {
     var isRowFocused by remember { mutableStateOf(false) }
     val animScale = remember { Animatable(1f) }
@@ -483,8 +486,8 @@ private fun SongRowModeRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                // 非竖屏：时长仍在行内右侧；竖屏见下方独立操作行
-                if (!isPortraitPhone) {
+                // 非竖屏且未启用下方操作行：时长仍在行内右侧；竖屏 / 启用下方操作行见下方独立操作行
+                if (!isPortraitPhone && !actionRowBelowTitle) {
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = TimeUtils.formatDuration(song.durationMs),
@@ -494,14 +497,14 @@ private fun SongRowModeRow(
                 }
             }
 
-            // 非竖屏（TV / 手机横屏）：操作按钮仍在行内右侧 —— 与改动前逐字等价
-            if (!isPortraitPhone) {
+            // 非竖屏且未启用下方操作行：操作按钮仍在行内右侧
+            if (!isPortraitPhone && !actionRowBelowTitle) {
                 actionButtons()
             }
         }
 
-        if (isPortraitPhone) {
-            // 第二行：时长 + 操作按钮（独立一行，不再挤占歌名 / 艺术家的宽度）
+        if (isPortraitPhone || actionRowBelowTitle) {
+            // 第二行：时长 + 操作按钮（独立一行，不再挤占歌名 / 艺术家的宽度；竖屏或启用下方操作行时渲染）
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -517,7 +520,7 @@ private fun SongRowModeRow(
                 actionButtons()
             }
         }
-        }   // Column（竖屏两行布局的外层容器）
+        }   // Column（竖屏 / 启用下方操作行时的两行布局外层容器）
     }
 
     // P1-16: Completed 状态点击弹出删除确认
