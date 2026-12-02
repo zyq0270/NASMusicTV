@@ -29523,7 +29523,7 @@ Jellyfin 按名查询只发一次请求、fields 补齐并分页；Navidrome/Sub
 - 幂等：`release()` 置空字段、`stopService` 服务已停即空转，与 `onDestroy` 兜底块重复调用无副作用；
 - `onDestroy` 的 isFinishing 兜底清理块保留（异常退出路径仍需要）。
 
-**验证**：`compileDebugKotlin` 通过；`PlayerThreadAccessGateTest`（3 例）/ `ExternalPlaybackControllerTest`（5 例）全绿；真机待用户在电视上复测（黑幕窗口应消失，退出时长缩短约 0.5~1s）。
+**验证**：`compileDebugKotlin` 通过；`PlayerThreadAccessGateTest`（3 例）/ `ExternalPlaybackControllerTest`（5 例）全绿；✅ **真机已验证（2026-12-02，所有者复测）**：黑幕窗口消失，退出时长明显缩短。
 
 **一、P1-① 舞台确认键补 `Key.NumPadEnter`（主干 + 私有覆盖层两处）**
 
