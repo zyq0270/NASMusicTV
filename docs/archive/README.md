@@ -991,7 +991,7 @@
 
 | 文档 | 判定依据 | 备注 |
 |---|---|---|
-| `mine-song-row-title-overflow-fix.md` | ✅ **已实施**：fixer 按方案落地（第一行移除时长与操作按钮，第二行「时长 + 按钮」对所有形态统一渲染），orchestrator 补回 fixer 丢失的一处外层 Row 闭合括号；`compileDebugKotlin` BUILD SUCCESSFUL、`testDebugUnitTest` 3597 例 / 410 类 / 0 失败、`kotlin_comment_balance.py` 0 异常。落地记录 = `technical-overview.md` **§10.436**；CHANGELOG 条目追加在当前版本段（所有者明示**不升级版本号**） | 版本号未升（所有者指示）⇒ 属样式 / UI 微调口径。⏳ 真机回归项：TV 双栏歌名完整显示、遥控器焦点可遍历到第二行按钮、行高 +40% 后的滚动体验；连带 10+ 共用屏幕（含手机横屏）同步变为两行布局 |
+| `mine-song-row-title-overflow-fix.md` | ✅ **已实施（范围收窄版）**：`UnifiedSongRow` / `SongRowModeRow` 新增 `actionRowBelowTitle: Boolean = false` 开关（默认关 ⇒ 其他屏幕逐字节等价），仅 `MineScreen` TV 双栏两处调用（FavoritesPane / PlaylistsPane）传 `true` 走两行布局；`compileDebugKotlin` BUILD SUCCESSFUL、`testDebugUnitTest` 3597 例 / 410 类 / 0 失败、`kotlin_comment_balance.py` 0 异常。落地记录 = `technical-overview.md` **§10.436**；CHANGELOG 条目追加在当前版本段（所有者明示**不升级版本号**） | 版本号未升（所有者指示）⇒ 属样式 / UI 微调口径。⚠️ 首轮曾按全局实施（`d1fe081`），所有者裁决「只改电视端我的页面、曲库等须恢复」⇒ 回退（`059430b`）后以开关收窄。⏳ 真机回归项：TV 双栏歌名完整显示、遥控器焦点可遍历到第二行按钮、行高 +40% 后的滚动体验；**曲库等其他屏幕保持原单行** |
 
 **为什么归档**：方案已按文实施并验证通过，留在 `docs/` 根会持续读作「在办」。
 

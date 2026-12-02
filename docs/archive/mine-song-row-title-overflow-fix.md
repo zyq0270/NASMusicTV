@@ -76,18 +76,17 @@ if (isPortraitPhone) {
 
 ## 3. 修复方案
 
-### 3.1 核心改动：`SongRowModeRow` 的非竖屏分支改为两行布局
+### 3.1 核心改动：`SongRowModeRow` 新增 `actionRowBelowTitle` 开关（仅 TV「我的页面」两栏启用）
 
-把竖屏分支的「第二行」手法**反向复用**到非竖屏（TV / 手机横屏）分支——即所有者要求的「按钮放歌名下一行」：
+> ⚠️ **实施口径已按所有者裁决收窄**（2026-12-02）：初稿写的是「非竖屏分支全局改两行」，首轮实施（`d1fe081`）即按此全局落地，后被所有者否决（曲库等共用屏幕不得变两行）⇒ 回退（`059430b`）后改为**开关参数**。下为最终落地口径。
+
+给 `UnifiedSongRow` / `SongRowModeRow` 新增 `actionRowBelowTitle: Boolean = false`（默认关）：
 
 ```kotlin
-// UnifiedSongRow.kt:330 的 Column 外层容器保留；
-// 第一行 Row（:331-501）内：
-//   ① 删掉行内时长（:487-494 的 if (!isPortraitPhone) { Spacer + Text(时长) } 整段移除）
-//   ② 删掉行内 actionButtons（:498-500 的 if (!isPortraitPhone) { actionButtons() } 移除）
-//   ③ 封面保持 92dp、序号 36dp 不变（TV 视觉不变）
-// 第二行（新增，与 :503-519 竖屏分支同构）：
-if (!isPortraitPhone) {                       // ← 与竖屏分支互补，两个分支合成统一两行布局
+// UnifiedSongRow.kt 第一行 Row 内：
+if (!isPortraitPhone && !actionRowBelowTitle) { ... }   // 行内时长 / 行内按钮（收窄）
+// 第二行（与竖屏分支合并条件）：
+if (isPortraitPhone || actionRowBelowTitle) {
     Row(modifier = Modifier.fillMaxWidth()
         .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -98,9 +97,10 @@ if (!isPortraitPhone) {                       // ← 与竖屏分支互补，两
 }
 ```
 
-改完后**两个形态都是两行**，`isPortraitPhone` 分支可合并成一个统一实现（封面 64 vs 92、第一行高度 min 88 vs 固定 120 仍按形态分档），`actionButtons` 局部 composable（`:235-298`）原样复用。
-
-**效果**：第一行只剩「封面 + 序号 + 歌名/艺术家 + 角标」，歌名拿到左侧内容列的几乎全部宽度 ⇒ 长歌名基本显示全；第二行「时长 + 按钮」独立，按钮宽度不再参与第一行分配。
+- 调用方传 `true` 且非竖屏时：第一行只留「封面 92dp + 序号 36dp + 歌名/艺术家 + 角标」，第二行「时长 + 按钮」独立成行；
+- 默认 `false` 时两处条件与原代码**逐字节等价** ⇒ 曲库等屏幕零影响；
+- 仅 `MineScreen.kt` 两处 TV 调用传 `true`：FavoritesPane（收藏栏 `:550`）、PlaylistsPane（展开歌单歌曲 `:697`）；手机竖屏分支（`:209` / `:326`）不动（竖屏本就渲染第二行）；
+- 保留分档：第一行高度（竖屏 `heightIn(min = 88.dp)` vs 非竖屏固定 `120.dp`）、封面尺寸（64 vs 92dp）、`actionButtons` 局部 composable（`:235-298`）原样复用。
 
 ### 3.2 备选方案（不推荐，供对照）
 
@@ -110,13 +110,13 @@ if (!isPortraitPhone) {                       // ← 与竖屏分支互补，两
 | B2 歌名 maxLines = 2 | 允许歌名折两行 | 与「按钮换行」叠加会让行高失控；同行宽度竞争依旧存在 |
 | B3 仅改 MineScreen 两处调用点 | 在调用侧包 Column 拆两行 | `UnifiedSongRow` 是 10+ 屏幕共用的组件，改组件一处全受益；在调用侧包会重复实现且焦点/点击热区难统一 |
 
-### 3.3 影响面（改组件 = 全应用受益，需所有者知晓）
+### 3.3 影响面（仅 TV「我的页面」两栏，其他屏幕零影响）
 
-`UnifiedSongRow(MODE_ROW)` 被以下屏幕共用，TV 分支同样有「歌名与按钮同行争宽」的截断：
+`UnifiedSongRow(MODE_ROW)` 被以下屏幕共用，但**默认 `false` ⇒ 其余屏幕逐字节等价、零影响**：
 
-`MineScreen`（收藏 / 歌单）、`library/browse/SongList.kt:140`、`WeatherRadio`、`DiscoverTab`、`SearchTab`、`AlbumDetail`、`ArtistDetail`、`PlaylistManagement`、网盘 ×2。
+`MineScreen`（收藏 / 歌单，仅 TV 双栏两处调用传 `true`）、`library/browse/SongList.kt:140`、`WeatherRadio`、`DiscoverTab`、`SearchTab`、`AlbumDetail`、`ArtistDetail`、`PlaylistManagement`、网盘 ×2。
 
-⇒ **改 `SongRowModeRow` 一处，以上屏幕的歌曲条目全部变成两行布局**。这是本方案的连带效应：修复范围比「我的页面」两栏大。若所有者只想先修「我的页面」，则只能走 B3（不推荐）或接受连带改动。**建议连带一起改**——同一截断病根，且竖屏方案（phone-portrait-ui-plan.md §4.3）本就要求所有歌曲条目统一走 `UnifiedSongRow`。
+⇒ **只有电视端「我的页面」左栏收藏与右栏展开歌单的歌曲条目变为两行布局**；曲库等屏幕保持原单行（所有者 2026-12-02 裁决：全局改动被否决，须恢复）。
 
 ## 4. 实施要点与风险
 
@@ -128,7 +128,7 @@ if (!isPortraitPhone) {                       // ← 与竖屏分支互补，两
 
 ### 4.2 自适应约定（`docs/conventions-adaptive-ui.md`）
 
-- B1 硬规则针对「给竖屏加分支时 else 分支逐字等价」。本次是**所有者直接要求改非竖屏布局本身**，手机横屏与 TV 共用布局会**一起变成两行**——手机横屏宽度同样窄、同病，属预期连带，**须在 CHANGELOG / technical-overview §10 记录「手机横屏布局同步变化」**。
+- B1 硬规则针对「给竖屏加分支时 else 分支逐字等价」。本次落地为**开关参数（默认关）**：默认分支与原代码逐字节等价，只有 TV「我的页面」两处调用传 `true` ⇒ **手机横屏与曲库等其他屏幕均不受影响**（2026-12-02 收窄后的口径；初稿曾按全局实施、被所有者否决后回退）。
 - 页 padding 不动（`MineScreen` 走 `pagePadding()`，本方案只动条目内部）。
 - 触摸目标：第二行按钮沿用现有 `RowActionButton` 尺寸，TV 无 44dp 物理约束，手机端竖屏分支已用 `portraitTouchTarget` 口径——合并分支时**不要动按钮尺寸**。
 
@@ -164,3 +164,4 @@ python scripts/check_doc_parity.py        # 若 docs/ 有改动（本方案不�
 |---|---|---|
 | v1.0 | 2026-12-01 | 初稿：问题定位（歌名与时长/按钮同行争宽）、根因（UnifiedSongRow.kt:424-431 歌名 weight 分配不足）、参照实现（:503-519 竖屏第二行 + PlaylistCard :848-865）、方案（按钮移至歌名下一行）、影响面（10+ 共用屏幕连带）、TV 焦点回归项、验证口径 |
 | v1.1 | 2026-12-02 | 状态改为已实施：fixer 落地（第一行移除时长与按钮，第二行所有形态统一渲染），orchestrator 补回丢失的外层 Row 闭合括号；compileDebugKotlin 通过、testDebugUnitTest 3597 例 0 失败；随实施归档至 docs/archive/ |
+| v1.2 | 2026-12-02 | **范围收窄（所有者裁决）**：全局两行被否决（曲库等共用屏幕不得变两行）⇒ 回退（`059430b`）后改为 `actionRowBelowTitle` 开关参数（默认关），仅 MineScreen TV 双栏两处传 `true`；compileDebugKotlin 通过、testDebugUnitTest 3597 例 0 失败；§10.436 / CHANGELOG 口径同步修正 |

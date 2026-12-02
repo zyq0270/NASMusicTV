@@ -29656,18 +29656,19 @@ python scripts/gitee_release.py <version> --no-assets --dry-run  # 先看将执�
 
 **根因**：两栏歌曲行共用 `UnifiedSongRow`（`MODE_ROW` → `SongRowModeRow`）。歌名虽带 `weight(1f, fill = false)`，但它与**行内时长 Text + 最多 4 个 `RowActionButton`**（下载 / 收藏 / 队列 / 加歌单 / 删除）**挤在同一 Row** 里争宽；左侧内容列自身还要被封面 92dp、序号 36dp、角标（非 weight 子项）吃掉一块 ⇒ TV 双栏（每栏约 480dp 可用宽）下长歌名必然被 `Ellipsis` 截断。不是固定宽度写死，是同点多元素争宽。
 
-**方案**（所有者指定：参照手机版竖屏设计，按钮放歌名下一行）：复用同文件竖屏已有的「第二行」手法（`UnifiedSongRow.kt:503-519` 一系），把非竖屏分支也改成两行：
+**方案**（所有者指定：参照手机版竖屏设计，按钮放歌名下一行）：复用同文件竖屏已有的「第二行」手法（`UnifiedSongRow.kt:503-519` 一系），但**不走全局** —— 给 `UnifiedSongRow` / `SongRowModeRow` 新增开关参数 `actionRowBelowTitle: Boolean = false`（默认关）：
 
-- 第一行只留「封面 + 序号 + 歌名 / 艺术家 + 角标」，行内时长块与行内 `actionButtons()` 块**删除**；
-- 第二行「时长 Text + `Spacer(weight 1f)` + `actionButtons()`」**对所有形态（TV / 手机横屏 / 手机竖屏）统一渲染** —— 竖屏分支的 `if (isPortraitPhone)` 包裹去掉，两个分支合成统一实现；
+- 调用方传 `true` 且非竖屏时：第一行只留「封面 + 序号 + 歌名 / 艺术家 + 角标」（行内时长块与行内 `actionButtons()` 块条件收窄为 `!isPortraitPhone && !actionRowBelowTitle`），第二行「时长 Text + `Spacer(weight 1f)` + `actionButtons()`」渲染（条件放宽为 `isPortraitPhone || actionRowBelowTitle`）；
+- 默认 `false` 时两处条件与原代码**逐字节等价** ⇒ 曲库 `SongList` / 专辑 / 艺人 / 歌单管理等 10+ 共用屏幕**零影响**；
+- 仅电视端「我的页面」两处调用传 `true`：`MineScreen.kt` FavoritesPane（收藏栏，`:550`）与 PlaylistsPane（展开歌单歌曲，`:697`）；手机竖屏分支（`:209` / `:326`）不动（竖屏本就渲染第二行）；
 - 保留分档：第一行高度（竖屏 `heightIn(min = 88.dp)` vs 非竖屏固定 `120.dp`）、封面尺寸（64 vs 92dp）、`actionButtons` 局部 composable、焦点视觉链路（`shouldShowFocusVisuals()` / `activeFocus`）均不动。
 
-**连带效应**（所有者知悉）：`UnifiedSongRow(MODE_ROW)` 被 10+ 屏幕共用（Mine / 曲库 `SongList` / 专辑 / 艺人 / 歌单管理 / 天气电台 / 发现 / 搜索 / 网盘 ×2）⇒ 以上屏幕的歌曲条目**全部**变为两行布局；**手机横屏同步变化**（同病根，且竖屏方案 §4.3 本就要求统一走 `UnifiedSongRow`）。行高约 +40%，遥控器焦点遍历路径从「行内右侧」变为「下一行右侧」，需真机回归。
+**范围裁决**（所有者 2026-12-02 反馈）：首轮实施误把第二行对所有形态全局统一渲染（提交 `d1fe081`），曲库等共用屏幕的条目形态随之改变 ⇒ 当日回退（`059430b`）并按上述开关收窄范围。**曲库等屏幕恢复原状，只有电视端「我的页面」的两栏歌曲条目变为两行布局**；行高约 +40%，遥控器焦点遍历路径从「行内右侧」变为「下一行右侧」，需真机回归。
 
 **验证**：`compileDebugKotlin` BUILD SUCCESSFUL；`testDebugUnitTest` **3597 例 / 410 类 / 0 失败**（实测执行）；`python scripts/kotlin_comment_balance.py` 0 异常。
 
-**过程留痕**：首次提交丢了一处外层 Row 闭合括号（编译级联报错 11 条），单点补回后全绿。
+**过程留痕**：首轮全局实施丢了一处外层 Row 闭合括号（编译级联报错 11 条），补回后全绿；随后按所有者裁决回退（`059430b`）并以开关参数收窄范围（本轮），`MineScreen.kt` 仅两处 TV 调用传 `true`。
 
 **版本号**：所有者明示「本次不升级版本号」⇒ CHANGELOG 条目追加在当前版本段内，`app/build.gradle.kts` 未动。
 
-**涉及文件**：`app/src/main/java/com/nasmusic/tv/ui/components/song/UnifiedSongRow.kt`（唯一代码改动）、`CHANGELOG.md`、本节；方案文档 `docs/mine-song-row-title-overflow-fix.md` 已随实施归档（`docs/archive/`）。
+**涉及文件**：`app/src/main/java/com/nasmusic/tv/ui/components/song/UnifiedSongRow.kt`（开关参数）、`app/src/main/java/com/nasmusic/tv/ui/screens/MineScreen.kt`（两处 TV 调用传 `true`）、`CHANGELOG.md`、本节；方案文档 `docs/archive/mine-song-row-title-overflow-fix.md` 已随实施归档。
