@@ -4537,6 +4537,54 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         return candidates.distinct().filter { it.isNotBlank() }
     }
 
+    // --- K歌背景轮播（v2.39.39）---
+    private val karaokeBackdropResolver by lazy {
+        com.nasmusic.tv.backend.karaoke.KaraokeBackdropResolver(
+            backendProvider = { backendRegistry.getAdapter() },
+            artistsProvider = { mergedArtists.value },
+            allSongsProvider = { _songsPaging.value.songs + _localSongs.value },
+            neteaseProvider = { nasMusicApp.neteaseOpenApi },
+            networkArtistFinder = { name -> nasMusicApp.networkMusicManager.findArtist(name) },
+            networkArtistSongs = { id -> nasMusicApp.networkMusicManager.getArtistSongs(id, offset = 0) },
+            deezer = com.nasmusic.tv.backend.network.DeezerBackdropService(),
+        )
+    }
+    private val _karaokeBackdrops = MutableStateFlow<List<com.nasmusic.tv.backend.karaoke.KaraokeBackdrop>>(emptyList())
+    val karaokeBackdrops: StateFlow<List<com.nasmusic.tv.backend.karaoke.KaraokeBackdrop>> =
+        _karaokeBackdrops.asStateFlow()
+    private var karaokeBackdropJob: Job? = null
+
+    /** 进入 K歌页：先同步给出当前歌曲封面，再异步补艺人图；切歌按 song.id 重建。 */
+    fun onKaraokeEntered(song: Song?) {
+        karaokeBackdropJob?.cancel()
+        if (song == null) {
+            _karaokeBackdrops.value = emptyList()
+            return
+        }
+        val base = getCoverCandidates(song)
+        _karaokeBackdrops.value = base.mapIndexed { index, url ->
+            com.nasmusic.tv.backend.karaoke.KaraokeBackdrop(
+                url = url,
+                source = com.nasmusic.tv.backend.karaoke.BackdropSource.SONG_COVER,
+                priority = index,
+            )
+        }
+        karaokeBackdropJob = viewModelScope.launch {
+            val resolved = karaokeBackdropResolver.resolve(song, base)
+            // 切歌后旧协程的结果不能写回新歌背景
+            if (displayPlayerState.value.currentSong?.id == song.id) {
+                _karaokeBackdrops.value = resolved
+            }
+        }
+    }
+
+    /** 退出 K歌页：取消在途请求并清空，避免后台继续打第三方接口。 */
+    fun onKaraokeExited() {
+        karaokeBackdropJob?.cancel()
+        karaokeBackdropJob = null
+        _karaokeBackdrops.value = emptyList()
+    }
+
     /**
      * 设置歌词高亮模式（用户手动切换逐行/逐字时调用）
      */

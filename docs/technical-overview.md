@@ -29702,3 +29702,24 @@ python scripts/gitee_release.py <version> --no-assets --dry-run  # 先看将执�
 **验证**：`compileDebugKotlin` BUILD SUCCESSFUL；4 个设置门禁测试全绿；release 重编后 dex 探针复核 —— `SettingsScreenGeneral` 已从超限名单消失（剩余超限项 LibraryScreen 3.17M / SettingsBranch 2.26M / 第三方 ISOCountry 1.4M 均为电视上已验证正常的存量）；`kotlin_comment_balance.py` 0 异常；重装电视待所有者进设置页确认。
 
 **教训留痕**：① Compose 超大 composable 是老电视（minSdk 22，ART 校验保守）的定时炸弹，**新增设置参数前应先看 dex 探针**（`logs_temp/scan_current_full.py`，oracle 建议固化为 Gradle 门禁）；② 本轮 @fixer 拆分连续 6 轮引入语法断裂（手写大段拼接不可靠），最终由编排者以「调用点内联合并 + 脚本截断孤儿函数」收尾 —— 大文件机械重构应优先脚本化 diff 而非逐段手拼。
+
+### 10.438 K歌页面背景扩展：全来源艺人图片轮播（v2.39.39 - 2026-12-03）
+
+**需求**（所有者 2026-12-03）：K歌页背景只有当前歌曲封面一幅，过于单调；**无论歌曲来自 NAS、本地还是网络**，都要能拿到当前艺人（合唱时全部署名艺人）的更多图片切换展示。先出方案文档再开发，方案留档 `docs/karaoke-artist-backdrop-plan.md`。
+
+**根因**：`KaraokePlaybackScreen.kt:308` 虽然拿到 `coverCandidates: List<String>`，却只取 `firstOrNull()` 渲染，列表从未轮播；候选本身也只覆盖当前歌曲的歌曲 / 专辑 / 艺人三张图。
+
+**实现**：
+- 新增 `backend/karaoke/` 三件套：`KaraokeBackdrop`（来源枚举 + URL / 艺人 / 角标）、`KaraokeBackdropMerger`（纯函数交错合并：当前歌曲封面固定前两位、每位 ≤4 张、总计 ≤12 张、按 URL 路径去重）、`KaraokeBackdropResolver`（聚合与降级，结果 `LruCache(32)`）。
+- `BackendAdapter` 新增带默认实现的 `getArtistBackdropUrls(artistId, artistName)`。Jellyfin 覆盖为 `/Items/{id}/Images` **顶层数组**解析（Primary→Backdrop→Thumb→Art→Banner→Logo→Disc，带 tag 的 `maxWidth=1280` URL）；Subsonic / Navidrome 覆盖为 `getArtist` 的 `coverArt` + `album[].coverArt` + `artistImageUrl` + `getArtistInfo2.largeImageUrl` —— 这些字段此前响应里就有，`getArtistSongs` 只读了 `album[].id`。
+- 本地曲库：`buildLocalIndex` 按 `ArtistSplitter.split + normalizeKey` 为**每位署名艺人**建立歌曲封面索引（旧 `ArtistCoverResolver.buildSongCoverIndex` 用整串 `artist` 作 key，合唱名会漏匹配），零网络请求。
+- 网络歌曲：新增 `DeezerBackdropService`（免密钥，`search/artist` → `artist/{id}` 的 `picture_xl` → `artist/{id}/albums` 的 `cover_xl`，2.5s 超时）；`NeteaseOpenApi` 新增 `artistImageUrl()`，把此前 `parseArtists` 丢掉的 `type=100 → img1v1Url` 捡回，⛔ 不扩展 `NetworkArtistInfo` 以免影响艺人全量链路。
+- 合唱合并：`ArtistSplitter.split` → 跳过「群星 / Various Artists」→ `normalizeKey` 去重 → 最多 3 位艺人，按轮次 A1,B1,C1,A2… 交错，避免第一艺人独占。
+- UI：`AppRoot` 进入 / 退出 K歌时调用 `MainViewModel.onKaraokeEntered / onKaraokeExited`，异步结果按 `song.id` 校验防止切歌串图；`KaraokePlaybackScreen` 内部 10s 定时轮播、暂停定格，空列表完全保持原单图行为；沿用现有 blur + 暗色渐变遮罩与 Coil 全局 `ImageLoader`（内存 25% / 磁盘 100 MB / crossfade）。
+- 降级：任一来源失败只记日志并跳过；全部失败退回当前歌曲封面单图，不打断播放与歌词。
+
+**验证**：`compileDebugKotlin` BUILD SUCCESSFUL；新增 4 个离线 fixture 单测类（交错顺序 / 上限 / 去重、多艺人索引拆分、网易 `img1v1Url`、Deezer 解析）全绿。`testDebugUnitTest` 首轮 3609 例中本轮引入的 3 条已修复；剩余 1 条 `SettingsEndpointDialogWiringTest` 为 HEAD 基线既有失败（门禁要求 `endpointEditor = EndpointEditor(`，而 HEAD 实际写法是 `onEndpointEditorChange(EndpointEditor(`，本轮未改 SettingsScreen），不属本次回归；`DocParityGateTest` 在同步私有分支 `docs/` 后转绿。
+
+**版本**：Minor 升 v2.39.38 → **v2.39.39**（versionCode 223 → 224）。
+
+**涉及文件**：`app/src/main/java/com/nasmusic/tv/backend/karaoke/{KaraokeBackdrop,KaraokeBackdropMerger,KaraokeBackdropResolver}.kt`（新增）、`app/src/main/java/com/nasmusic/tv/backend/network/DeezerBackdropService.kt`（新增）、`app/src/main/java/com/nasmusic/tv/backend/{BackendAdapter.kt,impl/JellyfinAdapter.kt,impl/SubsonicAdapter.kt,impl/NavidromeAdapter.kt,network/netease/NeteaseOpenApi.kt}`、`app/src/main/java/com/nasmusic/tv/{NasMusicApp.kt,ui/viewmodel/MainViewModel.kt,ui/components/AppRoot.kt,ui/components/KaraokePlaybackScreen.kt,ui/components/branches/NowPlayingBranch.kt,ui/screens/NowPlayingScreen.kt}`、`app/build.gradle.kts`、`CHANGELOG.md`、本节与方案文档。

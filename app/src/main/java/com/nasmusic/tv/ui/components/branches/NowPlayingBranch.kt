@@ -39,6 +39,8 @@ internal fun NowPlayingBranch(
     actualPlaying: Boolean,
     playMode: com.nasmusic.tv.data.model.PlayMode,
     coverCandidates: List<String>,
+    /** K歌页面背景轮播候选；空列表时保持单张封面行为 */
+    karaokeBackdropUrls: List<String> = emptyList(),
     coverFilterEnabled: Boolean,
     coverFilterBlurRadius: Float,
     coverFilterDarkOverlay: Float,
@@ -114,6 +116,7 @@ internal fun NowPlayingBranch(
                             lyrics = lyrics,
                             lyricsAvailability = lyricsAvailability,
                             coverCandidates = coverCandidates,
+                            karaokeBackdropUrls = karaokeBackdropUrls,
                             highlightMode = lyricsHighlightMode,
                             lyricsFontScale = lyricsFontScale,
                             onLyricsFontScaleChange = { viewModel.updateLyricsFontScale(it) },

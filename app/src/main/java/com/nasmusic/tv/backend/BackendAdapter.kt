@@ -201,6 +201,14 @@ interface BackendAdapter {
     fun getCoverUrlCandidates(song: Song): List<String> = emptyList()
 
     /**
+     * 获取某个艺人的**多张**图片 URL（K歌背景轮播用）。
+     *
+     * 默认空列表 = 该后端不提供艺人图端点；调用方还有本地曲库与外部源兜底。
+     * ⚠️ 失败必须返回空列表，⛔ 不许抛到 UI——背景是锦上添花，不能打断播放。
+     */
+    suspend fun getArtistBackdropUrls(artistId: String, artistName: String): List<String> = emptyList()
+
+    /**
      * 构造「**带认证的任意后端路径**」URL —— 照片墙通道用（§6.4）。
      *
      * ⚠️ 为什么需要新方法：现有接口只暴露了 [getStreamUrl] / [getCoverUrl] 这类

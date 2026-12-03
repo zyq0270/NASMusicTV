@@ -698,6 +698,59 @@ class JellyfinAdapter : BackendAdapter {
         return urls.distinct().filter { it.isNotBlank() }
     }
 
+    /**
+     * K歌背景：列出艺人的全部图片（Primary / 多张 Backdrop / Thumb / Art / Banner / Logo / Disc）。
+     * 官方 `/Items/{id}/Images` 返回**顶层数组**，因此不能复用只收 JsonObject 的 executeJsonRequest。
+     */
+    override suspend fun getArtistBackdropUrls(artistId: String, artistName: String): List<String> =
+        withContext(Dispatchers.IO) {
+            if (artistId.isBlank()) return@withContext emptyList()
+            try {
+                val url = "$baseUrl/Items/$artistId/Images?api_key=$apiToken"
+                val request = Request.Builder()
+                    .url(url)
+                    .header("X-Emby-Authorization", buildAuthHeader())
+                    .get()
+                    .build()
+                val body = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@withContext emptyList()
+                    response.body?.string()
+                } ?: return@withContext emptyList()
+                val element = runCatching { JsonParser.parseString(body) }.getOrNull()
+                    ?: return@withContext emptyList()
+                val array = when {
+                    element.isJsonArray -> element.asJsonArray
+                    element.isJsonObject -> element.asJsonObject.let { obj ->
+                        obj.getAsJsonArray("Items") ?: obj.getAsJsonArray("images")
+                    }
+                    else -> null
+                } ?: return@withContext emptyList()
+
+                val typeOrder = mapOf(
+                    "Primary" to 0, "Backdrop" to 1, "Thumb" to 2,
+                    "Art" to 3, "Banner" to 4, "Logo" to 5, "Disc" to 6,
+                )
+                array.mapNotNull { entry ->
+                    val obj = entry.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                    fun str(key: String): String? =
+                        if (obj.has(key) && !obj.get(key).isJsonNull) obj.get(key).asString.takeIf { it.isNotBlank() } else null
+                    val type = str("ImageType") ?: str("imageType") ?: return@mapNotNull null
+                    val index = obj.get("ImageIndex")?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive?.asInt ?: 0
+                    val tag = str("ImageTag") ?: str("imageTag").orEmpty()
+                    Triple(type, index, tag)
+                }.sortedWith(compareBy({ typeOrder[it.first] ?: 99 }, { it.second }))
+                    .take(8)
+                    .map { (type, index, tag) ->
+                        val tagParam = if (tag.isBlank()) "" else "&tag=$tag"
+                        "$baseUrl/Items/$artistId/Images/$type/$index?maxWidth=1280&quality=90$tagParam&api_key=$apiToken"
+                    }
+                    .distinct()
+            } catch (e: Exception) {
+                AppLog.w("JellyfinAdapter", "getArtistBackdropUrls failed: ${e.message?.take(60)}")
+                emptyList()
+            }
+        }
+
     override suspend fun getLyrics(songId: String): String? = withContext(Dispatchers.IO) {
         try {
             // Jellyfin 官方歌词端点：GET /Audio/{itemId}/Lyrics

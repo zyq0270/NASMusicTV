@@ -125,6 +125,9 @@ class NasMusicApp : Application(), ImageLoaderFactory {
         internal set
     lateinit var networkMusicManager: NetworkMusicManager
         private set
+    /** K歌背景扩展复用同一个免鉴权网易客户端（超时/UA/Referer 口径一致） */
+    lateinit var neteaseOpenApi: com.nasmusic.tv.backend.network.netease.NeteaseOpenApi
+        private set
 
     val externalPlaybackController: com.nasmusic.tv.player.ExternalPlaybackController by lazy {
         com.nasmusic.tv.player.ExternalPlaybackController(this)
@@ -631,9 +634,9 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
             // ⛔ 2026-11-11 电视崩溃修正：本机放不了 FLAC ⇒ 无损档自动退到 320kbps（并一次性告知）
             qualityTierProvider = { clampedQualityTier() },
             // 艺人全量方案 Q2：网易免鉴权优先。基址复用歌词那个设置项（不新增设置项）
-            netease = NeteaseOpenApi(
+            netease = com.nasmusic.tv.backend.network.netease.NeteaseOpenApi(
                 baseUrlProvider = { appPreferences.lyrics.getLyricsNeteaseBaseUrlSync() }
-            ),
+            ).also { neteaseOpenApi = it },
             // 艺人全量方案 §3.8 第 1 步（Q4）：判据做实——跟一跳拿最终 Content-Type
             probe = httpPlayabilityProbe,
             // 洛雪增强（§5.4）：命中即返回，未启用/全档失败时逐字符退回原 302 链路

@@ -113,6 +113,8 @@ fun NowPlayingScreen(
     lyrics: Lyrics?,
     lyricsAvailability: com.nasmusic.tv.data.model.LyricsAvailability,
     coverCandidates: List<String> = emptyList(),
+    /** K歌背景轮播候选（艺人图 + 同艺人其他封面） */
+    karaokeBackdropUrls: List<String> = emptyList(),
     highlightMode: LyricsHighlightMode = LyricsHighlightMode.LINE_BY_LINE,
     isFavorite: Boolean = false,
     isImmersiveMode: Boolean = false,
@@ -217,6 +219,7 @@ fun NowPlayingScreen(
                 actualPlaying = actualPlaying,
                 lyrics = lyrics,
                 coverCandidates = coverCandidates,
+                karaokeBackdropUrls = karaokeBackdropUrls,
                 coverFilterEnabled = coverFilterEnabled,
                 coverFilterBlurRadius = coverFilterBlurRadius,
                 progressMs = progressMs,

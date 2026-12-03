@@ -172,6 +172,12 @@ fun AppRoot(
     val showMv by viewModel.mvVM.showMv.collectAsState(initial = false)
     // K 歌全屏页显隐（修复：BACK 键需在 K 歌页优先退出 K 歌，而非触发应用退出确认）
     val showKaraoke by viewModel.vocalVM.showKaraoke.collectAsState(initial = false)
+    // K歌背景轮播候选（进入 K歌页时加载，退出即清空）
+    val karaokeBackdrops by viewModel.karaokeBackdrops.collectAsState(initial = emptyList())
+    val karaokeBackdropUrls = remember(karaokeBackdrops) { karaokeBackdrops.map { it.url } }
+    LaunchedEffect(showKaraoke, currentSong?.id) {
+        if (showKaraoke) viewModel.onKaraokeEntered(currentSong) else viewModel.onKaraokeExited()
+    }
     // 全屏可视化舞台显隐（BACK 需在舞台页优先退出，而非触发应用退出确认）
     val showVisualizer by viewModel.visualizerVM.showVisualizer.collectAsState(initial = false)
     // MTV 搜索状态（顶层收集，供 NotFound 自动退出保护与 NowPlaying 分支共用）
@@ -326,6 +332,7 @@ fun AppRoot(
                             actualPlaying = isPlaying,
                             playMode = playMode,
                             coverCandidates = coverCandidates,
+                            karaokeBackdropUrls = karaokeBackdropUrls,
                             coverFilterEnabled = coverFilterEnabled,
                             coverFilterBlurRadius = coverFilterBlurRadius,
                             coverFilterDarkOverlay = coverFilterDarkOverlay,

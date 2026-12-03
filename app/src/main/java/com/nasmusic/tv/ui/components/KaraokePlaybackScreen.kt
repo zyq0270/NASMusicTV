@@ -105,6 +105,8 @@ fun KaraokePlaybackScreen(
     actualPlaying: Boolean = isPlaying,
     lyrics: Lyrics?,
     coverCandidates: List<String>,
+    /** 艺人图 / 同歌手其他封面候选；空列表时完全保持原单图行为 */
+    karaokeBackdropUrls: List<String> = emptyList(),
     coverFilterEnabled: Boolean = false,
     coverFilterBlurRadius: Float = 8f,
     /**
@@ -304,8 +306,28 @@ fun KaraokePlaybackScreen(
             }
         }
 
-        // ── 全屏封面背景 ──
-        val bgUrl = coverCandidates.firstOrNull() ?: currentSong?.coverUrl
+        // ── 全屏背景（多图轮播；暂停定格，失败由 Coil 占位处理）──
+        // 当前歌曲封面永远排第一：即使异步解析还没回来，首帧也与旧版逐像素一致。
+        val backdropUrls = remember(currentSong?.id, coverCandidates, karaokeBackdropUrls) {
+            buildList {
+                addAll(karaokeBackdropUrls)
+                coverCandidates.firstOrNull()?.let { first ->
+                    if (none { it.substringBefore('?') == first.substringBefore('?') }) add(0, first)
+                }
+                currentSong?.coverUrl?.let { own ->
+                    if (none { it.substringBefore('?') == own.substringBefore('?') }) add(own)
+                }
+            }.distinct().filter { it.isNotBlank() }
+        }
+        var bgIndex by remember(currentSong?.id) { mutableStateOf(0) }
+        LaunchedEffect(backdropUrls, isPlaying) {
+            if (backdropUrls.size <= 1) return@LaunchedEffect
+            while (isPlaying) {
+                delay(10_000L)
+                bgIndex = (bgIndex + 1) % backdropUrls.size
+            }
+        }
+        val bgUrl = if (backdropUrls.isEmpty()) null else backdropUrls[bgIndex % backdropUrls.size]
         if (bgUrl != null) {
             val painter = rememberAsyncImagePainter(model = bgUrl)
             Image(

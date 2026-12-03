@@ -952,6 +952,37 @@ class SubsonicAdapter : BackendAdapter {
 
     private suspend fun executeRequest(url: String): JsonObject? = restClient.executeRequest(url)
 
+    /**
+     * K歌背景：歌手 coverArt + 该歌手全部专辑封面 + artistImageUrl / getArtistInfo2 大图。
+     * 现有 [getArtistSongs] 已经拉过 getArtist 响应但只用了 album[].id，这里把图片字段捡回来。
+     */
+    override suspend fun getArtistBackdropUrls(artistId: String, artistName: String): List<String> =
+        withContext(Dispatchers.IO) {
+            if (artistId.isBlank()) return@withContext emptyList()
+            try {
+                val result = mutableListOf<String>()
+                fun str(obj: JsonObject?, key: String): String? =
+                    obj?.takeIf { it.has(key) && !it.get(key).isJsonNull }
+                        ?.get(key)?.asString?.takeIf { it.isNotBlank() }
+
+                val artistJson = executeRequest(buildRestUrl("getArtist") + "&id=$artistId")
+                val artist = artistJson?.getAsJsonObject("subsonic-response")?.getAsJsonObject("artist")
+                str(artist, "coverArt")?.let { result.add(buildCoverUrl(it)) }
+                str(artist, "artistImageUrl")?.let { result.add(it.replace("http://", "https://")) }
+                artist?.getAsJsonArray("album")?.forEach { entry ->
+                    val obj = entry.takeIf { it.isJsonObject }?.asJsonObject ?: return@forEach
+                    str(obj, "coverArt")?.let { result.add(buildCoverUrl(it)) }
+                }
+                val infoJson = executeRequest(buildRestUrl("getArtistInfo2") + "&id=$artistId&count=1")
+                val info = infoJson?.getAsJsonObject("subsonic-response")?.getAsJsonObject("artistInfo2")
+                str(info, "largeImageUrl")?.let { result.add(it.replace("http://", "https://")) }
+                result.distinct().take(8)
+            } catch (e: Exception) {
+                AppLog.w("SubsonicAdapter", "getArtistBackdropUrls failed: ${e.message?.take(60)}")
+                emptyList()
+            }
+        }
+
     private fun md5(input: String): String = restClient.md5(input)
 
     companion object {

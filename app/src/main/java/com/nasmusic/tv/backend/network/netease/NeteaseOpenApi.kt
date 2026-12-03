@@ -68,6 +68,31 @@ class NeteaseOpenApi(
         return artists.firstOrNull()
     }
 
+    /**
+     * K歌背景：取艺人头像 `artists[0].img1v1Url`。
+     *
+     * 与 [findArtist] 共用同一次 `type=100` 搜索协议，但**不扩展 NetworkArtistInfo**——
+     * 避免影响既有艺人全量链路；只多一个纯解析函数供单测覆盖。
+     */
+    suspend fun artistImageUrl(name: String): String? {
+        if (name.isBlank()) return null
+        val body = postSearchGet(type = "100", s = name.trim(), offset = 0, limit = 10)
+            ?: return null
+        return parseFirstArtistImageUrl(body)
+    }
+
+    internal fun parseFirstArtistImageUrl(body: String): String? {
+        val arr = runCatching {
+            gson.fromJson(body, JsonObject::class.java)
+                ?.getAsJsonObject("result")?.getAsJsonArray("artists")
+        }.getOrNull() ?: return null
+        val first = arr.firstOrNull()?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val avatar = first.get("img1v1Url")?.takeIf { it.isJsonPrimitive }
+            ?.asString?.takeIf { it.isNotBlank() && it != "null" }
+            ?: return null
+        return if (avatar.startsWith("http://")) avatar.replace("http://", "https://") else avatar
+    }
+
     /** `POST /api/search/get` `type=1`：Q2 的"网易优先"搜索分支 */
     suspend fun searchSongs(keyword: String, offset: Int = 0, limit: Int = MAX_LIMIT): List<Song> {
         val body = postSearchGet(type = "1", s = keyword, offset = offset, limit = clampLimit(limit))
