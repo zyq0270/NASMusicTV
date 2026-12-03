@@ -699,4 +699,44 @@ class NetworkMusicManager(
             resolve = { candidate -> resolvePlayUrlDetailed(candidate, quality, forceRefresh = true) }
         ).pick(title = song.title, artist = song.artist, excludeId = song.id)
     }
+
+    /**
+     * 本地音频文件丢失 / 原源不可播时的**跨源重搜兜底**（2026-12-03）。
+     *
+     * 与 [resolveSameSourceReplacement] / [resolvePlayUrlWithCrossSourceFallback] 的区别：
+     * 那两个都以「原歌是网络歌、原源还在」为前提；本方法**不要求 `isNetworkSong`**，
+     * 只要歌名不为空就用 `title + artist` 去所有已注册网络源重搜同名歌，
+     * 经 [CandidatePicker] 的相关性闸门（归一化全等 / 版本后缀）与逐个可播校验后返回替代曲。
+     *
+     * 典型场景：歌单导入的本地文件条目（`networkSource` 是 `nasmusic-playlist-source-v1:LOCAL|...`
+     * 伪源，指向已丢失的 `file://` 路径）——本地文件没了、又没有真在线源，
+     * 但网上可能仍有这首歌，重搜命中即可继续播放，而不是只能提示重下。
+     *
+     * ⛔ 与 R8 一致：返回的替代曲只用于当前播放，不写回收藏 / 下载库。
+     *
+     * @return 可播替代（已带直链）；无可用替代返回 null（调用方走「提示重下 + 跳下一首」）
+     */
+    suspend fun resolveNetworkReplacementForLocalLoss(song: Song): CandidatePicker.Replacement? {
+        if (song.title.isBlank()) return null
+        // 按优先级逐个网络源尝试；每个源内用 CandidatePicker 做「搜索 → 标题闸门 → 可播校验」
+        for (svc in orderedServices()) {
+            if (!services.containsKey(svc.sourceId)) continue
+            val hit = try {
+                CandidatePicker(
+                    search = { query -> svc.search(query) },
+                    resolve = { candidate -> resolvePlayUrlDetailed(candidate, effectiveQuality(candidate), forceRefresh = true) }
+                ).pick(title = song.title, artist = song.artist, excludeId = song.id)
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.w(TAG, "localLoss: 源 ${svc.sourceId} 重搜异常: ${e.message}")
+                null
+            }
+            if (hit != null) {
+                AppLog.e(TAG, "localLoss: 命中源 ${svc.sourceId} 替代 '${hit.song.title}'（原 '${song.title}'）")
+                return hit
+            }
+        }
+        AppLog.e(TAG, "localLoss: 所有网络源均无同名可播替代 title='${song.title}'")
+        return null
+    }
 }

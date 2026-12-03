@@ -192,6 +192,38 @@ class PlayerManager(private val applicationContext: Context) {
     var builtinStreamUrlResolver: ((index: Int) -> Boolean)? = null
 
     /**
+     * 本地已下载音频文件丢失时的**在线回退**回调，由 `PlaybackService` 注册（无 UI 依赖）。
+     *
+     * 场景：用户卸载重装 → 系统清空 `Android/data/<pkg>/files/Music/`（正常行为），
+     * 若「导入数据」只还原了数据库（storageType=DOWNLOAD + 绝对 path 还在库），而音频文件
+     * 没回来 ⇒ 播放时 `FileDataSource` 抛 `FileNotFoundException`（ENOENT）。
+     *
+     * ⚠️ 异步语义：回调可能同步返回 true（已发起在线解析），但解析稍后失败的情况无法再返回值，
+     * 因此调用方传入 [onCannotPlayFallback]——解析失败/无法在线回退时由 Service 调用它，
+     * 执行「提示 + 跳下一首」。这样无论同步、异步失败，用户都不会卡在坏路径上。
+     *
+     * @return true 表示已接管（有在线来源、已发起解析）；false 表示无在线来源，
+     *         由调用方直接走 [onCannotPlayFallback]。
+     */
+    var onLocalFileMissingPlayback:
+        ((song: Song, index: Int, onCannotPlayFallback: () -> Unit) -> Boolean)? = null
+
+    /**
+     * 本机 FLAC 解码不可用时的**降级重解析**回调，由 `PlaybackService` 注册。
+     *
+     * 老电视/老设备的厂商 OMX 一用 FLAC 解码器就崩（见 `DeviceAudioCaps`）。当前实现是
+     * 「提示 + 跳过本曲」；但若该歌有网络源，完全可以用**非无损档（320kbps MP3）**重新解析
+     * 同一首歌继续播放，而不是让用户听不到。
+     *
+     * ⚠️ 异步语义同 [onLocalFileMissingPlayback]：解析失败时调 [onCannotPlayFallback]
+     *   （提示 + 跳下一首），保证不卡住。
+     *
+     * @return true 表示已接管（有网络源、已发起降级解析）；false 表示无网络源可降级。
+     */
+    var onFlacUnsupportedPlayback:
+        ((song: Song, index: Int, onCannotPlayFallback: () -> Unit) -> Boolean)? = null
+
+    /**
      * 触发 streamUrl 解析：**优先内建（无 UI 依赖）**，无法处理时回落到 UI 侧回调。
      *
      * 抽出此方法的原因：解析触发点有 4 处（自动过渡 / 播放错误重试 / syncAndPlayCurrent /
@@ -674,31 +706,83 @@ class PlayerManager(private val applicationContext: Context) {
             // ⇒ 处理：给一句「为什么 + 怎么办」的人话提示，并**立刻跳下一首**
             //（不走「重新解析链接」——那不是链接过期问题，重解析只会再失败一次）。
             if (error.isFlacUnsupported()) {
-                AppLog.w(
+                AppLog.e(
                     "PlayerManager",
-                    "onPlayerError: 本机 FLAC 解码不可用，跳过本曲（${currentSong?.title ?: "?"}）",
+                    "onPlayerError: 本机 FLAC 解码不可用（${currentSong?.title ?: "?"}），尝试降级为 MP3 档"
                 )
-                _playerError.value = applicationContext.getString(R.string.player_error_flac_unsupported)
-                // ⚠️ `playerError` 这个 StateFlow **全仓没有任何 UI 消费** ⇒ 只设它用户永远看不到
-                //（2026-11-11 电视实测：用户「没看到 FLAC 的跳过提示」）。
-                // ⇒ 走**系统 Toast**：照片墙这类全屏画面上也能看见（项目既有做法，见 LinkUtils）。
-                // ⛔ 只提示一次（每次都弹会被 FLAC 曲目的数量刷屏）⇒ 其余次走日志。
-                if (!flacNoticeShown) {
-                    flacNoticeShown = true
-                    // ⛔ 必须 post 到主线程：Toast 只能在有 Looper 的线程弹，
-                    // 而 `onPlayerError` 是 player 的回调线程（不保证是主线程）
-                    // ⇒ 这里再抛一次异常就等于「为了不崩而崩」。宁可提示偶尔晚一帧，也不能崩。
+                // ① 有网络源 ⇒ 用非无损档（320kbps MP3）重新解析同一首歌续播，
+                //    而不是直接跳过让用户听不到。这比「提示后跳过」体验好得多。
+                val flacFallbackNotice: () -> Unit = {
+                    _playerError.value = applicationContext.getString(R.string.player_error_flac_unsupported)
+                    // ⚠️ `playerError` 这个 StateFlow **全仓没有任何 UI 消费** ⇒ 只设它用户永远看不到
+                    //（2026-11-11 电视实测：用户「没看到 FLAC 的跳过提示」）。
+                    // ⇒ 走**系统 Toast**：照片墙这类全屏画面上也能看见（项目既有做法，见 LinkUtils）。
+                    // ⛔ 只提示一次（每次都弹会被 FLAC 曲目的数量刷屏）⇒ 其余次走日志。
+                    if (!flacNoticeShown) {
+                        flacNoticeShown = true
+                        // ⛔ 必须 post 到主线程：Toast 只能在有 Looper 的线程弹，
+                        // 而 `onPlayerError` 是 player 的回调线程（不保证是主线程）
+                        // ⇒ 这里再抛一次异常就等于「为了不崩而崩」。宁可提示偶尔晚一帧，也不能崩。
+                        mainHandler.post {
+                            Toast.makeText(
+                                applicationContext,
+                                R.string.player_error_flac_unsupported,
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }
+                    val flacPlayer = player
+                    val flacMode = if (flacPlayer != null) derivePlayMode(flacPlayer) else PlayMode.REPEAT_ALL
+                    next(flacMode)
+                }
+                val flacIndex = _playerState.value.currentIndex
+                val flacTookOver = currentSong != null && onFlacUnsupportedPlayback?.invoke(
+                    currentSong, flacIndex, flacFallbackNotice
+                ) == true
+                if (flacTookOver) {
+                    // 已发起 MP3 档降级解析；成功则续播，失败时由 Service 调 flacFallbackNotice
+                    return
+                }
+                // ② 无网络源（NAS/本地 FLAC 文件）⇒ 无法降级，只能提示 + 跳过
+                AppLog.e("PlayerManager", "onPlayerError: FLAC 无网络源可降级，跳过本曲（${currentSong?.title ?: "?"}）")
+                flacFallbackNotice()
+                return
+            }
+            // 本地已下载音频文件丢失（ENOENT，2026-12-03 release 实机）：卸载重装后系统清空
+            // Android/data/<pkg>/files/Music/（正常行为），「导入数据」只还原了数据库 ⇒
+            // storageType=DOWNLOAD + 绝对 path 还在库、音频文件没了 ⇒ ExoPlayer 抛 FileNotFoundException。
+            // 旧行为：裸抛「Source error」给用户。现兜底：
+            //   ① 该歌有在线来源（networkSource≠null，meting/baidu 下载的）→ 清坏路径转在线播放；
+            //   ② 无在线来源（纯 NAS/本地文件）→ 提示「文件已丢失，请重新下载」并跳下一首。
+            // ⛔ 优先级必须在「streamUrl 过期重解析」之前：那一步对本地歌只会把坏 file:// 路径再填回去
+            //（resolveAndPlayCurrentSong 的 isLocalSong 分支 = song.streamUrl ?: song.path），无法自愈。
+            if (currentSong != null && error.isLocalFileMissing()) {
+                AppLog.w("PlayerManager", "本地文件丢失: 尝试在线回退（${currentSong.title}, networkSource=${currentSong.networkSource}, idx=${_playerState.value.currentIndex}）")
+                // 同步/异步失败共用同一个「无法播放」出口：提示 + 跳下一首。
+                // Service 在线解析稍后失败时也会回调它，保证用户不会卡在坏路径上。
+                val cannotPlayFallback: () -> Unit = {
+                    _playerError.value = applicationContext.getString(R.string.player_error_local_file_missing_no_online)
                     mainHandler.post {
                         Toast.makeText(
                             applicationContext,
-                            R.string.player_error_flac_unsupported,
+                            R.string.player_error_local_file_missing_no_online,
                             Toast.LENGTH_LONG,
                         ).show()
                     }
+                    val p = player
+                    val mode = if (p != null) derivePlayMode(p) else PlayMode.REPEAT_ALL
+                    next(mode)
                 }
-                val flacPlayer = player
-                val flacMode = if (flacPlayer != null) derivePlayMode(flacPlayer) else PlayMode.REPEAT_ALL
-                next(flacMode)
+                val tookOver = onLocalFileMissingPlayback?.invoke(
+                    currentSong, _playerState.value.currentIndex, cannotPlayFallback
+                ) == true
+                if (tookOver) {
+                    // 已发起在线解析；解析失败时由 Service 调 cannotPlayFallback，这里不再跳歌/提示
+                    return
+                }
+                // 无在线来源 ⇒ 同步走兜底
+                AppLog.w("PlayerManager", "本地文件丢失: 无在线来源，跳过本曲（${currentSong.title}）")
+                cannotPlayFallback()
                 return
             }
             // 歌单导入 stub（URL 直链）播放失败（§4.1.8 (5) 回退链）：

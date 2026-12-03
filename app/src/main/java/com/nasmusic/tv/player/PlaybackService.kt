@@ -480,6 +480,17 @@ class PlaybackService : MediaLibraryService() {
         (application as NasMusicApp).playerManager.builtinStreamUrlResolver = { index ->
             resolveStreamUrlWithoutUi(index)
         }
+        // 本地已下载音频文件丢失时的在线回退（无 UI 依赖，与 A-13 同理）
+        // 由 onPlayerError 在 isLocalFileMissing() 命中时调用；有 networkSource 时转在线播放。
+        // ⚠️ cannotPlayFallback 由 PlayerManager 传入：同步无在线源、或异步解析失败时都调它，
+        //   保证用户不会卡在坏路径上（回调只返回「是否已发起解析」）。
+        (application as NasMusicApp).playerManager.onLocalFileMissingPlayback = { song, index, cannotPlayFallback ->
+            resolveLocalFileMissingOnline(song, index, cannotPlayFallback)
+        }
+        // 本机 FLAC 解码不可用时降级为 MP3 档重解析（无 UI 依赖）
+        (application as NasMusicApp).playerManager.onFlacUnsupportedPlayback = { song, index, onCannotPlay ->
+            resolveFlacDowngrade(song, index, onCannotPlay)
+        }
         (application as NasMusicApp).playerManager.setVocalRemovalProcessor(spectralMaskProcessor)
         (application as NasMusicApp).playerManager.setDemucsSeparator(demucsSeparator)
         (application as NasMusicApp).playerManager.setAccompanimentCache(accompanimentCache)
@@ -1180,6 +1191,127 @@ class PlaybackService : MediaLibraryService() {
         return true
     }
 
+    /**
+     * 本地已下载音频文件丢失时的**在线回退**（由 PlayerManager.onPlayerError 在
+     * isLocalFileMissing() 命中时调用）。
+     *
+     * 仅当该歌有在线来源（`networkSource != null`，meting/baidu 下载的网络歌）才有意义：
+     * 解析出在线直链后，用 [updateStreamUrl] + [replayAt] 原地替换坏 file:// 路径并续播。
+     *
+     * ⚠️ 解析是异步的：稍后失败时无法再返回值给同步调用方 ⇒ 失败时直接调 [cannotPlayFallback]
+     *    （PlayerManager 传进来的「提示 + 跳下一首」出口），保证用户不卡在坏路径上。
+     *
+     * @return true 表示已接管（有在线来源、已发起解析）；false 表示无在线来源，
+     *         由调用方直接走 cannotPlayFallback。
+     */
+    private fun resolveLocalFileMissingOnline(
+        song: Song,
+        index: Int,
+        cannotPlayFallback: () -> Unit,
+    ): Boolean {
+        val app = application as NasMusicApp
+        val expectedKey = app.playerManager.stableKeyFor(song) ?: return false
+
+        uiResolveJob?.cancel()
+        uiResolveJob = serviceScope.launch {
+            // ① 原源解析：仅当 networkSource 是**真注册源**（meting/baidu/jamendo…）才有意义。
+            //    伪源（nasmusic-playlist-source-v1:LOCAL|…|file://…）解析只会把坏 file:// 路径原样返回。
+            var url: String? = null
+            if (!song.networkSource.isNullOrBlank()) {
+                url = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
+                    runCatching { app.networkMusicManager.resolvePlayUrl(song) }.getOrNull()
+                }?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+            }
+            // ② 跨网络源重搜同名歌（不要求 isNetworkSong）：本地文件没了、原源没得解析时，
+            //    网上若仍有这首歌就能继续播，而不是只能提示重下。
+            //    ⚠️ 标题闸门由 CandidatePicker 把守（归一化全等/版本后缀），防播成无关歌。
+            if (url.isNullOrBlank()) {
+                val hit = withTimeoutOrNull(SEARCH_TIMEOUT_MS * 2) {
+                    runCatching { app.networkMusicManager.resolveNetworkReplacementForLocalLoss(song) }.getOrNull()
+                }
+                if (hit != null) {
+                    url = hit.playUrl
+                    AppLog.w("PlaybackService", "本地文件丢失: 跨源重搜命中 '${hit.song.title}'（原 '${song.title}'）")
+                }
+            }
+            if (url.isNullOrBlank()) {
+                if (!isActive) return@launch
+                AppLog.w("PlaybackService", "本地文件丢失: 原源与跨源重搜均无可播替代 ${song.title}")
+                cannotPlayFallback()
+                return@launch
+            }
+            // 解析窗口内用户可能切歌：回写前校验目标位置仍是当初发起解析的歌曲
+            val current = app.playerManager.getQueueSnapshot().getOrNull(index)
+            if (current == null || app.playerManager.stableKeyFor(current) != expectedKey) {
+                AppLog.d("PlaybackService", "resolveLocalFileMissingOnline: queue changed during resolve, drop result for ${song.title}")
+                return@launch
+            }
+            app.playerManager.updateStreamUrl(index, url)
+            app.playerManager.replayAt(index)
+            AppLog.w("PlaybackService", "本地文件丢失: 已转在线播放 ${song.title}")
+        }
+        return true
+    }
+
+    /**
+     * 本机 FLAC 解码不可用时的**降级重解析**：用非无损档（320kbps MP3）重新解析同一首歌。
+     *
+     * 老电视的厂商 OMX 一用 FLAC 解码器就崩（`DeviceAudioCaps`）。旧实现是「提示 + 跳过」，
+     * 用户听不到这首歌；但网络歌完全可以用 MP3 档重解析后继续播放。
+     *
+     * @return true 已接管（有网络源、已发起降级解析）；false 无网络源可降级（NAS/本地 FLAC）。
+     */
+    private fun resolveFlacDowngrade(
+        song: Song,
+        index: Int,
+        onCannotPlay: () -> Unit,
+    ): Boolean {
+        val app = application as NasMusicApp
+        // 只有真网络源才能换档重解析（NAS/本地文件没有码率档位可选）
+        if (!song.isNetworkSong || song.networkSource.isNullOrBlank()) return false
+        val expectedKey = app.playerManager.stableKeyFor(song) ?: return false
+
+        uiResolveJob?.cancel()
+        uiResolveJob = serviceScope.launch {
+            // 强制以 HIGH(320kbps MP3) 档重解析：绕过无损档，避开这台机器放不了的 FLAC。
+            // forceRefresh=true —— 缓存里可能就是那条 FLAC 直链，必须重探。
+            val result = withTimeoutOrNull(RESOLVE_TIMEOUT_MS) {
+                runCatching {
+                    app.networkMusicManager.resolvePlayUrlDetailed(
+                        song,
+                        com.nasmusic.tv.backend.network.QualityTiers.HIGH,
+                        forceRefresh = true,
+                    )
+                }.getOrNull()
+            }
+            val url = result?.url?.takeIf { it.isNotBlank() }
+            if (url.isNullOrBlank()) {
+                if (!isActive) return@launch
+                AppLog.w("PlaybackService", "FLAC 不支持: 降级 MP3 解析失败 ${song.title}")
+                onCannotPlay()
+                return@launch
+            }
+            // 解析窗口内用户可能切歌：回写前校验目标位置仍是当初那首
+            val current = app.playerManager.getQueueSnapshot().getOrNull(index)
+            if (current == null || app.playerManager.stableKeyFor(current) != expectedKey) {
+                AppLog.d("PlaybackService", "resolveFlacDowngrade: queue changed, drop result for ${song.title}")
+                return@launch
+            }
+            app.playerManager.updateStreamUrl(index, url)
+            app.playerManager.replayAt(index)
+            AppLog.w("PlaybackService", "FLAC 不支持: 已降级为 MP3 档续播 ${song.title} → ${result.actualQuality}")
+            // 告知用户"降级了"，避免音质变差却不自知（Toast 需主线程）
+            withContext(Dispatchers.Main) {
+                android.widget.Toast.makeText(
+                    applicationContext,
+                    R.string.player_flac_downgraded_playing,
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+        return true
+    }
+
     override fun onDestroy() {
         AppLog.d("PlaybackService", "onDestroy: cleaning up")
         try { unregisterReceiver(controlReceiver) } catch (_: Exception) {}
@@ -1198,6 +1330,8 @@ class PlaybackService : MediaLibraryService() {
             pm.onSleepTimerExpired = null
             pm.onNetworkLost = null
             pm.builtinStreamUrlResolver = null
+            pm.onLocalFileMissingPlayback = null
+            pm.onFlacUnsupportedPlayback = null
         } catch (e: Exception) {
             AppLog.w("PlaybackService", "PlayerManager.release failed", e)
         }
