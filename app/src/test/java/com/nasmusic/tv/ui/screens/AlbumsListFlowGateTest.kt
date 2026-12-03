@@ -7,11 +7,13 @@ import java.io.File
 /**
  * ALBUMS Tab「列出所有专辑」链路正确性门禁。
  *
- * 本轮修复的四类缺陷：
+ * 本轮修复的五类缺陷：
  * 1. Daoliyu getAlbums 只取 page=1&limit=500，超过 500 张专辑静默丢失；
  * 2. 五个后端 getAlbums 都把异常吞成 emptyList，UiState.Error(retry) 不可达；
  * 3. _isLibraryLoading 派发完异步就置 false，ALBUMS 骨架屏提前结束；
- * 4. mergeAlbums 只按专辑名去重，不同歌手的同名专辑被合成一张卡（搜索态口径还不一样）。
+ * 4. mergeAlbums 只按专辑名去重，不同歌手的同名专辑被合成一张卡（搜索态口径还不一样）；
+ * 5. 仅网络音乐源（NAS 未连）时 _albums 停在初始 Loading 且无人收敛，
+ *    UI gate 又只判「源开关」不判「连接可用性」⇒ 专辑页永久骨架（见 T6）。
  *
  * 沿用 ArtistsListFlowGateTest 的源码文本门：UI Composable 行为测试本仓库跑不了，
  * 门内带负自检，防止判据恒真。读文件显式 UTF-8（源码含中文注释）。
@@ -140,6 +142,40 @@ class AlbumsListFlowGateTest {
         )
         val mutated = splitter.replace("fun albumKey(name: String, artist: String): String", "fun nope()")
         assertTrue("T5 护栏失效：删掉 albumKey 仍被判正", !mutated.contains("fun albumKey("))
+    }
+
+    @Test
+    fun `T6 未连接 NAS 时专辑页不得停在永久骨架（gate 必须判连接 + 状态必须有终态收敛）`() {
+        val branch = flatten(mainSourceFile(libraryBranchPath))
+        assertTrue(
+            "T6（gate）：gate 只判源开关、未判连接可用性 —— NAS 默认开 + 从未连接时初始 Loading 会被当成「正在加载」⇒ 永久骨架。",
+            branch.contains("val canShowAlbumsSkeleton = nasAlbumsVisible && (isConnected || isLoading)")
+        )
+        assertTrue(
+            "T6（gate 接线）：albumLoadState 没有用 canShowAlbumsSkeleton 做判定条件。",
+            branch.contains("val albumLoadState = albums.takeIf { canShowAlbumsSkeleton }")
+        )
+        val vm = flatten(mainSourceFile(mainViewModelPath))
+        assertTrue(
+            "T6（收敛）：loadLibrary 的关源早退分支没有收敛 _albums 终态。",
+            vm.contains("settleAlbumsIfNeverLoaded()")
+        )
+        assertTrue(
+            "T6（守卫）：收敛函数必须只在非 Success 时写 —— 无条件赋值会在关源时清空已加载库存，破坏原始库存流契约。",
+            vm.contains("if (_albums.value !is UiState.Success) {")
+        )
+        // 重复发起护栏：⛔ 不能用 _isLibraryLoading 防重入（派发后即为 false），必须用专辑自身的在途标志
+        assertTrue(
+            "T6（重入）：ensureAlbumsLoaded 用 _isLibraryLoading 防重入 ⇒ getAlbums 期间（数十秒）每次切 Tab 都会重发一轮完整 loadLibrary。",
+            !vm.contains("_albums.value is UiState.Loading && !_isLibraryLoading.value")
+        )
+        assertTrue(
+            "T6（在途标志）：专辑在途标志缺失，或未在 loadLibrary 边界同时 set(true) 与 finally set(false) ⇒ 取消后永久失效。",
+            vm.contains("_albumsRequesting.set(true)") && vm.contains("_albumsRequesting.set(false)")
+        )
+        // 负自检（与 T3/T4 同风格）：把连接判据抹掉后，护栏必须判红
+        val mutated = branch.replace("isConnected || isLoading", "")
+        assertTrue("T6 护栏失效：抹掉连接判据仍被判正", !mutated.contains("isConnected || isLoading"))
     }
 
     // ─────────────────── 辅助 ───────────────────

@@ -272,6 +272,8 @@ fun LibraryScreen(
     /** v2.39.3：歌曲加载失败后的「重试」回调（空态展示错误时使用） */
     onRetrySongsLoad: () -> Unit = {},
     onLoadArtists: () -> Unit = {},
+    /** ALBUMS Tab 激活时的幂等加载 / 状态收敛（v2.39.40 修复永久骨架） */
+    onEnsureAlbumsLoaded: () -> Unit = {},
     /** ALBUMS Tab 独立加载态：getAlbums 可能耗时数十秒，isLibraryLoading 只覆盖派发瞬间 */
     isAlbumsLoading: Boolean = false,
     /** ALBUMS 加载失败文案（非空时空态展示原因与重试按钮） */
@@ -445,6 +447,7 @@ fun LibraryScreen(
     // Tab 切换时触发按需加载
     LaunchedEffect(activeTab) {
         when (activeTab) {
+            LibraryTab.ALBUMS -> onEnsureAlbumsLoaded()
             LibraryTab.SONGS -> onLoadSongsFirstPage()
             LibraryTab.ARTISTS -> onLoadArtists()
             LibraryTab.YEARS -> onLoadYears()

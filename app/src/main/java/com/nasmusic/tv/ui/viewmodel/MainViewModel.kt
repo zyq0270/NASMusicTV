@@ -483,6 +483,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
     // --- 曲库数据（B-12: UiState 统一异步状态）---
     private val _albums = MutableStateFlow<UiState<List<Album>>>(UiState.Loading)
     val albums: StateFlow<UiState<List<Album>>> = _albums.asStateFlow()
+    /** 专辑请求是否在途。⛔ 不能用 `_isLibraryLoading` 防重入——它在派发后就置 false（见 loadLibrary）。 */
+    private val _albumsRequesting = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private val _songs = MutableStateFlow<UiState<List<Song>>>(UiState.Loading)
     val songs: StateFlow<UiState<List<Song>>> = _songs.asStateFlow()
@@ -2158,6 +2160,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         if (!sourceVisibility.isVisible(MusicSourceType.NAS)) {
             AppLog.d("NASMusic", "loadLibrary: NAS 已关闭，跳过 NAS 拉取（保留本地/百度）")
             _isLibraryLoading.value = false
+            // v2.39.40 修复：把「从未加载过」的初始 Loading 收敛到终态，避免永久骨架。
+            // ⛔ 已成功加载的库存流不因关源被清空（settleAlbumsIfNeverLoaded 内有 !is Success 守卫）。
+            settleAlbumsIfNeverLoaded()
             updateMergedData()
             return
         }
@@ -2168,7 +2173,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
             val adapter = backendRegistry.getAdapter()
             if (adapter == null) {
                 // 无 NAS 连接时，仍允许本地 + 百度数据展示
-                _albums.value = UiState.Success(emptyList())
+                settleAlbumsIfNeverLoaded()
                 _songs.value = UiState.Success(emptyList())
                 _isLibraryLoading.value = false
                 updateMergedData()
@@ -2177,6 +2182,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
 
             // 专辑、流派、收藏并行异步加载——不互相阻塞，也不阻塞首页就绪状态
             // 大曲库（3万+首）下 getAlbums 可能需要数十秒，不应阻塞 _isLibraryLoading
+            // ⚠️ _albumsRequesting 用同步置位（主线程派发前）⇒ 不与主线程上的
+            //    ensureAlbumsLoaded 竞态；finally 复位以覆盖协程取消的情形。
+            _albumsRequesting.set(true)
             launch {
                 try {
                     AppLog.d("NASMusic", "loadLibrary: loading albums...")
@@ -2191,6 +2199,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
                         message = getApplication<Application>().getString(R.string.load_albums_error, e.message?.take(50)),
                         retry = { loadLibrary() }
                     )
+                } finally {
+                    _albumsRequesting.set(false)
                 }
             }
 
@@ -2490,6 +2500,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
     /**
      * ARTISTS Tab 首次激活时加载艺术家列表（独立 API）
      */
+    /**
+     * 把「从未成功加载过」的 `_albums` 收敛到终态 `Success(emptyList())`（v2.39.40）。
+     *
+     * ⛔ **只在 `!is Success` 时写**：已成功加载的库存流不得因「关源 / 未连接」被清空
+     *    （原始库存流契约，首页统计读原始流）。
+     * ✅ 针对的是初始值 `UiState.Loading`——它代表「还没开始」，不是「库存为 0」，
+     *    UI 无法据此区分，必须由我们给出终态，否则专辑页永久骨架。
+     */
+    private fun settleAlbumsIfNeverLoaded() {
+        if (_albums.value !is UiState.Success) {
+            _albums.value = UiState.Success(emptyList())
+        }
+    }
+
+    /**
+     * ALBUMS Tab 首次激活时的幂等加载 / 收敛（v2.39.40）。
+     *
+     * 三个早退条件各自对应一类「不该发请求」：
+     * 1. NAS 关 ⇒ 收敛终态，不发请求；
+     * 2. 未连接（无 adapter）⇒ 收敛终态，不发请求；
+     * 3. 已有终态 / 请求在途 ⇒ 不重复拉（幂等）。
+     *
+     * ⛔ 防重入用 `_albumsRequesting`（专辑自身在途标志），不用 `_isLibraryLoading`：
+     *    后者语义是「已派发」，派发后即置 false，而 getAlbums 可能耗时数十秒，
+     *    用它会导致每次切 Tab 都重发一轮完整 loadLibrary，把 NAS 打满。
+     */
+    fun ensureAlbumsLoaded() {
+        if (!sourceVisibility.isVisible(MusicSourceType.NAS)) {
+            settleAlbumsIfNeverLoaded()
+            updateMergedData()
+            return
+        }
+        if (backendRegistry.getAdapter() == null) {
+            settleAlbumsIfNeverLoaded()
+            updateMergedData()
+            return
+        }
+        if (_albums.value is UiState.Loading && !_albumsRequesting.get()) {
+            loadLibrary()
+        }
+    }
+
     fun loadArtists() {
         // ⚠️ NAS 关 ⇒ **不拉 NAS 艺术家**（方案 §3.2.1 #2）。
         // ⛔ 原始库存流 `_artists` 不动（S2 统计读它）；合并侧的 NAS 段由 updateMergedData 置空。

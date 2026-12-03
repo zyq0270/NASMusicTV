@@ -636,6 +636,7 @@ class SourceGatingGateTest {
     /** 允许清空原始库存流的位置（每一条都与「源开关」无关）。 */
     private val INVENTORY_CLEAR_ALLOWLIST: List<Pair<String, String>> = listOf(
         "loadLibrary（NAS 未连接）" to "private fun loadLibrary()",
+        "settleAlbumsIfNeverLoaded（收敛从未加载的初始 Loading 为终态，v2.39.40）" to "private fun settleAlbumsIfNeverLoaded()",
         "retrySongsLoad（重试前清旧 error 状态）" to "fun retrySongsLoad()",
         "refreshLibrary（手动刷新曲库）" to "fun refreshLibrary()",
         "serverVM.onDisconnected（断开连接）" to "serverVM.onDisconnected = {",

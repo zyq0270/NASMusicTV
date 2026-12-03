@@ -69,7 +69,13 @@ internal fun LibraryBranch(
                     // _isLibraryLoading 只覆盖「派发异步」的瞬间，getAlbums 可能耗时数十秒。
                     // ⚠️ NAS 关时原始库存流不清空（S2 统计口径），Loading 是历史残留，不能据此显示骨架。
                     val nasAlbumsVisible = viewModel.sourceVisibility.isVisible(MusicSourceType.NAS)
-                    val albumLoadState = albums.takeIf { nasAlbumsVisible }
+                    // v2.39.40 修复（专辑页永久骨架）：gate 必须同时判「源开关」与「连接可用性」。
+                    // 只判开关时，NAS 默认开（AppPreferences cachedNasMusicEnabled=true）+ 从未连接
+                    // ⇒ 初始 UiState.Loading 被当成「正在加载」⇒ 永久骨架。
+                    // ⚠️ 保留 isLoading：连接中要显示骨架，而不是闪一下「未连接」空态。
+                    //    骨架主要由 LibraryScreen 的 isLoading 分支保证，这里带 isLoading 是双保险。
+                    val canShowAlbumsSkeleton = nasAlbumsVisible && (isConnected || isLoading)
+                    val albumLoadState = albums.takeIf { canShowAlbumsSkeleton }
                     val isAlbumsLoading = albumLoadState is UiState.Loading
                     val albumError = albumLoadState as? UiState.Error
                     // 本地音乐总开关（§5.4）：visibleLocalSongs 在开关关闭时仅含已下载曲目
@@ -256,6 +262,7 @@ val discoverCurrentDimensionValues = remember(browseSelections) {
                         onLoadSongsNextPage = { viewModel.loadSongsNextPage() },
                         onRetrySongsLoad = { viewModel.retrySongsLoad() },
                         onLoadArtists = { viewModel.loadArtists() },
+                        onEnsureAlbumsLoaded = { viewModel.ensureAlbumsLoaded() },
                         isAlbumsLoading = isAlbumsLoading,
                         albumsErrorText = albumError?.message,
                         onRetryAlbumsLoad = albumError?.retry ?: { viewModel.refreshLibrary() },
