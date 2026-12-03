@@ -20,6 +20,11 @@
 
 - 版本号变更：versionCode 223 → 224，versionName 2.39.38 → 2.39.39。
 
+### Fixed
+
+- 本地/网络专辑详情列不出已下载的歌（多艺术家合作专辑，真机 v2.39.39 实测）：专辑卡 `albumArtist` 是复合串（如「A / B / C」，由 `MusicMerger.buildLocalAlbums` 按原始 artist `groupBy` 生成），而 `ArtistSplitter.containsArtistWithKey` 只做「歌 artist 拆分成员 == 整串 key」——整串 key 永不等于单个成员 ⇒ 合作专辑的歌被稳定误杀、详情页 0 首。修复后整串不匹配时回退按成员级匹配，「同名不同歌手」（成员完全不重叠）仍被正确排除。
+- 次要：`SongDownloadManager` 的 `onCompleted` 入库提到 `Completed` 信号之前，消除「下载后短暂列不出歌」竞态；`loadAlbumSongs` 的 `search_album_` 分支并入本地已下载歌（下载后网络歌从搜索结果消失、转为本地库，不并会稳定 0 首）。
+
 ## [v2.39.38] - 2026-12-02
 
 > K 歌页面默认模式设置项（详见 `docs/technical-overview.md` §10.437）。
