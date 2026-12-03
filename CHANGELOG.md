@@ -22,10 +22,10 @@
 
 ### Fixed
 
-- 本地/网络专辑详情列不出已下载的歌（多艺术家合作专辑，真机 v2.39.39 实测）：专辑卡 `albumArtist` 是复合串（如「A / B / C」，由 `MusicMerger.buildLocalAlbums` 按原始 artist `groupBy` 生成），而 `ArtistSplitter.containsArtistWithKey` 只做「歌 artist 拆分成员 == 整串 key」——整串 key 永不等于单个成员 ⇒ 合作专辑的歌被稳定误杀、详情页 0 首。修复后整串不匹配时回退按成员级匹配，「同名不同歌手」（成员完全不重叠）仍被正确排除。
-- 次要：`SongDownloadManager` 的 `onCompleted` 入库提到 `Completed` 信号之前，消除「下载后短暂列不出歌」竞态；`loadAlbumSongs` 的 `search_album_` 分支并入本地已下载歌（下载后网络歌从搜索结果消失、转为本地库，不并会稳定 0 首）。
-- 本地已下载歌文件丢失时播放裸报「Source error」（release 实机：卸载重装后系统清空 `Android/data/.../files/Music/`，「导入数据」只还原了数据库 ⇒ 库里仍标 `storageType=DOWNLOAD` + 绝对 path、音频文件没了 ⇒ ExoPlayer `FileNotFoundException(ENOENT)`）。现兜底：`onPlayerError` 新增 `isLocalFileMissing()` 判定（沿 cause 链识别 ENOENT），按三级顺序自愈——① 原源解析（仅当真在线源，且结果必须是 `http(s)://`，避免歌单导入的 `nasmusic-playlist-source-v1:LOCAL|…|file://…` 伪源把坏路径原样返回造成无限循环）；② **跨网络源重搜**：新增 `NetworkMusicManager.resolveNetworkReplacementForLocalLoss()`，用 `title + artist` 依次在所有已注册网络源搜索，经 `CandidatePicker` 相关性闸门（归一化全等 / 版本后缀）与逐个可播校验后替换播放（真机验证：meting 命中后 6 秒内恢复播放）；③ 两者均失败则提示「文件已丢失，请重新下载」并跳下一首。同步/异步失败共用同一出口，不卡死、不裸抛。
-- 本机 FLAC 解码不可用时只「提示 + 跳过」，用户完全听不到该曲。现新增**降级续播**：`onFlacUnsupportedPlayback` → `PlaybackService.resolveFlacDowngrade()`，对网络 FLAC 歌以 `QualityTiers.HIGH`(320kbps MP3) + `forceRefresh=true` 重新解析同一首歌（`forceRefresh` 用于绕过缓存里的 FLAC 直链），成功则 `updateStreamUrl + replayAt` 续播并提示「已降级为 MP3 档」；解析失败或无网络源（NAS/本地 FLAC 文件）才保持原「提示 + 跳过」行为。
+- 本地/网络专辑详情列不出已下载的歌（多艺术家合作专辑）。
+- 下载完成后专辑详情短暂列不出新歌；搜索态专辑详情不含已下载歌。
+- 本地已下载歌文件丢失时播放报错无法继续：现在自动回退到同名网络源播放，无可用替代时提示重新下载并跳过。
+- 本机不支持 FLAC 音频时无法播放：网络歌曲自动降级为 MP3 品质续播，本地 FLAC 文件提示后跳过。
 
 ## [v2.39.38] - 2026-12-02
 
