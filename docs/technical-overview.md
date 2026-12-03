@@ -29723,3 +29723,41 @@ python scripts/gitee_release.py <version> --no-assets --dry-run  # 先看将执�
 **版本**：Minor 升 v2.39.38 → **v2.39.39**（versionCode 223 → 224）。
 
 **涉及文件**：`app/src/main/java/com/nasmusic/tv/backend/karaoke/{KaraokeBackdrop,KaraokeBackdropMerger,KaraokeBackdropResolver}.kt`（新增）、`app/src/main/java/com/nasmusic/tv/backend/network/DeezerBackdropService.kt`（新增）、`app/src/main/java/com/nasmusic/tv/backend/{BackendAdapter.kt,impl/JellyfinAdapter.kt,impl/SubsonicAdapter.kt,impl/NavidromeAdapter.kt,network/netease/NeteaseOpenApi.kt}`、`app/src/main/java/com/nasmusic/tv/{NasMusicApp.kt,ui/viewmodel/MainViewModel.kt,ui/components/AppRoot.kt,ui/components/KaraokePlaybackScreen.kt,ui/components/branches/NowPlayingBranch.kt,ui/screens/NowPlayingScreen.kt}`、`app/build.gradle.kts`、`CHANGELOG.md`、本节与方案文档。
+
+### 10.439 艺术家头像四级链路 + 本地缓存分级（v2.39.40 - 2026-12-04）
+
+**需求**（所有者 2026-12-03 两轮追加）：艺术家页与艺术家详情页的头像要能**直接拿到艺人本人照片**，而不是「找不到就用别的图顶替」。指定顺序为：
+
+1. 本地缓存（所有者追加：「如果增加了本地缓存，那么第一优先级应该从本地缓存取」）
+2. NAS 音乐后台直取；取不到或未连接时
+3. 网易云艺人头像；取不到时
+4. 现有兜底封面（该艺人第一首有封面的歌）
+
+范围：曲库艺术家列表页 + 艺术家详情页。
+
+**根因（两处「提前降级」，导致在线头像链路实际从未生效）**：
+
+- `NavidromeAdapter.getArtists()` / `SubsonicAdapter.getArtists()` 对每个艺人无条件 `coverUrl = buildCoverUrl(id)`，即 `getCoverArt?id=<artistId>&size=512`。Navidrome 对**没有艺人图**的条目返回**灰星占位图而不是 404**，所以 `coverUrl` 恒非空；而 `ArtistCoverResolver.resolveCovers` 的入口过滤是 `it.coverUrl == null` ⇒ 整条网易云/酷狗/iTunes 链路被整体跳过。
+- `JellyfinAdapter.getArtists()` 的第二档回退用 `Backdrop/0` 16:9 横图当头像，裁成圆形会切掉人脸；同时同样让 `coverUrl` 非空而跳过在线源。
+
+**实现**：
+
+- **新增后端契约** `BackendAdapter.getArtistPortraitUrl(artistId, artistName)`（默认 `null`）。刻意与既有 `getArtistBackdropUrls`（K歌背景轮播，接受专辑封面等弱相关图）分开：本方法**只返回艺人本身的人像**，取不到就 `null`，⛔ 不许拿歌曲/专辑封面冒充。
+  - Jellyfin：`/Items/{id}/Images` 里找 `ImageType=Primary`，带 `tag` 生成可长缓存的 URL。
+  - Subsonic / Navidrome：`getArtistInfo2.largeImageUrl` → `mediumImageUrl` → `getArtist.artistImageUrl`；⛔ 不用 `getCoverArt`（见根因）。外链统一升 https（Last.fm 常给 http，Android 9+ 默认禁明文）。
+- **`ArtistCoverResolver` 增加第一级** `portraitLookup`（lambda 注入，不持有 `BackendRegistry`，后端未连接时 `getAdapter()` 为 `null` 自动落到下一级），并新增 `ArtistCoverTier` 分级：`BACKEND / NETEASE / KUGOU / ITUNES / SONG_COVER`。批量链路改为 `P0 后端 → P1 网易云 → P2 酷狗 → P3 iTunes → P4 歌曲封面`，每一级同样受「单源连续 8 次无命中熔断」保护。
+- **本地缓存分级** `CoverUrlPersistentCache`：新增 `artistTier:{id}` 条目与 `exportTrustedArtistPortraits()` / `exportUnratedArtistCovers()`。
+  - 只有 `tier.isPortrait` 的真头像写盘，并在启动时作为**第一优先级**预加载进 `resolvedArtistCovers`。
+  - `SONG_COVER` **绝不落盘**：它是本地 O(1) 可重算的兜底图，一旦落盘会让该艺人永远停在最低一级、再也拿不到真头像（旧实现正是如此）。
+  - 老版本写入、无 tier 的条目单独导出，仅作首帧显示，不阻止重新解析 —— 命中真头像后自动升级覆盖。
+- **`MainViewModel`**：`resolveArtistCoversAsync` 的待解析集合改为「`coverUrl == null` **或** 属于无分级老条目」，并在回调里按 tier 决定是否写盘/升级；`resolveSongCoversOnly`（纯兜底通道）只写内存、不落盘。新增 `ensureArtistPortrait(artistName, artistId)` + `artistPortraits` 供详情页按名补取。
+- **详情页** `ArtistDetailScreen`：头像派生拆两步 —— `rememberDetailPortrait`（缓存/后端/网易云）→ 再兜底 `songs.firstOrNull { coverUrl }`。库里没有该艺人（网络艺人，`artist == null`）时也会按名字补取，不再恒为 ♫ 占位符。
+- **网易云零额外请求**：`NeteaseOpenApi.parseArtists` 此前把同一份 `type=100` 响应里的 `img1v1Url` 丢弃，现补入 `NetworkArtistInfo.imageUrl`（可选字段，不影响既有构造点）。
+
+**验证**：`compileDebugKotlin` 与 `lintDebug` 均 BUILD SUCCESSFUL（lint 0 error；过程中修掉一处 `minSdk 22` 下的 `ConcurrentHashMap.newKeySet()` NewApi 报错，改用 `Collections.newSetFromMap`）。新增两个**离线**单测类共 9 例全绿：`ArtistCoverResolverPriorityTest`（后端命中短路 / 后端未命中降级 / 后端异常吞掉 / 空 artistId 跳过后端级）、`ArtistPortraitCacheTest`（真头像可信并可预加载 / 兜底图不落盘 / 老条目可显示但不阻止重解析 / 老条目被真头像升级 / tier key 不会被误当封面 URL）。`ArtistDetailFlowGateTest` 的 T7 门禁按新的两步派生适配并补「按名补取头像」断言，负向自检保留。全量 `testDebugUnitTest` 3626 例：本轮引入的失败已清零，剩余 2 条为 HEAD 基线既有失败（`PrefetchSourceGateTest`、`SettingsEndpointDialogWiringTest`，涉及文件本轮未改动，`git show HEAD` 复核确认）。
+
+⚠️ **单测约束**（所有者 2026-12-04 明示）：**不得新增任何外部端点的联通性验证**，不能因为联不通就编译/测试失败。故 `ArtistCoverResolver` 增加 `enableOnlineSources` 开关，单测置 `false` 并用注入的 `portraitLookup` 覆盖后端级语义，全程不触网。
+
+**版本**：Minor 升 v2.39.39 → **v2.39.40**（versionCode 224 → 225）。
+
+**涉及文件**：`app/src/main/java/com/nasmusic/tv/data/model/Artist.kt`（+`ArtistCoverTier`）、`backend/BackendAdapter.kt`、`backend/impl/{JellyfinAdapter,NavidromeAdapter,SubsonicAdapter}.kt`、`backend/local/{ArtistCoverResolver,CoverUrlPersistentCache}.kt`、`backend/network/NetworkArtistTypes.kt`、`backend/network/netease/NeteaseOpenApi.kt`、`NasMusicApp.kt`、`ui/viewmodel/MainViewModel.kt`、`ui/screens/ArtistDetailScreen.kt`、`ui/components/branches/ArtistDetailBranch.kt`、`app/src/test/java/com/nasmusic/tv/backend/local/{ArtistCoverResolverPriorityTest,ArtistPortraitCacheTest}.kt`（新增）、`ui/screens/ArtistDetailFlowGateTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、本节。

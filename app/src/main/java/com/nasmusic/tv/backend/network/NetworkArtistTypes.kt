@@ -11,7 +11,14 @@ import com.nasmusic.tv.data.model.Song
 data class NetworkArtistInfo(
     val id: String,
     val name: String,
-    val songCount: Int
+    val songCount: Int,
+    /**
+     * 艺人头像（网易云 `img1v1Url`）。
+     *
+     * 同一份 `type=100` 搜索响应里本来就有，此前被 `parseArtists` 丢弃、白白多发一次请求。
+     * `null` = 该源未提供（其它源/Meting 聚合分支）。
+     */
+    val imageUrl: String? = null
 )
 
 /**

@@ -208,10 +208,21 @@ class ArtistDetailFlowGateTest {
         val src = flatten(mainSourceFile("ui/screens/ArtistDetailScreen.kt"))
         // 网络艺人不在 mergedArtists ⇒ artist==null，但详情歌曲已由 fetcher 全量拉取且带封面。
         // 两处头像（竖屏/横屏）都必须用派生出的 detailCoverUrl，不能各自读 artist?.coverUrl。
+        //
+        // 2026-12-03：派生拆成两步 —— 先取「本地缓存/NAS 后端/网易云」解析结果
+        // （rememberDetailPortrait），再借歌曲列表封面兜底。两步都在，
+        // 且兜底仍以 songs.firstOrNull 为最后一档，原意图不变。
         assertTrue(
             "T7（派生）：没有从 artist 或 songs 派生 detailCoverUrl ——\n" +
                 "网络艺人详情头像恒为 ♫ 占位符。",
-            src.contains("val detailCoverUrl = artist?.coverUrl ?: songs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl")
+            src.contains("val detailCoverUrl = resolvedArtistCover ?: songs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl") &&
+                src.contains("val resolvedArtistCover = rememberDetailPortrait(viewModel, artist, artistName)")
+        )
+        // 解析链必须继续包含「按名补取头像」，否则库里没有的网络艺人永远只有歌曲封面
+        assertTrue(
+            "T7（按名补头像）：详情页没有按名解析头像的入口 ——\n" +
+                "网络艺人拿不到艺人本身头像，只能一直用歌曲封面。",
+            src.contains("viewModel.ensureArtistPortrait(artistName, artist?.id.orEmpty())")
         )
         val uses = "coverUrl = detailCoverUrl,"
         assertTrue("T7（两处头像）：竖屏/横屏未都用 detailCoverUrl（应出现 2 次）", src.split(uses).size - 1 == 2)
@@ -220,10 +231,10 @@ class ArtistDetailFlowGateTest {
                 "该分支拿不到网络艺人封面。",
             !src.contains("coverUrl = artist?.coverUrl")
         )
-        // 负自检：抹掉派生行后判据必须判负
-        assertTrue("T7 护栏失效：去掉派生行仍被判正", !src.replace(
-            "val detailCoverUrl = artist?.coverUrl ?: songs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl", ""
-        ).contains("val detailCoverUrl = artist?.coverUrl"))
+        // 负自检：抹掉兜底那一档后判据必须判负
+        assertTrue("T7 护栏失效：去掉兜底仍被判正", !src.replace(
+            "songs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl", ""
+        ).contains("val detailCoverUrl = resolvedArtistCover ?: songs.firstOrNull"))
     }
 
     // ─────────────────── 辅助 ───────────────────

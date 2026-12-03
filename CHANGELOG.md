@@ -7,6 +7,27 @@
 >
 > 类型：`Added`（新增） | `Changed`（变更） | `Fixed`（修复） | `Removed`（移除）
 
+## [v2.39.40] - 2026-12-04
+
+> 艺术家头像改为「本地缓存 → NAS 后端 → 网易云 → 兜底封面」四级链路（详见 `docs/technical-overview.md` §10.439）。
+
+### Added
+
+- 艺术家头像按所有者指定顺序解析：**本地可信缓存 → NAS 音乐后台直取 → 网易云艺人头像 → 兜底封面**。曲库艺术家列表与艺术家详情页共用同一条链路。
+- `BackendAdapter` 新增 `getArtistPortraitUrl()`：Jellyfin 取 `ImageTags.Primary`、Subsonic/Navidrome 取 `getArtistInfo2.largeImageUrl` → `artistImageUrl`。后端未连接或该艺人无头像时自动落到下一级。
+- 艺术家头像本地缓存分级：新增 `ArtistCoverTier`，只有**真头像**（后端/网易云/酷狗/iTunes）写盘并作为启动时的第一优先级；兜底歌曲封面不落盘，避免该艺人永远停在最低一级。
+- 网络艺人（不在曲库内）进入艺术家详情页时按名字补取头像，不再只显示歌曲封面。
+- 网易云 `type=100` 搜索结果里的 `img1v1Url` 不再丢弃，网络艺人卡片可零额外请求拿到头像。
+
+### Changed
+
+- 版本号变更：versionCode 224 → 225，versionName 2.39.39 → 2.39.40。
+
+### Fixed
+
+- 曲库艺术家头像长期是一张灰星/错误图：Navidrome/Subsonic 的 `getArtists()` 此前无条件用 `getCoverArt?id=<artistId>` 拼 URL，无图时服务端返回**占位图而非 404**，导致 `coverUrl` 恒非空、整条在线头像链路被跳过。现在只在后端确实给出 `coverArt` / `artistImageUrl` 时才赋值。
+- Jellyfin 艺术家头像用 16:9 Backdrop 横图冒充头像（裁成圆形会切掉人脸），现在只用 `Primary`。
+
 ## [v2.39.39] - 2026-12-03
 
 > K歌页面背景扩展：全来源歌曲的艺人图片轮播（详见 `docs/technical-overview.md` §10.438）。

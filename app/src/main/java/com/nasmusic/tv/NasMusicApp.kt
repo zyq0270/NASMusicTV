@@ -359,7 +359,25 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
             networkMusicManager.searchCoverUrl(title, artist)
         }, baiduFileIndexCache)
     }
-    val artistCoverResolver: ArtistCoverResolver by lazy { ArtistCoverResolver(baiduOkHttpClient) }
+    /**
+     * 艺术家头像解析器。
+     *
+     * 优先级链（所有者 2026-12-03 指定）：
+     *   1. NAS 音乐后台直取艺人头像（Jellyfin Primary / Subsonic `getArtistInfo2.largeImageUrl`）
+     *   2. 网易云艺人头像（→ 酷狗 → iTunes）
+     *   3. 现有兜底封面（该艺人第一首有封面的歌）
+     *
+     * 第 1 级用 lambda 注入而非持有 BackendRegistry：后端未连接时 `getAdapter()` 为 null，
+     * 自动落到第 2 级；解析器本身也就不必感知后端生命周期。
+     */
+    val artistCoverResolver: ArtistCoverResolver by lazy {
+        ArtistCoverResolver(
+            client = baiduOkHttpClient,
+            portraitLookup = { artistId, artistName ->
+                backendRegistry.getAdapter()?.getArtistPortraitUrl(artistId, artistName)
+            }
+        )
+    }
     /** 专辑/艺术家封面 URL 持久缓存（JSON 文件，跨会话复用，避免重复网络搜索） */
     val coverUrlPersistentCache: CoverUrlPersistentCache by lazy { CoverUrlPersistentCache(this) }
     val itunesCoverSearcher: ItunesCoverSearcher by lazy { ItunesCoverSearcher(baiduOkHttpClient) }

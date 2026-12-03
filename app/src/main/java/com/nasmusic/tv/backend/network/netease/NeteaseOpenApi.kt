@@ -287,10 +287,16 @@ class NeteaseOpenApi(
         return arr.mapNotNull { a ->
             val o = a.asJsonObject
             val id = o.get("id")?.asLong ?: return@mapNotNull null
+            // img1v1Url 是歌手头像（1:1）；同一份响应里本来就有，之前被丢弃导致
+            // 列表卡片拿不到头像、还要另发一次搜索。转为 https（网易云给的是 http）。
+            val avatar = o.get("img1v1Url")?.takeIf { it.isJsonPrimitive }?.asString
+                ?.takeIf { it.isNotBlank() && it != "null" }
+                ?.let { if (it.startsWith("http://")) it.replace("http://", "https://") else it }
             NetworkArtistInfo(
                 id = id.toString(),
                 name = o.get("name")?.asString ?: return@mapNotNull null,
-                songCount = o.get("musicSize")?.asInt ?: 0
+                songCount = o.get("musicSize")?.asInt ?: 0,
+                imageUrl = avatar
             )
         }
     }

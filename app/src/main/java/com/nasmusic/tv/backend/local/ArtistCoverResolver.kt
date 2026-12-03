@@ -1,6 +1,7 @@
 package com.nasmusic.tv.backend.local
 
 import com.nasmusic.tv.data.model.Artist
+import com.nasmusic.tv.data.model.ArtistCoverTier
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.util.AppLog
 import com.nasmusic.tv.util.ArtistSplitter
@@ -21,18 +22,21 @@ import org.json.JSONObject
 /**
  * 艺术家封面异步解析器
  *
- * 为缺少封面的艺术家按完整优先级链解析封面：
+ * 为缺少封面的艺术家按完整优先级链解析头像：
  *
  * **Jellyfin 层**（由 [com.nasmusic.tv.backend.impl.JellyfinAdapter.getArtists] 构造）：
  * 0a. Jellyfin Primary 图片 tag → 带 tag 的精确 URL
  * 0b. Jellyfin Backdrop 图片 → Backdrop URL
  * 0c. 以上均无 → coverUrl = null，交给本解析器
  *
- * **在线源 + 本地兜底**（本解析器）：
- * 1. 网易云音乐 API — 按 artist 搜歌手头像（华语歌手覆盖率最高）
- * 2. 酷狗音乐 API — 按 artist 搜歌手头像
- * 3. iTunes — 按 artist 搜艺术家图片（欧美歌手命中率高）
- * 4. 该艺术家名下第一首有封面的歌曲封面（预构建索引 O(1) 查找）
+ * **解析链**（本解析器）：
+ * 1. **NAS 后端直取艺人头像** —— [portraitLookup]，Jellyfin `/Items/{id}/Images` 的
+ *    Primary、Subsonic/Navidrome 的 `getArtistInfo2.largeImageUrl` / `artistImageUrl`。
+ *    只在后端已连接时可用；未连接或取不到则自动落到下一级。
+ * 2. 网易云音乐 API — 按 artist 搜歌手头像（华语歌手覆盖率最高）
+ * 3. 酷狗音乐 API — 按 artist 搜歌手头像
+ * 4. iTunes — 按 artist 搜艺术家图片（欧美歌手命中率高）
+ * 5. 该艺术家名下第一首有封面的歌曲封面（预构建索引 O(1) 查找）—— 兜底
  *
  * **P4 补充通道**（[resolveSongCoversOnly]）：
  * 当在线源尝试次数耗尽后，每次歌曲库更新仍会重新用 P4 匹配新加载的歌曲封面。
@@ -41,9 +45,23 @@ import org.json.JSONObject
  *
  * 只处理 coverUrl 为 null 的艺术家；已有封面的跳过。
  * 解析结果通过回调更新到 artist 列表。
+ *
+ * @param portraitLookup 后端直取艺人头像（artistId, artistName）→ URL；
+ *        后端未连接或该艺人无头像时返回 null。默认 null = 不启用这一级。
  */
 class ArtistCoverResolver(
-    private val client: OkHttpClient
+    private val client: OkHttpClient,
+    /**
+     * 是否启用在线源（网易云/酷狗/iTunes）。
+     *
+     * 生产恒为 true。单测置 false 可验证「NAS 后端级」的短路/降级语义，
+     * ⛔ 单测不依赖任何第三方端点的联通性（公共接口随时可能不可达）。
+     */
+    private val enableOnlineSources: Boolean = true,
+    /**
+     * 后端直取艺人头像（artistId, artistName）→ URL；未注入 = 不启用这一级。
+     */
+    private val portraitLookup: (suspend (artistId: String, artistName: String) -> String?)? = null
 ) {
     companion object {
         private const val TAG = "ArtistCoverResolver"
@@ -69,14 +87,51 @@ class ArtistCoverResolver(
      * 用于下载流程的 [com.nasmusic.tv.backend.download.CoverFileWriter.writeArtistCover]：
      * 在不调用批量 [resolveCovers] 的前提下获取单歌手的封面 URL。
      *
-     * 优先级链与 [resolveCovers] 一致：网易云 → 酷狗 → iTunes（不含 P4 歌曲兜底，
-     * 因为单曲流程下游会自己用 song.coverUrl 兜底）。
+     * 优先级链与 [resolveCovers] 一致：NAS 后端头像 → 网易云 → 酷狗 → iTunes
+     *（不含 P4 歌曲兜底，因为单曲流程下游会自己用 song.coverUrl 兜底）。
+     *
+     * @param artistId 后端 artist id；为空则跳过「NAS 后端直取」这一级
      */
-    suspend fun resolveArtistCoverUrl(name: String): String? = withContext(Dispatchers.IO) {
-        if (name.isBlank()) return@withContext null
-        resolveNeteaseArtistCover(name)
-            ?: resolveKugouArtistCover(name)
-            ?: resolveItunesArtistCover(name)
+    suspend fun resolveArtistCoverUrl(name: String, artistId: String = ""): String? =
+        resolveArtistCover(name, artistId)?.url
+
+    /** [resolveArtistCoverUrl] 的带等级版本：调用方据此判断能否写持久缓存。 */
+    suspend fun resolveArtistCover(name: String, artistId: String = ""): ResolvedArtistCover? =
+        withContext(Dispatchers.IO) {
+            if (name.isBlank()) return@withContext null
+            resolveBackendPortrait(artistId, name)?.let {
+                return@withContext ResolvedArtistCover(it, ArtistCoverTier.BACKEND)
+            }
+            resolveNeteaseArtistCover(name)?.let {
+                return@withContext ResolvedArtistCover(it, ArtistCoverTier.NETEASE)
+            }
+            resolveKugouArtistCover(name)?.let {
+                return@withContext ResolvedArtistCover(it, ArtistCoverTier.KUGOU)
+            }
+            resolveItunesArtistCover(name)?.let {
+                return@withContext ResolvedArtistCover(it, ArtistCoverTier.ITUNES)
+            }
+            null
+        }
+
+    /** 解析结果 + 来源等级（等级决定能否写持久缓存，见 [ArtistCoverTier.isPortrait]）。 */
+    data class ResolvedArtistCover(val url: String, val tier: ArtistCoverTier)
+
+    /**
+     * 第一级：NAS 后端直取艺人头像（用户指定顺序的第 1 位）。
+     *
+     * 后端未连接 / [portraitLookup] 未注入 / 该艺人后端无头像时返回 null，
+     * 由调用方落到网易云。异常一律吞掉 —— 后端故障不该阻断头像解析。
+     */
+    private suspend fun resolveBackendPortrait(artistId: String, artistName: String): String? {
+        val lookup = portraitLookup ?: return null
+        if (artistId.isBlank()) return null
+        return try {
+            lookup(artistId, artistName)?.takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "resolveBackendPortrait failed for '$artistName': ${e.message?.take(50)}")
+            null
+        }
     }
 
     /**
@@ -111,6 +166,8 @@ class ArtistCoverResolver(
         val neteaseFails = AtomicInteger(0)
         val kugouFails = AtomicInteger(0)
         val itunesFails = AtomicInteger(0)
+        // NAS 后端头像级同样做熔断：后端未连接 / 不支持时不必对每个艺人白发请求
+        val portraitFails = AtomicInteger(0)
         val updateMutex = Mutex()
         val permits = Semaphore(MAX_CONCURRENT)
         val totalPending = pending.size
@@ -124,32 +181,60 @@ class ArtistCoverResolver(
                         delay((index % MAX_CONCURRENT) * 150L)
                         val artistName = artist.name.trim()
 
-                        // P1 网易云 → P2 酷狗 → P3 iTunes：单源连续 SOURCE_FAIL_LIMIT
-                        // 次无命中则本轮熔断（不再对被限流的源连坐轰炸）
+                        // P0 后端直取 → P1 网易云 → P2 酷狗 → P3 iTunes：单源连续
+                        // SOURCE_FAIL_LIMIT 次无命中则本轮熔断（不再对被限流的源连坐轰炸）
                         var resolvedUrl: String? = null
-                        if (neteaseFails.get() < SOURCE_FAIL_LIMIT) {
+                        var resolvedTier: ArtistCoverTier = ArtistCoverTier.SONG_COVER
+                        if (portraitFails.get() < SOURCE_FAIL_LIMIT) {
+                            resolvedUrl = resolveBackendPortrait(artist.id, artistName)
+                            if (resolvedUrl == null) {
+                                portraitFails.incrementAndGet()
+                            } else {
+                                portraitFails.set(0)
+                                resolvedTier = ArtistCoverTier.BACKEND
+                            }
+                        }
+                        if (resolvedUrl == null && enableOnlineSources && neteaseFails.get() < SOURCE_FAIL_LIMIT) {
                             resolvedUrl = resolveNeteaseArtistCover(artistName)
-                            if (resolvedUrl == null) neteaseFails.incrementAndGet() else neteaseFails.set(0)
+                            if (resolvedUrl == null) {
+                                neteaseFails.incrementAndGet()
+                            } else {
+                                neteaseFails.set(0)
+                                resolvedTier = ArtistCoverTier.NETEASE
+                            }
                         }
-                        if (resolvedUrl == null && kugouFails.get() < SOURCE_FAIL_LIMIT) {
+                        if (resolvedUrl == null && enableOnlineSources && kugouFails.get() < SOURCE_FAIL_LIMIT) {
                             resolvedUrl = resolveKugouArtistCover(artistName)
-                            if (resolvedUrl == null) kugouFails.incrementAndGet() else kugouFails.set(0)
+                            if (resolvedUrl == null) {
+                                kugouFails.incrementAndGet()
+                            } else {
+                                kugouFails.set(0)
+                                resolvedTier = ArtistCoverTier.KUGOU
+                            }
                         }
-                        if (resolvedUrl == null && itunesFails.get() < SOURCE_FAIL_LIMIT) {
+                        if (resolvedUrl == null && enableOnlineSources && itunesFails.get() < SOURCE_FAIL_LIMIT) {
                             resolvedUrl = resolveItunesArtistCover(artistName)
-                            if (resolvedUrl == null) itunesFails.incrementAndGet() else itunesFails.set(0)
+                            if (resolvedUrl == null) {
+                                itunesFails.incrementAndGet()
+                            } else {
+                                itunesFails.set(0)
+                                resolvedTier = ArtistCoverTier.ITUNES
+                            }
                         }
                         // P4: 该艺术家名下第一首有封面的歌曲封面（O(1) 查找预构建索引）
                         if (resolvedUrl == null) {
                             resolvedUrl = songCoverByArtist[ArtistSplitter.normalizeKey(artistName)]
+                            resolvedTier = ArtistCoverTier.SONG_COVER
                         }
 
                         if (resolvedUrl != null) {
+                            val url = resolvedUrl
+                            val tier = resolvedTier
                             updateMutex.withLock {
                                 val idx = updatedArtists.indexOfFirst { it.id == artist.id }
                                 if (idx >= 0) {
                                     updatedArtists = updatedArtists.toMutableList().apply {
-                                        this[idx] = artist.copy(coverUrl = resolvedUrl)
+                                        this[idx] = artist.copy(coverUrl = url, coverTier = tier)
                                     }
                                     processed++
                                     // 每 CALLBACK_BATCH 个回调一次，避免频繁更新 UI

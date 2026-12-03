@@ -285,11 +285,21 @@ class NavidromeAdapter : BackendAdapter {
                     val id = obj.get("id")?.asString ?: return@forEach
                     val name = EncodingUtils.fixEncoding(obj.get("name")?.asString) ?: "Unknown"
                     val albumCount = obj.get("albumCount")?.asInt ?: 0
+                    // 头像：只用后端**真正给出**的艺人图字段。
+                    // ⛔ 不再无条件 buildCoverUrl(id)：Navidrome 对无图艺人返回灰星占位图
+                    // （不是 404），coverUrl 恒非空会让 ArtistCoverResolver 整条在线头像链路被跳过。
+                    val coverUrl = when {
+                        obj.has("coverArt") && !obj.get("coverArt").isJsonNull ->
+                            obj.get("coverArt").asString.takeIf { it.isNotBlank() }?.let { buildCoverUrl(it) }
+                        obj.has("artistImageUrl") && !obj.get("artistImageUrl").isJsonNull ->
+                            obj.get("artistImageUrl").asString.takeIf { it.isNotBlank() }?.toHttps()
+                        else -> null
+                    }
                     result.add(
                         Artist(
                             id = id,
                             name = name,
-                            coverUrl = buildCoverUrl(id),
+                            coverUrl = coverUrl,
                             albumCount = albumCount
                         )
                     )
@@ -1072,6 +1082,39 @@ class NavidromeAdapter : BackendAdapter {
     private fun buildCoverUrl(coverArtId: String): String = restClient.buildCoverUrl(coverArtId)
 
     private suspend fun executeRequest(url: String): JsonObject? = restClient.executeRequest(url)
+
+    /**
+     * 艺人头像：`getArtistInfo2.largeImageUrl` → `getArtist.artistImageUrl`。
+     *
+     * ⛔ 不用 `getCoverArt?id=<artistId>`：Navidrome 取不到艺人图时返回**灰色星形占位图**
+     * （不是 404），若当成头像会挡住后缀的网易云头像链路。
+     */
+    override suspend fun getArtistPortraitUrl(artistId: String, artistName: String): String? =
+        withContext(Dispatchers.IO) {
+            if (artistId.isBlank()) return@withContext null
+            try {
+                fun str(obj: JsonObject?, key: String): String? =
+                    obj?.takeIf { it.has(key) && !it.get(key).isJsonNull }
+                        ?.get(key)?.asString?.takeIf { it.isNotBlank() }
+
+                val infoJson = executeRequest(buildRestUrl("getArtistInfo2") + "&id=$artistId&count=1")
+                val info = infoJson?.getAsJsonObject("subsonic-response")?.getAsJsonObject("artistInfo2")
+                str(info, "largeImageUrl")?.let { return@withContext it.toHttps() }
+                    ?: str(info, "mediumImageUrl")?.let { return@withContext it.toHttps() }
+
+                val artistJson = executeRequest(buildRestUrl("getArtist") + "&id=$artistId")
+                val artist = artistJson?.getAsJsonObject("subsonic-response")?.getAsJsonObject("artist")
+                str(artist, "artistImageUrl")?.let { return@withContext it.toHttps() }
+                null
+            } catch (e: Exception) {
+                AppLog.w("NavidromeAdapter", "getArtistPortraitUrl failed: ${e.message?.take(60)}")
+                null
+            }
+        }
+
+    /** Subsonic 后端的艺人图常是 Last.fm 的 http 外链，Android 9+ 默认禁明文 ⇒ 统一升 https。 */
+    private fun String.toHttps(): String =
+        if (startsWith("http://")) replace("http://", "https://") else this
 
     /** K歌背景：与 [SubsonicAdapter] 同口径，取歌手图 + 全部专辑封面 + Last.fm 大图。 */
     override suspend fun getArtistBackdropUrls(artistId: String, artistName: String): List<String> =

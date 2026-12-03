@@ -201,6 +201,21 @@ interface BackendAdapter {
     fun getCoverUrlCandidates(song: Song): List<String> = emptyList()
 
     /**
+     * 获取某个艺人的**头像（Primary 人像）** URL —— 艺术家页/详情页头像专用。
+     *
+     * 与 [getArtistBackdropUrls] 的区别：那个是 K歌背景轮播（接受专辑封面等弱相关图），
+     * 本方法**只返回艺人本身的写真/头像**，取不到就返回 `null`（交给上层走其它源），
+     * ⛔ 不许拿歌曲/专辑封面冒充，否则会挡住后缀的网易云头像链路。
+     *
+     * - Jellyfin：`ImageTags.Primary` → `/Items/{id}/Images/Primary`
+     * - Subsonic/Navidrome：`getArtistInfo2.largeImageUrl` → `getArtist.artistImageUrl`
+     *   （⛔ 不用 `getCoverArt`：拿不到时返回灰星占位图而非 404，会挡住真实头像链路）
+     *
+     * ⚠️ 失败必须返回 `null`，⛔ 不许抛到 UI。
+     */
+    suspend fun getArtistPortraitUrl(artistId: String, artistName: String): String? = null
+
+    /**
      * 获取某个艺人的**多张**图片 URL（K歌背景轮播用）。
      *
      * 默认空列表 = 该后端不提供艺人图端点；调用方还有本地曲库与外部源兜底。

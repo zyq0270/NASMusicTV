@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.nasmusic.tv.data.cache.CacheLimits
+import com.nasmusic.tv.data.model.ArtistCoverTier
 import com.nasmusic.tv.util.AppLog
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -26,6 +27,12 @@ import kotlinx.coroutines.launch
  *   已有封面不再重复网络解析
  * - 淘汰：超过 [CacheLimits] 快照中的封面上限时按**写入时间**淘汰最早写入的（写入时间 = 最近一次 put；
  *   不随读取刷新，因此是 FIFO-by-write 而非严格 LRU——详见 [evictOldest]）
+ *
+ * **艺术家头像分级（所有者 2026-12-03 指定）**：
+ * 头像另存 `artistTier:{id}` → [ArtistCoverTier] 名。只有 [ArtistCoverTier.isPortrait] 为 true
+ * 的条目（后端直取 / 网易云 / 酷狗 / iTunes）才算「可信头像」，启动时优先复用；
+ * [ArtistCoverTier.SONG_COVER]（歌曲封面冒充）**不写盘**——本地 O(1) 可重算，
+ * 一旦落盘会让该艺术家永远停在最低一级、再也拿不到真头像。
  *
  * 文件格式：JSON Map<String, String>，存 app filesDir/cover_url_cache.json
  */
@@ -65,6 +72,7 @@ class CoverUrlPersistentCache(
         private const val TAG = "CoverUrlPersistentCache"
         private const val KEY_ALBUM = "album:"
         private const val KEY_ARTIST = "artist:"
+        private const val KEY_ARTIST_TIER = "artistTier:"
     }
 
     init {
@@ -75,12 +83,42 @@ class CoverUrlPersistentCache(
 
     fun getArtistCover(artistId: String): String? = cache[KEY_ARTIST + artistId]
 
+    /** 艺术家头像的来源等级；`null` = 未记录（老缓存条目）或该条目只是兜底图。 */
+    fun getArtistCoverTier(artistId: String): ArtistCoverTier? {
+        val raw = cache[KEY_ARTIST_TIER + artistId] ?: return null
+        return runCatching { ArtistCoverTier.valueOf(raw) }.getOrNull()
+    }
+
+    /**
+     * 是否存有**可信的艺人头像**（启动时第一优先级直接复用）。
+     *
+     * ⛔ 老缓存条目没有 tier 时按「不可信」处理：本次解析会重新走一遍链路，
+     * 命中真头像后补写 tier —— 这样低质量的历史兜底图能自动被真头像替换。
+     */
+    fun getTrustedArtistPortrait(artistId: String): String? {
+        val url = getArtistCover(artistId) ?: return null
+        val tier = getArtistCoverTier(artistId) ?: return null
+        return url.takeIf { tier.isPortrait }
+    }
+
     fun putAlbumCover(albumId: String, coverUrl: String) {
         put(KEY_ALBUM + albumId, coverUrl)
     }
 
     fun putArtistCover(artistId: String, coverUrl: String) {
         put(KEY_ARTIST + artistId, coverUrl)
+    }
+
+    /**
+     * 写艺术家头像。
+     *
+     * @param tier 来源等级。`null` 视为未知，按可信处理（兼容未传 tier 的旧调用点）；
+     *             [ArtistCoverTier.SONG_COVER] **直接丢弃**，不写盘也不写入 tier。
+     */
+    fun putArtistCover(artistId: String, coverUrl: String, tier: ArtistCoverTier?) {
+        if (tier == ArtistCoverTier.SONG_COVER) return
+        putArtistCover(artistId, coverUrl)
+        if (tier != null) put(KEY_ARTIST_TIER + artistId, tier.name)
     }
 
     private fun put(key: String, url: String) {
@@ -148,6 +186,36 @@ class CoverUrlPersistentCache(
 
     /** 导出全部条目（供备份用） */
     fun exportAll(): Map<String, String> = cache.toMap()
+
+/**
+ * 导出**可信艺人头像**（`artist:{id}` → url，且 tier 为真头像）。
+ *
+ * 启动时按「本地缓存第一优先级」直接复用；不含 `artistTier:` 自身条目。
+ */
+fun exportTrustedArtistPortraits(): Map<String, String> =
+    cache.entries
+        .filter { it.key.startsWith(KEY_ARTIST) }
+        .mapNotNull { (k, v) ->
+            val id = k.removePrefix(KEY_ARTIST)
+            val tier = getArtistCoverTier(id)
+            if (tier != null && tier.isPortrait) id to v else null
+        }
+        .toMap()
+
+/**
+ * 导出**历史无分级**的艺术家封面（老版本写入、未记录 tier）。
+ *
+ * 这些条目来源不明（可能是旧兜底歌曲封面），只用于首帧显示，
+ * ⛔ 不阻止重新解析 —— 否则老用户永远停在低质量图上。
+ */
+fun exportUnratedArtistCovers(): Map<String, String> =
+    cache.entries
+        .filter { it.key.startsWith(KEY_ARTIST) }
+        .mapNotNull { (k, v) ->
+            val id = k.removePrefix(KEY_ARTIST)
+            if (getArtistCoverTier(id) == null) id to v else null
+        }
+        .toMap()
 
     /** 导入条目（恢复备份用，覆盖现有数据） */
     fun importAll(entries: Map<String, String>) {

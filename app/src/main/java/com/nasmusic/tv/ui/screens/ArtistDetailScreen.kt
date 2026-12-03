@@ -16,6 +16,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -32,8 +35,10 @@ import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.backend.download.model.DownloadState
 import com.nasmusic.tv.backend.download.model.downloadKey
+import com.nasmusic.tv.data.model.Artist
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.ui.LocalListBackHandler
+import com.nasmusic.tv.ui.viewmodel.MainViewModel
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.LocalUiMode
 import com.nasmusic.tv.ui.theme.pagePadding
@@ -61,6 +66,7 @@ fun ArtistDetailScreen(
     artist: com.nasmusic.tv.data.model.Artist? = null,
     artistName: String,
     songs: List<Song>,
+    viewModel: MainViewModel? = null,
     onPlaySong: (Song) -> Unit,
     onPlayAll: (List<Song>) -> Unit,
     onBack: () -> Unit,
@@ -256,10 +262,10 @@ fun ArtistDetailScreen(
             }
         }
 
-        // 头像封面兜底：网络艺人不在 mergedArtists 中（artist==null），但 §10.418 已让详情
-        // 歌曲列表走 NetworkArtistDetailFetcher 全量拉取，歌曲自带封面。与卡片页同口径，
-        // 取第一首有封面歌的封面，避免网络艺人详情头像恒为 ♫ 占位符。
-        val detailCoverUrl = artist?.coverUrl
+        // 头像：本地可信缓存 → NAS 后端 → 网易云（都收敛进 resolvedArtistCover）；
+        // 三者都没有时，才借「该艺人第一首有封面的歌」兜底（网络艺人详情页要靠这一步）。
+        val resolvedArtistCover = rememberDetailPortrait(viewModel, artist, artistName)
+        val detailCoverUrl = resolvedArtistCover
             ?: songs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl
 
         if (isPhonePortrait) {
@@ -294,4 +300,34 @@ fun ArtistDetailScreen(
             }
         }
     }
+}
+
+/**
+ * 艺术家详情页头像（**不含**歌曲封面兜底 —— 兜底由调用方就地做）。
+ *
+ * 优先级（所有者 2026-12-03 指定）：
+ *   本地可信缓存 → NAS 后端头像 → 网易云头像
+ * 三者都体现在 [artist.coverUrl]（列表页已解析）与 ViewModel 的按名解析结果里。
+ *
+ * 库里没有该艺人（网络艺人）时 `artist` 为 null，仍需按名字补取头像，
+ * 否则详情页头像恒为 ♫ 占位符。
+ */
+@Composable
+private fun rememberDetailPortrait(
+    viewModel: MainViewModel?,
+    artist: com.nasmusic.tv.data.model.Artist?,
+    artistName: String
+): String? {
+    // ⛔ 兜底 flow 必须 remember：写在参数位置会每次重组都新建一个 StateFlow
+    val empty = remember { kotlinx.coroutines.flow.MutableStateFlow(emptyMap<String, String>()) }
+    val byName by (viewModel?.artistPortraits ?: empty).collectAsState()
+
+    LaunchedEffect(artistName, artist?.coverUrl, viewModel) {
+        // 已有封面（含可信缓存命中 / 后端 / 网易云）→ 不必再取
+        if (viewModel != null && artist?.coverUrl.isNullOrBlank()) {
+            viewModel.ensureArtistPortrait(artistName, artist?.id.orEmpty())
+        }
+    }
+
+    return artist?.coverUrl ?: byName[artistName]
 }

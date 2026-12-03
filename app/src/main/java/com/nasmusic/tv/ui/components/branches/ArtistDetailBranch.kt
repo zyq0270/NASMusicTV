@@ -56,6 +56,7 @@ internal fun ArtistDetailBranch(
                             artist = selectedArtist,
                             artistName = selectedArtistName!!,
                             songs = artistSongs,
+                            viewModel = viewModel,
                             onPlaySong = { song ->
                                 viewModel.playQueue(artistSongs, artistSongs.indexOf(song).coerceAtLeast(0))
                                 viewModel.navVM.navigateTo(Screen.NowPlaying)

@@ -332,16 +332,11 @@ class JellyfinAdapter : BackendAdapter {
                     val name = EncodingUtils.fixEncoding(rawName) ?: "Unknown Artist"
                     val imageTags = obj.get("ImageTags")?.asJsonObject
                     val primaryTag = imageTags?.get("Primary")?.asString
-                    val backdropTags = obj.get("BackdropImageTags")?.asJsonArray
-                    // 多级回退：Primary tag → Backdrop → null（交给 ArtistCoverResolver 在线源+歌曲封面兜底）
-                    // 不再用 getCoverUrl(id) 兜底——该方法对无图艺术家也返回 URL（Jellyfin 返回 404），
-                    // 导致 ArtistCoverResolver 因 coverUrl != null 而跳过所有缺图艺术家。
-                    val coverUrl = when {
-                        primaryTag != null -> buildCoverUrl(id, primaryTag)
-                        backdropTags != null && backdropTags.size() > 0 ->
-                            "$baseUrl/Items/$id/Images/Backdrop/0?maxWidth=512&quality=90&api_key=$apiToken"
-                        else -> null
-                    }
+                    // 头像只用 Primary（艺人写真）。⛔ 不再用 Backdrop 横图冒充头像：
+                    // Backdrop 是 16:9 剧照/横幅，裁成圆形头像会切掉人脸，
+                    // 而且 coverUrl 非空会让 ArtistCoverResolver 跳过网易云头像这一级。
+                    // 无 Primary ⇒ null，交给解析器按「后端 → 网易云 → 兜底」继续。
+                    val coverUrl = primaryTag?.let { buildCoverUrl(id, it) }
                     AppLog.d("NASMusic", "getArtists: raw='${rawName?.take(30)}' fixed='${name.take(30)}' hasCover=${coverUrl != null}")
                     // Jellyfin 的 AlbumArtists 条目一般自带 AlbumCount/SongCount；
                     // 缺字段或类型异常时保持 0，由上层 updateArtistSongCounts 用全量歌曲反向校正。
@@ -748,6 +743,55 @@ class JellyfinAdapter : BackendAdapter {
             } catch (e: Exception) {
                 AppLog.w("JellyfinAdapter", "getArtistBackdropUrls failed: ${e.message?.take(60)}")
                 emptyList()
+            }
+        }
+
+    /**
+     * 艺人头像（Primary 人像）：`/Items/{id}/Images` 里找 `ImageType=Primary`。
+     *
+     * ⛔ 不退回 Backdrop / Thumb / 专辑封面 —— 那些是 K歌背景口径，用作头像会挡住
+     * 后缀的网易云头像链路。无 Primary 就返回 null。
+     */
+    override suspend fun getArtistPortraitUrl(artistId: String, artistName: String): String? =
+        withContext(Dispatchers.IO) {
+            if (artistId.isBlank()) return@withContext null
+            try {
+                val url = "$baseUrl/Items/$artistId/Images?api_key=$apiToken"
+                val request = Request.Builder()
+                    .url(url)
+                    .header("X-Emby-Authorization", buildAuthHeader())
+                    .get()
+                    .build()
+                val body = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@withContext null
+                    response.body?.string()
+                } ?: return@withContext null
+                val element = runCatching { JsonParser.parseString(body) }.getOrNull()
+                    ?: return@withContext null
+                val array = when {
+                    element.isJsonArray -> element.asJsonArray
+                    element.isJsonObject -> element.asJsonObject.let { obj ->
+                        obj.getAsJsonArray("Items") ?: obj.getAsJsonArray("images")
+                    }
+                    else -> null
+                } ?: return@withContext null
+                array.firstNotNullOfOrNull { entry ->
+                    val obj = entry.takeIf { it.isJsonObject }?.asJsonObject ?: return@firstNotNullOfOrNull null
+                    fun str(key: String): String? =
+                        if (obj.has(key) && !obj.get(key).isJsonNull) {
+                            obj.get(key).asString.takeIf { it.isNotBlank() }
+                        } else null
+                    val type = str("ImageType") ?: str("imageType")
+                    if (type != "Primary") return@firstNotNullOfOrNull null
+                    val index = obj.get("ImageIndex")?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive?.asInt ?: 0
+                    val tag = str("ImageTag") ?: str("imageTag")
+                    // tag 是内容哈希，带上可长缓存；缺失时也能取到（只是少了缓存键）
+                    val tagParam = if (tag.isNullOrBlank()) "" else "&tag=$tag"
+                    "$baseUrl/Items/$artistId/Images/Primary/$index?maxWidth=512&quality=90$tagParam&api_key=$apiToken"
+                }
+            } catch (e: Exception) {
+                AppLog.w("JellyfinAdapter", "getArtistPortraitUrl failed: ${e.message?.take(60)}")
+                null
             }
         }
 
