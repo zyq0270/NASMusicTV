@@ -149,4 +149,53 @@ class ArtistSplitterTest {
         assertEquals(true, ArtistSplitter.containsArtist("赵传(Live)", "赵传"))
         assertEquals(true, ArtistSplitter.containsArtistWithKey("赵传(Live)", ArtistSplitter.normalizeKey("赵传")))
     }
+
+    // ---- 复合 albumArtist 过滤（本地专辑详情 2026-12-03）----
+    // 本地/百度专辑卡由 groupBy { it.artist } 产生，albumArtist 是复合串「A / B / C」。
+    // containsArtistWithKey 旧逻辑只做「歌的 artist 拆分成员 == 整串 key」，
+    // 整串 key 永不等于单个成员 ⇒ 多艺术家合作的同名专辑详情被稳定过滤成 0 首。
+
+    @Test
+    fun `containsArtistWithKey matches when composite key shares a member`() {
+        // 专辑卡 artist（复合）与歌 artist（同一复合串）完全一致 ⇒ 应匹配
+        assertEquals(
+            true,
+            ArtistSplitter.containsArtistWithKey(
+                "会津永二 / 小笠原爱子 / congy",
+                ArtistSplitter.normalizeKey("会津永二 / 小笠原爱子 / congy")
+            )
+        )
+        // 部分重叠（歌只署名其中一位）也算同专辑
+        assertEquals(
+            true,
+            ArtistSplitter.containsArtistWithKey(
+                "会津永二",
+                ArtistSplitter.normalizeKey("会津永二 / 小笠原爱子 / congy")
+            )
+        )
+    }
+
+    @Test
+    fun `containsArtistWithKey still rejects disjoint artists`() {
+        // 完全不重叠的两位歌手 ⇒ 同名不同歌手，仍应排除（消歧不放宽到「都匹配」）
+        assertEquals(
+            false,
+            ArtistSplitter.containsArtistWithKey(
+                "张学友",
+                ArtistSplitter.normalizeKey("会津永二 / 小笠原爱子 / congy")
+            )
+        )
+        // 子串不开匹配：「周」不是「周杰伦」的成员
+        assertEquals(
+            false,
+            ArtistSplitter.containsArtistWithKey("周杰伦", ArtistSplitter.normalizeKey("周"))
+        )
+    }
+
+    @Test
+    fun `containsArtist keeps strict whole-key semantics`() {
+        // ⚠️ containsArtist（非 WithKey）保持原语义：key 是合唱名时不匹配，
+        // 调用方需先拆分再入库。本次只放宽了 containsArtistWithKey 的复合 key 场景。
+        assertEquals(false, ArtistSplitter.containsArtist("古天乐/萱萱", "古天乐/萱萱"))
+    }
 }

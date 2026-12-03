@@ -493,6 +493,16 @@ class SongDownloadManager(
             throw e
         }
         val done = completed ?: return DownloadResult.Failure("文件保存失败")
+
+        // 11. 即时入库 local_songs（§7.5.5）—— ⚠️ 必须在发 Completed 信号**之前**执行。
+        // 竞态根因（真机 app.log 实测，2026-12-03）：MainViewModel 监听 songDownloadStates 的
+        // Completed 计数，计数一变就立刻 loadAllRaw() 重读 local_songs 库 + updateMergedData()。
+        // 若先发 Completed 再写库，reload 读到的仍是旧库（新歌未落库）⇒ 专辑/艺术家详情
+        // 短暂列不出刚下载的歌，直到下一轮事件（进程重建 / 再下一首）偶然读到新值 ——
+        // 表现为「点专辑时好时坏」。把写库提到前面，保证 reload 时库已含新歌。
+        runCatching { onCompleted?.invoke(done) }
+            .onFailure { AppLog.w(TAG, "onCompleted hook failed: ${it.message}", it) }
+
         _downloadStates.update {
             it + (key to DownloadState.Completed(
                 p.finalFile.absolutePath,
@@ -507,9 +517,6 @@ class SongDownloadManager(
         triggerMediaScan(p.finalFile)
         onNotify(context.getString(R.string.download_completed_format, song.title))
         AppLog.i(TAG, "downloaded: ${p.finalFile.absolutePath}")
-        // 11. 即时入库 local_songs（§7.5.5）：由 NasMusicApp 接管，构建 ScannedSong + upsertDownloaded + 刷新 _localSongs
-        runCatching { onCompleted?.invoke(done) }
-            .onFailure { AppLog.w(TAG, "onCompleted hook failed: ${it.message}", it) }
         return DownloadResult.Success(p.finalFile, actual)
     }
 

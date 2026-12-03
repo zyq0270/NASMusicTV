@@ -181,6 +181,15 @@ object ArtistSplitter {
         // matchKey 幂等，重复调用不会改变纯名字的 key。
         val key = matchKey(artistKey)
         if (key.isBlank()) return false
-        return split(rawArtistField).any { matchKey(it) == key }
+        if (split(rawArtistField).any { matchKey(it) == key }) return true
+        // artistKey 可能本身是复合串（多艺术家合作的专辑卡，如「A / B / C」）。
+        // 此时整串 key 永远不会等于歌里的单个艺术家 → 上面整串判定必假。
+        // 回退：把 key 也拆开，任一成员在 rawArtistField 里出现即视为同专辑。
+        // 这是安全的消歧放宽：只要两串共享任一真实艺术家就算匹配，
+        // 「同名不同歌手」（成员完全不重叠）仍被正确排除。
+        return split(artistKey).any { member ->
+            val memberKey = matchKey(member)
+            memberKey.isNotBlank() && split(rawArtistField).any { matchKey(it) == memberKey }
+        }
     }
 }

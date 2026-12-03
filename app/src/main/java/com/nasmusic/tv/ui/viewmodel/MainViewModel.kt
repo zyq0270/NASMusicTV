@@ -3565,7 +3565,9 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
             when {
                 src.startsWith("local_album_") -> {
                     // 本地专辑详情：同时列出本地 + 百度同名歌；按 artist 排除同名不同歌手
-                    collected += filterSongsByAlbumName(albumName, visibleLocalSongsNow(), albumArtist)
+                    val localNow = visibleLocalSongsNow()
+                    val matched = filterSongsByAlbumName(albumName, localNow, albumArtist)
+                    collected += matched
                     if (baiduVisible) {
                         collected += baiduIndexCache.songsByAlbumName(albumName, albumArtist)
                     }
@@ -3576,11 +3578,17 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                     }
                 }
                 src.startsWith("search_album_") -> {
-                    // 搜索态专辑是 UI 临时合成的卡片，曲目只能来自当前多源搜索结果。
+                    // 搜索态专辑是 UI 临时合成的卡片，曲目来自当前多源搜索结果 + 本地已下载歌。
                     // ⛔ 不能拿 search_album_ 前缀 id 去请求 NAS 适配器 —— 那是网络曲的 id 口径。
+                    // ⚠️ 必须并入本地已下载歌（visibleLocalSongsNow）：网络歌一旦下载，就从搜索
+                    // 结果消失、转为 storageType=DOWNLOAD 进本地库；若只看搜索结果，下载后点这张
+                    // 搜索态专辑详情会稳定得到 0 首（真机 app.log 实测，2026-12-03）。
+                    // 跨源去重由 collect 末尾统一处理（title|artist|durationMs）。
+                    // ⚠️ visibleLocalSongsNow 含 IO + 元数据应用，只调一次复用，别重复调用。
+                    val localNow = visibleLocalSongsNow()
                     val candidates = searchVM.searchResults.value.dataOrNull()
                         ?.filter { sourceVisibility.isVisible(it) }
-                        .orEmpty()
+                        .orEmpty() + localNow
                     collected += filterSongsByAlbumName(albumName, candidates, albumArtist)
                 }
                 else -> {
@@ -3627,7 +3635,11 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                 val cache = _albumSongsCache.value.toMutableMap()
                 cache[albumId] = result
                 _albumSongsCache.value = cache
-                AppLog.d("NASMusic", "loadAlbumSongs multi-source: album=${album.name}, ${result.size} songs")
+                AppLog.d(
+                    "NASMusic",
+                    "loadAlbumSongs multi-source: album=${album.name}, id=$albumId, " +
+                        "sourceIds=${album.sourceIds}, 本地库=${_localSongs.value.size}首, ${result.size} songs"
+                )
                 if (nasError != null) {
                     AppLog.e("NASMusic", "loadAlbumSongs NAS source failed", nasError)
                     val message = getApplication<Application>().getString(
