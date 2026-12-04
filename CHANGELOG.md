@@ -27,6 +27,7 @@
 
 - 曲库艺术家头像长期是一张灰星/错误图：Navidrome/Subsonic 的 `getArtists()` 此前无条件用 `getCoverArt?id=<artistId>` 拼 URL，无图时服务端返回**占位图而非 404**，导致 `coverUrl` 恒非空、整条在线头像链路被跳过。现在只在后端确实给出 `coverArt` / `artistImageUrl` 时才赋值。
 - Jellyfin 艺术家头像用 16:9 Backdrop 横图冒充头像（裁成圆形会切掉人脸），现在只用 `Primary`。
+- 两条源码门禁测试的判据漂移（与业务代码无关，详见 `docs/technical-overview.md` §10.440）：`PrefetchSourceGateTest` 断言硬编码 `\n`，在 `core.autocrlf=true` 的 Windows 工作区（CRLF）恒假、Linux CI 恒真；`SettingsEndpointDialogWiringTest` 断言锁死 `endpointEditor = EndpointEditor(` 字面形式，v2.39.38 设置页拆分改成等价的回调写法后恒假。全量单测由 3626 例 2 失败转为 **3629 例零失败**。
 
 ## [v2.39.39] - 2026-12-03
 

@@ -29761,3 +29761,30 @@ python scripts/gitee_release.py <version> --no-assets --dry-run  # 先看将执�
 **版本**：Minor 升 v2.39.39 → **v2.39.40**（versionCode 224 → 225）。
 
 **涉及文件**：`app/src/main/java/com/nasmusic/tv/data/model/Artist.kt`（+`ArtistCoverTier`）、`backend/BackendAdapter.kt`、`backend/impl/{JellyfinAdapter,NavidromeAdapter,SubsonicAdapter}.kt`、`backend/local/{ArtistCoverResolver,CoverUrlPersistentCache}.kt`、`backend/network/NetworkArtistTypes.kt`、`backend/network/netease/NeteaseOpenApi.kt`、`NasMusicApp.kt`、`ui/viewmodel/MainViewModel.kt`、`ui/screens/ArtistDetailScreen.kt`、`ui/components/branches/ArtistDetailBranch.kt`、`app/src/test/java/com/nasmusic/tv/backend/local/{ArtistCoverResolverPriorityTest,ArtistPortraitCacheTest}.kt`（新增）、`ui/screens/ArtistDetailFlowGateTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、本节。
+
+### 10.440 两条源码门禁的判据漂移修复（2026-12-04，版本号不升）
+
+**背景**：v2.39.40 收尾时全量 `testDebugUnitTest` 报 3626 例 / 2 失败。两条都是**源码门禁测试**（用字符串/正则扫 `.kt` 文本），本身不执行业务逻辑；核查后确认**均非业务缺陷**，是判据写死了易变形式。
+
+**① `PrefetchSourceGateTest > 暂停缓冲结束切歌与断网立即取消预刷` —— 行尾符导致判据随平台漂移**
+
+- 断言硬编码换行：`listener.contains("pauseActivePlay()\n                cancelPrefetchJobs()")`。
+- 仓库 `.gitattributes` 声明 `* text=auto eol=lf`（对象库存 LF），但本机 `core.autocrlf=true`，检出到工作区时转成 CRLF ⇒ `\n` 匹配不上 `\r\n`。
+- 实测对照（同一份代码，仅换行不同）：从 git 读（LF）→ **True**；从工作区读（CRLF）→ **False**。`PlaybackService.kt` 工作区实况 `CRLF=1653 / LF=0`，而源码逻辑完全正确（`onIsPlayingChanged` 的 else 分支就是相邻两行调用）。⇒ **Linux CI 绿、本机 Windows 红**，与代码正确性无关。
+- 影响面：`git ls-files --eol app/src/main/java` 实测 587 个 `w/lf`、**43 个 `w/crlf`**、1 个 `w/mixed` —— 这条门是否红，取决于目标文件恰好落在哪个组。
+- 修法：`source()` 读取后套 `normalizeNewlines()`（`replace("\r\n","\n").replace('\r','\n')`），判据只比对代码内容。
+- 复核：修复后文件实况仍是 CRLF（1653 行），归一化后断言 PASS —— 证明修的是判据而非「碰巧文件变 LF」。
+
+**② `SettingsEndpointDialogWiringTest > 通用宿主必须存在且被构造` —— 断言锁死了重构前的字面写法**
+
+- 断言：`Regex("""\bendpointEditor\s*=\s*EndpointEditor\s*\(""")`，即要求 `endpointEditor = EndpointEditor(`。
+- 实际源码：`onEndpointEditorChange(EndpointEditor(` —— 变量在回调里赋值，构造点是回调实参，**语义完全等价**。
+- 时间线（`git log -S` + 逐版本统计匹配数确认）：`5d8a894` 引入该门时 9 处 → `13e4d39` 11 处 → **`c6115cf`（v2.39.38 设置页 VerifyError 拆分）起 0 处**。那次为把 176 参数收敛进 `SettingsScreenParams` 而重构设置页，测试未同步 ⇒ 门禁由绿转红，但代码一直正常。
+- 修法：改成语义判据 `checkEditorConstructedAndWired()` —— ① 存在 `EndpointEditor(` 构造（词边界，并先剔掉 `data class EndpointEditor(` 定义本身）；② 存在 `endpointEditor` 状态变量（`var/val endpointEditor`）且它被赋值（`endpointEditor =`）。两条同时成立才算「构造了且接进了宿主状态」。
+- 护栏加固：新增 3 条自证，防止放宽后退化成空转 —— 负向「只定义不构造」、负向「构造了但未赋给状态」、正向「回调形式构造必须判正」（后者正是旧的 `x = Ctor(` 误判场景）。
+
+**验证**：`PrefetchSourceGateTest` 3 例、`SettingsEndpointDialogWiringTest` 13 例全绿；全量 `testDebugUnitTest` **3629 例 / 0 失败 / 1 跳过**（此前 3626 例 2 失败，新增 3 例来自上述自证）。
+
+**版本**：不升版本号（纯测试判据修复，无功能变更，沿用 v2.39.40）。
+
+**涉及文件**：`app/src/test/java/com/nasmusic/tv/player/PrefetchSourceGateTest.kt`、`app/src/test/java/com/nasmusic/tv/ui/SettingsEndpointDialogWiringTest.kt`、`CHANGELOG.md`、本节。
