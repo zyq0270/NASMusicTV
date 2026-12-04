@@ -244,6 +244,8 @@ fun LibraryScreen(
     artists: List<Artist> = emptyList(),
     /** v2.39.42：与详情页共用的实时艺术家头像表（key = 原始名 / 归一化名） */
     artistPortraits: Map<String, String> = emptyMap(),
+    /** v2.39.43：列表可见卡片按需补取真头像（与详情页同一条单曲链） */
+    onNeedArtistPortrait: (String, String) -> Unit = { _, _ -> },
     years: List<Int> = emptyList(),
     songsPaging: SongsPagingState = SongsPagingState(),
     searchResults: List<Song> = emptyList(),
@@ -938,6 +940,7 @@ fun LibraryScreen(
                             LibraryTab.ARTISTS -> ArtistsTab(
                                 artists = filteredArtists,
                                 artistPortraits = artistPortraits,
+                                onNeedArtistPortrait = onNeedArtistPortrait,
                                 artistSongsMap = displayArtistSongsMap,
                                 onPlaySongs = onPlaySongs,
                                 onOpenArtistDetail = onOpenArtistDetail,
@@ -1018,6 +1021,7 @@ fun LibraryScreen(
                                 ArtistsTab(
                                     artists = filteredArtists,
                                     artistPortraits = artistPortraits,
+                                    onNeedArtistPortrait = onNeedArtistPortrait,
                                     artistSongsMap = displayArtistSongsMap,
                                     onPlaySongs = onPlaySongs,
                                     onOpenArtistDetail = onOpenArtistDetail,

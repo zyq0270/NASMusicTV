@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,8 @@ internal fun ArtistsTab(
     artists: List<Artist>,
     /** v2.39.42：与详情页同一份实时头像表；真头像优先于兜底歌曲封面 */
     artistPortraits: Map<String, String> = emptyMap(),
+    /** v2.39.43：卡片进入组合（可见）时按需补取真头像，与详情页同一条链路 */
+    onNeedArtistPortrait: (String, String) -> Unit = { _, _ -> },
     artistSongsMap: Map<String, List<Song>> = emptyMap(),
     onPlaySongs: (List<Song>) -> Unit,
     onOpenArtistDetail: ((String) -> Unit)? = null,
@@ -155,6 +158,11 @@ internal fun ArtistsTab(
                         } else {
                             // 数据行（key 加 index 防重名）
                             item(key = "artist_${index}_${artist.id}", span = { GridItemSpan(1) }) {
+                                // v2.39.43：只对**当前可见**的卡片补取真头像 —— 天然按需有界，
+                                // 滚到哪解析到哪；ViewModel 内按名字去重，重复组合零额外请求。
+                                LaunchedEffect(artist.name, artist.id) {
+                                    onNeedArtistPortrait(artist.name, artist.id)
+                                }
                                 val artistSongs = artistSongsMap[ArtistSplitter.normalizeKey(artist.name)] ?: emptyList()
                                 // 曲目数唯一口径：artist.songCount 由 updateArtistSongCounts
                                 // 用 NAS + 本地 + 百度全量歌曲反向统计。artistSongsMap 只含

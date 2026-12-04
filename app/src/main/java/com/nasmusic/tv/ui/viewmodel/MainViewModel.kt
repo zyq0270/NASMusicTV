@@ -131,6 +131,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
@@ -3497,6 +3498,68 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                 }
             } finally {
                 artistPortraitInFlight.remove(artistName)
+            }
+        }
+    }
+
+    /**
+     * 本次会话已发起过「列表按需头像解析」的名字（normalizeKey）。
+     * ⛔ 与 [artistPortraitInFlight] 不同：它不随协程结束移除 —— 每个艺人最多打一次网络，
+     * 滚动列表来回不会反复请求；详情页的 [ensureArtistPortrait] 仍可独立重试。
+     */
+    private val libraryPortraitAttempted: MutableSet<String> =
+        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
+    /** 列表按需解析并发上限：与详情页同一条单曲链，避免一屏卡片齐射打爆第三方源。 */
+    private val libraryPortraitSemaphore = kotlinx.coroutines.sync.Semaphore(4)
+
+    /**
+     * 曲库艺术家列表**可见卡片**调用的按需头像解析。
+     *
+     * 与详情页 [ensureArtistPortrait] 走**完全相同的单曲链**
+     * [ArtistCoverResolver.resolveArtistCover]（NAS 后端 → 网易云 → 酷狗 → iTunes，⛔ 不含 P4 歌曲封面）。
+     *
+     * ### 为什么不能只靠批量 [resolveArtistCoversAsync]
+     * 批量链有三重收敛：`artistCoverMaxAttempts = 2` 很快耗尽、`resolveCovers` 的
+     * `SOURCE_FAIL_LIMIT = 8` 是**整批共用**的熔断计数（前几个艺人没命中就把网易云熔断），
+     * 且 P4 歌曲封面会写进 `resolvedArtistCovers` 把该艺人永久钉在兜底。
+     * 结果就是「只有打开过详情页的艺人才有头像」（所有者 2026-12-04 实测）。
+     * 单曲链每次调用都是独立的熔断计数、没有 P4，所以能稳定拿到真头像。
+     *
+     * ⛔ 短路只认**真头像**：`SONG_COVER` / `unratedArtistCovers` 都是兜底封面，不阻止按名补取。
+     */
+    fun ensureLibraryArtistPortrait(artistName: String, artistId: String = "") {
+        if (artistName.isBlank()) return
+        val key = ArtistSplitter.normalizeKey(artistName)
+        if (key.isBlank()) return
+        // 已有真头像 ⇒ 零请求；SONG_COVER 只是兜底封面，仍要按名补取
+        if (resolvedArtistCovers[key]?.tier?.isPortrait == true) return
+        if (!libraryPortraitAttempted.add(key)) return
+
+        viewModelScope.launch {
+            val resolved = libraryPortraitSemaphore.withPermit {
+                runCatching {
+                    // 搜索态合成 id（search_artist_*）/ 本地 id 不是后端 id，
+                    // 传空让单曲链跳过 P0，直接落到网易云等在线源。
+                    val effectiveId = if (artistId.startsWith("search_") || artistId.startsWith("local_")) {
+                        ""
+                    } else {
+                        artistId
+                    }
+                    nasMusicApp.artistCoverResolver.resolveArtistCover(artistName, effectiveId)
+                }.getOrNull()
+            }
+            if (resolved == null || resolved.url.isBlank() || !resolved.tier.isPortrait) return@launch
+
+            // 复用现有统一写口（v2.39.40 语义），真头像覆盖已有的 SONG_COVER 占位
+            putPortrait(artistName, artistId, resolved.url, resolved.tier)
+            // 即时镜像到两页共读的实时表；⛔ 不需要 updateMergedData，两页都直接读这个流
+            _artistPortraits.value = _artistPortraits.value +
+                (artistName to resolved.url) + (key to resolved.url)
+            if (resolved.url.startsWith("http")) {
+                val cacheKey = artistId.ifBlank { "name:$key" }
+                nasMusicApp.coverUrlPersistentCache
+                    .putArtistCover(cacheKey, resolved.url, resolved.tier)
             }
         }
     }

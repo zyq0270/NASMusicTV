@@ -165,6 +165,53 @@ class ArtistPortraitSingleSourceGateTest {
         )
     }
 
+    /** ⑧ 列表可见卡片必须走与详情页相同的单曲解析链（v2.39.43）。 */
+    @Test
+    fun `列表必须按需走单曲头像解析链`() {
+        val src = viewModelSource()
+        val fn = src.substringAfter("fun ensureLibraryArtistPortrait(")
+            .substringBefore("同步读当前 UI 可见本地歌曲")
+        assertTrue("缺少 ensureLibraryArtistPortrait 入口", fn.isNotBlank())
+        assertTrue(
+            "列表按需解析必须调用 resolveArtistCover ——\n" +
+                "批量 resolveCovers 有全批共用的 8 次熔断 + 2 次尝试上限 + P4 占位，\n" +
+                "实测只有打开过详情页的艺人才拿得到网易云头像。",
+            fn.contains("nasMusicApp.artistCoverResolver.resolveArtistCover(artistName, effectiveId)"),
+        )
+        assertTrue(
+            "短路必须只认真头像：SONG_COVER 是兜底封面，不该阻止按名补取真头像。",
+            fn.contains("resolvedArtistCovers[key]?.tier?.isPortrait == true"),
+        )
+        assertTrue(
+            "按需解析必须写回两页共读的实时表（原始名 + 归一化名双键）",
+            fn.contains("_artistPortraits.value = _artistPortraits.value +") &&
+                fn.contains("(key to resolved.url)"),
+        )
+        assertTrue(
+            "必须有并发限流，避免一屏卡片齐射打爆第三方源",
+            src.contains("kotlinx.coroutines.sync.Semaphore(4)") && fn.contains("withPermit"),
+        )
+        val list = mainSource("ui/screens/library/browse/ArtistList.kt")
+        assertTrue(
+            "ArtistsTab 的可见卡片必须触发按需解析 ——\n" +
+                "否则列表仍只能等详情页打开后才有头像。",
+            list.contains("onNeedArtistPortrait(artist.name, artist.id)") &&
+                list.contains("LaunchedEffect(artist.name, artist.id)"),
+        )
+        val branch = mainSource("ui/components/branches/LibraryBranch.kt")
+        assertTrue(
+            "LibraryBranch 必须把回调接到 viewModel.ensureLibraryArtistPortrait",
+            branch.contains("viewModel.ensureLibraryArtistPortrait(name, id)"),
+        )
+        // ⛔ 详情页已验证正确的那条链路不许被改：仍必须走 resolveArtistCover
+        val detail = src.substringAfter("fun ensureArtistPortrait(")
+            .substringBefore("fun ensureLibraryArtistPortrait(")
+        assertTrue(
+            "详情页 ensureArtistPortrait 必须保持调用 resolveArtistCover",
+            detail.contains("nasMusicApp.artistCoverResolver.resolveArtistCover(artistName, artistId)"),
+        )
+    }
+
     /** 负向自证：把统一取图改回按 id 直读，判据必须转负。 */
     @Test
     fun `负向自证 按 id 直读必须被检出`() {

@@ -221,6 +221,7 @@ val discoverCurrentDimensionValues = remember(browseSelections) {
                         artistSongsMap = viewModel.artistSongsMap.value,
                         artists = mergedArtistsList,
                         artistPortraits = artistPortraits,
+                        onNeedArtistPortrait = { name, id -> viewModel.ensureLibraryArtistPortrait(name, id) },
                         years = mergedYearsList,
                         songsPaging = mergedSongsPaging,
                         searchResults = searchResultsList,
