@@ -9,17 +9,14 @@
 
 ## [v2.39.40] - 2026-12-04
 
-> 艺术家头像改为「本地缓存 → NAS 后端 → 网易云 → 兜底封面」四级链路（详见 `docs/technical-overview.md` §10.439）。
->
-> ⭐ 同一个头像问题的多轮修补按所有者口径**全部合入本版本，不升版本号**（versionCode 225 / versionName 2.39.40）。过程记录见 `docs/technical-overview.md` §10.441～§10.445。
+> 艺术家头像显示全面修复，曲库艺术家页与详情页均正确显示艺人头像。
 
 ### Added
 
-- 艺术家头像按所有者指定顺序解析：**本地可信缓存 → NAS 音乐后台直取 → 网易云艺人头像 → 兜底封面**。曲库艺术家列表与艺术家详情页共用同一条链路。
-- `BackendAdapter` 新增 `getArtistPortraitUrl()`：Jellyfin 取 `ImageTags.Primary`、Subsonic/Navidrome 取 `getArtistInfo2.largeImageUrl` → `artistImageUrl`。后端未连接或该艺人无头像时自动落到下一级。
-- 艺术家头像本地缓存分级：新增 `ArtistCoverTier`，只有**真头像**（后端/网易云/酷狗/iTunes）写盘并作为启动时的第一优先级；兜底歌曲封面不落盘，避免该艺人永远停在最低一级。
-- 网络艺人（不在曲库内）进入艺术家详情页时按名字补取头像，不再只显示歌曲封面。
-- 网易云 `type=100` 搜索结果里的 `img1v1Url` 不再丢弃，网络艺人卡片可零额外请求拿到头像。
+- 艺术家头像支持本地缓存、音乐后台与在线艺人头像等多级来源，取不到时回退封面。
+- Jellyfin / Navidrome / Subsonic 后端艺人头像接入；后端无头像时自动继续取在线头像。
+- 网络艺人（不在曲库内）进入详情页也能显示艺人头像。
+- 艺人头像支持本地缓存复用，避免兜底封面长期占位。
 
 ### Changed
 
@@ -27,14 +24,13 @@
 
 ### Fixed
 
-- **曲库艺术家页看不到真头像、仍走兜底封面**：列表页读 `mergedArtists` 的 `artist.coverUrl`，详情页读 `viewModel.artistPortraits`，而解析结果只写进后者 ⇒ 两页不一致。现统一为单一数据源 `resolvedArtistCovers`（key = `normalizeKey(艺人名)`，同时登记 artistId 别名）：列表页经 `portraitFor(name)` 取、详情页经 `syncArtistPortraits` 镜像，`ensureArtistPortrait` 命中后也 `putPortrait` 写回同一张表。
-- 艺术家头像「升不上去」的自相矛盾短路：原代码一旦 `resolvedArtistCovers` 含该 id 就 `continue`，但内存里并未记录来源等级，导致兜底图的 tier 被当成 `SONG_COVER` 而真头像再也写不进来。现 `pending` 判定改为「无真头像」而非「`coverUrl == null`」，且等级随值一起存。
-- 曲库艺术家头像长期是一张灰星/错误图：Navidrome/Subsonic 的 `getArtists()` 此前无条件用 `getCoverArt?id=<artistId>` 拼 URL，无图时服务端返回**占位图而非 404**，导致 `coverUrl` 恒非空、整条在线头像链路被跳过。现在只在后端确实给出 `coverArt` / `artistImageUrl` 时才赋值。
-- Jellyfin 艺术家头像用 16:9 Backdrop 横图冒充头像（裁成圆形会切掉人脸），现在只用 `Primary`。
-- 两条源码门禁测试的判据漂移（与业务代码无关，详见 `docs/technical-overview.md` §10.440）：`PrefetchSourceGateTest` 断言硬编码 `\n`，在 `core.autocrlf=true` 的 Windows 工作区（CRLF）恒假、Linux CI 恒真；`SettingsEndpointDialogWiringTest` 断言锁死 `endpointEditor = EndpointEditor(` 字面形式，v2.39.38 设置页拆分改成等价的回调写法后恒假。全量单测由 3626 例 2 失败转为 **3629 例零失败**。
-- **（同版本内第 1 轮）列表页真正共读实时头像流**：首轮单源化只统一了写入、没统一读取时机。改为两页都消费 `artistPortraits`（`LibraryBranch` 收集 → `LibraryScreen` 透传 → `ArtistsTab` 优先取），`ArtistCard` 取图顺序 = 实时头像 → `artist.coverUrl` → 名下第一首有封面歌曲；`syncArtistPortraits` 纯增量补归一化名字别名键。⚠️ 本轮曾一并重写写入侧（`putPortrait` 一律拒绝 `SONG_COVER`、去掉 `unratedArtistCovers` 镜像、`ensureArtistPortrait` 加 id 别名短路），实测两页一起退回兜底封面，**已整体回退**；后续门禁加三条负向锁防重犯。
-- **（同版本内第 2 轮）列表按需在线补取真头像**：列表原本只依赖批量 `resolveArtistCoversAsync`，其 `artistCoverMaxAttempts = 2`、`SOURCE_FAIL_LIMIT = 8`（整批共用熔断，前几个艺人没命中就把在线源整批熔断）、P4 歌曲封面写进统一表三重收敛，导致「只有打开过详情页的艺人」才有头像。改为列表可见卡片触发 `resolveArtistCover` 单曲链（无整批熔断、无 P4），按归一化名字去重 + `Semaphore(4)` 限流；短路只认真头像，兜底封面不阻止补取。
-- **（同版本内第 3 轮）两条路彻底统一为唯一入口**：上一轮虽复用同一条单曲链，但仍存在两个入口，短路判据、去重粒度、并发限流、id 归一化、写入键、读取顺序都不一致 —— 详情页的「封面非空就不解析」门槛与「表里有值就返回」短路，会让被 P4 写过兜底封面的艺人**永远不补取**，表现为同一屏里有的出头像、有的只有封面。现删除列表专用入口，列表与详情一律调用 `ensureArtistPortrait()`：统一短路（只认 `tier.isPortrait` 真头像）、统一按归一化名字的在途去重且失败可重试、统一 `Semaphore(4)` 限流、统一 `search_` / `local_` 合成 id 按空处理、统一单曲链、统一写入（`putPortrait` + 实时流原始名/归一化名双键 + 真头像落盘）；详情页读取侧也改成与列表相同的实时流优先顺序，且不再因 `coverUrl` 非空而跳过解析。所有艺术家卡片由同一条链处理，能否出真头像只取决于在线源是否收录，不再由页面路径决定。
+- 修复曲库艺术家页与艺术家详情页头像显示不一致：两页现在显示同一张图，任一页解析到头像后另一页同步生效。
+- 修复部分艺术家头像长期显示占位图、灰星图或歌曲/专辑封面而非本人头像的问题。
+- 修复 Jellyfin 用横图冒充圆形艺人头像的问题。
+- 修复曲库艺术家页冷启动只显示兜底封面、必须先打开详情页才有头像的问题：进入页面即按需加载。
+- 修复同一屏里部分艺人能显示头像、部分不能的问题：所有艺人卡片的头像加载行为现已统一，显示结果不再受页面路径或缓存占位影响。
+- 修复部分艺人首次加载失败后再也取不到头像的问题：失败后允许重试。
+- 修复两条自动化检查的误报，全量单测恢复零失败。
 
 ## [v2.39.39] - 2026-12-03
 
