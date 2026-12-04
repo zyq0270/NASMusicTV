@@ -29850,3 +29850,35 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **版本**：Minor 升 v2.39.40 → **v2.39.41**（versionCode 225 → 226）。
 
 **涉及文件**：`MainViewModel.kt`、`LibraryBranch.kt`、`LibraryScreen.kt`、`ArtistList.kt`、`ArtistDetailScreen.kt`、两份门禁测试、本节与 `CHANGELOG.md`。
+
+
+### 10.443 头像修复回退 + 最小改动（v2.39.42 - 2026-12-04）
+
+**问题（所有者实测）**：v2.39.41 交付包「曲库艺术家页和艺术家详情页都不显示头像了，都是兜底封面图」——比 v2.39.40（详情页正确、列表页错）更差。
+
+**回归成因（v2.39.41 改动面过大）**：§10.442 同时重写了写入侧三处，破坏 v2.39.40 已验证可用的链路：
+
+1. `putPortrait` 改为「⛔ 一律拒绝 SONG_COVER」⇒ 批量解析在在线源未命中时不再往 `resolvedArtistCovers` 写任何东西；
+2. `syncArtistPortraits` 改为「`resolvedArtistCovers.isEmpty()` 时直接 return + 不再镜像 `unratedArtistCovers`」⇒ 上述情况下 `_artistPortraits` **整表为空**，两页都只能退回 `artist.coverUrl` / 歌曲封面；
+3. `ensureArtistPortrait` 新增 `resolvedArtistCovers["id:"+artistId] != null` 短路 ⇒ 命中持久缓存 id 别名时不再走「按名补取头像」，详情页丢图。
+
+三者叠加，等于把 v2.39.40 里唯一稳定产出头像的两条路径（历史缓存镜像 + 按名补取）同时掐断。
+
+**处置**：`git checkout bd32cd4 --` 把 `MainViewModel`、`ArtistDetailScreen` 与两份门禁测试**整体回退到 v2.39.40**，写入/镜像/短路逻辑逐字恢复；在此基线上只做一处最小改动。
+
+**本版实际改动（相对 v2.39.40，共 17 行新增）**：
+
+- `LibraryBranch`：收集 `viewModel.artistPortraits`（与详情页同一个 StateFlow），传给 `LibraryScreen`；
+- `LibraryScreen`：新增 `artistPortraits` 参数，透传给两处 `ArtistsTab`（搜索态 / 非搜索态）；
+- `ArtistsTab`：`ArtistCard.coverUrl = artistPortraits[artist.name] ?: artistPortraits[normalizeKey(name)] ?: artist.coverUrl ?: 第一首有封面歌曲.coverUrl`；
+- `syncArtistPortraits`：纯增量补 `next[key] = url` 归一化别名键（不删原逻辑、不改条件）。
+
+⛔ 详情页 `rememberDetailPortrait` 保持 `artist?.coverUrl ?: byName[artistName]` 不动 —— 它是已验证正确的那一侧。
+
+**为什么这样能修好原问题**：曲库搜索态的 `filteredArtists` 由搜索结果重新构造 `Artist`，`coverUrl` 恒为 null，而详情页的 `selectedArtist` 来自 `mergedArtists`（带真头像）。列表页此前只读 `artist.coverUrl`，必然落到歌曲封面兜底；改为优先读同一份实时 `artistPortraits` 后，两页取到的是同一张图。
+
+**测试**：`ArtistPortraitSingleSourceGateTest` 保留 v2.39.40 全部原判据，新增「列表页必须与详情页共读实时头像流」，并加三条**防回归负向锁**：`syncArtistPortraits` 不得去掉 `unratedArtistCovers` 镜像、`putPortrait` 不得改回一律拒绝 SONG_COVER、`ensureArtistPortrait` 不得加 id 别名短路。`ArtistsListFlowGateTest.T7` 判据同步到新的四档取图顺序，负向自证保留。
+
+**版本**：Minor 升 v2.39.41 → **v2.39.42**（versionCode 226 → 227）。
+
+**涉及文件**：`LibraryBranch.kt`、`LibraryScreen.kt`、`ArtistList.kt`、`MainViewModel.kt`（仅 3 行增量）、两份门禁测试、`app/build.gradle.kts`、`CHANGELOG.md`、本节。

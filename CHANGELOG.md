@@ -7,6 +7,20 @@
 >
 > 类型：`Added`（新增） | `Changed`（变更） | `Fixed`（修复） | `Removed`（移除）
 
+## [v2.39.42] - 2026-12-04
+
+> 回退 v2.39.41 的写入侧重写，改用最小改动修列表页（详见 `docs/technical-overview.md` §10.443）。
+
+### Changed
+
+- 版本号变更：versionCode 226 → 227，versionName 2.39.41 → 2.39.42。
+
+### Fixed
+
+- **v2.39.41 回归：曲库艺术家页与详情页都不显示头像、两页都退回歌曲封面**。上一版把 `putPortrait` 改成一律拒绝 `SONG_COVER`、`syncArtistPortraits` 去掉无分级历史缓存镜像、`ensureArtistPortrait` 加 id 别名短路，三处叠加导致 `artistPortraits` 在解析未出真头像时整表为空，且「按名补取头像」被挡掉。现已把 `MainViewModel` 的全部头像写入/镜像/短路逻辑**回退到 v2.39.40 已验证状态**。
+- **曲库艺术家页仍显示兜底封面的原问题**：改为只让列表页消费详情页已在用的同一份实时 `artistPortraits`（`LibraryBranch` 收集 → `LibraryScreen` 透传 → `ArtistsTab` 优先取），`ArtistCard` 取图顺序 = 实时头像 → `artist.coverUrl` → 名下第一首有封面歌曲。搜索态新构造的 Artist 没有 `coverUrl`，此前必然走歌曲封面兜底，这条也一并覆盖。
+- `syncArtistPortraits` 纯增量补一个归一化名字别名键，保证展示名有空白/大小写差异时仍能命中；不删任何原有写入。
+
 ## [v2.39.41] - 2026-12-04
 
 > 艺术家头像单源化二次修复：列表页与详情页真正共用同一份实时头像表（详见 `docs/technical-overview.md` §10.442）。
