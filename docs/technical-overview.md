@@ -29705,7 +29705,7 @@ python scripts/gitee_release.py <version> --no-assets --dry-run  # 先看将执�
 
 ### 10.438 K歌页面背景扩展：全来源艺人图片轮播（v2.39.39 - 2026-12-03）
 
-**需求**（所有者 2026-12-03）：K歌页背景只有当前歌曲封面一幅，过于单调；**无论歌曲来自 NAS、本地还是网络**，都要能拿到当前艺人（合唱时全部署名艺人）的更多图片切换展示。先出方案文档再开发，方案留档 `docs/karaoke-artist-backdrop-plan.md`。
+**需求**（所有者 2026-12-03）：K歌页背景只有当前歌曲封面一幅，过于单调；**无论歌曲来自 NAS、本地还是网络**，都要能拿到当前艺人（合唱时全部署名艺人）的更多图片切换展示。先出方案文档再开发，方案留档 `docs/archive/karaoke-artist-backdrop-plan.md`。
 
 **根因**：`KaraokePlaybackScreen.kt:308` 虽然拿到 `coverCandidates: List<String>`，却只取 `firstOrNull()` 渲染，列表从未轮播；候选本身也只覆盖当前歌曲的歌曲 / 专辑 / 艺人三张图。
 
