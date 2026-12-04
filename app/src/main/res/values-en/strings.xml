@@ -1439,6 +1439,7 @@
     <!-- Arcade: published with this repo since v2.39.18 (arcade.enabled defaults to true); set it to false to drop it -->
     <string name="visualizer_theme_arcade_games">Arcade</string>
     <string name="visualizer_theme_cassette">Cassette</string>
+    <string name="visualizer_theme_lighthouse">Lighthouse</string>
     <!-- E51 pixel city: bottom-right card. City name/tagline live in the generated CityRegistry table (plan 12.6); only UI copy belongs here -->
     <string name="visualizer_city_time_label">Local time</string>
     <!-- photo_transition -->

@@ -580,6 +580,29 @@ enum class VisualizerTheme(
      * ⛔ 不读 `ctx.quality.maxParticles`，三档画质均可选。
      */
     CASSETTE_TAPE(R.string.visualizer_theme_cassette, "磁带", Tier.BASIC, "56"),
+
+    /**
+     * E57「灯塔」：海上灯塔，从黄昏到暴风雨夜，**180 s（3 分钟）一循环**（所有者 2026-12-04 裁定；
+     * 原型是 30 s，本效果把**叙事时间** ×6，动态元素仍按实时走 —— 见方案 §2.9）。
+     *
+     * 视觉参照 `docs/灯塔频谱效果开发方案.md`（原型：`docs/海上灯塔 · 从黄昏到暴风雨夜.html`）。
+     * 原生 OpenGL ES 3.0 逐行移植：14 段着色器字符串（4 段公共头 + 10 段编译单元）拼成 **8 个 program**、
+     * 7 个 pass、6 个帧缓冲（含 1 个深度纹理）、64³ 3D 噪声纹理。
+     *
+     * ## 归 [Tier.ULTRA] 的理由（⛔ 与 E41/E54 的 WebView 理由不同）
+     * 本效果是全 App 唯一的 **3D 体积渲染**：体积云 44 步 raymarch × 4 步次表面散射、
+     * Ocean 8 波 Gerstner、光束锥 24 步内散射、深度重建。目标机（PowerVR G6110）
+     * 必须靠 `L ≤ 1.0` 的 4 档阶梯（1.000 / 0.851 / 0.694 / 0.538，§9.2）+ 低分辨率 sky/refl 才可能跑到可接受帧率 ⇒ MEDIUM / LOW 上提供它
+     * 等于提供一块幻灯片。`supports()` 的 ULTRA 分支 = `allowFramebuffer`，
+     * 只有 HIGH 为 true ⇒ 三档里只有 HIGH 能选到它。
+     *
+     * ## `needsParticleBudget = false`（可核对的事实）
+     * 渲染器**不读** `ctx.quality.maxParticles`：雨/云/雾的采样数与渲染分辨率由
+     * 自有 `LighthouseQuality`（4 档，按像素量）决定，与粒子预算无关。
+     * ⚠️ 若日后改为「用 maxParticles 控雨量」，`ParticleBudgetGateTest` 的源码扫描会与
+     * 本标注对撞 ⇒ 必须同步改成 true。
+     */
+    LIGHTHOUSE(R.string.visualizer_theme_lighthouse, "灯塔", Tier.ULTRA, "57", needsParticleBudget = false),
     ;
 
     /** 效果分级：决定画质档位可用性 */

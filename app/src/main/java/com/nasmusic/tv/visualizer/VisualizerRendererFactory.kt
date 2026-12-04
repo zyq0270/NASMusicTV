@@ -13,6 +13,7 @@ import com.nasmusic.tv.visualizer.renderers.DesertSmokeRenderer
 import com.nasmusic.tv.visualizer.renderers.EcoGlobeRenderer
 import com.nasmusic.tv.visualizer.renderers.LiquidGridRenderer
 import com.nasmusic.tv.visualizer.renderers.LiquidRippleRenderer
+import com.nasmusic.tv.visualizer.renderers.LofiCityRenderer
 import com.nasmusic.tv.visualizer.renderers.MatrixRainRenderer
 import com.nasmusic.tv.visualizer.renderers.MoonlitRenderer
 import com.nasmusic.tv.visualizer.renderers.LyricsStageRenderer
@@ -31,7 +32,9 @@ import com.nasmusic.tv.visualizer.renderers.StarrySkyRenderer
 import com.nasmusic.tv.visualizer.renderers.TripodFogRenderer
 import com.nasmusic.tv.visualizer.renderers.WorldGlobeRenderer
 import com.nasmusic.tv.visualizer.photo.PhotoRenderer
+import com.nasmusic.tv.visualizer.highway.HighwayRenderer
 import com.nasmusic.tv.visualizer.arcade.ArcadeRenderer
+import com.nasmusic.tv.visualizer.lighthouse.LighthouseRenderer
 import com.nasmusic.tv.visualizer.qianli.QianliRenderStyle
 import com.nasmusic.tv.visualizer.renderers.QianliUpstreamRenderer
 
@@ -104,15 +107,14 @@ object VisualizerRendererFactory {
         VisualizerTheme.BIRDS_FLOCK -> BirdsFlockRenderer()
         // E48「大漠孤烟」零外部资产（14 类位图全在首帧 boot 程序化烘焙）⇒ ⛔ 不收 Context。
         VisualizerTheme.DESERT_SMOKE -> DesertSmokeRenderer()
-        // E51「像素城市」：渲染器实现不随本仓库外发（来源不可外发）⇒ 此处无实现可创建。
-        // ⚠️ 分支必须留在 `when` 里：枚举项仍在（备份 JSON 按名反查会命中），删掉分支就不穷尽了。
-        // 本机自用版与外部生产版都在 create() 外层先被拦下；这里只是穷尽性兜底，回落默认效果。
-        VisualizerTheme.LOFI_CITY -> CircularRingRenderer()
-        // E52「旷野公路」：渲染器实现不随本仓库外发（来源不可外发）⇒ 此处无实现可创建。
-        // ⚠️ 同上：分支必须留着（枚举项恒声明），公开构建在 create() 外层就被拦下。
-        // ⛔ 本机自用版走的是**覆盖层**那份工厂（见 AGENTS.md「本地构建携带隐藏分支效果」），
-        //    那份才有真正的 `HighwayRenderer`。
-        VisualizerTheme.HIGHWAY -> CircularRingRenderer()
+        // E51「像素城市」零外部资产（场景位图全在 onEnter 后程序化烘焙）⇒ ⛔ 不收 Context。
+        // ⚠️ 本行的字面形态 `-> LofiCityRenderer(` 被 ParticleBudgetGateTest 的工厂映射正则消费，
+        // 双变体的开关在 create() 外层，⛔ 不要写成 `-> if (...) ... else ...`。
+        VisualizerTheme.LOFI_CITY -> LofiCityRenderer()
+        // E52「旷野公路」：原生 OpenGL ES 渲染器（View 型，GLSurfaceView）。
+        // ⚠️ 传 applicationContext：GL 上下文与资源都要活过 Activity ⇒ 存 Activity 会泄漏。
+        // ⛔ 该效果是 E52 移植件（⛔ 不 push），由 `BuildConfig.HIGHWAY_ENABLED` 门控（见 create() 的回落）。
+        VisualizerTheme.HIGHWAY -> HighwayRenderer(context.applicationContext)
         // E50「千里江山」**两条互斥的呈现路径**（所有者 2026-11-06 裁定：默认「忠于上游」）：
         //   ① `QianliUpstreamRenderer` —— 绢白纸底 + 上游线描 + 单一世界空间 + 恒速 + 无自创装饰；
         //   ② `QianliScrollRenderer`   —— 分层带 + 三版设色色表 + 自创装饰（保留，等效果定案）。
@@ -125,16 +127,23 @@ object VisualizerRendererFactory {
         // 零外部资产 ⇒ ⛔ 不收 Context。
         VisualizerTheme.LYRICS_STAGE -> LyricsStageRenderer()
         // E54「生态地球」：WebView + three.js（与 E41「世界」并列的独立场景）。
-        // ⚠️ 传 Context（WebView 需要）；渲染器内部只持有 applicationContext。
+        // ⚠️ 本分支必须与仓库里那份 `VisualizerRendererFactory.kt` **保持一致**：
+        //    本地构建用的是覆盖层这份（它掩蔽仓库同名文件），漏了它就编译不过
+        //    （`when` 不穷尽）。⛔ 覆盖层由 scripts/sync_private_overlay.py 从
+        //    feat/e51-private 同步 ⇒ 该分支上也要有这一行，否则下次同步会覆盖掉。
         VisualizerTheme.ECO_GLOBE -> EcoGlobeRenderer(context)
-        // 「街机合集」（E55）：View 型（GLSurfaceView），与 E52 同模式。
-        // ⭐ 2026-11-10 所有者裁决「魂斗罗应当是公开的、在 main 分支下的」⇒ 实现整体入仓
-        //    （`visualizer/arcade/`，14 个源文件），公开包默认带该效果。
+        // 「街机合集」（E54）：View 型（GLSurfaceView），与 E52 同模式。
         // ⚠️ 传 Context（GLSurfaceView 构造需要）；渲染器内部只持有 applicationContext。
         VisualizerTheme.ARCADE_GAMES -> ArcadeRenderer(context)
         // E56「磁带」：零外部资产、无编译期开关的纯 Canvas 效果 ⇒ 公开包默认带它。
         // ⛔ 不传 Context（不读资源、不创建 View）。
         VisualizerTheme.CASSETTE_TAPE -> CassetteTapeRenderer()
+        // E57「灯塔」：View 型（GLSurfaceView + 原生 OpenGL ES 3.0）。
+        // ⚠️ 传 Context（GLSurfaceView 构造需要）；渲染器内部只持有 applicationContext。
+        // ⛔ 与 E52/E55 同模式，但**不用**编译期开关兜底分支。
+        // ⚠️ 覆盖层由 scripts/sync_private_overlay.py 从 feat/e51-private 同步
+        //    ⇒ 该分支上也必须有这一行，否则下次同步会覆盖掉。
+        VisualizerTheme.LIGHTHOUSE -> LighthouseRenderer(context)
     }
 
     /**
