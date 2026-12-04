@@ -114,10 +114,8 @@ class SettingsEndpointDialogWiringTest {
             "SettingsScreen 缺少 private data class EndpointEditor 定义",
             Regex("""\bdata\s+class\s+EndpointEditor\s*\(""").containsMatchIn(clean),
         )
-        assertTrue(
-            "没有任何入口构造 EndpointEditor —— 对话框已断线（空转防护）",
-            Regex("""\bendpointEditor\s*=\s*EndpointEditor\s*\(""").containsMatchIn(clean),
-        )
+        val error = checkEditorConstructedAndWired(clean)
+        if (error != null) fail(error)
     }
 
     // ─────────────────── 负向自证：护栏本身必须有效 ───────────────────
@@ -160,6 +158,34 @@ class SettingsEndpointDialogWiringTest {
         )
     }
 
+    /** 负向 ⑤：`EndpointEditor` 只定义不构造 → 必须判负（防「构造函数删了门还绿」）。 */
+    @Test
+    fun `负向自证 只定义不构造 EndpointEditor 必须被检出`() {
+        val fixture = "private data class EndpointEditor(val titleRes: Int)\n" +
+            "var endpointEditor by remember { mutableStateOf<EndpointEditor?>(null) }\n"
+        val error = checkEditorConstructedAndWired(stripComments(fixture))
+        assertNotNull("护栏空转：EndpointEditor 只定义不构造仍被判正", error)
+    }
+
+    /** 负向 ⑥：构造了但没赋给 `endpointEditor` 状态 → 必须判负（防「构造了却打不开」）。 */
+    @Test
+    fun `负向自证 构造结果未接入状态必须被检出`() {
+        val fixture = "val unused = EndpointEditor(titleRes = 1)\n" +
+            "var endpointEditor by remember { mutableStateOf<EndpointEditor?>(null) }\n"
+        val error = checkEditorConstructedAndWired(stripComments(fixture))
+        assertNotNull("护栏空转：构造了却没赋给 endpointEditor 仍被判正", error)
+    }
+
+    /** 正向自证：回调形式（v2.39.38 起的真实写法）必须被判正 —— 旧的 `x = Ctor(` 曾在此误判。 */
+    @Test
+    fun `正向自证 回调形式构造必须被判正`() {
+        val fixture = "var endpointEditor by remember { mutableStateOf<EndpointEditor?>(null) }\n" +
+            "onEndpointEditorChange(EndpointEditor(titleRes = 1) { input -> onEndpointEditorChange(null) })\n" +
+            "onEndpointEditorChange = { endpointEditor = it },\n"
+        val error = checkEditorConstructedAndWired(stripComments(fixture))
+        assertTrue("回调形式构造被误判为断线：$error", error == null)
+    }
+
     // ─────────────────── 内部实现 ───────────────────
 
     /**
@@ -197,6 +223,35 @@ class SettingsEndpointDialogWiringTest {
         val count = Regex("""\bTextInputDialog\s*\(""").findAll(clean).count()
         return if (count == 1) null
         else "SettingsScreen 的 TextInputDialog 调用点应恰好 1 个（通用端点编辑宿主），实际 $count"
+    }
+
+    /**
+     * 「通用宿主真的有人构造」的谓词（正向 + 负向共用）。
+     *
+     * ⚠️ **不能锁死成 `endpointEditor = EndpointEditor(`**：v2.39.38 的设置页 VerifyError 拆分
+     * （`c6115cf`）把构造点改成了回调形式
+     * `onEndpointEditorChange(EndpointEditor(...))` —— 语义完全等价（回调实参就是
+     * `{ endpointEditor = it }`），但旧的字面匹配从此恒假，门禁由绿转红却与代码正确性无关。
+     *
+     * 现判据 = 两件事同时成立：
+     * 1. 存在 `EndpointEditor(` 构造（词边界，排除 `data class EndpointEditor(` 定义）；
+     * 2. 存在 `endpointEditor` 状态变量（`var/val endpointEditor` 或对其赋值），
+     *    且回调形式把 `endpointEditor` 作为赋值目标出现 —— 保证构造结果真的落进宿主状态。
+     */
+    private fun checkEditorConstructedAndWired(clean: String): String? {
+        // 1) 构造点：去掉 data class 定义那处，剩下的才是「构造表达式」
+        val withoutDefinition = Regex("""\bdata\s+class\s+EndpointEditor\s*\(""").replace(clean, " ")
+        val hasConstructor = Regex("""\bEndpointEditor\s*\(""").containsMatchIn(withoutDefinition)
+        if (!hasConstructor) {
+            return "没有任何入口构造 EndpointEditor —— 对话框已断线（空转防护）"
+        }
+        // 2) 状态变量 + 赋值目标：`endpointEditor = it` / `endpointEditor = null` / `var endpointEditor by`
+        val hasStateVar = Regex("""\b(?:var|val)\s+endpointEditor\b""").containsMatchIn(clean)
+        val assignsToState = Regex("""\bendpointEditor\s*=""").containsMatchIn(clean)
+        if (!hasStateVar || !assignsToState) {
+            return "EndpointEditor 被构造了，但没有任何入口把它赋给 endpointEditor 状态 —— 对话框打不开"
+        }
+        return null
     }
 
     private fun findForbiddenStateIds(clean: String): List<String> =

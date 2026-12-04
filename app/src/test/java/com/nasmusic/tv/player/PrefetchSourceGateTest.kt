@@ -42,6 +42,18 @@ class PrefetchSourceGateTest {
     private fun source(path: String): String {
         val roots = listOf(File("src/main/java/com/nasmusic/tv"), File("app/src/main/java/com/nasmusic/tv"))
         val root = roots.firstOrNull { it.isDirectory } ?: error("source root not found")
-        return File(root, path).readText()
+        return File(root, path).readText().normalizeNewlines()
     }
+
+    /**
+     * 统一换行符为 `\n`，**读源码的门禁必须先过这一步**。
+     *
+     * 仓库 `.gitattributes` 声明 `* text=auto eol=lf` ⇒ 对象库里存的是 LF；
+     * 但本机 `core.autocrlf=true` 检出时会把文件写成 CRLF。若断言里硬写了
+     * `"...()\n                cancelPrefetchJobs()"`，同一份代码在 Linux CI 上通过、
+     * 在 Windows 工作区里失败 —— 判据随平台漂移，这不是代码缺陷。
+     *
+     * 归一化后断言只看代码内容，与检出配置无关。
+     */
+    private fun String.normalizeNewlines(): String = replace("\r\n", "\n").replace('\r', '\n')
 }
