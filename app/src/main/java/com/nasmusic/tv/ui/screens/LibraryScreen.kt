@@ -242,6 +242,8 @@ fun LibraryScreen(
     favoriteIds: Set<String> = emptySet(),
     artistSongsMap: Map<String, List<Song>> = emptyMap(),
     artists: List<Artist> = emptyList(),
+    /** v2.39.41：与详情页共用的实时艺术家头像表（key = 原始名 / 归一化名） */
+    artistPortraits: Map<String, String> = emptyMap(),
     years: List<Int> = emptyList(),
     songsPaging: SongsPagingState = SongsPagingState(),
     searchResults: List<Song> = emptyList(),
@@ -935,6 +937,7 @@ fun LibraryScreen(
                             )
                             LibraryTab.ARTISTS -> ArtistsTab(
                                 artists = filteredArtists,
+                                artistPortraits = artistPortraits,
                                 artistSongsMap = displayArtistSongsMap,
                                 onPlaySongs = onPlaySongs,
                                 onOpenArtistDetail = onOpenArtistDetail,
@@ -1014,6 +1017,7 @@ fun LibraryScreen(
                             } else {
                                 ArtistsTab(
                                     artists = filteredArtists,
+                                    artistPortraits = artistPortraits,
                                     artistSongsMap = displayArtistSongsMap,
                                     onPlaySongs = onPlaySongs,
                                     onOpenArtistDetail = onOpenArtistDetail,

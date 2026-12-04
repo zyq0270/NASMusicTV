@@ -153,11 +153,17 @@ class ArtistsListFlowGateTest {
         val src = flatten(mainSourceFile(artistListPath))
         // 网络源合成卡片（search_artist_*）的 coverUrl 恒为 null，名下歌曲却有封面
         // （艺人全量展开带 album.picUrl）。兜底必须就地取，不能只传 artist.coverUrl。
-        val fallback = "coverUrl = artist.coverUrl ?: artistSongs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl,"
+        // v2.39.41：真头像（与详情页同一份实时表）优先，其后才是 artist.coverUrl 与歌曲封面兜底。
+        val fallback = "coverUrl = artistPortraits[artist.name] ?: artistPortraits[ArtistSplitter.normalizeKey(artist.name)] ?: artist.coverUrl ?: artistSongs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl,"
         assertTrue(
-            "T7：ArtistCard 仍只传 artist.coverUrl ——\n" +
+            "T7：ArtistCard 丢掉了歌曲封面兜底 ——\n" +
                 "网络源合成艺术家卡片将恒显示首字母占位，即使名下歌曲有封面。",
             src.contains(fallback)
+        )
+        assertTrue(
+            "T7：ArtistCard 没有优先取实时头像表 ——\n" +
+                "列表会读 mergedArtists 旧快照，与详情页的头像不一致。",
+            src.contains("artistPortraits[artist.name]"),
         )
         // 负自检：抹掉兜底后判据必须判负，防止恒真
         assertTrue("T7 护栏失效：去掉兜底仍被判正", !src.replace(fallback, "coverUrl = artist.coverUrl,").contains(fallback))

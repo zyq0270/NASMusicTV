@@ -102,16 +102,71 @@ class ArtistPortraitSingleSourceGateTest {
         )
     }
 
-    /** ⑥ 兜底图不得覆盖真头像（否则该艺人永远停在最低一级）。 */
+    /** ⑥ 兜底图根本不允许进统一头像表（否则 portraitFor 会把封面当头像写进列表）。 */
     @Test
-    fun `兜底封面不得覆盖真头像`() {
+    fun `兜底封面不得进入统一头像表`() {
         val src = viewModelSource()
         val fn = src.substringAfter("private fun putPortrait(")
             .substringBefore("private var unratedArtistCovers")
         assertTrue(
-            "putPortrait 必须拒绝「兜底图覆盖真头像」——\n" +
-                "existing.tier.isPortrait && !tier.isPortrait 时应直接 return。",
-            fn.contains("existing.tier.isPortrait && !tier.isPortrait"),
+            "putPortrait 必须直接拒绝 SONG_COVER ——\n" +
+                "统一表只写真头像，兜底歌曲封面由 ArtistList / 详情页就地取。",
+            fn.contains("if (!tier.isPortrait) return false"),
+        )
+        assertTrue(
+            "putPortrait 必须返回是否真的改了表 ——\n" +
+                "调用方要靠它决定是否刷新，不能用 map.size 比较（替换旧值时 size 不变）。",
+            src.contains("private fun putPortrait(artistName: String, artistId: String, url: String, tier: ArtistCoverTier): Boolean") &&
+                fn.contains("return changed"),
+        )
+    }
+
+    /** ⑦ UI 刷新必须看「值变化」而不是 map 大小（2026-12-04 实测缺陷）。 */
+    @Test
+    fun `头像刷新必须按值变化而不是表大小`() {
+        val src = viewModelSource()
+        val fn = src.substringAfter("resolveArtistCoversAsync(")
+            .substringBefore("// --- 本地音乐门控与运行期")
+        assertTrue(
+            "解析回调必须按 putPortrait 的返回值刷新 ——\n" +
+                "真头像替换旧兜底值时表的 size 不变，用 size > before 会让列表页永远停在封面。",
+            fn.contains("if (putPortrait(artist.name, artist.id, url, tier)) changed++") &&
+                fn.contains("if (changed > 0)"),
+        )
+        assertTrue(
+            "⛔ 仍残留 resolvedArtistCovers.size > before 判据",
+            !fn.contains("resolvedArtistCovers.size > before"),
+        )
+    }
+
+    /** ⑧ 两页必须都直接消费同一份实时 artistPortraits（不是 mergedArtists 快照）。 */
+    @Test
+    fun `列表与详情必须共读实时头像流`() {
+        fun source(rel: String): String {
+            val f = File(
+                listOf(File("src/main/java/com/nasmusic/tv"), File("app/src/main/java/com/nasmusic/tv"))
+                    .first { it.isDirectory }, rel
+            )
+            assertTrue("源码不存在：${f.absolutePath}", f.isFile)
+            return f.readText(Charsets.UTF_8).replace("\r\n", "\n")
+        }
+        val listSrc = source("ui/screens/library/browse/ArtistList.kt")
+        assertTrue("ArtistsTab 必须接收 artistPortraits", listSrc.contains("artistPortraits: Map<String, String> = emptyMap()"))
+        assertTrue(
+            "ArtistCard 的 coverUrl 必须优先取实时头像表 ——\n" +
+                "否则列表页读的是 mergedArtists 旧快照，与详情页不一致。",
+            listSrc.contains("coverUrl = artistPortraits[artist.name]"),
+        )
+        val detailSrc = source("ui/screens/ArtistDetailScreen.kt")
+        assertTrue(
+            "详情页必须先读 byName 实时表，再退回 artist.coverUrl 快照",
+            detailSrc.contains("return byName[artistName]"),
+        )
+        val branchSrc = source("ui/components/branches/LibraryBranch.kt")
+        assertTrue(
+            "LibraryBranch 必须收集同一份 artistPortraits 流并传给 LibraryScreen",
+            branchSrc.contains("viewModel.artistPortraits.collectAsState") &&
+                branchSrc.contains("artistPortraits = artistPortraits,"),
         )
     }
 

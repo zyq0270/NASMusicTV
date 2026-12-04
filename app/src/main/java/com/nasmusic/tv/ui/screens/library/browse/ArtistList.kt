@@ -51,6 +51,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ArtistsTab(
     artists: List<Artist>,
+    /** v2.39.41：与详情页同一份实时头像表；真头像优先于兜底歌曲封面 */
+    artistPortraits: Map<String, String> = emptyMap(),
     artistSongsMap: Map<String, List<Song>> = emptyMap(),
     onPlaySongs: (List<Song>) -> Unit,
     onOpenArtistDetail: ((String) -> Unit)? = null,
@@ -170,7 +172,11 @@ internal fun ArtistsTab(
                                         // 封面兜底：网络源合成卡片（search_artist_*）的 coverUrl 恒为 null，
                                         // 但名下歌曲（艺人全量展开 getArtistSongs）自带封面。与专辑卡
                                         // （LibraryScreen.kt:430）同口径，就地取第一首有封面歌的封面。
-                                        coverUrl = artist.coverUrl
+                                        // 真头像优先：与详情页读同一份实时 artistPortraits；
+                                        // 只有没有头像时才借名下第一首有封面歌的封面（兜底）。
+                                        coverUrl = artistPortraits[artist.name]
+                                            ?: artistPortraits[ArtistSplitter.normalizeKey(artist.name)]
+                                            ?: artist.coverUrl
                                             ?: artistSongs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl,
                                         songCount = songCount,
                                         albumCount = albumCountForArtist,
