@@ -290,21 +290,60 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         m
     }
 
-    /** 已解析的艺术家封面缓存（artistId → coverUrl），跨 updateMergedData 保持 */
-    private val resolvedArtistCovers: MutableMap<String, String> by lazy {
-        // 从持久缓存预加载已解析的艺术家封面（跨会话复用，避免重复网络搜索）
-        // 2026-09-25 审查修复（7-1）：同 resolvedAlbumCovers，换 ConcurrentHashMap。
+    /**
+     * 已解析的艺术家头像 —— **列表页与详情页共用的唯一数据源**。
+     *
+     * key = `ArtistSplitter.normalizeKey(艺人名)`：⛔ 不用 artistId ——
+     * 详情页只有名字、没有后端 id；且 NAS 拆分合唱后 id 会变成 `xxx|名字`，
+     * 用 id 做键会导致「列表页解析到的头像，详情页按名字查不到」。
+     *
+     * value = 头像 URL + 来源等级（等级决定能否落盘与是否允许被兜底图覆盖）。
+     */
+    private val resolvedArtistCovers: MutableMap<String, ResolvedPortrait> by lazy {
+        // 从持久缓存预加载（跨会话复用，避免重复网络搜索）
         // 2026-12-03：只预加载**可信艺人头像**（后端/网易云/酷狗/iTunes 来源）。
         // 老的无分级条目（可能是旧兜底歌曲封面）另存一份，仅作首帧显示、不阻止重新解析。
-        val m = java.util.concurrent.ConcurrentHashMap<String, String>()
-        nasMusicApp.coverUrlPersistentCache.exportTrustedArtistPortraits()
-            .forEach { (id, url) -> m[id] = url }
+        val m = java.util.concurrent.ConcurrentHashMap<String, ResolvedPortrait>()
+        nasMusicApp.coverUrlPersistentCache.exportTrustedArtistPortraits().forEach { (id, url) ->
+            // 持久缓存仍按 id 存（后端稳定），载入时同时登记 id 与名字两种键，
+            // 让「只有名字」的详情页也能命中。
+            m[PORTRAIT_KEY_PREFIX + id] = ResolvedPortrait(url, ArtistCoverTier.BACKEND)
+        }
         unratedArtistCovers = nasMusicApp.coverUrlPersistentCache.exportUnratedArtistCovers()
+            .mapKeys { ArtistSplitter.normalizeKey(it.key) }
         m
     }
 
+    /** 持久缓存里按 id 存的头像，统一加前缀避免与名字键冲突。 */
+    private companion object PortraitKeys {
+        const val PORTRAIT_KEY_PREFIX = "id:"
+    }
+
+    /** 头像解析结果：URL + 来源等级（等级决定能否落盘 / 能否被兜底图覆盖）。 */
+    private data class ResolvedPortrait(val url: String, val tier: ArtistCoverTier)
+
+    /** 按名字取已解析头像（列表页与详情页统一入口）。 */
+    private fun portraitFor(artistName: String): String? {
+        val key = ArtistSplitter.normalizeKey(artistName)
+        if (key.isBlank()) return null
+        return resolvedArtistCovers[key]?.url
+            ?: resolvedArtistCovers[PORTRAIT_KEY_PREFIX + artistName]?.url
+    }
+
+    /** 写头像；[ArtistCoverTier.SONG_COVER] 不得覆盖已有的真头像。 */
+    private fun putPortrait(artistName: String, artistId: String, url: String, tier: ArtistCoverTier) {
+        val key = ArtistSplitter.normalizeKey(artistName).ifBlank { return }
+        val existing = resolvedArtistCovers[key] ?: resolvedArtistCovers[PORTRAIT_KEY_PREFIX + artistId]
+        // 已有真头像 ⇒ 兜底图不得打回去
+        if (existing != null && existing.tier.isPortrait && !tier.isPortrait) return
+        resolvedArtistCovers[key] = ResolvedPortrait(url, tier)
+        if (artistId.isNotBlank()) {
+            resolvedArtistCovers[PORTRAIT_KEY_PREFIX + artistId] = ResolvedPortrait(url, tier)
+        }
+    }
+
     /**
-     * 历史无分级的艺术家封面（旧版本写入、来源未知）。
+     * 历史无分级的艺术家封面（旧版本写入、来源未知），key = normalizeKey(名字)。
      *
      * 只用于首帧显示：有可信头像时不参与；解析链路仍会对这些艺术家重跑，
      * 命中真头像后写盘并覆盖 —— 这样老数据能自动升级。
@@ -3110,18 +3149,25 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                 localArtists = MusicMerger.buildLocalArtists(localSongs, readModel, ::sourceFor, snapshot),
                 baiduArtists = MusicMerger.buildBaiduArtists(baiduSongs, readModel, ::sourceFor, snapshot)
             )
-            // 应用已解析的艺术家封面缓存
-            // 优先级（所有者 2026-12-03 指定）：本地可信头像缓存 → 无分级历史缓存 →
-            // 后端/在线解析结果 → 兜底歌曲封面。
+            // 应用已解析的艺术家头像 —— **与详情页读同一份 `resolvedArtistCovers`**，
+            // 保证「列表看到的头像 = 详情页看到的头像」。
             if (resolvedArtistCovers.isNotEmpty() || unratedArtistCovers.isNotEmpty()) {
                 mergedArtists = mergedArtists.map { artist ->
-                    // 后端列表自带封面（如 Jellyfin getArtists 已带 Primary tag）时保留，不覆盖
-                    if (artist.coverUrl != null) return@map artist
-                    val cached = resolvedArtistCovers[artist.id] ?: unratedArtistCovers[artist.id]
-                    if (cached != null) artist.copy(coverUrl = cached) else artist
+                    val resolved = portraitFor(artist.name)
+                    val unrated = unratedArtistCovers[ArtistSplitter.normalizeKey(artist.name)]
+                    // 顺序：已解析真头像 → 后端列表自带封面 → 无分级历史缓存。
+                    // ⛔ 后端自带封面排在解析结果之后：解析器可能已把它升级成更合适的头像。
+                    when {
+                        resolved != null -> artist.copy(coverUrl = resolved)
+                        artist.coverUrl != null -> artist
+                        unrated != null -> artist.copy(coverUrl = unrated)
+                        else -> artist
+                    }
                 }
             }
             _mergedArtists.value = mergedArtists
+            // 详情页头像镜像：同一份表 → 按原始名字暴露给详情页
+            syncArtistPortraits()
 
             // 用全量歌曲反向统计艺术家 songCount（复用已加载的 baiduSongs，避免再次 allSongs()）
             // ⚠️ NAS 段传**过滤后**的歌曲：关 NAS 后本地/百度艺术家卡片的曲目数不得虚高
@@ -3284,13 +3330,19 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         // 2026-12-03：`coverUrl == null` 不再是唯一条件 —— 老版本写入的无分级封面
         // （unratedArtistCovers，来源可能是兜底歌曲封面）也要重跑一次，命中真头像后升级。
         val pending = _mergedArtists.value.filter { artist ->
-            (artist.coverUrl == null || artist.id in unratedArtistCovers) &&
+            val nameKey = ArtistSplitter.normalizeKey(artist.name)
+            val hasPortrait = resolvedArtistCovers[nameKey] != null
+            // 需要解析 = 没有**真头像**（后端/网易云/…）且尝试次数未达上限。
+            // ⚠️ 不能只判 `coverUrl == null`：P4 兜底歌曲封面也会写进覆盖缓存，
+            //    那样会让该艺人永远停在最低一级、再也拿不到真头像。
+            (!hasPortrait || nameKey in unratedArtistCovers) &&
                 (artistCoverAttempts[artist.id] ?: 0) < artistCoverMaxAttempts
         }
-        // P4-only 候选：在线源已耗尽（attempts >= max）但仍无**可信头像**，
-        // 歌曲库后续可能加载了更多歌曲 → 每次歌曲更新后重新用 P4 歌曲封面兜底
-        val p4OnlyCandidates = _mergedArtists.value.filter {
-            it.coverUrl == null && (artistCoverAttempts[it.id] ?: 0) >= artistCoverMaxAttempts
+        // P4-only 候选：次数已耗尽但仍无**可信头像**，歌曲库后续可能加载更多歌曲
+        val p4OnlyCandidates = _mergedArtists.value.filter { artist ->
+            val nameKey = ArtistSplitter.normalizeKey(artist.name)
+            resolvedArtistCovers[nameKey] == null &&
+                (artistCoverAttempts[artist.id] ?: 0) >= artistCoverMaxAttempts
         }
         if (pending.isEmpty() && p4OnlyCandidates.isEmpty()) return
         // 已有解析在跑 → 不取消（避免重复触发时打断）
@@ -3313,25 +3365,25 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
             if (pending.isNotEmpty()) {
                 // 传给解析器的输入要「看起来缺封面」，否则 resolver 内部的
                 // `coverUrl == null` 过滤会把待升级的老条目全部跳过。
-                val toResolve = pending.map { if (it.id in unratedArtistCovers) it.copy(coverUrl = null) else it }
+                val toResolve = pending.map { artist ->
+                    if (artist.coverUrl != null) artist.copy(coverUrl = null) else artist
+                }
                 nasMusicApp.artistCoverResolver.resolveCovers(toResolve, allSongs) { updated ->
-                    // 仅更新封面缓存，不直接写 _mergedArtists（避免与 updateMergedData 竞争覆盖）
                     var added = 0
                     for (artist in updated) {
                         val url = artist.coverUrl ?: continue
-                        // 解析器已分级：只有真头像才覆盖，兜底图不得把已升级的头像打回去
                         val tier = artist.coverTier ?: ArtistCoverTier.SONG_COVER
-                        val existingTier = resolvedArtistCovers.containsKey(artist.id)
-                        if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
-                        resolvedArtistCovers[artist.id] = url
+                        // 统一的写回口：内部处理「兜底图不得覆盖真头像」
+                        putPortrait(artist.name, artist.id, url, tier)
                         // ⛔ 只持久化真头像：兜底歌曲封面本地 O(1) 可重算，
                         // 落盘会让该艺术家永远停在最低一级（见 CoverUrlPersistentCache KDoc）
                         if (tier.isPortrait && url.startsWith("http")) {
-                            nasMusicApp.coverUrlPersistentCache.putArtistCover(artist.id, url, tier)
+                            val cacheKey = artist.id.ifBlank { "name:${ArtistSplitter.normalizeKey(artist.name)}" }
+                            nasMusicApp.coverUrlPersistentCache.putArtistCover(cacheKey, url, tier)
                         }
                         // 已升级为真头像 ⇒ 从「待升级」集合移除，不再重复解析
-                        if (tier.isPortrait && artist.id in unratedArtistCovers) {
-                            unratedArtistCovers = unratedArtistCovers - artist.id
+                        if (tier.isPortrait) {
+                            unratedArtistCovers = unratedArtistCovers - ArtistSplitter.normalizeKey(artist.name)
                         }
                         added++
                     }
@@ -3349,10 +3401,12 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                 nasMusicApp.artistCoverResolver.resolveSongCoversOnly(p4OnlyCandidates, allSongs) { updated ->
                     var added = 0
                     for (artist in updated) {
+                        val url = artist.coverUrl ?: continue
                         // ⛔ 本分支产出的**全部**是兜底歌曲封面（不是艺人照片）：
                         // 只进内存供首帧显示，⛔ 绝不落盘，否则该艺人永远停在最低一级。
-                        if (artist.coverUrl != null && !resolvedArtistCovers.containsKey(artist.id)) {
-                            resolvedArtistCovers[artist.id] = artist.coverUrl
+                        val nameKey = ArtistSplitter.normalizeKey(artist.name)
+                        if (resolvedArtistCovers[nameKey] == null) {
+                            putPortrait(artist.name, artist.id, url, ArtistCoverTier.SONG_COVER)
                             added++
                         }
                     }
@@ -3367,12 +3421,26 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
     // --- 本地音乐门控与运行期（§5.2 M2/M3、§5.4）---
 
     /**
-     * 按艺术家名解析出的头像（详情页用）。
+     * 按艺术家名解析出的头像（详情页用）—— **与列表页共用同一份 `resolvedArtistCovers`**。
      *
-     * key = 原始艺术家名；只在需要时由 [ensureArtistPortrait] 填充。
+     * 这是列表页头像的镜像：`mergedArtists` 更新后由 [syncArtistPortraits] 同步过来，
+     * 保证「列表看到的头像 = 详情页看到的头像」（所有者 2026-12-04 要求）。
+     * key = 原始艺术家名（详情页拿到的就是名字）。
      */
     private val _artistPortraits = MutableStateFlow<Map<String, String>>(emptyMap())
     val artistPortraits: StateFlow<Map<String, String>> = _artistPortraits.asStateFlow()
+
+    /** 把统一的头像表镜像到详情页可读的「按名字」视图。 */
+    private fun syncArtistPortraits() {
+        if (resolvedArtistCovers.isEmpty() && unratedArtistCovers.isEmpty()) return
+        val next = HashMap<String, String>(_artistPortraits.value)
+        for (artist in _mergedArtists.value) {
+            val key = ArtistSplitter.normalizeKey(artist.name)
+            val url = resolvedArtistCovers[key]?.url ?: unratedArtistCovers[key] ?: continue
+            next[artist.name] = url
+        }
+        if (next != _artistPortraits.value) _artistPortraits.value = next
+    }
 
     /**
      * 正在解析中的艺术家名集合，防止同一名字并发发多次请求。
@@ -3386,24 +3454,21 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
     /**
      * 确保某艺术家名有头像可显示，供**艺术家详情页**使用。
      *
-     * 顺序与列表页一致（所有者 2026-12-03 指定）：
+     * 顺序与列表页**完全相同**（所有者 2026-12-03 指定）：
      *   本地可信缓存 → NAS 后端直取 → 网易云 → （兜底歌曲封面由 UI 层用 songs 兜）
      *
      * 短路优先级：
-     * 1. 列表页已解析过（`mergedArtists` 里有 coverUrl）→ 直接复用，零请求
+     * 1. 统一头像表已有（列表页解析过）→ 直接复用，零请求
      * 2. 本次会话已解析过 → 直接复用
-     * 3. 否则走 [ArtistCoverResolver.resolveArtistCoverUrl]，命中后写内存 + 持久缓存
+     * 3. 否则走 [ArtistCoverResolver.resolveArtistCoverUrl]，命中后写**同一张表** + 持久缓存
      *
      * @param artistId 后端 artist id（可为空；为空则跳过「NAS 后端直取」这一级）
      */
     fun ensureArtistPortrait(artistName: String, artistId: String = "") {
         if (artistName.isBlank()) return
         val key = ArtistSplitter.normalizeKey(artistName)
-        // 1. 列表页已解析结果
-        if (mergedArtists.value.any {
-                ArtistSplitter.normalizeKey(it.name) == key && it.coverUrl != null
-            }
-        ) return
+        // 1. 统一头像表已有（列表页已解析 / 可信缓存命中）→ 零请求
+        if (resolvedArtistCovers[key] != null) return
         // 2. 本次会话已解析
         if (_artistPortraits.value.containsKey(artistName)) return
         if (!artistPortraitInFlight.add(artistName)) return
@@ -3414,6 +3479,8 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                     nasMusicApp.artistCoverResolver.resolveArtistCover(artistName, artistId)
                 }.getOrNull()
                 if (resolved != null && resolved.url.isNotBlank()) {
+                    // 写回**同一张表** —— 列表页下次 updateMergedData 即可看到同一张头像
+                    putPortrait(artistName, artistId, resolved.url, resolved.tier)
                     _artistPortraits.value = _artistPortraits.value + (artistName to resolved.url)
                     // 详情页命中的必是**真头像**（后端/网易云/酷狗/iTunes，链路本身不含兜底歌曲封面），
                     // 按 artistId 写盘；没有后端 id 时用 `name:` 前缀单独存，避免污染后端 id 空间。
@@ -3422,6 +3489,8 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                         nasMusicApp.coverUrlPersistentCache
                             .putArtistCover(cacheKey, resolved.url, resolved.tier)
                     }
+                    // 同步回列表：让卡片立刻用上同一个头像（而不是等下次解析）
+                    updateMergedData()
                 }
             } finally {
                 artistPortraitInFlight.remove(artistName)
