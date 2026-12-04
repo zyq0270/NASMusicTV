@@ -7,6 +7,21 @@
 >
 > 类型：`Added`（新增） | `Changed`（变更） | `Fixed`（修复） | `Removed`（移除）
 
+## [v2.39.43] - 2026-12-04
+
+> 曲库艺术家列表按需补取真头像，与详情页走同一条单曲解析链（详见 `docs/technical-overview.md` §10.444）。
+
+### Changed
+
+- 版本号变更：versionCode 227 → 228，versionName 2.39.42 → 2.39.43。
+
+### Fixed
+
+- **只有打开过艺术家详情页的艺人才能在曲库列表显示头像**（所有者实测：刚进列表全是兜底封面，进过详情的那个艺人返回列表后显示头像，其余仍是兜底）。根因是列表依赖的批量解析 `resolveArtistCoversAsync` 三重收敛：`artistCoverMaxAttempts = 2` 很快耗尽；`resolveCovers` 的 `SOURCE_FAIL_LIMIT = 8` 是**整批共用**的熔断计数，前几个艺人没命中就把网易云等在线源整批熔断；P4 歌曲封面还会写进 `resolvedArtistCovers`，把该艺人永久钉在兜底。详情页的 `ensureArtistPortrait` 走 `resolveArtistCover` 单曲链，无熔断、无 P4，所以能稳定拿到网易云头像。
+- 新增 `ensureLibraryArtistPortrait()`：**纯增量**，复用与详情页完全相同的 `resolveArtistCover` 单曲链，按归一化名字去重（每个艺人本次会话最多一次网络）、`Semaphore(4)` 限流；短路只认真头像，`SONG_COVER` 与无分级历史缓存不再阻止补取；命中后写统一表 + 即时镜像 `artistPortraits`（原始名 + 归一化名双键）+ 落盘。
+- `ArtistsTab` 在**卡片进入组合（可见）时**触发补取，滚到哪解析到哪，天然按需有界；`LibraryBranch` / `LibraryScreen` 透传回调。
+- ⛔ 详情页 `ensureArtistPortrait`、批量解析、写入/镜像/短路逻辑**全部未改动**，v2.39.40 已验证的行为逐字保留。
+
 ## [v2.39.42] - 2026-12-04
 
 > 回退 v2.39.41 的写入侧重写，改用最小改动修列表页（详见 `docs/technical-overview.md` §10.443）。

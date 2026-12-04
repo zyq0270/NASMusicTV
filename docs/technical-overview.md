@@ -29882,3 +29882,36 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **版本**：Minor 升 v2.39.41 → **v2.39.42**（versionCode 226 → 227）。
 
 **涉及文件**：`LibraryBranch.kt`、`LibraryScreen.kt`、`ArtistList.kt`、`MainViewModel.kt`（仅 3 行增量）、两份门禁测试、`app/build.gradle.kts`、`CHANGELOG.md`、本节。
+
+
+### 10.444 列表按需补取真头像：与详情页同一条单曲链（v2.39.43 - 2026-12-04）
+
+**问题（所有者实测 + 判断）**：「刚打开曲库艺术家页显示兜底封面；打开某艺人详情能显示头像；返回列表后**只有这个艺人**显示头像，其余仍是兜底封面。判断详情和列表还是两条不一样的头像路线，没有缓存时列表并未从网易云获取头像。」
+
+所有者判断正确。v2.39.42 修好了**读取侧**（两页共读 `artistPortraits`），但列表页的头像**来源**仍只有批量 `resolveArtistCoversAsync`；打开详情页会触发 `ensureArtistPortrait` 单曲解析并写入 `_artistPortraits`，所以只有那一个艺人被点亮。
+
+**批量链为何失效（三重收敛）**：
+
+1. `artistCoverMaxAttempts = 2`。`updateMergedData` 有 20+ 个入口，末尾都会调 `resolveArtistCoversAsync`，两轮后尝试次数耗尽 ⇒ 之后只进 `p4OnlyCandidates`，纯本地取歌曲封面。
+2. `ArtistCoverResolver.resolveCovers` 的 `SOURCE_FAIL_LIMIT = 8` 是**整批共用**的 `AtomicInteger`。一次批量处理几百个艺人，前 8 个连续不命中就把该在线源整批熔断，后面的艺人全部跳过网易云 / 酷狗 / iTunes 直接落 P4。
+3. P4 歌曲封面经 `putPortrait` 写进 `resolvedArtistCovers`（tier = `SONG_COVER`）⇒ `pending` 的 `hasPortrait` 变真、`p4OnlyCandidates` 的 `== null` 也不成立 ⇒ 该艺人被**永久钉在**兜底封面，不再尝试在线源。
+4. 附带：`resolveCovers` 跳过 `id.startsWith("local_")` 的本地艺人。
+
+而详情页 `ensureArtistPortrait` → `resolveArtistCover` 是**单曲链**：熔断计数每次调用独立、不含 P4 歌曲封面，因此能稳定拿到网易云头像。
+
+**实现（纯增量，共 76 行新增，零删除）**：
+
+- `MainViewModel.ensureLibraryArtistPortrait(name, id)`：调用同一个 `resolveArtistCover`（P0 后端 → P1 网易云 → P2 酷狗 → P3 iTunes）；`search_*` / `local_*` 合成 id 传空以跳过 P0。
+- 短路只认 `resolvedArtistCovers[key]?.tier?.isPortrait == true` —— 兜底封面不阻止补取真头像；`libraryPortraitAttempted`（normalizeKey）保证每个艺人本次会话最多一次网络，滚动来回零重复；`kotlinx.coroutines.sync.Semaphore(4)` 限流避免一屏卡片齐射。
+- 命中后复用现有 `putPortrait` 写统一表，并即时镜像 `_artistPortraits`（原始名 + 归一化名双键）+ 写持久缓存；⛔ 不调 `updateMergedData`，因为两页都直接读这个实时流。
+- `ArtistsTab` 在数据行 `item` 里加 `LaunchedEffect(artist.name, artist.id)` 触发回调；`LibraryBranch` → `LibraryScreen` → `ArtistsTab` 透传 `onNeedArtistPortrait`。只对**当前可见**卡片发起，天然按需有界。
+
+⛔ `ensureArtistPortrait`（详情页）、批量解析、`putPortrait` / `syncArtistPortraits` / 所有短路逻辑**一行未改** —— v2.39.40 已验证的行为逐字保留（v2.39.41 因重写写入侧被打回的教训）。
+
+**表现**：进入列表后可见卡片会在解析完成（通常数百毫秒～数秒）后由兜底封面自动替换成真头像；滚动到新卡片时继续补取。未命中在线源的艺人仍显示歌曲封面兜底。打开详情页时 `ensureArtistPortrait` 短路命中统一表 ⇒ 零额外请求。
+
+**测试**：`ArtistPortraitSingleSourceGateTest` 新增第 ⑧ 例，锁住「列表必须走 `resolveArtistCover` 单曲链 / 短路只认真头像 / 双键写回 / 并发限流 / 可见卡片触发 / 详情页链路不许被改」。
+
+**版本**：Minor 升 v2.39.42 → **v2.39.43**（versionCode 227 → 228）。
+
+**涉及文件**：`MainViewModel.kt`、`LibraryBranch.kt`、`LibraryScreen.kt`、`ArtistList.kt`、`ArtistPortraitSingleSourceGateTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、本节。
