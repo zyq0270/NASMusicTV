@@ -329,9 +329,5 @@ private fun rememberDetailPortrait(
         }
     }
 
-    // 真头像优先（v2.39.41）：byName 与列表页是同一份实时表；
-    // artist.coverUrl 是上次合并的快照，可能是兜底封面。
-    return byName[artistName]
-        ?: byName[com.nasmusic.tv.util.ArtistSplitter.normalizeKey(artistName)]
-        ?: artist?.coverUrl
+    return artist?.coverUrl ?: byName[artistName]
 }

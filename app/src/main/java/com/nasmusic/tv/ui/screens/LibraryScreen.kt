@@ -242,7 +242,7 @@ fun LibraryScreen(
     favoriteIds: Set<String> = emptySet(),
     artistSongsMap: Map<String, List<Song>> = emptyMap(),
     artists: List<Artist> = emptyList(),
-    /** v2.39.41：与详情页共用的实时艺术家头像表（key = 原始名 / 归一化名） */
+    /** v2.39.42：与详情页共用的实时艺术家头像表（key = 原始名 / 归一化名） */
     artistPortraits: Map<String, String> = emptyMap(),
     years: List<Int> = emptyList(),
     songsPaging: SongsPagingState = SongsPagingState(),

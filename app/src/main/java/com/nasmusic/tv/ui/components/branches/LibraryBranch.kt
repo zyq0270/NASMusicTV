@@ -64,7 +64,7 @@ internal fun LibraryBranch(
                     val artistsState by viewModel.artists.collectAsState(initial = UiState.Loading as UiState<List<Artist>>)
                     val mergedAlbumList by viewModel.mergedAlbums.collectAsState(initial = emptyList())
                     val mergedArtistsList by viewModel.mergedArtists.collectAsState(initial = emptyList())
-                    // 与详情页读同一份实时头像表（v2.39.41）：列表卡片不再依赖 mergedArtists 的旧快照
+                    // v2.39.42：与详情页读同一份实时头像表（详情已验证正确）
                     val artistPortraits by viewModel.artistPortraits.collectAsState(initial = emptyMap())
                     val yearsState by viewModel.years.collectAsState(initial = UiState.Success(emptyList()))
                     // ALBUMS Tab 的骨架屏/错误态必须读 albums 自己的 UiState：
