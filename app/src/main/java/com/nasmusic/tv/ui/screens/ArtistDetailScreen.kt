@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import com.nasmusic.tv.R
+import com.nasmusic.tv.util.ArtistSplitter
 import com.nasmusic.tv.backend.download.model.DownloadState
 import com.nasmusic.tv.backend.download.model.downloadKey
 import com.nasmusic.tv.data.model.Artist
@@ -323,11 +324,16 @@ private fun rememberDetailPortrait(
     val byName by (viewModel?.artistPortraits ?: empty).collectAsState()
 
     LaunchedEffect(artistName, artist?.coverUrl, viewModel) {
-        // 已有封面（含可信缓存命中 / 后端 / 网易云）→ 不必再取
-        if (viewModel != null && artist?.coverUrl.isNullOrBlank()) {
+        // ⭐ 两页统一：不再拿 artist.coverUrl 是否为空当门槛 —— 兜底歌曲封面也是非空，
+        //    会把该艺人永久挡在在线解析之外（「有的能出头像、有的不能」的根因）。
+        //    一律交给唯一入口判断（短路只认真头像），列表与详情逐字同一条链。
+        if (viewModel != null) {
             viewModel.ensureArtistPortrait(artistName, artist?.id.orEmpty())
         }
     }
 
-    return artist?.coverUrl ?: byName[artistName]
+    // 与曲库艺术家卡片同一套取图顺序：实时头像流（原始名 → 归一化名）→ artist.coverUrl
+    return byName[artistName]
+        ?: byName[ArtistSplitter.normalizeKey(artistName)]
+        ?: artist?.coverUrl
 }

@@ -158,8 +158,9 @@ internal fun ArtistsTab(
                         } else {
                             // 数据行（key 加 index 防重名）
                             item(key = "artist_${index}_${artist.id}", span = { GridItemSpan(1) }) {
-                                // v2.39.43：只对**当前可见**的卡片补取真头像 —— 天然按需有界，
-                                // 滚到哪解析到哪；ViewModel 内按名字去重，重复组合零额外请求。
+                                // 同版本内修订：只对**当前可见**的卡片请求真头像 —— 天然按需有界，
+                                // 滚到哪解析到哪；与详情页共用的唯一入口按归一化名字去重，
+                                // 重复组合零额外请求，任何卡片都不会被永久跳过。
                                 LaunchedEffect(artist.name, artist.id) {
                                     onNeedArtistPortrait(artist.name, artist.id)
                                 }

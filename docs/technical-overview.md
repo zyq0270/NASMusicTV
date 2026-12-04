@@ -29827,7 +29827,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 
 
-### 10.442 艺术家头像单源化二次修复：列表页真正共读实时头像流（v2.39.41 - 2026-12-04）
+### 10.442 艺术家头像单源化二次修复：列表页真正共读实时头像流（v2.39.40 同版本内第 1 轮修订 - 2026-12-04）
 
 **问题（所有者实测）**：v2.39.40 交付包实测仍是「曲库艺术家页未显示头像、走兜底策略显示封面；艺术家详情页能正确显示头像」。§10.441 的改造只统一了**写入**，没有统一两页的**读取时机**。
 
@@ -29847,12 +29847,12 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 **测试**：`ArtistPortraitSingleSourceGateTest` 扩为 8 例（新增「兜底不得进统一表」「按值变化刷新」「两页共读实时流」）；`ArtistsListFlowGateTest.T7` 判据同步更新，负向自证保留。
 
-**版本**：Minor 升 v2.39.40 → **v2.39.41**（versionCode 225 → 226）。
+**版本**：同一个问题反复修补不升号，合入 **v2.39.40 / versionCode 225**（本轮改动后的实测回归已回退）。
 
 **涉及文件**：`MainViewModel.kt`、`LibraryBranch.kt`、`LibraryScreen.kt`、`ArtistList.kt`、`ArtistDetailScreen.kt`、两份门禁测试、本节与 `CHANGELOG.md`。
 
 
-### 10.443 头像修复回退 + 最小改动（v2.39.42 - 2026-12-04）
+### 10.443 头像修复回退 + 最小改动（v2.39.40 同版本内第 2 轮修订 - 2026-12-04）
 
 **问题（所有者实测）**：v2.39.41 交付包「曲库艺术家页和艺术家详情页都不显示头像了，都是兜底封面图」——比 v2.39.40（详情页正确、列表页错）更差。
 
@@ -29879,12 +29879,12 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 **测试**：`ArtistPortraitSingleSourceGateTest` 保留 v2.39.40 全部原判据，新增「列表页必须与详情页共读实时头像流」，并加三条**防回归负向锁**：`syncArtistPortraits` 不得去掉 `unratedArtistCovers` 镜像、`putPortrait` 不得改回一律拒绝 SONG_COVER、`ensureArtistPortrait` 不得加 id 别名短路。`ArtistsListFlowGateTest.T7` 判据同步到新的四档取图顺序，负向自证保留。
 
-**版本**：Minor 升 v2.39.41 → **v2.39.42**（versionCode 226 → 227）。
+**版本**：同一个问题反复修补不升号，合入 **v2.39.40 / versionCode 225**。
 
 **涉及文件**：`LibraryBranch.kt`、`LibraryScreen.kt`、`ArtistList.kt`、`MainViewModel.kt`（仅 3 行增量）、两份门禁测试、`app/build.gradle.kts`、`CHANGELOG.md`、本节。
 
 
-### 10.444 列表按需补取真头像：与详情页同一条单曲链（v2.39.43 - 2026-12-04）
+### 10.444 列表按需补取真头像：与详情页同一条单曲链（v2.39.40 同版本内第 3 轮修订 - 2026-12-04）
 
 **问题（所有者实测 + 判断）**：「刚打开曲库艺术家页显示兜底封面；打开某艺人详情能显示头像；返回列表后**只有这个艺人**显示头像，其余仍是兜底封面。判断详情和列表还是两条不一样的头像路线，没有缓存时列表并未从网易云获取头像。」
 
@@ -29912,6 +29912,43 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 **测试**：`ArtistPortraitSingleSourceGateTest` 新增第 ⑧ 例，锁住「列表必须走 `resolveArtistCover` 单曲链 / 短路只认真头像 / 双键写回 / 并发限流 / 可见卡片触发 / 详情页链路不许被改」。
 
-**版本**：Minor 升 v2.39.42 → **v2.39.43**（versionCode 227 → 228）。
+**版本**：同一个问题反复修补不升号，合入 **v2.39.40 / versionCode 225**。
 
 **涉及文件**：`MainViewModel.kt`、`LibraryBranch.kt`、`LibraryScreen.kt`、`ArtistList.kt`、`ArtistPortraitSingleSourceGateTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、本节。
+
+### 10.445 头像解析收敛为唯一入口：两页逐字同一条链（v2.39.40 同版本内第 4 轮修订 - 2026-12-04）
+
+**要求（所有者）**：「要保证两条路是一致的，不要出现有的能加载头像有的不能」；并且「同一个问题反复修改不要升级版本号，合到 v2.39.40 里面」。
+
+**为什么 §10.444 之后仍会「有的能、有的不能」**：§10.444 让列表复用同一条 `resolveArtistCover` 单曲链，但**仍是两个入口**，实现差异共 6 处：
+
+| 差异点 | 详情页入口 | 列表入口 |
+|---|---|---|
+| 短路判据 | 表里**有任何值**就返回（含兜底 `SONG_COVER`） | 只认真头像 `tier.isPortrait` |
+| 触发门槛 | `artist?.coverUrl.isNullOrBlank()` 才解析 | 可见卡片一律尝试 |
+| 去重 | 按原始名、在途集合，结束即移除 | 按归一化名、会话内永久去重（失败也不重试） |
+| 并发 | 无限流 | `Semaphore(4)` |
+| id 处理 | 原样传（含 `search_` / `local_` 假 id） | 合成 id 归一为空 |
+| 写入 / 读取 | 只写原始名键、调 `updateMergedData()`；详情读 `artist.coverUrl` 优先 | 写双键、不重算；列表读实时流优先 |
+
+批量链 P4 会给部分艺人写一张兜底歌曲封面 ⇒ 这些艺人 `artist.coverUrl` 非空、统一表里也有值 ⇒ **详情页两个门槛同时挡住在线解析**；没被 P4 命中的艺人则能正常补取。于是同一屏里出现「有的出头像、有的只有封面」。这正是所有者指出的现象。
+
+**实现**：删除列表专用入口，`LibraryBranch` 与 `ArtistDetailScreen` 一律调用 `MainViewModel.ensureArtistPortrait(name, id)`，唯一实现内统一：
+
+1. `normalizeKey` 归一化名字；短路只认 `resolvedArtistCovers[key]?.tier?.isPortrait == true`，兜底封面与 `unratedArtistCovers` 都不阻止补取。
+2. `artistPortraitInFlight` 按归一化名字做**在途**去重，`finally` 移除 ⇒ 失败可重试，不存在「一次失败永久没头像」。
+3. `Semaphore(4)` 两页共用；`search_` / `local_` 合成 id 统一按空处理，跳过 P0 后端直取。
+4. 统一走 `artistCoverResolver.resolveArtistCover(artistName, effectiveId)`（P0 后端 → P1 网易云 → P2 酷狗 → P3 iTunes，不含 P4 歌曲封面）。
+5. 统一写入：`putPortrait` 写统一表（保留 v2.39.40「兜底不得覆盖真头像」语义）、`_artistPortraits` 原始名 + 归一化名双键即时镜像、真头像稳定 HTTP URL 落盘；⛔ 不调 `updateMergedData`，避免一屏卡片齐刷触发十几次全量重算。
+6. 读取侧同步：详情页 `rememberDetailPortrait` 改为与 `ArtistCard` 相同的「实时流原始名 → 实时流归一化名 → `artist.coverUrl`」顺序，并去掉封面非空的触发门槛。
+
+⛔ `putPortrait` / `syncArtistPortraits` / 批量 `resolveArtistCoversAsync` 的写入语义未改（v2.39.40 已验证状态），三条负向门禁锁继续生效。
+
+**表现**：所有艺术家卡片（含搜索态合成艺人、本地艺人）由同一条链处理；能否显示真头像只取决于在线源是否收录该艺人，不再由页面路径、缓存占位或触发时机决定。未命中时两页一致回退到歌曲封面。
+
+**测试**：`ArtistPortraitSingleSourceGateTest` 第 ⑧ 例改为「两页必须共用唯一解析入口」（含第二入口不得存在、失败可重试、详情页门槛不得回归），新增第 ⑨ 例「两页读取侧必须同源同顺序」。
+
+**版本**：同一个问题反复修补不升号，合入 **v2.39.40 / versionCode 225**。此前各轮的升号记录统一归回本版本（CHANGELOG 只保留一个 `v2.39.40` 条目）。
+
+**涉及文件**：`MainViewModel.kt`、`LibraryBranch.kt`、`ArtistDetailScreen.kt`、`ArtistList.kt`、`ArtistPortraitSingleSourceGateTest.kt`、`ArtistsListFlowGateTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、本节。
+

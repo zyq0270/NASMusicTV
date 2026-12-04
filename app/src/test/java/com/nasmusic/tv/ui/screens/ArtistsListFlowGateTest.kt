@@ -153,7 +153,7 @@ class ArtistsListFlowGateTest {
         val src = flatten(mainSourceFile(artistListPath))
         // 网络源合成卡片（search_artist_*）的 coverUrl 恒为 null，名下歌曲却有封面
         // （艺人全量展开带 album.picUrl）。兜底必须就地取，不能只传 artist.coverUrl。
-        // v2.39.42：真头像（与详情页同一份实时表）优先，其后才是 artist.coverUrl 与歌曲封面兜底。
+        // 同版本内修订：真头像（与详情页同一份实时表）优先，其后才是 artist.coverUrl 与歌曲封面兜底。
         val fallback = "coverUrl = artistPortraits[artist.name] ?: artistPortraits[ArtistSplitter.normalizeKey(artist.name)] ?: artist.coverUrl ?: artistSongs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl,"
         assertTrue(
             "T7：ArtistCard 丢掉了歌曲封面兜底 ——\n" +

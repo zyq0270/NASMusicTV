@@ -7,53 +7,11 @@
 >
 > 类型：`Added`（新增） | `Changed`（变更） | `Fixed`（修复） | `Removed`（移除）
 
-## [v2.39.43] - 2026-12-04
-
-> 曲库艺术家列表按需补取真头像，与详情页走同一条单曲解析链（详见 `docs/technical-overview.md` §10.444）。
-
-### Changed
-
-- 版本号变更：versionCode 227 → 228，versionName 2.39.42 → 2.39.43。
-
-### Fixed
-
-- **只有打开过艺术家详情页的艺人才能在曲库列表显示头像**（所有者实测：刚进列表全是兜底封面，进过详情的那个艺人返回列表后显示头像，其余仍是兜底）。根因是列表依赖的批量解析 `resolveArtistCoversAsync` 三重收敛：`artistCoverMaxAttempts = 2` 很快耗尽；`resolveCovers` 的 `SOURCE_FAIL_LIMIT = 8` 是**整批共用**的熔断计数，前几个艺人没命中就把网易云等在线源整批熔断；P4 歌曲封面还会写进 `resolvedArtistCovers`，把该艺人永久钉在兜底。详情页的 `ensureArtistPortrait` 走 `resolveArtistCover` 单曲链，无熔断、无 P4，所以能稳定拿到网易云头像。
-- 新增 `ensureLibraryArtistPortrait()`：**纯增量**，复用与详情页完全相同的 `resolveArtistCover` 单曲链，按归一化名字去重（每个艺人本次会话最多一次网络）、`Semaphore(4)` 限流；短路只认真头像，`SONG_COVER` 与无分级历史缓存不再阻止补取；命中后写统一表 + 即时镜像 `artistPortraits`（原始名 + 归一化名双键）+ 落盘。
-- `ArtistsTab` 在**卡片进入组合（可见）时**触发补取，滚到哪解析到哪，天然按需有界；`LibraryBranch` / `LibraryScreen` 透传回调。
-- ⛔ 详情页 `ensureArtistPortrait`、批量解析、写入/镜像/短路逻辑**全部未改动**，v2.39.40 已验证的行为逐字保留。
-
-## [v2.39.42] - 2026-12-04
-
-> 回退 v2.39.41 的写入侧重写，改用最小改动修列表页（详见 `docs/technical-overview.md` §10.443）。
-
-### Changed
-
-- 版本号变更：versionCode 226 → 227，versionName 2.39.41 → 2.39.42。
-
-### Fixed
-
-- **v2.39.41 回归：曲库艺术家页与详情页都不显示头像、两页都退回歌曲封面**。上一版把 `putPortrait` 改成一律拒绝 `SONG_COVER`、`syncArtistPortraits` 去掉无分级历史缓存镜像、`ensureArtistPortrait` 加 id 别名短路，三处叠加导致 `artistPortraits` 在解析未出真头像时整表为空，且「按名补取头像」被挡掉。现已把 `MainViewModel` 的全部头像写入/镜像/短路逻辑**回退到 v2.39.40 已验证状态**。
-- **曲库艺术家页仍显示兜底封面的原问题**：改为只让列表页消费详情页已在用的同一份实时 `artistPortraits`（`LibraryBranch` 收集 → `LibraryScreen` 透传 → `ArtistsTab` 优先取），`ArtistCard` 取图顺序 = 实时头像 → `artist.coverUrl` → 名下第一首有封面歌曲。搜索态新构造的 Artist 没有 `coverUrl`，此前必然走歌曲封面兜底，这条也一并覆盖。
-- `syncArtistPortraits` 纯增量补一个归一化名字别名键，保证展示名有空白/大小写差异时仍能命中；不删任何原有写入。
-
-## [v2.39.41] - 2026-12-04
-
-> 艺术家头像单源化二次修复：列表页与详情页真正共用同一份实时头像表（详见 `docs/technical-overview.md` §10.442）。
-
-### Changed
-
-- 版本号变更：versionCode 225 → 226，versionName 2.39.40 → 2.39.41。
-
-### Fixed
-
-- **曲库艺术家页仍显示兜底歌曲封面、详情页却显示真头像**：上一轮虽把两张表合并为 `resolvedArtistCovers`，但列表页读的是 `mergedArtists[].coverUrl` 快照、详情页读的是实时 `artistPortraits` 流；且 P4 兜底歌曲封面会被写进统一表，`portraitFor()` 把它当头像回填到列表。现在统一表只写真头像，列表页直接消费与详情页相同的实时 `artistPortraits`（LibraryBranch → LibraryScreen → ArtistsTab），两页取图顺序完全一致：真头像 → `artist.coverUrl` → 歌曲封面兜底。
-- **真头像替换旧值时 UI 不刷新**：解析回调原以 `resolvedArtistCovers.size > before` 判断是否需要重算，替换已有键时 size 不变 ⇒ 列表永远停在旧封面。改为按 `putPortrait()` 的「值是否变化」返回值触发刷新。
-- **冷启动可信头像无法按名字命中**：持久缓存预加载只登记 `id:` 别名，名字键为空；`syncArtistPortraits()` 现用 `artist.id` / `name:` 前缀补齐名字映射，`ensureArtistPortrait()` 也按 id 别名短路。
-- 兜底歌曲封面不再进入头像镜像表，`unratedArtistCovers` 只用于首帧显示、不落盘、不冒充头像。
-
 ## [v2.39.40] - 2026-12-04
 
 > 艺术家头像改为「本地缓存 → NAS 后端 → 网易云 → 兜底封面」四级链路（详见 `docs/technical-overview.md` §10.439）。
+>
+> ⭐ 同一个头像问题的多轮修补按所有者口径**全部合入本版本，不升版本号**（versionCode 225 / versionName 2.39.40）。过程记录见 `docs/technical-overview.md` §10.441～§10.445。
 
 ### Added
 
@@ -74,6 +32,9 @@
 - 曲库艺术家头像长期是一张灰星/错误图：Navidrome/Subsonic 的 `getArtists()` 此前无条件用 `getCoverArt?id=<artistId>` 拼 URL，无图时服务端返回**占位图而非 404**，导致 `coverUrl` 恒非空、整条在线头像链路被跳过。现在只在后端确实给出 `coverArt` / `artistImageUrl` 时才赋值。
 - Jellyfin 艺术家头像用 16:9 Backdrop 横图冒充头像（裁成圆形会切掉人脸），现在只用 `Primary`。
 - 两条源码门禁测试的判据漂移（与业务代码无关，详见 `docs/technical-overview.md` §10.440）：`PrefetchSourceGateTest` 断言硬编码 `\n`，在 `core.autocrlf=true` 的 Windows 工作区（CRLF）恒假、Linux CI 恒真；`SettingsEndpointDialogWiringTest` 断言锁死 `endpointEditor = EndpointEditor(` 字面形式，v2.39.38 设置页拆分改成等价的回调写法后恒假。全量单测由 3626 例 2 失败转为 **3629 例零失败**。
+- **（同版本内第 1 轮）列表页真正共读实时头像流**：首轮单源化只统一了写入、没统一读取时机。改为两页都消费 `artistPortraits`（`LibraryBranch` 收集 → `LibraryScreen` 透传 → `ArtistsTab` 优先取），`ArtistCard` 取图顺序 = 实时头像 → `artist.coverUrl` → 名下第一首有封面歌曲；`syncArtistPortraits` 纯增量补归一化名字别名键。⚠️ 本轮曾一并重写写入侧（`putPortrait` 一律拒绝 `SONG_COVER`、去掉 `unratedArtistCovers` 镜像、`ensureArtistPortrait` 加 id 别名短路），实测两页一起退回兜底封面，**已整体回退**；后续门禁加三条负向锁防重犯。
+- **（同版本内第 2 轮）列表按需在线补取真头像**：列表原本只依赖批量 `resolveArtistCoversAsync`，其 `artistCoverMaxAttempts = 2`、`SOURCE_FAIL_LIMIT = 8`（整批共用熔断，前几个艺人没命中就把在线源整批熔断）、P4 歌曲封面写进统一表三重收敛，导致「只有打开过详情页的艺人」才有头像。改为列表可见卡片触发 `resolveArtistCover` 单曲链（无整批熔断、无 P4），按归一化名字去重 + `Semaphore(4)` 限流；短路只认真头像，兜底封面不阻止补取。
+- **（同版本内第 3 轮）两条路彻底统一为唯一入口**：上一轮虽复用同一条单曲链，但仍存在两个入口，短路判据、去重粒度、并发限流、id 归一化、写入键、读取顺序都不一致 —— 详情页的「封面非空就不解析」门槛与「表里有值就返回」短路，会让被 P4 写过兜底封面的艺人**永远不补取**，表现为同一屏里有的出头像、有的只有封面。现删除列表专用入口，列表与详情一律调用 `ensureArtistPortrait()`：统一短路（只认 `tier.isPortrait` 真头像）、统一按归一化名字的在途去重且失败可重试、统一 `Semaphore(4)` 限流、统一 `search_` / `local_` 合成 id 按空处理、统一单曲链、统一写入（`putPortrait` + 实时流原始名/归一化名双键 + 真头像落盘）；详情页读取侧也改成与列表相同的实时流优先顺序，且不再因 `coverUrl` 非空而跳过解析。所有艺术家卡片由同一条链处理，能否出真头像只取决于在线源是否收录，不再由页面路径决定。
 
 ## [v2.39.39] - 2026-12-03
 

@@ -115,7 +115,7 @@ class ArtistPortraitSingleSourceGateTest {
         )
     }
 
-    /** ⑦ 列表页必须消费与详情页同一份实时流（v2.39.42 实测回归的修复点）。 */
+    /** ⑦ 列表页必须消费与详情页同一份实时流（v2.39.40 同版本内修订）。 */
     @Test
     fun `列表页必须与详情页共读实时头像流`() {
         val roots = listOf(
@@ -146,11 +146,11 @@ class ArtistPortraitSingleSourceGateTest {
             list.contains("coverUrl = artistPortraits[artist.name]"),
         )
         // ⛔ 写入侧必须保持 v2.39.40 原样：这两处一旦被删，_artistPortraits 会整表为空，
-        //    两页会一起退回歌曲封面（v2.39.41 实测回归）。
+        //    两页会一起退回歌曲封面（同版本内第 1 轮实测回归）。
         val vm = source("ui/viewmodel/MainViewModel.kt")
         assertTrue(
             "⛔ syncArtistPortraits 不允许去掉无分级历史缓存镜像 ——\n" +
-                "v2.39.41 曾因此让 _artistPortraits 整表为空，列表与详情同时退化。",
+                "同版本内第 1 轮曾因此让 _artistPortraits 整表为空，列表与详情同时退化。",
             vm.contains("val url = resolvedArtistCovers[key]?.url ?: unratedArtistCovers[key] ?: continue"),
         )
         assertTrue(
@@ -165,50 +165,72 @@ class ArtistPortraitSingleSourceGateTest {
         )
     }
 
-    /** ⑧ 列表可见卡片必须走与详情页相同的单曲解析链（v2.39.43）。 */
+    /** ⑧ 列表与详情必须共用**唯一**头像解析入口（同一个问题第 3 轮修订）。 */
     @Test
-    fun `列表必须按需走单曲头像解析链`() {
-        val src = viewModelSource()
-        val fn = src.substringAfter("fun ensureLibraryArtistPortrait(")
-            .substringBefore("同步读当前 UI 可见本地歌曲")
-        assertTrue("缺少 ensureLibraryArtistPortrait 入口", fn.isNotBlank())
+    fun `两页必须共用唯一头像解析入口`() {
+        val vm = viewModelSource()
         assertTrue(
-            "列表按需解析必须调用 resolveArtistCover ——\n" +
-                "批量 resolveCovers 有全批共用的 8 次熔断 + 2 次尝试上限 + P4 占位，\n" +
-                "实测只有打开过详情页的艺人才拿得到网易云头像。",
-            fn.contains("nasMusicApp.artistCoverResolver.resolveArtistCover(artistName, effectiveId)"),
+            "⛔ 不允许再出现第二个头像解析入口 —— 两个入口的短路/去重/限流/写入键不同，\n" +
+                "会让被兜底封面占位过的艺人永远补不到真头像（有的能出图、有的不能）。",
+            !vm.contains("fun ensureLibraryArtistPortrait("),
         )
+        val fn = vm.substringAfter("fun ensureArtistPortrait(")
+            .substringBefore("private fun visibleLocalSongsNow")
+        assertTrue("唯一入口必须走 resolveArtistCover 单曲链", fn.contains("resolveArtistCover(artistName, effectiveId)"))
+        assertTrue("短路必须只认真头像", fn.contains("resolvedArtistCovers[key]?.tier?.isPortrait == true"))
+        assertTrue("必须按归一化名字做在途去重", fn.contains("artistPortraitInFlight.add(key)"))
         assertTrue(
-            "短路必须只认真头像：SONG_COVER 是兜底封面，不该阻止按名补取真头像。",
-            fn.contains("resolvedArtistCovers[key]?.tier?.isPortrait == true"),
+            "解析失败必须允许重试（去重集合在 finally 移除），否则一次失败就永久没头像",
+            fn.contains("artistPortraitInFlight.remove(key)") && fn.contains("finally"),
         )
+        assertTrue("两页必须共用并发限流", vm.contains("kotlinx.coroutines.sync.Semaphore(4)") && fn.contains("withPermit"))
         assertTrue(
-            "按需解析必须写回两页共读的实时表（原始名 + 归一化名双键）",
-            fn.contains("_artistPortraits.value = _artistPortraits.value +") &&
-                fn.contains("(key to resolved.url)"),
+            "搜索态 / 本地合成 id 必须统一按空处理",
+            fn.contains("artistId.startsWith(\"search_\")") && fn.contains("artistId.startsWith(\"local_\")"),
         )
+        assertTrue("统一写口", fn.contains("putPortrait(artistName, artistId, resolved.url, resolved.tier)"))
         assertTrue(
-            "必须有并发限流，避免一屏卡片齐射打爆第三方源",
-            src.contains("kotlinx.coroutines.sync.Semaphore(4)") && fn.contains("withPermit"),
+            "必须即时镜像两页共读的实时表（原始名 + 归一化名双键）",
+            fn.contains("_artistPortraits.value = _artistPortraits.value +") && fn.contains("(key to resolved.url)"),
         )
+        assertTrue("真头像必须落盘", fn.contains("putArtistCover(cacheKey, resolved.url, resolved.tier)"))
+
+        val branch = mainSource("ui/components/branches/LibraryBranch.kt")
+        assertTrue("LibraryBranch 必须把回调接到唯一入口", branch.contains("viewModel.ensureArtistPortrait(name, id)"))
         val list = mainSource("ui/screens/library/browse/ArtistList.kt")
         assertTrue(
-            "ArtistsTab 的可见卡片必须触发按需解析 ——\n" +
-                "否则列表仍只能等详情页打开后才有头像。",
+            "ArtistsTab 的可见卡片必须触发唯一入口",
             list.contains("onNeedArtistPortrait(artist.name, artist.id)") &&
                 list.contains("LaunchedEffect(artist.name, artist.id)"),
         )
-        val branch = mainSource("ui/components/branches/LibraryBranch.kt")
+        val detail = mainSource("ui/screens/ArtistDetailScreen.kt")
+        assertTrue("详情页必须调用唯一入口", detail.contains("viewModel.ensureArtistPortrait(artistName"))
         assertTrue(
-            "LibraryBranch 必须把回调接到 viewModel.ensureLibraryArtistPortrait",
-            branch.contains("viewModel.ensureLibraryArtistPortrait(name, id)"),
+            "⛔ 详情页不许再拿 coverUrl 非空当门槛 —— 兜底封面也是非空，会把该艺人永久挡在解析之外",
+            !detail.contains("artist?.coverUrl.isNullOrBlank()"),
         )
-        // ⛔ 详情页已验证正确的那条链路不许被改：仍必须走 resolveArtistCover
-        val detail = src.substringAfter("fun ensureArtistPortrait(")
-            .substringBefore("fun ensureLibraryArtistPortrait(")
+    }
+
+    /** ⑨ 两页读取侧必须同源同顺序（实时流优先，双键命中）。 */
+    @Test
+    fun `两页读取侧必须同源同顺序`() {
+        val detail = mainSource("ui/screens/ArtistDetailScreen.kt")
         assertTrue(
-            "详情页 ensureArtistPortrait 必须保持调用 resolveArtistCover",
-            detail.contains("nasMusicApp.artistCoverResolver.resolveArtistCover(artistName, artistId)"),
+            "详情页必须优先读实时头像流，且与列表一样用原始名 + 归一化名双键",
+            detail.contains("return byName[artistName]") &&
+                detail.contains("byName[ArtistSplitter.normalizeKey(artistName)]") &&
+                detail.contains("?: artist?.coverUrl"),
+        )
+        val list = mainSource("ui/screens/library/browse/ArtistList.kt")
+        assertTrue(
+            "列表卡片必须优先读同一份实时头像流",
+            list.contains("coverUrl = artistPortraits[artist.name]") &&
+                list.contains("artistPortraits[ArtistSplitter.normalizeKey(artist.name)]"),
+        )
+        val vm = viewModelSource()
+        assertTrue(
+            "统一表必须仍由 syncArtistPortraits 镜像（写入侧语义不得重写）",
+            vm.contains("val url = resolvedArtistCovers[key]?.url ?: unratedArtistCovers[key] ?: continue"),
         )
     }
 
