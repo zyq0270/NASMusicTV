@@ -29824,3 +29824,29 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **版本**：不升（v2.39.40 内修复）。
 
 **涉及文件**：`app/src/main/java/com/nasmusic/tv/ui/viewmodel/MainViewModel.kt`、`app/src/test/java/com/nasmusic/tv/ui/screens/ArtistPortraitSingleSourceGateTest.kt`（新增）、`CHANGELOG.md`、本节。
+
+
+
+### 10.442 艺术家头像单源化二次修复：列表页真正共读实时头像流（v2.39.41 - 2026-12-04）
+
+**问题（所有者实测）**：v2.39.40 交付包实测仍是「曲库艺术家页未显示头像、走兜底策略显示封面；艺术家详情页能正确显示头像」。§10.441 的改造只统一了**写入**，没有统一两页的**读取时机**。
+
+**三处具体断链**：
+
+1. **快照 vs 实时流**：列表页 `ArtistsTab` 读 `mergedArtists[].coverUrl`（`updateMergedData` 的快照），详情页 `rememberDetailPortrait` 读 `artistPortraits` 这一 StateFlow。任何一次 `putPortrait()` 之后若没有恰好发生 `updateMergedData()`，详情页立刻更新、列表页停在旧值 —— 这正是「详情页对、列表页错」。
+2. **用表大小判断刷新**：`resolveArtistCoversAsync` 的回调以 `resolvedArtistCovers.size > before` 决定是否 `updateMergedData()`。真头像**替换**已有条目时 size 不变，判定为假 ⇒ 列表页永远拿不到升级后的头像。
+3. **兜底图混进头像表**：P4 歌曲封面经 `putPortrait(..., SONG_COVER)` 写进统一表，`portraitFor()` 不区分等级，把它回填到 `artist.coverUrl`，于是列表页稳定显示歌曲封面；冷启动预加载又只登记 `id:` 别名，按名字查不到可信头像。
+
+**实现**：
+
+- `putPortrait()`：⛔ `SONG_COVER` 一律不进统一表（只写真头像）；返回 `Boolean` 表示**是否真的改变**；写入后即时更新 `_artistPortraits`（原始名 + 归一化名双键），让两页立刻看到同一张图。
+- `syncArtistPortraits()`：只写真头像，补 `PORTRAIT_KEY_PREFIX + artist.id` 与 `name:` 前缀到名字的映射；冷启动的持久缓存可经 `artist.id` 命中。
+- `resolveArtistCoversAsync()`：刷新条件改为 `changed > 0`；P4-only 分支的歌曲封面只进 `unratedArtistCovers`（首帧），不进统一表、不进头像镜像、不落盘。
+- `LibraryBranch` 收集 `viewModel.artistPortraits` → `LibraryScreen` → `ArtistsTab`，`ArtistCard.coverUrl = artistPortraits[name] ?: artistPortraits[normalizeKey(name)] ?: artist.coverUrl ?: 首首有封面歌曲.coverUrl`。
+- `rememberDetailPortrait` 同样改为 `byName[name] ?: byName[normalizeKey(name)] ?: artist?.coverUrl` —— 两页取图顺序逐字一致。
+
+**测试**：`ArtistPortraitSingleSourceGateTest` 扩为 8 例（新增「兜底不得进统一表」「按值变化刷新」「两页共读实时流」）；`ArtistsListFlowGateTest.T7` 判据同步更新，负向自证保留。
+
+**版本**：Minor 升 v2.39.40 → **v2.39.41**（versionCode 225 → 226）。
+
+**涉及文件**：`MainViewModel.kt`、`LibraryBranch.kt`、`LibraryScreen.kt`、`ArtistList.kt`、`ArtistDetailScreen.kt`、两份门禁测试、本节与 `CHANGELOG.md`。

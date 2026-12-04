@@ -7,6 +7,21 @@
 >
 > 类型：`Added`（新增） | `Changed`（变更） | `Fixed`（修复） | `Removed`（移除）
 
+## [v2.39.41] - 2026-12-04
+
+> 艺术家头像单源化二次修复：列表页与详情页真正共用同一份实时头像表（详见 `docs/technical-overview.md` §10.442）。
+
+### Changed
+
+- 版本号变更：versionCode 225 → 226，versionName 2.39.40 → 2.39.41。
+
+### Fixed
+
+- **曲库艺术家页仍显示兜底歌曲封面、详情页却显示真头像**：上一轮虽把两张表合并为 `resolvedArtistCovers`，但列表页读的是 `mergedArtists[].coverUrl` 快照、详情页读的是实时 `artistPortraits` 流；且 P4 兜底歌曲封面会被写进统一表，`portraitFor()` 把它当头像回填到列表。现在统一表只写真头像，列表页直接消费与详情页相同的实时 `artistPortraits`（LibraryBranch → LibraryScreen → ArtistsTab），两页取图顺序完全一致：真头像 → `artist.coverUrl` → 歌曲封面兜底。
+- **真头像替换旧值时 UI 不刷新**：解析回调原以 `resolvedArtistCovers.size > before` 判断是否需要重算，替换已有键时 size 不变 ⇒ 列表永远停在旧封面。改为按 `putPortrait()` 的「值是否变化」返回值触发刷新。
+- **冷启动可信头像无法按名字命中**：持久缓存预加载只登记 `id:` 别名，名字键为空；`syncArtistPortraits()` 现用 `artist.id` / `name:` 前缀补齐名字映射，`ensureArtistPortrait()` 也按 id 别名短路。
+- 兜底歌曲封面不再进入头像镜像表，`unratedArtistCovers` 只用于首帧显示、不落盘、不冒充头像。
+
 ## [v2.39.40] - 2026-12-04
 
 > 艺术家头像改为「本地缓存 → NAS 后端 → 网易云 → 兜底封面」四级链路（详见 `docs/technical-overview.md` §10.439）。
