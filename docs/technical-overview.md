@@ -29788,3 +29788,39 @@ python scripts/gitee_release.py <version> --no-assets --dry-run  # 先看将执�
 **版本**：不升版本号（纯测试判据修复，无功能变更，沿用 v2.39.40）。
 
 **涉及文件**：`app/src/test/java/com/nasmusic/tv/player/PrefetchSourceGateTest.kt`、`app/src/test/java/com/nasmusic/tv/ui/SettingsEndpointDialogWiringTest.kt`、`CHANGELOG.md`、本节。
+
+### 10.441 艺术家头像单源化：列表页与详情页读同一张表（2026-12-04）
+
+**问题（所有者实测反馈）**：v2.39.40 上线后「头像已经取到了、艺术家详情页也对，但曲库艺术家页仍走兜底封面」。
+
+**根因**：两页各读各的数据源。
+- 列表页 `ArtistsTab` → `artist.coverUrl`（来自 `viewModel.mergedArtists`）；
+- 详情页 `rememberDetailPortrait` → `viewModel.artistPortraits`。
+
+而 `resolveArtistCoversAsync` 的解析结果**只写进 `artistPortraits` 相关路径**（及 `resolvedArtistCovers`），`mergedArtists` 的 `coverUrl` 未被同步 ⇒ 列表页看到的一直是兜底歌曲封面。所有者判定口径：**「列表页和详情页，应该使用同样的数据源，保持一致才行」**。
+
+**附带发现的死锁式短路**：原回调里
+```kotlin
+val existingTier = resolvedArtistCovers.containsKey(artist.id)
+if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
+```
+一旦 P4 兜底图把该 id 写进表，`existingTier` 恒真；但内存里**只存 URL 不存 tier**，于是后续真头像也被判成 `SONG_COVER` 而 `continue` —— 该艺人再也升不上去。
+
+**实现**：
+- `resolvedArtistCovers` 由 `MutableMap<id, String>` 改为 `MutableMap<名字键, ResolvedPortrait>`：
+  - **key = `ArtistSplitter.normalizeKey(艺人名)`**。⛔ 不用 artistId：详情页只有名字、没有后端 id；且 NAS 拆分合唱后 id 会变成 `原id|名字`，用 id 做键必然出现「列表解析到的头像，详情页按名字查不到」。
+  - 同时登记 `PORTRAIT_KEY_PREFIX + artistId` 别名，让按 id 持久化的旧缓存也能被名字查询命中。
+  - value = `ResolvedPortrait(url, tier)` —— **等级随值一起存**，不再靠外部推断。
+- 统一读口 `portraitFor(name)`、统一写口 `putPortrait(name, artistId, url, tier)`；后者内部拒绝「兜底图覆盖真头像」（`existing.tier.isPortrait && !tier.isPortrait ⇒ return`）。
+- `updateMergedData`：列表页改经 `portraitFor(artist.name)` 取图，顺序 = **已解析真头像 → 后端列表自带封面 → 无分级历史缓存**（解析结果优先，因为解析器可能已把后端图升级为更合适的人像）。
+- 新增 `syncArtistPortraits()`：详情页的 `artistPortraits` 由**同一张表**镜像生成，`updateMergedData` 末尾调用 ⇒ 两页天然一致。
+- `ensureArtistPortrait`：短路条件改为「统一表已有该名字」；命中后 `putPortrait` 写回**同一张表**并 `updateMergedData()`，使列表卡片立刻用上同一头像（原来只写 `_artistPortraits`，列表页永远看不到）。
+- `pending` 判定由 `coverUrl == null` 改为「**没有真头像**」：`resolvedArtistCovers[nameKey] == null || nameKey in unratedArtistCovers`，避免兜底图占位后永久阻断真头像解析。
+
+**测试**：新增 `ArtistPortraitSingleSourceGateTest`（6 例）锁死单源约束 —— key 必须是归一化名字 / 列表页必须走 `portraitFor` / 详情页必须走 `syncArtistPortraits` / `ensureArtistPortrait` 必须先查表再写回 / 兜底不得覆盖真头像，并含「改回按 id 直读必须判负」的负向自证。
+
+**验证**：`compileDebugKotlin`、`lintDebug`（0 error）均通过；受影响 9 个测试类共 **61 例全绿**（ArtistPortraitSingleSourceGate 6 / ArtistPortraitCache 5 / ArtistCoverResolverPriority 4 / ArtistDetailFlowGate 7 / ArtistsListFlowGate 7 / CoverUrlPersistentCacheRace 2 / MusicMerger 14 / PrefetchSourceGate 3 / SettingsEndpointDialogWiring 13）。
+
+**版本**：不升（v2.39.40 内修复）。
+
+**涉及文件**：`app/src/main/java/com/nasmusic/tv/ui/viewmodel/MainViewModel.kt`、`app/src/test/java/com/nasmusic/tv/ui/screens/ArtistPortraitSingleSourceGateTest.kt`（新增）、`CHANGELOG.md`、本节。

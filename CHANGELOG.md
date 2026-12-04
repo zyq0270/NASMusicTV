@@ -25,6 +25,8 @@
 
 ### Fixed
 
+- **曲库艺术家页看不到真头像、仍走兜底封面**：列表页读 `mergedArtists` 的 `artist.coverUrl`，详情页读 `viewModel.artistPortraits`，而解析结果只写进后者 ⇒ 两页不一致。现统一为单一数据源 `resolvedArtistCovers`（key = `normalizeKey(艺人名)`，同时登记 artistId 别名）：列表页经 `portraitFor(name)` 取、详情页经 `syncArtistPortraits` 镜像，`ensureArtistPortrait` 命中后也 `putPortrait` 写回同一张表。
+- 艺术家头像「升不上去」的自相矛盾短路：原代码一旦 `resolvedArtistCovers` 含该 id 就 `continue`，但内存里并未记录来源等级，导致兜底图的 tier 被当成 `SONG_COVER` 而真头像再也写不进来。现 `pending` 判定改为「无真头像」而非「`coverUrl == null`」，且等级随值一起存。
 - 曲库艺术家头像长期是一张灰星/错误图：Navidrome/Subsonic 的 `getArtists()` 此前无条件用 `getCoverArt?id=<artistId>` 拼 URL，无图时服务端返回**占位图而非 404**，导致 `coverUrl` 恒非空、整条在线头像链路被跳过。现在只在后端确实给出 `coverArt` / `artistImageUrl` 时才赋值。
 - Jellyfin 艺术家头像用 16:9 Backdrop 横图冒充头像（裁成圆形会切掉人脸），现在只用 `Primary`。
 - 两条源码门禁测试的判据漂移（与业务代码无关，详见 `docs/technical-overview.md` §10.440）：`PrefetchSourceGateTest` 断言硬编码 `\n`，在 `core.autocrlf=true` 的 Windows 工作区（CRLF）恒假、Linux CI 恒真；`SettingsEndpointDialogWiringTest` 断言锁死 `endpointEditor = EndpointEditor(` 字面形式，v2.39.38 设置页拆分改成等价的回调写法后恒假。全量单测由 3626 例 2 失败转为 **3629 例零失败**。
