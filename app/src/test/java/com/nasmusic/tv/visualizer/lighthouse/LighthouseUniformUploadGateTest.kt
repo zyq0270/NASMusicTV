@@ -1,0 +1,176 @@
+package com.nasmusic.tv.visualizer.lighthouse
+
+import com.nasmusic.tv.visualizer.lighthouse.glsl.LighthouseShaders
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * E57 uniform 上传门禁 —— 下面两类错 **Kotlin 编译器与 GLSL 离线编译都查不出**：
+ *
+ * 1. **类型不匹配**：`glUniform4f` 写进 `uniform vec2` ⇒ GL 只置错误标志（INVALID_OPERATION）、
+ *    不抛异常，uniform 保持初始值。真实事故（2026-12-05）：`uSkyRect` 被写成 4f ⇒ 保持 (0,0)
+ *    ⇒ SKY_FS 的 `ndc.y = mix(0, 0, y)` 恒为 0 ⇒ 天空纹理 111 行全是同一条**朝下**的射线
+ *    ⇒ `if (rd.y < 0.0008) return sky;` 直接返回 ⇒ **从没渲染过一朵云**、也永远没有日盘。
+ *    真机追了六轮（mip 层级 / 驱动常量折叠 / 云遮挡 / 噪声体 …）才由 `glGetUniformfv` 读回定位。
+ * 2. **声明了但从未上传**：uniform 保持 0（第二轮的海面投影/视图矩阵、天空的灯束/雨都曾这样漏过）。
+ *
+ * 本测试把 [LighthouseGlScene] 源码里每一条 `glUniform*` 调用，与各 program 的**最终拼接源码**
+ * （[LighthouseShaders]，即真机编译的那一份）里声明的类型逐条对账，并要求每个声明过的 uniform
+ * 至少被上传一次（白名单除外）。经助手转发的上传（`uploadDrift(prog, "名字", …)` 体内写的是
+ * `loc(name)` 变量）按助手**体内实际使用的 glUniform 尺寸**纳入同一套对账。
+ *
+ * ⛔ 离线 harness 是「照着色器声明」手写的，和 Kotlin 上传代码不是同一份数据源——所以 harness
+ *    能出图并不代表真机能；只有本测试在对账真机走的那条路。
+ */
+class LighthouseUniformUploadGateTest {
+
+    private val declRe = Regex(
+        "^\\s*uniform\\s+(?:(?:lowp|mediump|highp)\\s+)?(\\w+)\\s+(\\w+)\\s*(?:\\[\\s*\\w+\\s*\\])?\\s*;",
+        RegexOption.MULTILINE,
+    )
+    private val callRe = Regex("glUniform(\\d)(f|fv|i|iv)\\(\\s*(?:\\w+\\.)?loc\\(\"(\\w+)(?:\\[\\d+\\])?\"\\)")
+    private val matRe = Regex("glUniformMatrix(\\d)fv\\(\\s*(?:\\w+\\.)?loc\\(\"(\\w+)\"\\)")
+    private val driftCallRe = Regex("uploadDrift\\(\\s*\\w+\\s*,\\s*\"(\\w+)\"")
+    private val helperBodyCallRe = Regex("glUniform(\\d)[fi]v?\\(\\s*\\w+\\.loc\\(name\\)")
+
+    private val floatComponents = mapOf("float" to 1, "vec2" to 2, "vec3" to 3, "vec4" to 4)
+
+    /**
+     * 声明了但有意不上传的 uniform。
+     * `uWind`：原型每帧都写 `h.uWind.value = Ue`，但 14 段着色器里**没有任何一处读它** ⇒ 链接后不活跃。
+     */
+    private val neverUploaded = setOf("uWind")
+
+    private fun sources(): List<Pair<String, String>> = listOf(
+        "sky" to LighthouseShaders.sky(),
+        "skyHemi" to LighthouseShaders.skyHemi(),
+        "skyBlit" to LighthouseShaders.skyBlit(),
+        "sea" to LighthouseShaders.seaFs(),
+        "seaVs" to LighthouseShaders.seaVs(),
+        "mesh" to LighthouseShaders.meshFs(),
+        "meshVs" to LighthouseShaders.meshVs(),
+        "bright" to LighthouseShaders.brightFs(),
+        "blur" to LighthouseShaders.blurFs(),
+        "post" to LighthouseShaders.post(),
+        "fullscreenVs" to LighthouseShaders.fullscreenVs(),
+    )
+
+    private fun declaredTypes(): Map<String, Set<String>> {
+        val out = mutableMapOf<String, MutableSet<String>>()
+        for ((_, src) in sources()) {
+            for (m in declRe.findAll(src)) {
+                out.getOrPut(m.groupValues[2]) { mutableSetOf() } += m.groupValues[1]
+            }
+        }
+        return out
+    }
+
+    private fun sceneSource(): String {
+        val rel = "src/main/java/com/nasmusic/tv/visualizer/lighthouse/LighthouseGlScene.kt"
+        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
+        repeat(6) {
+            val direct = File(dir, rel)
+            if (direct.isFile) return direct.readText()
+            val inApp = File(dir, "app/$rel")
+            if (inApp.isFile) return inApp.readText()
+            dir = dir?.parentFile
+        }
+        error("LighthouseGlScene.kt not found from ${System.getProperty("user.dir")}")
+    }
+
+    /**
+     * 经 `uploadDrift(prog, "名字", …)` 转发的上传：名字 → 助手体内实际使用的 glUniform 分量数。
+     * 助手体内只允许出现**一种**尺寸的 `glUniformN?(prog.loc(name), …)`（三种偏移都是 vec3）。
+     */
+    private fun helperUploads(src: String): Map<String, Int> {
+        val bodyStart = src.indexOf("private fun uploadDrift(")
+        assertTrue("uploadDrift 助手不存在（若改名/内联，请同步本门禁）", bodyStart >= 0)
+        val nextFn = src.indexOf("\n    private fun ", bodyStart + 1)
+        val body = src.substring(bodyStart, if (nextFn < 0) src.length else nextFn)
+        val sizes = helperBodyCallRe.findAll(body).map { it.groupValues[1].toInt() }.toSet()
+        assertEquals(
+            "uploadDrift 体内必须恰好是一种 glUniform 尺寸（实际 $sizes）",
+            1,
+            sizes.size,
+        )
+        val n = sizes.first()
+        val names = driftCallRe.findAll(src).map { it.groupValues[1] }.toList()
+        assertTrue("uploadDrift 应至少被调用一次", names.isNotEmpty())
+        return names.associateWith { n }
+    }
+
+    @Test
+    fun `every glUniform call matches the declared uniform type`() {
+        val declared = declaredTypes()
+        val src = sceneSource()
+        val problems = mutableListOf<String>()
+        val seen = mutableSetOf<Triple<Int, String, String>>()
+        for (m in callRe.findAll(src)) {
+            val n = m.groupValues[1].toInt()
+            val suffix = m.groupValues[2]
+            val name = m.groupValues[3]
+            if (!seen.add(Triple(n, suffix, name))) continue
+            val types = declared[name]
+            if (types == null) {
+                problems += "$name: glUniform${n}${suffix} but not declared in any program"
+                continue
+            }
+            for (t in types) {
+                val ok = when (suffix) {
+                    "f", "fv" -> floatComponents[t] == n
+                    "i", "iv" -> t == "int" || t.startsWith("sampler")
+                    else -> false
+                }
+                if (!ok) problems += "$name: glUniform${n}${suffix} but declared $t"
+            }
+        }
+        for ((name, n) in helperUploads(src)) {
+            val types = declared[name]
+            if (types == null) problems += "$name: uploadDrift forwards glUniform${n}f but not declared"
+            else if (types.none { floatComponents[it] == n }) {
+                problems += "$name: uploadDrift forwards glUniform${n}f but declared $types"
+            }
+        }
+        for (m in matRe.findAll(src)) {
+            val n = m.groupValues[1]
+            val name = m.groupValues[2]
+            val types = declared[name]
+            if (types == null) problems += "$name: glUniformMatrix${n}fv but not declared"
+            else if ("mat$n" !in types) problems += "$name: glUniformMatrix${n}fv but declared $types"
+        }
+        assertTrue(
+            "uniform 上传类型与着色器声明不一致（GL 会静默拒绝该次上传）：\n" + problems.joinToString("\n"),
+            problems.isEmpty(),
+        )
+    }
+
+    @Test
+    fun `every declared uniform is uploaded at least once`() {
+        val src = sceneSource()
+        val uploaded = mutableSetOf<String>()
+        for (m in callRe.findAll(src)) uploaded += m.groupValues[3]
+        for (m in matRe.findAll(src)) uploaded += m.groupValues[2]
+        uploaded += helperUploads(src).keys
+        val missing = declaredTypes().keys
+            .filter { it !in uploaded && it !in neverUploaded }
+            .sorted()
+        assertTrue(
+            "着色器里声明了、但场景从未上传的 uniform（真机上恒为 0）：$missing。" +
+                "若是有意不上传，请写进 neverUploaded 并说明理由。",
+            missing.isEmpty(),
+        )
+    }
+
+    @Test
+    fun `uSkyRect regression - must be uploaded as vec2`() {
+        val src = sceneSource()
+        assertFalse(
+            "uSkyRect 是 uniform vec2，不能用 glUniform4f（会被 GL 静默拒绝 ⇒ 保持 (0,0) ⇒ 无云无日盘）",
+            src.contains("glUniform4f(prog.loc(\"uSkyRect\")"),
+        )
+        assertTrue(src.contains("glUniform2f(prog.loc(\"uSkyRect\")"))
+    }
+}

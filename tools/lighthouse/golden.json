@@ -1,0 +1,5404 @@
+{
+ "source": "docs/archive/海上灯塔 · 从黄昏到暴风雨夜.html",
+ "tanX": 0.64706,
+ "paramKeys": [
+  "waveAmp",
+  "wind",
+  "detailAmp",
+  "whitecap",
+  "coverage",
+  "covVar",
+  "cloudSigma",
+  "cloudBase",
+  "cloudTop",
+  "cloudHaze",
+  "cloudAmbTop",
+  "cloudAmbBot",
+  "cloudSun",
+  "skyZenith",
+  "skyHorizon",
+  "skyHorizonSun",
+  "skyMid",
+  "skyMidSun",
+  "sunGlow",
+  "sunDisk",
+  "sunLight",
+  "sunElev",
+  "ambSky",
+  "fog",
+  "rain",
+  "lamp",
+  "mist",
+  "exposure"
+ ],
+ "jo": {
+  "0": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.4,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "1": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.38695,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "2": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.3496,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "3": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.29065,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "4": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.2128,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "5": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.11875,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "6": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.0112,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "7": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 5.89285,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "8": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 5.7664,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "9": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 5.63455,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "10": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.345884774,
+   "covVar": 0.498216735,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 5.5,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "11": {
+   "waveAmp": 0.1252,
+   "wind": 0.130864198,
+   "detailAmp": 0.324005487,
+   "whitecap": 0.108024691,
+   "coverage": 0.388888889,
+   "covVar": 0.485185185,
+   "cloudSigma": 0.00648011,
+   "cloudBase": 771.083676269,
+   "cloudTop": 2182.853223594,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.099358507,
+    0.119238227,
+    0.23838023
+   ],
+   "cloudAmbBot": [
+    0.198452398,
+    0.114150022,
+    0.119158041
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.019903776,
+    0.049687272,
+    0.188636828
+   ],
+   "skyHorizon": [
+    0.297834961,
+    0.198717014,
+    0.258396268
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.218348156,
+    0.148949555,
+    0.277995335
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 5.36545,
+   "ambSky": [
+    0.18856466,
+    0.178676921,
+    0.258115615
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "12": {
+   "waveAmp": 0.1936,
+   "wind": 0.213580247,
+   "detailAmp": 0.388340192,
+   "whitecap": 0.166666667,
+   "coverage": 0.464485597,
+   "covVar": 0.462277092,
+   "cloudSigma": 0.007766804,
+   "cloudBase": 747.187928669,
+   "cloudTop": 2136.899862826,
+   "cloudHaze": 0.000050754,
+   "cloudAmbTop": [
+    0.09464645,
+    0.113642659,
+    0.226482286
+   ],
+   "cloudAmbBot": [
+    0.18708456,
+    0.107906546,
+    0.112973466
+   ],
+   "cloudSun": [
+    1.1984375,
+    0.53765625,
+    0.212265625
+   ],
+   "skyZenith": [
+    0.019196967,
+    0.047390144,
+    0.178623706
+   ],
+   "skyHorizon": [
+    0.281931768,
+    0.1892929,
+    0.246616125
+   ],
+   "skyHorizonSun": [
+    0.770535314,
+    0.318902911,
+    0.098469367
+   ],
+   "skyMid": [
+    0.206214609,
+    0.141233562,
+    0.263270156
+   ],
+   "skyMidSun": [
+    0.59681091,
+    0.289247303,
+    0.19349481
+   ],
+   "sunGlow": [
+    0.761125926,
+    0.342506667,
+    0.114168889
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.266472303,
+    1.06425656,
+    0.433586006
+   ],
+   "sunElev": 5.2336,
+   "ambSky": [
+    0.178021432,
+    0.168958303,
+    0.244273947
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1.027434842
+  },
+  "13": {
+   "waveAmp": 0.2944,
+   "wind": 0.333333333,
+   "detailAmp": 0.481481481,
+   "whitecap": 0.269753086,
+   "coverage": 0.5618107,
+   "covVar": 0.432784636,
+   "cloudSigma": 0.00962963,
+   "cloudBase": 712.592592593,
+   "cloudTop": 2070.37037037,
+   "cloudHaze": 0.000064958,
+   "cloudAmbTop": [
+    0.086295378,
+    0.103725762,
+    0.20539583
+   ],
+   "cloudAmbBot": [
+    0.1669376,
+    0.096841376,
+    0.102012684
+   ],
+   "cloudSun": [
+    1.0625,
+    0.47875,
+    0.191875
+   ],
+   "skyZenith": [
+    0.017944307,
+    0.043318997,
+    0.160877679
+   ],
+   "skyHorizon": [
+    0.253746902,
+    0.172590757,
+    0.225738446
+   ],
+   "skyHorizonSun": [
+    0.692171789,
+    0.289389375,
+    0.094398535
+   ],
+   "skyMid": [
+    0.184710599,
+    0.127558682,
+    0.237173057
+   ],
+   "skyMidSun": [
+    0.535137798,
+    0.260649705,
+    0.176193772
+   ],
+   "sunGlow": [
+    0.659674074,
+    0.296853333,
+    0.098951111
+   ],
+   "sunDisk": [
+    35.185185185,
+    14.814814815,
+    4.166666667
+   ],
+   "sunLight": [
+    2.028425656,
+    0.952478134,
+    0.388046647
+   ],
+   "sunElev": 5.10715,
+   "ambSky": [
+    0.159335909,
+    0.151734218,
+    0.219742674
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.282226563,
+   "exposure": 1.100960219
+  },
+  "14": {
+   "waveAmp": 0.4168,
+   "wind": 0.475308642,
+   "detailAmp": 0.591906722,
+   "whitecap": 0.402469136,
+   "coverage": 0.67,
+   "covVar": 0.4,
+   "cloudSigma": 0.011838134,
+   "cloudBase": 671.577503429,
+   "cloudTop": 1991.495198903,
+   "cloudHaze": 0.000085522,
+   "cloudAmbTop": [
+    0.075424989,
+    0.090817175,
+    0.177948097
+   ],
+   "cloudAmbBot": [
+    0.140712786,
+    0.082438111,
+    0.087745298
+   ],
+   "cloudSun": [
+    0.8703125,
+    0.39546875,
+    0.163046875
+   ],
+   "skyZenith": [
+    0.016313748,
+    0.038019682,
+    0.137778102
+   ],
+   "skyHorizon": [
+    0.217059338,
+    0.150849978,
+    0.198562473
+   ],
+   "skyHorizonSun": [
+    0.579955221,
+    0.247125992,
+    0.088569102
+   ],
+   "skyMid": [
+    0.156719347,
+    0.10975842,
+    0.203203091
+   ],
+   "skyMidSun": [
+    0.446821901,
+    0.219697944,
+    0.151418685
+   ],
+   "sunGlow": [
+    0.5184,
+    0.23328,
+    0.07776
+   ],
+   "sunDisk": [
+    28.148148148,
+    11.851851852,
+    3.333333333
+   ],
+   "sunLight": [
+    1.629446064,
+    0.765131195,
+    0.311720117
+   ],
+   "sunElev": 4.9888,
+   "ambSky": [
+    0.135013413,
+    0.12931404,
+    0.187810905
+   ],
+   "fog": 0.000067943,
+   "rain": 0,
+   "lamp": 0.034293553,
+   "mist": 0.3671875,
+   "exposure": 1.207407407
+  },
+  "15": {
+   "waveAmp": 0.55,
+   "wind": 0.624691358,
+   "detailAmp": 0.708093278,
+   "whitecap": 0.55,
+   "coverage": 0.7781893,
+   "covVar": 0.367215364,
+   "cloudSigma": 0.014161866,
+   "cloudBase": 628.422496571,
+   "cloudTop": 1908.504801097,
+   "cloudHaze": 0.000109901,
+   "cloudAmbTop": [
+    0.063154979,
+    0.076246537,
+    0.146966322
+   ],
+   "cloudAmbBot": [
+    0.111111386,
+    0.066180347,
+    0.07164091
+   ],
+   "cloudSun": [
+    0.65,
+    0.3,
+    0.13
+   ],
+   "skyZenith": [
+    0.014473247,
+    0.032038052,
+    0.11170433
+   ],
+   "skyHorizon": [
+    0.175648054,
+    0.126309958,
+    0.167887447
+   ],
+   "skyHorizonSun": [
+    0.448931406,
+    0.197779361,
+    0.08176267
+   ],
+   "skyMid": [
+    0.125124071,
+    0.089666278,
+    0.164859309
+   ],
+   "skyMidSun": [
+    0.343704458,
+    0.17188276,
+    0.122491349
+   ],
+   "sunGlow": [
+    0.360059259,
+    0.162026667,
+    0.054008889
+   ],
+   "sunDisk": [
+    19,
+    8,
+    2.25
+   ],
+   "sunLight": [
+    1.15,
+    0.54,
+    0.22
+   ],
+   "sunElev": 4.88125,
+   "ambSky": [
+    0.107559265,
+    0.104007144,
+    0.15176775
+   ],
+   "fog": 0.000172185,
+   "rain": 0,
+   "lamp": 0.740740741,
+   "mist": 0.487304688,
+   "exposure": 1.333607682
+  },
+  "16": {
+   "waveAmp": 0.6832,
+   "wind": 0.766666667,
+   "detailAmp": 0.818518519,
+   "whitecap": 0.697530864,
+   "coverage": 0.875514403,
+   "covVar": 0.337722908,
+   "cloudSigma": 0.01637037,
+   "cloudBase": 587.407407407,
+   "cloudTop": 1829.62962963,
+   "cloudHaze": 0.000135553,
+   "cloudAmbTop": [
+    0.050605044,
+    0.06134349,
+    0.115277737
+   ],
+   "cloudAmbBot": [
+    0.08083467,
+    0.049551684,
+    0.055169121
+   ],
+   "cloudSun": [
+    0.4296875,
+    0.20453125,
+    0.096953125
+   ],
+   "skyZenith": [
+    0.012590757,
+    0.025919959,
+    0.085035719
+   ],
+   "skyHorizon": [
+    0.133292025,
+    0.101210089,
+    0.136512611
+   ],
+   "skyHorizonSun": [
+    0.314146143,
+    0.14701608,
+    0.074760839
+   ],
+   "skyMid": [
+    0.09280799,
+    0.06911576,
+    0.125640764
+   ],
+   "skyMidSun": [
+    0.237626705,
+    0.122694891,
+    0.092733564
+   ],
+   "sunGlow": [
+    0.207407407,
+    0.093333333,
+    0.031111111
+   ],
+   "sunDisk": [
+    9.851851852,
+    4.148148148,
+    1.166666667
+   ],
+   "sunLight": [
+    0.670553936,
+    0.314868805,
+    0.128279883
+   ],
+   "sunElev": 4.7872,
+   "ambSky": [
+    0.079478787,
+    0.078122904,
+    0.114902318
+   ],
+   "fog": 0.000317344,
+   "rain": 0.03154407,
+   "lamp": 1,
+   "mist": 0.625,
+   "exposure": 1.466392318
+  },
+  "17": {
+   "waveAmp": 0.8056,
+   "wind": 0.886419753,
+   "detailAmp": 0.911659808,
+   "whitecap": 0.830246914,
+   "coverage": 0.951111111,
+   "covVar": 0.314814815,
+   "cloudSigma": 0.018233196,
+   "cloudBase": 552.812071331,
+   "cloudTop": 1763.100137174,
+   "cloudHaze": 0.000159933,
+   "cloudAmbTop": [
+    0.038894883,
+    0.047437673,
+    0.085709579
+   ],
+   "cloudAmbBot": [
+    0.052583904,
+    0.034035719,
+    0.039799533
+   ],
+   "cloudSun": [
+    0.2375,
+    0.12125,
+    0.068125
+   ],
+   "skyZenith": [
+    0.010834232,
+    0.020211255,
+    0.060151626
+   ],
+   "skyHorizon": [
+    0.093770229,
+    0.077789765,
+    0.107237207
+   ],
+   "skyHorizonSun": [
+    0.190645227,
+    0.100502748,
+    0.068345207
+   ],
+   "skyMid": [
+    0.062654323,
+    0.04994037,
+    0.089046508
+   ],
+   "skyMidSun": [
+    0.14042988,
+    0.077625076,
+    0.065467128
+   ],
+   "sunGlow": [
+    0.0832,
+    0.03744,
+    0.01248
+   ],
+   "sunDisk": [
+    2.814814815,
+    1.185185185,
+    0.333333333
+   ],
+   "sunLight": [
+    0.271574344,
+    0.127521866,
+    0.051953353
+   ],
+   "sunElev": 4.70935,
+   "ambSky": [
+    0.0532773,
+    0.053970695,
+    0.080503718
+   ],
+   "fog": 0.000480039,
+   "rain": 0.240553635,
+   "lamp": 1,
+   "mist": 0.762695313,
+   "exposure": 1.592592593
+  },
+  "18": {
+   "waveAmp": 0.9064,
+   "wind": 0.969135802,
+   "detailAmp": 0.975994513,
+   "whitecap": 0.933333333,
+   "coverage": 0.994115226,
+   "covVar": 0.301783265,
+   "cloudSigma": 0.01951989,
+   "cloudBase": 528.916323731,
+   "cloudTop": 1717.146776406,
+   "cloudHaze": 0.000180496,
+   "cloudAmbTop": [
+    0.02914419,
+    0.035858726,
+    0.06108908
+   ],
+   "cloudAmbBot": [
+    0.029060359,
+    0.021116052,
+    0.02700175
+   ],
+   "cloudSun": [
+    0.1015625,
+    0.06234375,
+    0.047734375
+   ],
+   "skyZenith": [
+    0.009371629,
+    0.015457793,
+    0.039431404
+   ],
+   "skyHorizon": [
+    0.060861642,
+    0.05828838,
+    0.082860475
+   ],
+   "skyHorizonSun": [
+    0.093474456,
+    0.063905964,
+    0.063297374
+   ],
+   "skyMid": [
+    0.03754629,
+    0.033973611,
+    0.058575594
+   ],
+   "skyMidSun": [
+    0.063955221,
+    0.042164055,
+    0.044013841
+   ],
+   "sunGlow": [
+    0.010192593,
+    0.004586667,
+    0.001528889
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0.033527697,
+    0.01574344,
+    0.006413994
+   ],
+   "sunElev": 4.6504,
+   "ambSky": [
+    0.031460125,
+    0.033859892,
+    0.051861058
+   ],
+   "fog": 0.000636889,
+   "rain": 0.547807326,
+   "lamp": 1,
+   "mist": 0.8828125,
+   "exposure": 1.699039781
+  },
+  "19": {
+   "waveAmp": 0.9748,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 0.991975309,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0001947,
+   "cloudAmbTop": [
+    0.022472664,
+    0.027936288,
+    0.044243476
+   ],
+   "cloudAmbBot": [
+    0.012965301,
+    0.012276279,
+    0.018245371
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.0083709,
+    0.012205424,
+    0.02525441
+   ],
+   "skyHorizon": [
+    0.03834524,
+    0.044945327,
+    0.066181659
+   ],
+   "skyHorizonSun": [
+    0.037679625,
+    0.042892326,
+    0.060398942
+   ],
+   "skyMid": [
+    0.020367109,
+    0.023048987,
+    0.037727074
+   ],
+   "skyMidSun": [
+    0.020043965,
+    0.021802565,
+    0.031695502
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.61305,
+   "ambSky": [
+    0.016532585,
+    0.020099869,
+    0.032263449
+   ],
+   "fog": 0.000764512,
+   "rain": 0.837723818,
+   "lamp": 1,
+   "mist": 0.967773438,
+   "exposure": 1.772565158
+  },
+  "20": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.000839527,
+   "rain": 0.994721786,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "21": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "22": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "23": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "24": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "25": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "26": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "27": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "28": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "29": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "30": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "0.5": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.39668125,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "1.5": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.37114375,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "2.5": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.32265625,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "3.5": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.25391875,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "4.5": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.16763125,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "5.5": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 6.06649375,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "6.5": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 5.95320625,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "7.5": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 5.83046875,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "8.5": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 5.70098125,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "9.5": {
+   "waveAmp": 0.1,
+   "wind": 0.1,
+   "detailAmp": 0.3,
+   "whitecap": 0.1,
+   "coverage": 0.34,
+   "covVar": 0.5,
+   "cloudSigma": 0.006,
+   "cloudBase": 780,
+   "cloudTop": 2200,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 5.56744375,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "10.5": {
+   "waveAmp": 0.106525,
+   "wind": 0.108024691,
+   "detailAmp": 0.306241427,
+   "whitecap": 0.1,
+   "coverage": 0.362633745,
+   "covVar": 0.493141289,
+   "cloudSigma": 0.006124829,
+   "cloudBase": 777.68175583,
+   "cloudTop": 2195.541838134,
+   "cloudHaze": 0.000045455,
+   "cloudAmbTop": [
+    0.1,
+    0.12,
+    0.24
+   ],
+   "cloudAmbBot": [
+    0.2,
+    0.115,
+    0.12
+   ],
+   "cloudSun": [
+    1.25,
+    0.56,
+    0.22
+   ],
+   "skyZenith": [
+    0.02,
+    0.05,
+    0.19
+   ],
+   "skyHorizon": [
+    0.3,
+    0.2,
+    0.26
+   ],
+   "skyHorizonSun": [
+    0.8,
+    0.33,
+    0.1
+   ],
+   "skyMid": [
+    0.22,
+    0.15,
+    0.28
+   ],
+   "skyMidSun": [
+    0.62,
+    0.3,
+    0.2
+   ],
+   "sunGlow": [
+    0.8,
+    0.36,
+    0.12
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 5.43255625,
+   "ambSky": [
+    0.19,
+    0.18,
+    0.26
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1
+  },
+  "11.5": {
+   "waveAmp": 0.154675,
+   "wind": 0.166666667,
+   "detailAmp": 0.351851852,
+   "whitecap": 0.130864198,
+   "coverage": 0.423292181,
+   "covVar": 0.474759945,
+   "cloudSigma": 0.007037037,
+   "cloudBase": 760.740740741,
+   "cloudTop": 2162.962962963,
+   "cloudHaze": 0.000046833,
+   "cloudAmbTop": [
+    0.097527336,
+    0.117063712,
+    0.233756524
+   ],
+   "cloudAmbBot": [
+    0.194034699,
+    0.111723721,
+    0.116754629
+   ],
+   "cloudSun": [
+    1.236523438,
+    0.554160156,
+    0.217978516
+   ],
+   "skyZenith": [
+    0.0196291,
+    0.048794576,
+    0.18474559
+   ],
+   "skyHorizon": [
+    0.29165476,
+    0.195054673,
+    0.253818341
+   ],
+   "skyHorizonSun": [
+    0.792320375,
+    0.327107674,
+    0.099601058
+   ],
+   "skyMid": [
+    0.213632891,
+    0.145951013,
+    0.272272926
+   ],
+   "skyMidSun": [
+    0.613956035,
+    0.297197435,
+    0.198304498
+   ],
+   "sunGlow": [
+    0.789807407,
+    0.355413333,
+    0.118471111
+   ],
+   "sunDisk": [
+    38,
+    16,
+    4.5
+   ],
+   "sunLight": [
+    2.3,
+    1.08,
+    0.44
+   ],
+   "sunElev": 5.29901875,
+   "ambSky": [
+    0.184467415,
+    0.174900131,
+    0.252736551
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.25,
+   "exposure": 1.007133059
+  },
+  "12.5": {
+   "waveAmp": 0.240625,
+   "wind": 0.269753086,
+   "detailAmp": 0.432030178,
+   "whitecap": 0.213580247,
+   "coverage": 0.511111111,
+   "covVar": 0.448148148,
+   "cloudSigma": 0.008640604,
+   "cloudBase": 730.960219479,
+   "cloudTop": 2105.692729767,
+   "cloudHaze": 0.000056902,
+   "cloudAmbTop": [
+    0.09085581,
+    0.109141274,
+    0.21691092
+   ],
+   "cloudAmbBot": [
+    0.177939641,
+    0.102883948,
+    0.10799825
+   ],
+   "cloudSun": [
+    1.139257812,
+    0.512011719,
+    0.203388672
+   ],
+   "skyZenith": [
+    0.018628371,
+    0.045542207,
+    0.170568596
+   ],
+   "skyHorizon": [
+    0.269138358,
+    0.18171162,
+    0.237139525
+   ],
+   "skyHorizonSun": [
+    0.736525544,
+    0.306094036,
+    0.096702626
+   ],
+   "skyMid": [
+    0.19645371,
+    0.135026389,
+    0.251424406
+   ],
+   "skyMidSun": [
+    0.570044779,
+    0.276835945,
+    0.185986159
+   ],
+   "sunGlow": [
+    0.7168,
+    0.32256,
+    0.10752
+   ],
+   "sunDisk": [
+    37.252314815,
+    15.685185185,
+    4.411458333
+   ],
+   "sunLight": [
+    2.172594752,
+    1.020174927,
+    0.415626822
+   ],
+   "sunElev": 5.16953125,
+   "ambSky": [
+    0.169539875,
+    0.161140108,
+    0.233138942
+   ],
+   "fog": 0.000028,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.258422852,
+   "exposure": 1.059259259
+  },
+  "13.5": {
+   "waveAmp": 0.353575,
+   "wind": 0.402469136,
+   "detailAmp": 0.535253772,
+   "whitecap": 0.333333333,
+   "coverage": 0.615226337,
+   "covVar": 0.41659808,
+   "cloudSigma": 0.010705075,
+   "cloudBase": 692.620027435,
+   "cloudTop": 2031.961591221,
+   "cloudHaze": 0.000074604,
+   "cloudAmbTop": [
+    0.081105117,
+    0.097562327,
+    0.192290421
+   ],
+   "cloudAmbBot": [
+    0.154416096,
+    0.089964281,
+    0.095200467
+   ],
+   "cloudSun": [
+    0.971679688,
+    0.439394531,
+    0.178251953
+   ],
+   "skyZenith": [
+    0.017165768,
+    0.040788745,
+    0.149848374
+   ],
+   "skyHorizon": [
+    0.236229771,
+    0.162210235,
+    0.212762793
+   ],
+   "skyHorizonSun": [
+    0.639354773,
+    0.269497252,
+    0.091654793
+   ],
+   "skyMid": [
+    0.171345677,
+    0.11905963,
+    0.220953492
+   ],
+   "skyMidSun": [
+    0.49357012,
+    0.241374924,
+    0.164532872
+   ],
+   "sunGlow": [
+    0.592592593,
+    0.266666667,
+    0.088888889
+   ],
+   "sunDisk": [
+    32.0625,
+    13.5,
+    3.796875
+   ],
+   "sunLight": [
+    1.844023324,
+    0.865889213,
+    0.352769679
+   ],
+   "sunElev": 5.04679375,
+   "ambSky": [
+    0.1477227,
+    0.141029305,
+    0.204496282
+   ],
+   "fog": 0.000038473,
+   "rain": 0,
+   "lamp": 0,
+   "mist": 0.319213867,
+   "exposure": 1.150891632
+  },
+  "14.5": {
+   "waveAmp": 0.482725,
+   "wind": 0.55,
+   "detailAmp": 0.65,
+   "whitecap": 0.475308642,
+   "coverage": 0.724773663,
+   "covVar": 0.38340192,
+   "cloudSigma": 0.013,
+   "cloudBase": 650,
+   "cloudTop": 1950,
+   "cloudHaze": 0.000097394,
+   "cloudAmbTop": [
+    0.069394956,
+    0.08365651,
+    0.162722263
+   ],
+   "cloudAmbBot": [
+    0.12616533,
+    0.074448316,
+    0.079830879
+   ],
+   "cloudSun": [
+    0.761914063,
+    0.348496094,
+    0.146787109
+   ],
+   "skyZenith": [
+    0.015409243,
+    0.035080041,
+    0.124964281
+   ],
+   "skyHorizon": [
+    0.196707975,
+    0.138789911,
+    0.183487389
+   ],
+   "skyHorizonSun": [
+    0.515853857,
+    0.22298392,
+    0.085239161
+   ],
+   "skyMid": [
+    0.14119201,
+    0.09988424,
+    0.184359236
+   ],
+   "skyMidSun": [
+    0.396373295,
+    0.196305109,
+    0.137266436
+   ],
+   "sunGlow": [
+    0.439940741,
+    0.197973333,
+    0.065991111
+   ],
+   "sunDisk": [
+    23.706018519,
+    9.981481481,
+    2.807291667
+   ],
+   "sunLight": [
+    1.394752187,
+    0.654927114,
+    0.266822157
+   ],
+   "sunElev": 4.93350625,
+   "ambSky": [
+    0.121521213,
+    0.116877096,
+    0.170097682
+   ],
+   "fog": 0.000113488,
+   "rain": 0,
+   "lamp": 0.336076818,
+   "mist": 0.423950195,
+   "exposure": 1.268861454
+  },
+  "15.5": {
+   "waveAmp": 0.617275,
+   "wind": 0.697530864,
+   "detailAmp": 0.764746228,
+   "whitecap": 0.624691358,
+   "coverage": 0.828888889,
+   "covVar": 0.351851852,
+   "cloudSigma": 0.015294925,
+   "cloudBase": 607.379972565,
+   "cloudTop": 1868.038408779,
+   "cloudHaze": 0.000122727,
+   "cloudAmbTop": [
+    0.056845021,
+    0.068753463,
+    0.131033678
+   ],
+   "cloudAmbBot": [
+    0.095888614,
+    0.057819653,
+    0.06335909
+   ],
+   "cloudSun": [
+    0.538085938,
+    0.251503906,
+    0.113212891
+   ],
+   "skyZenith": [
+    0.013526753,
+    0.028961948,
+    0.09829567
+   ],
+   "skyHorizon": [
+    0.154351946,
+    0.113690042,
+    0.152112553
+   ],
+   "skyHorizonSun": [
+    0.381068594,
+    0.172220639,
+    0.07823733
+   ],
+   "skyMid": [
+    0.108875929,
+    0.079333722,
+    0.145140691
+   ],
+   "skyMidSun": [
+    0.290295542,
+    0.14711724,
+    0.107508651
+   ],
+   "sunGlow": [
+    0.2816,
+    0.12672,
+    0.04224
+   ],
+   "sunDisk": [
+    14.293981481,
+    6.018518519,
+    1.692708333
+   ],
+   "sunLight": [
+    0.905247813,
+    0.425072886,
+    0.173177843
+   ],
+   "sunElev": 4.83236875,
+   "ambSky": [
+    0.093440735,
+    0.090992856,
+    0.13323225
+   ],
+   "fog": 0.000241111,
+   "rain": 0,
+   "lamp": 0.991083676,
+   "mist": 0.555053711,
+   "exposure": 1.4
+  },
+  "16.5": {
+   "waveAmp": 0.746425,
+   "wind": 0.830246914,
+   "detailAmp": 0.867969822,
+   "whitecap": 0.766666667,
+   "coverage": 0.916707819,
+   "covVar": 0.325240055,
+   "cloudSigma": 0.017359396,
+   "cloudBase": 569.039780521,
+   "cloudTop": 1794.307270233,
+   "cloudHaze": 0.000148061,
+   "cloudAmbTop": [
+    0.044575011,
+    0.054182825,
+    0.100051903
+   ],
+   "cloudAmbBot": [
+    0.066287214,
+    0.041561889,
+    0.047254702
+   ],
+   "cloudSun": [
+    0.328320313,
+    0.160605469,
+    0.081748047
+   ],
+   "skyZenith": [
+    0.011686252,
+    0.022980318,
+    0.072221898
+   ],
+   "skyHorizon": [
+    0.112940662,
+    0.089150022,
+    0.121437527
+   ],
+   "skyHorizonSun": [
+    0.250044779,
+    0.122874008,
+    0.071430898
+   ],
+   "skyMid": [
+    0.077280653,
+    0.05924158,
+    0.106796909
+   ],
+   "skyMidSun": [
+    0.187178099,
+    0.099302056,
+    0.078581315
+   ],
+   "sunGlow": [
+    0.140325926,
+    0.063146667,
+    0.021048889
+   ],
+   "sunDisk": [
+    5.9375,
+    2.5,
+    0.703125
+   ],
+   "sunLight": [
+    0.455976676,
+    0.214110787,
+    0.087230321
+   ],
+   "sunElev": 4.74608125,
+   "ambSky": [
+    0.065986587,
+    0.06568596,
+    0.097189095
+   ],
+   "fog": 0.000397961,
+   "rain": 0.116544504,
+   "lamp": 1,
+   "mist": 0.694946289,
+   "exposure": 1.531138546
+  },
+  "17.5": {
+   "waveAmp": 0.859375,
+   "wind": 0.933333333,
+   "detailAmp": 0.948148148,
+   "whitecap": 0.886419753,
+   "coverage": 0.977366255,
+   "covVar": 0.306858711,
+   "cloudSigma": 0.018962963,
+   "cloudBase": 539.259259259,
+   "cloudTop": 1737.037037037,
+   "cloudHaze": 0.00017085,
+   "cloudAmbTop": [
+    0.033704622,
+    0.041274238,
+    0.07260417
+   ],
+   "cloudAmbBot": [
+    0.0400624,
+    0.027158624,
+    0.032987316
+   ],
+   "cloudSun": [
+    0.160742188,
+    0.087988281,
+    0.056611328
+   ],
+   "skyZenith": [
+    0.010055693,
+    0.017681003,
+    0.049122321
+   ],
+   "skyHorizon": [
+    0.076253098,
+    0.067409243,
+    0.094261554
+   ],
+   "skyHorizonSun": [
+    0.137828211,
+    0.080610625,
+    0.065601465
+   ],
+   "skyMid": [
+    0.049289401,
+    0.041441318,
+    0.072826943
+   ],
+   "skyMidSun": [
+    0.098862202,
+    0.058350295,
+    0.053806228
+   ],
+   "sunGlow": [
+    0.038874074,
+    0.017493333,
+    0.005831111
+   ],
+   "sunDisk": [
+    0.747685185,
+    0.314814815,
+    0.088541667
+   ],
+   "sunLight": [
+    0.127405248,
+    0.059825073,
+    0.024373178
+   ],
+   "sunElev": 4.67734375,
+   "ambSky": [
+    0.041664091,
+    0.043265782,
+    0.065257326
+   ],
+   "fog": 0.000560656,
+   "rain": 0.389123797,
+   "lamp": 1,
+   "mist": 0.826049805,
+   "exposure": 1.649108368
+  },
+  "18.5": {
+   "waveAmp": 0.945325,
+   "wind": 0.991975309,
+   "detailAmp": 0.993758573,
+   "whitecap": 0.969135802,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.019875171,
+   "cloudBase": 522.31824417,
+   "cloudTop": 1704.458161866,
+   "cloudHaze": 0.000188552,
+   "cloudAmbTop": [
+    0.02535355,
+    0.031357341,
+    0.051517714
+   ],
+   "cloudAmbBot": [
+    0.01991544,
+    0.016093454,
+    0.022026534
+   ],
+   "cloudSun": [
+    0.063476563,
+    0.045839844,
+    0.042021484
+   ],
+   "skyZenith": [
+    0.008803033,
+    0.013609856,
+    0.031376294
+   ],
+   "skyHorizon": [
+    0.048068232,
+    0.0507071,
+    0.073383875
+   ],
+   "skyHorizonSun": [
+    0.059464686,
+    0.051097089,
+    0.061530633
+   ],
+   "skyMid": [
+    0.027785391,
+    0.027766438,
+    0.046729844
+   ],
+   "skyMidSun": [
+    0.03718909,
+    0.029752697,
+    0.03650519
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.62885625,
+   "ambSky": [
+    0.022978568,
+    0.026041697,
+    0.040726053
+   ],
+   "fog": 0.000705815,
+   "rain": 0.702156555,
+   "lamp": 1,
+   "mist": 0.930786133,
+   "exposure": 1.740740741
+  },
+  "19.5": {
+   "waveAmp": 0.993475,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.000198622,
+   "cloudAmbTop": [
+    0.020641493,
+    0.025761773,
+    0.03961977
+   ],
+   "cloudAmbBot": [
+    0.008547602,
+    0.009849978,
+    0.015841959
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008096224,
+    0.011312728,
+    0.021363172
+   ],
+   "skyHorizon": [
+    0.032165039,
+    0.041282986,
+    0.061603732
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.015651844,
+    0.020050445,
+    0.032004665
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.60331875,
+   "ambSky": [
+    0.01243534,
+    0.016323079,
+    0.026884385
+   ],
+   "fog": 0.000810057,
+   "rain": 0.940061451,
+   "lamp": 1,
+   "mist": 0.991577148,
+   "exposure": 1.792866941
+  },
+  "20.5": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "21.5": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "22.5": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "23.5": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "24.5": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "25.5": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "26.5": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "27.5": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "28.5": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  },
+  "29.5": {
+   "waveAmp": 1,
+   "wind": 1,
+   "detailAmp": 1,
+   "whitecap": 1,
+   "coverage": 1,
+   "covVar": 0.3,
+   "cloudSigma": 0.02,
+   "cloudBase": 520,
+   "cloudTop": 1700,
+   "cloudHaze": 0.0002,
+   "cloudAmbTop": [
+    0.02,
+    0.025,
+    0.038
+   ],
+   "cloudAmbBot": [
+    0.007,
+    0.009,
+    0.015
+   ],
+   "cloudSun": [
+    0.05,
+    0.04,
+    0.04
+   ],
+   "skyZenith": [
+    0.008,
+    0.011,
+    0.02
+   ],
+   "skyHorizon": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyHorizonSun": [
+    0.03,
+    0.04,
+    0.06
+   ],
+   "skyMid": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "skyMidSun": [
+    0.014,
+    0.019,
+    0.03
+   ],
+   "sunGlow": [
+    0,
+    0,
+    0
+   ],
+   "sunDisk": [
+    0,
+    0,
+    0
+   ],
+   "sunLight": [
+    0,
+    0,
+    0
+   ],
+   "sunElev": 4.6,
+   "ambSky": [
+    0.011,
+    0.015,
+    0.025
+   ],
+   "fog": 0.00085,
+   "rain": 1,
+   "lamp": 1,
+   "mist": 1,
+   "exposure": 1.8
+  }
+ },
+ "flash": [
+  [
+   0,
+   0,
+   0
+  ],
+  [
+   0.01,
+   0.000889702,
+   0
+  ],
+  [
+   0.02,
+   0.003892041,
+   0
+  ],
+  [
+   0.03,
+   0.008488497,
+   0
+  ],
+  [
+   0.04,
+   0.013027297,
+   0
+  ],
+  [
+   0.05,
+   0.016169536,
+   0
+  ],
+  [
+   0.06,
+   0.018706854,
+   0
+  ],
+  [
+   0.07,
+   0.024135699,
+   0
+  ],
+  [
+   0.08,
+   0.037011459,
+   0
+  ],
+  [
+   0.09,
+   0.059658673,
+   0
+  ],
+  [
+   0.1,
+   0.089281899,
+   0
+  ],
+  [
+   0.11,
+   0.11781454,
+   0
+  ],
+  [
+   0.12,
+   0.135513243,
+   0
+  ],
+  [
+   0.13,
+   0.136945221,
+   0
+  ],
+  [
+   0.14,
+   0.126018089,
+   0
+  ],
+  [
+   0.15,
+   0.116471791,
+   0
+  ],
+  [
+   0.16,
+   0.126301392,
+   0
+  ],
+  [
+   0.17,
+   0.168056244,
+   0
+  ],
+  [
+   0.18,
+   0.239964323,
+   0
+  ],
+  [
+   0.19,
+   0.323416671,
+   0
+  ],
+  [
+   0.2,
+   0.38970775,
+   0
+  ],
+  [
+   0.21,
+   0.414056238,
+   0
+  ],
+  [
+   0.22,
+   0.390309884,
+   0
+  ],
+  [
+   0.23,
+   0.338106499,
+   0
+  ],
+  [
+   0.24,
+   0.297060886,
+   0
+  ],
+  [
+   0.25,
+   0.308894958,
+   0
+  ],
+  [
+   0.26,
+   0.395296146,
+   0
+  ],
+  [
+   0.27,
+   0.542909702,
+   0
+  ],
+  [
+   0.28,
+   0.704750849,
+   0
+  ],
+  [
+   0.29,
+   0.819803845,
+   0
+  ],
+  [
+   0.3,
+   0.843015155,
+   0
+  ],
+  [
+   0.31,
+   0.771205468,
+   0
+  ],
+  [
+   0.32,
+   0,
+   0
+  ],
+  [
+   0.33,
+   0.136138072,
+   0.226896786
+  ],
+  [
+   0.34,
+   0.340412595,
+   0.567354325
+  ],
+  [
+   0.35,
+   0.402192028,
+   0.670320046
+  ],
+  [
+   0.36,
+   0.351987732,
+   0.58664622
+  ],
+  [
+   0.37,
+   0.308050271,
+   0.513417119
+  ],
+  [
+   0.38,
+   0.269597378,
+   0.449328964
+  ],
+  [
+   0.39,
+   0.235944433,
+   0.393240721
+  ],
+  [
+   0.4,
+   0.206492272,
+   0.344153787
+  ],
+  [
+   0.41,
+   0.180716527,
+   0.301194212
+  ],
+  [
+   0.42,
+   0.158158283,
+   0.263597138
+  ],
+  [
+   0.43,
+   0.138415909,
+   0.230693182
+  ],
+  [
+   0.44,
+   0.260807395,
+   0.434678992
+  ],
+  [
+   0.45,
+   0.342472,
+   0.570786667
+  ],
+  [
+   0.46,
+   0.292938076,
+   0.488230127
+  ],
+  [
+   0.47,
+   0.250628819,
+   0.417714699
+  ],
+  [
+   0.48,
+   0.214482506,
+   0.357470844
+  ],
+  [
+   0.49,
+   0.183594493,
+   0.305990821
+  ],
+  [
+   0.5,
+   0.157193836,
+   0.261989726
+  ],
+  [
+   0.51,
+   0.134623415,
+   0.224372358
+  ],
+  [
+   0.52,
+   0.115323024,
+   0.192205039
+  ],
+  [
+   0.53,
+   0.098814987,
+   0.164691644
+  ],
+  [
+   0.54,
+   0.084691923,
+   0.141153205
+  ],
+  [
+   0.55,
+   0.072606334,
+   0.121010556
+  ],
+  [
+   0.56,
+   0.062261741,
+   0.103769568
+  ],
+  [
+   0.57,
+   0.133940684,
+   0.223234473
+  ],
+  [
+   0.58,
+   0.189953338,
+   0.316588897
+  ],
+  [
+   0.59,
+   0.168299408,
+   0.280499014
+  ],
+  [
+   0.6,
+   0.149169701,
+   0.248616169
+  ],
+  [
+   0.61,
+   0.132018298,
+   0.220030497
+  ],
+  [
+   0.62,
+   0.116461422,
+   0.194102369
+  ],
+  [
+   0.63,
+   0.102418042,
+   0.170696736
+  ],
+  [
+   0.64,
+   0.089795721,
+   0.149659535
+  ],
+  [
+   0.65,
+   0.078495712,
+   0.130826187
+  ],
+  [
+   0.66,
+   0.068416802,
+   0.114028003
+  ],
+  [
+   0.67,
+   0.059458165,
+   0.099096942
+  ],
+  [
+   0.68,
+   0.051521438,
+   0.085869063
+  ],
+  [
+   0.69,
+   0.044512174,
+   0.074186956
+  ],
+  [
+   0.7,
+   0.038340829,
+   0.063901382
+  ],
+  [
+   0.71,
+   0.032923374,
+   0.054872289
+  ],
+  [
+   0.72,
+   0.028181623,
+   0.046969372
+  ],
+  [
+   0.73,
+   0.024043359,
+   0.040072265
+  ],
+  [
+   0.74,
+   0.020442286,
+   0.034070477
+  ],
+  [
+   0.75,
+   0.017317881,
+   0.028863135
+  ],
+  [
+   0.76,
+   0.014615159,
+   0.024358599
+  ],
+  [
+   0.77,
+   0.012284382,
+   0.02047397
+  ],
+  [
+   0.78,
+   0.010280738,
+   0.017134563
+  ],
+  [
+   0.79,
+   0.008564001,
+   0.014273334
+  ],
+  [
+   0.8,
+   0.007098184,
+   0.011830306
+  ],
+  [
+   0.81,
+   0.005851196,
+   0.009751993
+  ],
+  [
+   0.82,
+   0.004794504,
+   0.007990841
+  ],
+  [
+   0.83,
+   0.003902818,
+   0.006504697
+  ],
+  [
+   0.84,
+   0.003153779,
+   0.005256299
+  ],
+  [
+   0.85,
+   0.002527678,
+   0.004212797
+  ],
+  [
+   0.86,
+   0.002007185,
+   0.003345309
+  ],
+  [
+   0.87,
+   0.001577108,
+   0.002628514
+  ],
+  [
+   0.88,
+   0.00122416,
+   0.002040266
+  ],
+  [
+   0.89,
+   0.000936753,
+   0.001561255
+  ],
+  [
+   0.9,
+   0.000704811,
+   0.001174686
+  ],
+  [
+   0.91,
+   0.000519595,
+   0.000865991
+  ],
+  [
+   0.92,
+   0.000373547,
+   0.000622579
+  ],
+  [
+   0.93,
+   0.000260154,
+   0.00043359
+  ],
+  [
+   0.94,
+   0.000173817,
+   0.000289696
+  ],
+  [
+   0.95,
+   0.000109743,
+   0.000182906
+  ],
+  [
+   0.96,
+   0.000063841,
+   0.000106402
+  ],
+  [
+   0.97,
+   0.000032634,
+   0.000054389
+  ],
+  [
+   0.98,
+   0.000013177,
+   0.000021962
+  ],
+  [
+   0.99,
+   0.000002992,
+   0.000004987
+  ],
+  [
+   1,
+   0,
+   0
+  ]
+ ],
+ "prng7919": [
+  0.69009949849,
+  0.741643969901,
+  0.377083285013,
+  0.808041093871,
+  0.247813816881,
+  0.687022689031,
+  0.05818192265,
+  0.394250357756,
+  0.620066601317,
+  0.800015422516,
+  0.326625170652,
+  0.07436648733,
+  0.287973053055,
+  0.479051113361,
+  0.347543692915,
+  0.527066283394
+ ],
+ "strikes": {
+  "0": [
+   {
+    "t": 20.97603979939595,
+    "x": 959.4625804817985,
+    "y": 1081.5046507464722,
+    "z": -5610.683785638242
+   },
+   {
+    "t": 24.991848166286946,
+    "x": -2217.8597367032544,
+    "y": 1129.0299705928192,
+    "z": -5810.405037367995
+   },
+   {
+    "t": 28.60663977980148,
+    "x": 973.6045214111937,
+    "y": 883.4649192984216,
+    "z": -5896.0058345352645
+   }
+  ],
+  "1": [
+   {
+    "t": 20.862519825901835,
+    "x": -316.201847154664,
+    "y": 994.9578579398803,
+    "z": -5724.06011594134
+   },
+   {
+    "t": 24.730117257055824,
+    "x": -1604.8885550840264,
+    "y": 931.6879576100037,
+    "z": -4633.55478715045
+   },
+   {
+    "t": 28.152948723384174,
+    "x": -377.04526717659354,
+    "y": 1154.3682381976396,
+    "z": -7202.11137177615
+   }
+  ],
+  "2": [
+   {
+    "t": 20.934748862311242,
+    "x": -1919.5889515232766,
+    "y": 1092.7352177910507,
+    "z": -8000.145473014757
+   },
+   {
+    "t": 24.685540584311816,
+    "x": 166.4580124286149,
+    "y": 1168.657804792747,
+    "z": -7123.585533233337
+   },
+   {
+    "t": 28.857528206496493,
+    "x": 1084.7250809359246,
+    "y": 923.5694281407632,
+    "z": -6273.312350856342
+   }
+  ],
+  "3": [
+   {
+    "t": 20.721507137082515,
+    "x": 891.7333508281222,
+    "y": 1023.9408387686126,
+    "z": -6734.373801676511
+   },
+   {
+    "t": 24.16667078521568,
+    "x": 61.01876384294275,
+    "y": 1030.2808988057077,
+    "z": -5422.187718904933
+   },
+   {
+    "t": 27.881249803514216,
+    "x": -1915.9643487406734,
+    "y": 1158.179008658044,
+    "z": -7344.115982446168
+   }
+  ]
+ },
+ "lightningSeed": 7919,
+ "cycleSeedStride": 104729,
+ "noiseSeed": 20240917
+}
