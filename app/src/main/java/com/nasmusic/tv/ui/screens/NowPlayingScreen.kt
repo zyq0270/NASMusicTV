@@ -472,6 +472,9 @@ fun NowPlayingScreen(
                     // 复用竖屏歌词工具条既定的「Box(CenterEnd) + horizontalScroll」包裹：
                     // 内容窄于行宽时整体贴右（等价于原 Arrangement.End），溢出时可横向滚动
                     // 而非截断。TV 上内容恒不溢出，行为与改动前一致（B1）。
+                    //
+                    // ⚠️ 沉浸模式隐藏此行（仅保留封面 + 歌词）
+                    if (!isImmersiveMode) {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                         contentAlignment = Alignment.CenterEnd
@@ -592,6 +595,7 @@ fun NowPlayingScreen(
                             onDismiss = { showQualityDialog = false }
                         )
                     }
+                    } // end if (!isImmersiveMode) — 歌词上方按钮行 + 弹窗
 
                     // 歌词内容区域（沉浸模式移除半透明背景，避免与封面遮罩叠加）
                     Box(
@@ -637,19 +641,25 @@ fun NowPlayingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            // ⚠️ 沉浸模式用细进度线（只显示、不可 seek、无时间标签）
+            if (!isImmersiveMode) {
+                Spacer(modifier = Modifier.height(4.dp))
 
-            // 注：原 48dp 小频谱条已移除——入口改为播放控件上的「频谱」按钮，
-            // 进入独立全屏舞台（VisualizerStage），20 套效果更震撼。
+                // 注：原 48dp 小频谱条已移除——入口改为播放控件上的「频谱」按钮，
+                // 进入独立全屏舞台（VisualizerStage），20 套效果更震撼。
 
-            // 进度条（全宽，底部对齐）— Task 2；直播态（电台）禁用 seek
-            ProgressSection(
-                progressMs = progressMs,
-                durationMs = durationMs,
-                onSeek = onSeek,
-                compact = true,
-                isLive = currentSong?.networkSource?.isRadioSong() == true
-            )
+                // 进度条（全宽，底部对齐）— Task 2；直播态（电台）禁用 seek
+                ProgressSection(
+                    progressMs = progressMs,
+                    durationMs = durationMs,
+                    onSeek = onSeek,
+                    compact = true,
+                    isLive = currentSong?.networkSource?.isRadioSong() == true
+                )
+            } else {
+                Spacer(modifier = Modifier.height(4.dp))
+                ImmersiveThinProgress(progressMs = progressMs, durationMs = durationMs)
+            }
         }
     }
 }
@@ -816,6 +826,41 @@ private fun ImmersiveCoverHalf(
                 }
             }
         }
+    }
+}
+
+/** 沉浸页底部细进度线：只显示播放进度，不可 seek、无时间标签、无焦点（参考 K 歌页 KaraokeProgressLine）。 */
+@Composable
+private fun ImmersiveThinProgress(
+    progressMs: androidx.compose.runtime.State<Long>,
+    durationMs: Long,
+) {
+    val fraction = if (durationMs > 0L) {
+        (progressMs.value.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .height(2.dp)
+    ) {
+        // 轨道底色
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(1.dp))
+                .background(NasMusicColors.SurfaceVariant.copy(alpha = 0.6f))
+        )
+        // 渐变进度填充
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(1.dp))
+                .background(NasMusicBrushes.progressBar)
+        )
     }
 }
 
@@ -2241,9 +2286,8 @@ private fun PortraitImmersiveLyrics(
             }
         }
 
-        // ── ③ 底部细进度线：只显示播放进度，不做进度控制 ──
-        PortraitThinProgress(progressMs = progressMs, durationMs = durationMs)
-        Spacer(modifier = Modifier.height(8.dp))
+        // ── 底部细进度线 ──
+        ImmersiveThinProgress(progressMs = progressMs, durationMs = durationMs)
     }
 }
 
