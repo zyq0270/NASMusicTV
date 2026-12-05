@@ -29952,3 +29952,128 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 **涉及文件**：`MainViewModel.kt`、`LibraryBranch.kt`、`ArtistDetailScreen.kt`、`ArtistList.kt`、`ArtistPortraitSingleSourceGateTest.kt`、`ArtistsListFlowGateTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、本节。
 
+### 10.437 E57「灯塔」频谱效果（2026-12-05，在办）
+
+**需求**：在既有可视化框架内新增「海上灯塔」频谱效果——从黄昏到暴风雨夜的 180 s（3 分钟）一循环叙事：体积云天空、8 波 Gerstner 海面、礁石/灯塔/悬崖 3D 场景、体积光束、雨雾、闪电、后期 bloom。方案见 `docs/灯塔频谱效果开发方案.md`（原型：`docs/海上灯塔 · 从黄昏到暴风雨夜.html`）。
+
+> ⚠️ 本节原编号为 §10.436，与 2026-12-01 的「我的页面歌名截断」一节撞号，2026-12-05 顺延为 **§10.437**。
+
+#### 10.437.1 架构与主题注册
+
+- `VisualizerTheme.LIGHTHOUSE`（`ordinalLabel="57"`，`Tier.ULTRA`，`needsParticleBudget=false`）：**View 型**（`GLSurfaceView` + 原生 OpenGL ES 3.0），与 E52/E55 同模式，无编译期开关（所有者 2026-12-04 裁定代码可公开）⇒ 公开包默认带该效果。枚举项数门禁 30 → 31（`VisualizerThemeTest` 三处硬计数 + 注释、`StarrySkyTest` ⑥ 一处），`selectable` 基线 27 → 28 / 28 → 29（31 − E51 − E52，`arcade.enabled` 缺省 true）。
+- `LighthouseRenderer` 走 `createView()` 旁路：`LighthouseGLSurfaceView` 请求 GLES 3.0 上下文、`RENDERMODE_CONTINUOUSLY`、`isFocusable=false`（方向键留给 Compose 焦点系统，遥控器按键进不到 View——同 E55 的验收缺口）。切走 `onPause()` / 切回 `onResume()`（暂停 + 保留 180 s 时间线）。
+- 渲染器覆盖 `renderFps()`（GL 线程自测帧率 ⇒ 避免「徽章 59 fps、实际 6.5 fps」假象，同 E52 实测教训）。
+
+#### 10.437.2 场景管线（7 pass / 6 FBO + 1 深度纹理）
+
+- `LighthouseGlScene`（`GLSurfaceView.Renderer`）：8 个 program（fullscreen VS + sky / skyHemi / skyBlit / sea / mesh / bright / blur / post 共 7 段 FS）、固定步长 1/60 s 时间步进（`LighthouseStormTimeline` 180 s 循环）、音频调制层自拉 `spectrumRepository.frame`（§8.4 同 E54 路径）。
+- pass 1 天空（体积云 raymarch，44 步）→ pass 2 高斯模糊（σ=1, 1.8 两遍）→ pass 3 半球反射（低分辨率）→ pass 4 场景（海面 + 网格，深度测试 + 深度纹理）→ pass 5 亮度提取 → pass 6 模糊 → pass 7 后期（bloom 合成 + 雨丝 + 雾 + 镜头光晕）。
+- 分辨率分级 `LighthouseQuality`（4 档按像素量：1.000 / 0.851 / 0.694 / 0.538）：sky/refl 独立低分辨率渲染。
+- 与原型的逐项对齐已核对（`logs_temp/e57_proto_pipeline.md`）：天空 target 高 = `renderH·skyScale·(SKY_TOP−SKY_BOTTOM)/2`（1080p 档 0 ⇒ 189）、`uSkyRect=(1/3−0.012, 1.02)`、天空与 bloom 共用同一 blur 材质（σ 1.0/1.8 与 1.0/2.2）、亮部提取 `uTexel` 用**全分辨率**倒数。
+
+#### 10.437.3 几何与噪声（全部运行时程序化生成，零外部资产）
+
+- `LighthouseLighthouseMesh`（799 行）：从原型逐字移植 `eh()`（灯塔 4 组：white 塔身 / stone 基座 / dark 12 构件 / glass 灯室）、`Qc()/jc()`（礁石：中央大块 60×144 + 3 块卫星礁）、`th()`（悬崖 171×181 网格 + 9 块岩石）；法线两步逐字复刻（`computeVertexNormals()` 零平滑 + 接缝首尾两圈平均）。9 个 `Part`，位置/法线各一个 VBO（`stride=12`）。
+- `LighthouseSeaGeometry`：海面 448×336 = 150,528 顶点 / 898,470 索引（`UNSIGNED_INT`）；顶点是「相机射线 × y=0 平面」的投影网格，射线朝上时退到半径 6×10⁴，`aSpacing` 驱动波高 LOD。
+- `LighthouseNoiseVolume`：64³ 3D 噪声查找表（65536 值 float32），分帧生成（方案 §9.4 方案 B：首次进入不黑屏太久）+ 密度 CDF 修正。
+
+#### 10.437.4 着色器移植口径
+
+- `glsl/LighthouseGlsl.kt`：14 段着色器字符串（4 段公共头 + 10 段编译单元）逐行移植；`glsl/LighthouseShaders.kt` 负责拼接（⚠️ `WAVE_LIB` 同时拼进 sea VS 与 FS，§7.1 #7：各写一份会漂移）。
+- ⛔ **「整屏黑底 + 白色竖条」的两条硬错误（2026-12-05 修复，勿回归）**：
+  1. **拼接漏段 ⇒ 4 个 program 编译失败**，而 `link()` / `compile()` 只 `Log.e` 不抛 ⇒ 画面什么都没有（帧率还虚高到 101 fps）。具体：`seaVs()` 未声明 `uTime`（`WAVE_LIB.waveWarp()` 读）与 `uWaveAmp`（`SEA_VS` 读）；`seaFs()` 未声明 `uWaveAmp` 与 `uniform sampler3D uNoise`；`meshFs()` **整段漏拼 `SKY_COMMON`**（`uCamPos` / `beamIrradiance` / `horizonColor` / `fogAmount` / `uTime` 全未声明）；`post()` 多拼 `CLOUD_LIB` ⇒ `uNoise` 重复声明。
+  2. **海面 VBO 布局与属性指针不匹配** ⇒ 海面化成一片竖直条纹。缓冲写的是「先全部位置、再全部 spacing」的**顺序**布局，却按 `stride=16` + `spacing 偏移 = positions.size*4` 去取，顶点实际读到相邻顶点的 `z` 与远端平面值。改为**交错** 16 B/顶点（3 float 位置 + 1 float spacing，`aSpacing` 偏移 12）。
+- ✅ **离线 GLSL 校验已建制（不在真机上试错）**：`LighthouseShaderDumpTest` 把 8 个 program 的**最终**源码导出到 `app/build/lighthouse-shaders/`；`node tools/lighthouse/check_glsl.mjs` 用 headless Edge/Chrome 的 **WebGL2（真 GLSL ES 3.00 编译器）**逐 program `compileShader` + `linkProgram`，**必须 8/8 OK 才允许出包**。首次跑出 4 个失败，修复后 8/8 通过。
+- uniform 口径照原型：`uWaveCrest = 2.6·waveAmp`（⛔ 不是常数 1）、`uNear=1.5 / uFar=90000`、`uBeamK=150 / uBeamR0=40 / uBeamOuter=cos(6.5°)`、`uLampUv` = 灯位投影 NDC→uv、`uBeamFacing = dt^60`、`uRainSlant = wind·(1+0.13·sin·sin)·0.62`、`uFlashPos/Dir` 取当前圈 flash 最大的那条 strike。
+- 顶点属性位置**显式绑定**（`glBindAttribLocation`，link 之前）：GLES 3.0 没有 `layout(location=…)` 时位置由链接器自选，不保证 0/1 顺序；原型走 three.js 也是显式绑定。
+
+#### 10.437.5 与开发文档 / 原型的偏差（如实记录）
+
+1. 方案 §6.4 把基座写作 `uKind=1`，原型实际 `stone→0`（礁石岩石材质）、`white→1`——按任务纪律以原型为准。
+2. 礁石生成器 `Qc()/jc()` 方案 §6.4 未单列（只列了 `eh()/th()`），但原型礁石必需 ⇒ 已一并移植并注明。
+3. 原型 `Ms` 合并丢弃索引（three.js 走 drawArrays），本仓统一 `glDrawElements` ⇒ 合并网格补了一份顺序索引，绘制结果等价。
+4. `LighthouseGlScene` 的 `uploadSun` 签名带 `p`（太阳方向随仰角/方位角）⇒ 四个调用点同步补参。
+5. 覆盖层 `app/src/e51-overlay/…/VisualizerRendererFactory.kt` 掩蔽仓库同名文件 ⇒ 同一改动落 `feat/e51-private`（两次提交 `0758f77` / `a4c6f6b`），`sync_private_overlay.py --check` 最终 **漂移 0 处**。
+6. **照抄原型的缺陷**：主场景天空背景板采样 `skyB`（ping-pong 四趟后只有 3 趟，缺最后一次垂直模糊），不是 `sky`。换 `sky` 会让天空板比原型更锐、带竖纹。
+7. **视场角**：`perspectiveMatrix` 曾接 `TAN_Y * 2`（把正切值当弧度）⇒ 实际 41.7° 而非原型的 40°（物体小 4.6%）。已改为 `FOV_Y_RAD = 2·atan(TAN_Y)`。
+8. **颜色目标精度**：原型全部 `HalfFloat`；本仓优先 `RGBA16F`，**创建时探针**（`probeHalfFloatTargets()` 建 4×4 目标查 `glCheckFramebufferStatus`）不通过则回落 `RGBA8`。RGBA8 下 HDR 被夹到 1.0 ⇒ 亮部提取取不到东西 ⇒ **整场没有 bloom**（光晕全无），故不能无条件用 RGBA8。
+
+#### 10.437.6 验证状态
+
+- `compileDebugKotlin` 通过；`testDebugUnitTest` 全绿；`assembleRelease` 通过。
+- ✅ **离线 GLSL 校验**：8/8 program 在真 WebGL2 编译器下 `compileShader` + `linkProgram` 全部通过（`node tools/lighthouse/check_glsl.mjs`，退出码 0）。这是本项目第一次把「着色器能否编译」变成**出包前**的确定性门禁。
+- ✅ **真机首测（2026-12-05）**：`uploadLamp` 里 `lampWorld` 传 3 分量向量而 `matMul` 按 4 分量列向量索引 ⇒ `ArrayIndexOutOfBoundsException: length=3; index=3` 闪退；已补齐次 `w=1f`。`matMul` 全场景仅此一个调用点，同类隐患已排查排除。
+- ✅ **真机第二轮（手机 22081212C，2026-12-05）**：画面仍空、且左侧中间多出一套歌名/艺术家 ⇒ 定位出 §10.437.7 的**五个新根因**（海面矩阵零值 / 相机 lookAt 口径 / 灯塔 D·N 复合 / 三处漏传 uniform / EGL alpha），全部已修；相机数学离线验证通过。
+- ⚠️ **真机画面待第三轮复验**：上述五项修复已编译进新包，但**画面是否与原型一致仍须真机确认**；帧率、四档画质分级、180 s 循环叙事时序亦待 P7 复验。
+
+#### 10.437.7 第二轮真机反馈（手机）：五个新根因（2026-12-05）
+
+所有者在手机上复测：仍「看不出灯塔场景」，且**左侧中间多出一套歌名/艺术家**。逐条定位与修复：
+
+1. **海面 program 从未收到投影/视图矩阵**：`SEA_VS` 的 `gl_Position = projectionMatrix * viewMatrix * …`，但全场景只有 mesh 分支上传过这两个 uniform ⇒ 两者默认**零矩阵** ⇒ 每个顶点落到 clip 原点（w=0）⇒ 海面一个像素都没画出来。已改为 `passScene` 顶部算一次 `proj`/`view`，海面与 mesh **共用同一份**。
+2. **网格的视图矩阵把「方向」当「目标点」**：原型是 `m.rotation.set(-atan(Wn/3), 0, 0)`（**没有 lookAt**），本仓却调 `lookAtMatrix(eye, 方向向量)` ⇒ 视线被算成俯视 ≈ **88°** ⇒ 灯塔/礁石/悬崖全部掉出画面。已改为 `cameraView()`：直接用与 `uCamFwd` / `uCamUp` / `uCamRight` **同一组基向量**构造视图矩阵（着色器里的射线与矩阵里的视图不可能再各说各话）。
+   离线验证（`logs_temp/e57_camera_check.py`，复刻同一套矩阵数学）：`view·eye = 0`；水平射线恰落 **NDC y = 1/3**（与 `horizonNdc` / `uSkyRect` 同口径）；灯位 (104, 27.75, −386) 在 2.22 画幅投影 (0.336, 0.317) ＝ 地平线（0.333）下方一点——与「灯比相机低 2.25、距 400」的几何自洽。
+3. **灯塔节点 N 必须按 `D·N` 复合**：原型场景图 `N.position.y=_a; D.add(N)`，本仓 group 1 只乘了 `N` ⇒ 塔身/灯室画在世界原点（相机脚下 30 单位）；基座 stone（`uKind=0`）还误归 group 0 ⇒ 低 5.5。已改为 `LighthouseLighthouseMesh` 显式声明 group（0=礁石 D、1=灯塔 D·N、2=世界系），场景侧新增列主序 `mul4` 复合 `modelReef·modelLamp`。
+4. **天空 / 反射 / 后期三处漏传 uniform**：原型 three.js 的 uniform 对象是**全材质共享**的，而 GL 的 uniform 是 **per-program** 的 ⇒ `passSky` / `passReflection` 从未传 `uLampPos / uLampPower / uBeamDir / uBeamK / uBeamR0 / uBeamOuter`（`SKY_COMMON.beamIrradiance` 读它们）⇒ **灯束在云里完全不发光**；`passPost` 从未传 `uRain`（`rain()` 首行 `if (uRain < 0.01) return vec3(0.0)`）⇒ **整场没有雨丝**。均已补传（`uploadLamp` + `uRain`）。
+5. **EGL 配置带了 alpha=8**：E52 `HighwayGLSurfaceView` 的真机教训（方案 §4.5 D-GL-05）写明「⛔ **不要 alpha**：GL 主题要**盖住** Compose 的背景层，有 alpha 就会与下层混合出脏色」。E57 首版照抄了 E55 的行数却把 alpha 写成 8 ⇒ `(8,8,8,**8**,24,0)`。已改回 `(8,8,8,0,24,0)`（深度保 24：海面/网格要深度测试；E55 用 16 是因为它是 2D 场景）。
+   ⚠️ **勘误（2026-12-05 第三轮）**：当时把「左侧中间多一套歌名」也归因给 alpha=8——**错了**。真因见 §10.437.8 第 1 条（私有分支 `VisualizerStage.kt` 整段重复）。alpha=8 本身仍是 D-GL-05 违规、必须修，但它不是那套歌名的来源。
+
+> ⚠️ **两条教训**：① View 型效果的 EGL 配置必须照抄 E52 的 D-GL-05 三条（alpha=0 / 无 sRGB / 深度按需），不要「看起来像」地重抄；② 「uniform 声明了但没上传」这类错——Kotlin 编译器与 GLSL 离线编译**都查不出**（8/8 编译门禁只保证「能编译」，不保证「喂到了」）——只有画面或一次 active-uniform 对账能查。已把 `logs_temp/e57_uniform_audit.py`（按导出源码列出 8 个 program 的全部声明 uniform）留作人工对账工具。
+
+#### 10.437.8 第三轮真机反馈：出图后的四条修正（2026-12-05）
+
+第三版（§10.437.7 五项修复后）在手机上**已经出图**（海面/灯塔/光束/云都可见），所有者提四条：
+
+1. **左侧中间仍多一套歌名/艺术家** —— 真因不在 GL/合成层：私有分支谱系的 `ui/components/VisualizerStage.kt`（在 e51-overlay 遮蔽清单里 ⇒ 本地构建实际编译它）把 **[歌词子模式 Toast + `Spacer(weight)` + 歌曲信息 Box] 整段插入了两次**（与 main 逐行 diff 确认：`insert main[904:904] priv[1024:1086]`，62 行）。门禁查不出：`sync_private_overlay.py --check` 只对账「overlay == 私有分支」，两边一样 ⇒ drift 恒 0；**main 那份一直是对的**（公开/CI 构建无此 bug）。像素取证：截图（2712×1220）里两块的 x 范围逐像素相同（239..671）、字号颜色相同（24sp/16sp 白/60% 白——全 app 唯一的 24sp 在 `SongInfoTexts`）⇒ 同一 composable 画了两遍。修复：私有分支 `1f7b017`（本地提交，⛔ 不推）删第二份，重跑 `sync_private_overlay.py` ⇒ drift 0。
+   ⚠️ **教训：遮蔽文件的对账只保证「两边一致」，不保证「与 main 一致」**——遮蔽清单里的文件应定期与 main diff。
+2. **太阳没画出来** —— 14 段 GLSL 与原型做**逐字 diff**（`logs_temp/e57_shader_diff.py`，按 ES1→ES3 改写规则归一后）**全部 0 差异**；`paramsAt` 天气表与原型 `Sh` 逐值一致 ⇒ 着色器与时间轴都排除。找到并修掉：`uSunRad` 应为 **`.75*ri` = 0.75°**（`h` 初值表 @576925；此前用的是方案文档占位值 0.0165，日盘大 26%）。另在 `onDrawFrame` 加**每 ~5 s 一条的 `Log.d("Lighthouse",…)`**（release 也打）：t180 / sunDisk / sunElev / lamp / rain / cov / mist / exposure / noiseReady / halfFloat —— 日盘若仍缺失，logcat 直接给出天空 pass 收到的真值。
+3. **海面阳光太虚** —— `uploadSeaModulation` 五个值写的是**开发方案 §6 的「理想值」**，不是原型 `h` 初值（@576925；原型**从未逐帧更新**它们）：`uSunSpec` 应 **0.001**（我们 1.0 ⇒ 大 1000 倍，高光一片糊）、`uLampSpec` 应 **0.03**（我们传 p.lamp）、`uWaterDeep` 应 (.01,.04,.055)、`uWaterScatter` 应 (.018,.13,.14)、`uSSSColor` 应 (.08,**.72**,.58)（我们 .32 ⇒ 波峰绿松石 SSS 整个没了）。已全部按原型改。
+4. **夜晚光柱太虚**（顺手在 `h` 初值表核对出的两处）：`uMaxDist` 应 **16e3**（我们 30000 ⇒ 云 raymarch 多跑一倍距离）；`uGlowR`/`uFlashR` 是**常量 600/750**（我们按 glow×1800 / flash×2400 缩放 ⇒ 闪电晕半径错）。已改。
+5. **验证**：14 段 GLSL 逐字 diff 全 0 差异；`h` 初值表逐值对账（`logs_temp/e57_grep_uniforms.py`）通过；`kotlin_comment_balance.py` 0 异常；`compileDebugKotlin` + `assembleRelease` 通过后交第四轮真机复验。
+6. **第四轮反馈（同日）**：海面/灯塔/光柱/重复歌名**全部确认正常**；仅剩日盘未见。离线渲染试验（`logs_temp/e57_sky_render/run_sky.mjs`，真机同源 sky 着色器 + 黄昏 t30=5 参数在 WebGL2 真渲染）证明日盘本体可画、屏幕位置约**左侧 26%、顶部往下 19%**（在屏内，排除「高出屏」）；剩余未对账变量只有**云的遮挡**（❌ **这句推断是错的**——云从来就没被渲染过，真因见第 8 条）⇒ 顺带新增 `LighthouseNoiseGoldenTest` 把噪声体与原型 `Jc(64)`（`zi(20240917)`，HTML @537502）逐字节钉死（参考 sha256 `99dc574b…` 由 `logs_temp/e57_sky_render/proto_noise.js` 再生）。
+   **黄金测试首跑红**：采样体素（0/1/2/3/4096）全过、但全量 sha 不符——`LighthouseNoiseDiffDebugTest`（临时调试，已删）逐字节 diff 显示 **262,144 体素只有 20 个不一致、最大 ±3/255**、集中在 B 通道（worley16×0.7 + worley32×0.3）。顺藤摸出**两个 Kotlin 数值精度 bug**：
+   ① `clamp01` 返回 Float、通道写入再 `×255f`——原型全程 double ⇒ `c`/G/B 被提前舍入到 2⁻²⁴ 网格 ⇒ 密度直方图在桶边界翻转 ⇒ CDF 全表微移 ⇒ 大批 R 通道 ±1。修复：`clampD`（Double）贯穿。
+   ② `Worley.sample` 的 `ix + dx + offsets[base] - fx`——Kotlin 的 **Int+Float 按(Float)算**（格点+偏移在 31.x 处 ULP≈2×10⁻⁶）⇒ 距离/开方偏差 ⇒ ~20 体素的 Worley 值差 ±1..3。修复：`offsets[base].toDouble()` 显式提升。
+   两处修复后黄金测试**全绿**（1 MB 与原型逐字节一致）。
+7. **版本升级**：所有者裁定本轮改完升号 ⇒ **2.39.41 / versionCode 226**；CHANGELOG 新开 `[v2.39.41]` 段，「新增频谱效果「灯塔」」自 v2.39.40（已发布段）挪入。
+8. **「没有太阳、也没有云」的真因（2026-12-05 第六轮定位，所有者同步观察到「HTML 里有不规则云、手机效果里既没云也没太阳」）**：
+   **`uSkyRect` 被用 `glUniform4f` 上传，而着色器里声明的是 `uniform vec2`。** 类型不匹配时 GL **只置错误标志（INVALID_OPERATION）、不抛异常**，uniform 保持初始值 `(0,0)`。后果：`SKY_FS` 的 `ndc.y = mix(uSkyRect.x, uSkyRect.y, vUv.y) ≡ 0` ⇒ 天空纹理 111 行**全部按同一条射线渲染**（相机正前方、水平线以下 6.92°）⇒ ① 该射线 `rd.y < 0.0008` ⇒ `renderSky` 直接 `return sky` ⇒ **从未渲染过一朵云**；② 它比太阳低 13.3° ⇒ 日盘权重恒 0 ⇒ **永远没有太阳**；③ 天空带零结构（截图像素取证：去大尺度渐变后局部起伏仅 0.63 灰阶，而原型在同一台手机浏览器里是 6.8 / 4.0）；④ 该处颜色 = 地平线朝阳色 (0.80,0.33,0.10) + 低角度日晕 (0.134,0.060,0.020) = **(0.934,0.390,0.120)**，真机探针实测 **(0.9419,0.3938,0.1214)**。两处上传点（天空 pass、场景背板）均改为 `glUniform2f`；背板此前 `suv.y = (ndcY−0)/(0−0)` 除零，全靠驱动对 Inf/NaN 的未定义行为才没黑屏。
+   **定位手段**：`glGetUniformfv` 从**活着的 sky program** 读回 uniform 实际值（Kotlin 侧日志「看起来」全部正常）。同一轮一并证实并排除：噪声字节 SHA-256 = `99dc574b…`（与原型一致）、GPU 切片读回逐体素一致、`texImage3D`/`generateMipmap` 无 GL 错误、云相关 17 个 uniform 逐项正确。
+   **被逐一证伪的假设**（均留有数据，勿再走）：云遮挡（原型在同一台手机上云疏松有缝、太阳可见）；噪声 mip 层级（离线显式 LOD 0–5 日盘 R 通道 5.6–31.7，而真机 0.94）；驱动对 `smoothstep(cos(uSunRad), cos(uSunRad·0.82), sd)` 近等边坍缩（改写为 `1−cosθ` 平方距离 ramp 后探针读数**逐位不变**）；驱动对 `renderSky(..., sunDiskOn)` 参数分支做常量折叠（改成 `#define SUN_DISK_ON` 宏后**逐位不变**）；日盘位置算偏（探针公式修正后位置正确）。**基于这些错误假设做的两处着色器改写已全部撤回**，`CLOUD_LIB`/`SKY_FS`/`SKY_HEMI_FS` 与原型重新逐字 0 差异。
+   **为什么拖了六轮**：离线 WebGL2 harness 是「照着色器声明」手写的（`gl.uniform2f(uSkyRect, …)`），与 Kotlin 上传代码**不是同一份数据源** ⇒ harness 一直能出图、真机一直不能。教训：harness 的 uniform 上传必须由被测代码同一来源生成，或对上传代码做静态对账。
+   **新增门禁**：`LighthouseUniformUploadGateTest`（3 例）——把 `LighthouseGlScene` 源码里每条 `glUniform*` 调用与 8 个 program 最终拼接源码的声明类型逐条对账（第 1 例）、要求每个声明过的 uniform 至少上传一次（第 2 例，`uWind` 白名单——原型写了但 14 段着色器无一处读它；这一例同时能拦住第 1–4 条里「海面矩阵 / 天空灯束 / 雨」那类漏传）、`uSkyRect` 回归（第 3 例）。修前该测试在第 1、3 例红。另保留一条**每 GL 表面一次**的 `selfCheck` logcat（读回 `uSkyRect`/`uSunDisk`/`uSunDir` 等实际值），排查期间的 `glReadPixels` 探针、噪声 SHA/读回诊断、`worleyAt` 助手均已移除。
+
+9. **性能轮（2026-12-05，所有者实测：手机白天 40+ / 夜雨 33 fps 且「确实卡顿」；电视 1.4 fps，夜晚出现黑块、夜景刷不出来）**
+   **根因（前三条是移植漏接了原型已有的机制）**：
+   ① **主画布按面板原生分辨率渲染**。原型 `te()`：`dt=min(dpr,2)` 封顶，再按档位像素预算 `L=min(1,sqrt(maxPix/(W·H)))` 缩小画布（方案 §9.2 要求 `holder.setFixedSize`）。移植只接了 sky / refl 的缩放，主画布的 L 一步没接 ⇒ 实测机 2595×1220 = 317 万像素（原型口径 189 万的 1.7 倍）；电视 1080p 直接满分辨率跑 44 步 raymarch + 15 万顶点海面。
+   ② **没有自适应降档**。原型 `fe()`：前 8 帧不计；≥50 帧或 4 帧累计 >1.5 s 取平均；平均 >27 ms 降一档、只降不升。移植里 `RENDER_SCALE_LADDER` 定义了但无引用。
+   ③ **时间轴被钳成慢动作**。原型每帧用真实 dt（前 3 帧 ≤1/30 s，之后 ≤1 s）；移植是「固定 0.05 s 步进、单帧最多 3 步」⇒ 帧率 <20 fps 时叙事、光束、雨、浪全按比例变慢（电视 1.4 fps 时只按 21% 速度走，「夜景刷不出来」一半是这个原因）。
+   ④ **噪声体每帧生成 2.4 万体素**（11 帧）⇒ 电视 SoC 上启动阶段每帧多花几百毫秒，恰好撞上自适应的测量窗口。
+   另修一个潜在缺陷：GL 上下文重建（`onSurfaceCreated`）后没有重传噪声纹理 ⇒ 上下文一丢云就全没。
+   **实现**：
+   - `LighthouseQuality`：阶梯 = 原型 4 档（逐值照抄）+ 5 个弱 GPU 追加档。追加档在原型的两个杠杆（L、skyScale）之外多两个——**海面网格抽稀** 2×/4×（`SEA_VS` 自带的 `aSpacing` LOD 让短波自然淡出）、**天空 pass 隔帧重算**（闪电期间 `flashActive()` 强制逐帧）；追加档的天空目标设下限 240×44（日盘直径约占天空带高度 11%，太矮会被模糊抹掉）。
+   - `LighthouseAdaptiveQuality`（纯逻辑）：窗口规则同原型；阈值 22 ms（目标 60 Hz 锁满帧）；帧时 >4× / 12× 阈值一次跳 2 / 4 档（原型一次一档，在 1.4 fps 的电视上走完阶梯要二十多秒）；连续 8 s「宽裕」向上试一档，试上去后第一个窗口不宽裕即退回并**拉黑**该档 ⇒ 每档最多被离开一次，不会「夜晚降、白天升」来回呼吸。
+   - `LighthouseGLSurfaceView`：照 E52 形制用 `holder.setFixedSize` 让 Surface 变小、合成器硬件放大（⛔ 不自己 FBO→blit），尺寸一律以 View 布局尺寸为基准；触摸穿透给 Compose。
+   - 场景：按原型口径推进时间；噪声体改后台线程生成；海面网格按（抽稀倍率、画幅比）缓存、灯塔网格每个上下文只建一次；换档与重建后的头几帧不喂自适应。
+   **与原型的差异（如实记录）**：追加档、跳档、升档探测、22 ms 阈值都是原型没有的——原型的下限（60 万像素主画布）在实测电视上降不到可用帧率。诊断开关：`adb shell settings put global nasmusic_lh_level N`（1–9 钉住档位；缺省自适应；保留，同 E52 的 `nasmusic_hw_scale`——电视帧率的瓶颈未定位，留作 A/B）。真机取证：`adb logcat -d -s Lighthouse` 里的 `selfCheck`（GPU 型号 / view / dpr / 档位）与 `adaptive:`（每次换档的原因与帧时）。
+   **门禁**：`LighthouseQualityTest`（1080p 渲染 / 天空 / 反射尺寸逐格对照方案 §9.2 / §9.5 表、dpr 封顶、追加档单调与天空下限）、`LighthouseAdaptiveQualityTest`（热身 / 跳档 / 逐档降 / 升档探测成败 / 夜晚降白天不回来 / 暂停不误判）、`LighthouseSeaGeometryTest`（抽稀网格是原型顶点的精确子集）。
+   **验证**：编译 + 全量单测 426 类 / 3681 例 0 失败、离线 8/8；所有者实测 ⇒ **手机白天 / 夜间均稳定 55 fps**（修前 40+ / 33）；电视 20 fps（白天）/ 14 fps（夜间），夜间黑块仍在 ⇒ 见第 10 条。
+10. **夜间黑块根因与弱 GPU 着色器档（2026-12-05，所有者实测：电视白天 20 fps / 夜间 14 fps，夜间「大量黑块」——大小不一、满屏、位置基本不动、白天没有）**
+   **根因（真实着色器离线实证）**：`SEA_FS` 的三处 GGX 高光在法线背向半程向量时算出 `0 / 0` —— `d2 = max(dot(N, H), 0.0); d2 *= d2;` 把 `d2` 钳成 0 之后，`exp(-(1.0 - d2) / (a2 * d2)) / (PI * a2 * d2 * d2)` 的分子下溢成 0、分母也是 0 ⇒ NaN；紧随其后的 `min(…, 60.0)` 对 NaN 的返回值规范未规定、因 GPU 而异 ⇒ 手机上不显形（推断 Adreno 丢弃 NaN），电视上显形（推断 PowerVR 保留 NaN）：NaN 经亮部提取进入泛光模糊，一个像素被摊成约 25×25 个 1/4 分辨率纹素的黑色方块（全分辨率时约 100 px，最低档约 400 px），彼此合并。
+   把真实海面着色器放进无头 WebGL（Edge + SwiftShader，在 `min()` **之前**用 `isnan()` 标记，绕开平台 NaN 语义）实测：
+   | 场景 | NaN 种子 / 帧 | 经泛光扩散后的黑色面积 | 帧间重合 |
+   |---|---|---|---|
+   | 黄昏（t180 < 75 s） | 0 | 0% | — |
+   | 暴风雨夜 · 第 8 档 | 64–121（海面像素的 0.10–0.18%） | 25–29% | 87%（1 s 后 97%） |
+   | 暴风雨夜 · 1080p 全分辨率 | 3.5–3.8 万（海面像素的 2.5–2.7%） | 50–51% | 97% |
+   86–100% 的种子来自**灯塔光那一瓣**（`Dl`：灯塔开灯后 `beamL` 才是非零方向，`Hl = normalize(beamL + V)` 才会背向法线）⇒ 只在夜间；风暴浪的坡度（含雨滴涟漪与噪声梯度项）远大于白天 ⇒ 黄昏 0 种子；首个种子出现在 t180 = 90–105 s、120 s 起满速率。种子集中在塔身背离的一侧（灯塔在画面中线偏右 ⇒ 第 8 档 100% 在左半边、1080p 有 80% 在左半边），从地平线下方一直到画面底部。这与所有者的四项描述逐条吻合，也解释了「主画布缩小 20 倍黑块依旧」——它与像素数无关。⚠️ 仍有一环是推断：「PowerVR 的 `min` 保留 NaN」没有直接实测，由「同一份着色器手机无事、电视出事」反推。
+   **修正（两道防线，都只在拼接器 `LighthouseShaders` 里做；⛔ `LighthouseGlsl.kt` 原文一字未动，`gen_glsl.js` 重跑不会抹掉）**：
+   ① **源头修正**：`d2h *= d2h;` → `d2h = max(d2h * d2h, 1e-6);`（`d2l` / `d2f` 同）。下限处原函数本就 ≈ 0（`exp(-1 / (a2 · d²))` 下溢到 0），所以这是原函数的连续延拓、画面不变；同一套离线实测里修正后 **0 种子**。补丁是装配期的**字面**替换，每条断言恰好命中 1 次，否则抛 `IllegalStateException`（生成器重跑后原文漂移 ⇒ 当场失败，而不是静默丢掉修复）。
+   ② **出口消毒**：四个 HDR 生产者（sky / skyHemi / sea / mesh）的唯一一次 `outColor` 写入包一层 `lhSane()` —— `isnan()` 三目选择（⛔ 不能只靠 `min` / `max` / `clamp`，它们对 NaN 的行为正是未规定的那一处）：NaN → 0，其余夹到 [0, 60000]（低于 RGBA16F 的 65504 ⇒ +Inf 不会复活）。纯传播型 program（skyBlit / bright / blur / post）不包。
+   **弱 GPU 着色器档（帧率）**：电视是**纹理采样瓶颈**——按源码常数与实测帧时粗估每次 `texture()` 约 11–13 ns（白天 50 ms 与夜间 71 ms 的差值正好对应 post pass 里 24 步光束步进的 240 万次采样），只降像素数救不了。步数本来就是宏（`STEPS` / `LSTEPS` / `BEAM_STEPS`），由拼接器像 three.js `defines` 一样前置 ⇒ 新增 `LighthouseShaderProfile`：`PROTOTYPE`（天空 44 步 / 光照 4 步，反射探针 28 步 / 3 步，光束 24 步）与 `LOW`（16 / 4，10 / 3，8 —— **只减主步数，光照步数保持原型值**），阶梯第 6–9 档用 `LOW`、第 0–5 档仍是 `PROTOTYPE`。最低档每帧采样（上界）粗估从约 396 万（白天）/ 636 万（夜间）降到约 213 万 / 293 万。⚠️ 初版把光照步数也减了（`16 / 3，10 / 1`，估算可降到 179 万 / 259 万），@oracle 用无头 WebGL 逐像素对比后发现：减光照步数会让**暴风雨夜整体变亮**（云的自阴影变浅：天空约 +13%、海面反射约 +52%）—— 那是调系数而不是降采样 ⇒ 不取；只减主步数时整帧差异 ≤ 1.4/255，光束 24 → 8 无可见差异（421×237 下无条带、无噪点）。**所有者裁决（2026-12-06）：观感优先** —— 帧率不够时宁可再降主画布像素，也不减光照步数。场景按当前档位切换并缓存两组 program：链接耗时从时间轴（下一帧 dt = 0）与自适应统计里剔掉；升档试探（6 → 5）期间不清控制器的探测标志，否则试探不宽裕也退不回来；新档次链接失败时沿用切换前那三个。
+   **与原型的差异（如实记录）**：三处 GGX 下限（连续延拓，无视觉差异）、出口消毒（只对原本无效的像素生效）、`LOW` 档的步数（原型没有，只出现在第 6–9 档，云 / 反射探针 / 光束的主步距变粗；光照步数不动）。
+   **门禁**：`LighthouseShaderHardeningGateTest`（10 例：生成文本未动 / 装配产物含三处下限 / 四个生产者的出口都包了消毒且传播型不包 / 两档只差 `#define` / `LOW` 主步数更省、光照步数不动 / uniform 集合一致 / 补丁命中 0 次与 2 次都抛异常）、`LighthouseShaderDumpTest` 增加 `LOW` 档三个 program ⇒ 离线 GLSL 校验 8 → 11、`LighthouseQualityTest`（第 0–5 档 `PROTOTYPE`、第 6–9 档 `LOW`）。
+   **验证**：**装配后的交付源码**（`LighthouseShaderDumpTest` 的产物，含 `lhSane()` 与三处下限）在无头 WebGL 复核（Edge + SwiftShader，RGBA32F 回读 + 黄金噪声体）：第 8 档暴风雨夜 / 1080p 暴风雨夜 / 黄昏 / 起始 95 s 与 110 s 五个场景 NaN 种子全 0（`lhSane` 不需要兜底任何像素 ⇒ 三处下限单独就够）；非种子像素与原型**逐位相同**（maxAbs = 0）；未修的原始版本在同一装置里 1080p 暴风雨夜仍有 36,641 个种子。顺带：会丢弃 NaN 的 GPU（ANGLE 桌面运行时；手机应属此类）上，原始版本会在种子像素冒出多余的灯光高光小点（1080p 下最高 0.65 线性值）—— 修正后消失，整帧平均差 ≤ 6.3e-4。11 个 program 全部编译链接通过。编译 + 全量单测 **427 类 / 3692 例 0 失败**（比上一轮多 1 类 11 例：`LighthouseShaderHardeningGateTest` 10 例 + 画质阶梯的着色器档断言）、离线 GLSL 11/11、uniform 类型审计 0 不符、`assembleRelease` 成功。**所有者电视实测（2026-12-06，创维 9R54_G8S）：夜间黑块消失** ⇒ 根因在真机上得到验证；帧率白天约 20 fps / 夜间约 15 fps，与引入着色器档之前相同 ⇒ **`LOW` 档在这台电视上没有可测的帧率收益**（没有电视日志，无法区分「档位没生效」与「瓶颈不在采样」；上面按采样数的估算对这台电视不成立，原因未定位）。所有者裁决：**效果达成，定稿**；帧率取舍为「观感优先」—— 帧率不够时宁可再降主画布像素，也不减光照步数。
+
+**涉及文件**：`visualizer/lighthouse/`（14 个源文件：场景 / 网格 / 海面 / 噪声 / 波表 / 时间线 / 音频调制 / 画质分级 / 自适应画质 / View / 渲染器 / glsl 两段）、`visualizer/lighthouse/LighthouseShaderDumpTest.kt`、`visualizer/lighthouse/LighthouseNoiseGoldenTest.kt`、`visualizer/lighthouse/LighthouseUniformUploadGateTest.kt`、`visualizer/lighthouse/LighthouseQualityTest.kt`、`visualizer/lighthouse/LighthouseAdaptiveQualityTest.kt`、`visualizer/lighthouse/LighthouseSeaGeometryTest.kt`、`visualizer/lighthouse/LighthouseShaderHardeningGateTest.kt`、`tools/lighthouse/check_glsl.mjs`、`data/model/AppSettings.kt`、`VisualizerRendererFactory.kt`（+ 覆盖层同名）、`res/values/strings.xml`、`res/values-en/strings.xml`、`VisualizerThemeTest.kt`、`StarrySkyTest.kt`、`docs/visualizer-effects-list.md`、本节。
+

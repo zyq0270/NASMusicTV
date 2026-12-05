@@ -1,10 +1,10 @@
 # 可视化效果列表
 
-> **版本**：v2.39.18（versionCode 203）
-> **更新日期**：2026-11-10
+> **版本**：v2.39.41（versionCode 226）
+> **更新日期**：2026-12-05
 > **来源**：`app/src/main/java/com/nasmusic/tv/data/model/AppSettings.kt` — `VisualizerTheme` 枚举
 
-共 **30** 个效果，分三档。档位只决定「在哪种画质下可选」：
+共 **31** 个效果，分三档。档位只决定「在哪种画质下可选」：
 
 - **BASIC** —— 三档画质全可用。
 - **ADV** —— 逐项门控：看该效果**是否真的读取** `ctx.quality.maxParticles`（枚举第 4 参 `needsParticleBudget`），
@@ -54,12 +54,12 @@
 > ⚠️ **`E51 像素城市` / `E52 旷野公路` 只存在于带变体开关的构建**：受编译期开关
 > `BuildConfig.LOFI_CITY_ENABLED`（Gradle 属性 `lofi.city`）/ `BuildConfig.HIGHWAY_ENABLED`
 > （`highway.enabled`）控制，**公开版与 CI 缺省关闭**
-> ⇒ 这两套在公开包里**不出现在效果选择器里**（公开版可选 = 27 套）。
-> 上面的 **29 套 / ADV 19 套**是**含这两套**的口径。
+> ⇒ 这两套在公开包里**不出现在效果选择器里**（公开版可选 = 29 套）。
+> 上面的 **31 套 / ADV 19 套**是**含这两套**的口径。
 >
 > ⭐ **`E55 街机合集` 已在 v2.39.18 起公开**：所有者 2026-11-10 裁定「魂斗罗应当是公开的、在 main 分支下的」
 > ⇒ 实现、图集与测试全部入 `main`，编译期开关 `BuildConfig.ARCADE_ENABLED`（`arcade.enabled`）**缺省 true**
-> ⇒ 公开版**可选 = 27 套**（= 29 − E51 − E52）。要裁掉它就把 `arcade.enabled` 显式写成 `false`。
+> ⇒ 公开版**可选 = 29 套**（= 31 − E51 − E52）。要裁掉它就把 `arcade.enabled` 显式写成 `false`。
 >
 > `E55 街机合集`：唯一**单文件运行时整合**的效果（`visualizer/arcade/`），256×240 逻辑分辨率、
 > 一次 `glDrawArrays` 画完全场景，绘制路径零分配；自动玩 bot 驱动、无需遥控操作即可自行推进。
@@ -81,12 +81,13 @@
 > 恒速 + 整幅 multiply**；远山按所有者裁定改成**半透明墨晕**（不再是白）；
 > 画面**无限连续**（只裁不重置）。方案与验收细节已归档 ⇒ `docs/archive/shan-shui-inf-porting-plan.md`。
 
-## ULTRA 档（2 套）
+## ULTRA 档（3 套）
 
 | 序号 | 枚举键 | 显示名 |
 |---|---|---|
 | E41 | WORLD | 世界 |
 | E54 | ECO_GLOBE | 生态地球 |
+| E57 | LIGHTHOUSE | 灯塔 |
 
 > `E41 世界` 是 WebView + WebGL 的 3D 地球（完全离线）。归 ULTRA 的理由：2026-10-06 真机故障
 > ——**电视端 WebView 只画首帧**，MEDIUM / LOW 用户会看到一块静止的地球，所有者裁决改为仅最高画质档提供（§10.215）。
@@ -97,6 +98,15 @@
 > 页面与 16 个模型、6 张贴图全部离线内置，三份 three.js 库**复用** E41 的 `assets/globe/`。
 > 归 ULTRA 的理由与 E41 **完全相同**（WebView 宿主的设备上限，见 §10.215）⇒ 电视端同样会黑屏。
 > 实现：`docs/archive/eco-globe-webview-plan.md`。
+>
+> `E57 灯塔` 是本档**唯一非 WebView 宿主**的效果（`GLSurfaceView` + GLES 3.0，7 pass / 8 program）。
+> 归 ULTRA 的理由是**算力**而非宿主：44 步/像素的云层 raymarch + 150,528 顶点海面 + 4 趟高斯模糊 + bloom。
+> 运行时按原型口径**自动降画质**：设备像素按 `min(dpr, 2)` 封顶、主画布按档位像素预算缩小
+> （原型 4 档，最高档 2.3 MP），平均帧时 > 22 ms 自动降档；原型 4 档仍不够快的弱 GPU 再走 5 个追加档
+> （最低档主画布 10 万像素、海面网格抽稀 4×、天空隔帧重算；其中后 4 档同时把云层、反射探针与光束的
+> 主步进次数降到原型的一半以下（光照步数不动）——只换着色器的 `#define`，原型着色器文本不动）。
+> ⇒ 只有 `allowFramebuffer` 的 `HIGH` 档才提供，MEDIUM / LOW 一律不出现在列表里。
+> 编号 `"57"`；`needsParticleBudget = false`（不读 `ctx.quality.maxParticles`）。
 
 ## 门控的三个特殊项（容易漏）
 
