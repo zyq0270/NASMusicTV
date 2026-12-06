@@ -748,66 +748,122 @@ class NetworkMusicManager(
      *
      * @return 可播替代（已带直链）；无可用替代返回 null（调用方走「提示重下 + 跳下一首」）
      */
-    /** 短曲重解析 S1：同源候选，同时按已试 id 与已拒 URL 指纹排除。 */
-    suspend fun resolveSameSourceReplacementWithExclusions(
+    /**
+     * 短曲重解析的候选搜索（v2.39.42 同版本内第 3 轮修订）：
+     * - **同源优先**，同源没有才扩展多源（[orderedServices] 顺序遍历其余已注册源）；
+     * - 两层各自按「扩展重解析范围」开关二选一：
+     *   - 关：关键词「歌名 + 歌手」，只收**同名同歌手**；
+     *   - 开：**仅按歌名**搜，收歌手未标注 / 与原歌手一致，标题全等或版本变体（live / 现场版 …）。
+     * ⛔ live / 歌手「-」/ 同歌手同名不做优先级排序：按搜索结果与源顺序，先找到可用者即用。
+     * ⛔ 另一位具名歌手的同名曲（翻唱）不收。
+     *
+     * 每条候选解析出直链后都过已拒指纹闸门与真实时长把关（[isStillTrial]：仍是试听版则
+     * 丢弃并继续下一个候选 / 下一个源，⛔ 不会因为第一个候选是短曲就整层结束）。
+     *
+     * @param includeOriginalSource true = 同源层（只看原注册源）；false = 多源层（排除原源）
+     */
+    suspend fun resolveReplacementFromSources(
         song: Song,
         rejectedUrls: Set<String>,
-        rejectedIds: Set<String>
-    ): CandidatePicker.Replacement? {
-        if (!song.isNetworkSong) return null
-        val src = song.networkSource ?: return null
-        val svc = services[src] ?: return null
-        val quality = effectiveQuality(song)
-        return CandidatePicker(
-            search = { query -> svc.search(query) },
-            resolve = { candidate ->
-                resolvePlayUrlDetailedWithExclusions(candidate, quality, true, rejectedUrls)
-            }
-        ).pickExcluding(
-            title = song.title,
-            artist = song.artist,
-            excludeIds = rejectedIds + song.id,
-            rejectedUrls = rejectedUrls
-        )
-    }
-
-    /** 短曲重解析 S2：跨源候选。原源可播也要跑（与既有失败兜底不同），并逐条过指纹闸门。 */
-    suspend fun resolveCrossSourceWithExclusions(
-        song: Song,
-        rejectedUrls: Set<String>,
-        rejectedIds: Set<String>
+        rejectedIds: Set<String>,
+        extended: Boolean,
+        includeOriginalSource: Boolean
     ): CrossSourceResult? {
-        if (!song.isNetworkSong) return null
-        val src = song.networkSource ?: return null
-        val query = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ").trim()
+        if (!song.isNetworkSong || song.title.isBlank()) return null
+        val src = song.networkSource
+        val quality = effectiveQuality(song)
+        val query = if (extended) song.title.trim()
+        else listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ").trim()
         if (query.isEmpty()) return null
-        val originalArtist = ArtistSplitter.normalizeKey(song.artist)
-        for (svc in orderedServices()) {
-            if (svc.sourceId == src || !services.containsKey(svc.sourceId)) continue
+        val targets = if (includeOriginalSource) {
+            listOfNotNull(src?.let { services[it] })
+        } else {
+            orderedServices().filter { it.sourceId != src && services.containsKey(it.sourceId) }
+        }
+        val tier = if (includeOriginalSource) "same" else "cross"
+        for (svc in targets) {
             val candidates = try {
                 svc.search(query)
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
                 emptyList()
             }
-            val relevant = candidates
-                .filter { it.id !in rejectedIds && CandidatePicker.titleMatches(it.title, song.title) }
-                .sortedByDescending { c ->
-                    originalArtist.isNotEmpty() && ArtistSplitter.normalizeKey(c.artist) == originalArtist
+            // 留痕用 e：release 下 d/i/w 会被 R8 折掉
+            AppLog.e(TAG, "$tier: 源 ${svc.sourceId} pool=${candidates.size} extended=$extended query='$query'")
+            val pool = candidates
+                .filter { c ->
+                    c.id != song.id && c.id !in rejectedIds &&
+                        (if (extended) ExtendedCandidateMatcher.isAcceptable(c.title, c.artist, song.title, song.artist)
+                        else ExtendedCandidateMatcher.isSameNameSameArtist(c.title, c.artist, song.title, song.artist))
                 }
-            for (candidate in relevant) {
+                .distinctBy { it.id }
+                .take(CandidatePicker.MAX_CANDIDATES)
+            for (candidate in pool) {
                 val url = try {
-                    svc.resolvePlayUrl(candidate)
+                    if (svc.sourceId == src) {
+                        // 原源走带回执的解析接口：只有成功且带链接才算
+                        resolvePlayUrlDetailedWithExclusions(candidate, quality, true, rejectedUrls)
+                            .takeIf { it.isSuccess }?.url
+                    } else {
+                        svc.resolvePlayUrl(candidate)
+                    }
                 } catch (e: Exception) {
                     e.rethrowIfCancellation()
                     null
                 }
                 if (url.isNullOrBlank() || PlayUrlFingerprint.isRejected(url, rejectedUrls)) continue
+                if (isStillTrial(candidate, url)) continue
+                AppLog.e(TAG, "$tier: 命中源 ${svc.sourceId} '${candidate.title}' / '${candidate.artist}' extended=$extended")
                 return CrossSourceResult(candidate.copy(streamUrl = url), url, svc.sourceId)
             }
+            AppLog.e(TAG, "$tier: 源 ${svc.sourceId} 的 ${pool.size} 个候选均不可播或仍是短曲")
         }
         return null
     }
+
+    /** 短曲重解析 S1：同源层（优先）。[extended] 关 = 只收同名同歌手；开 = 扩展收 live / 歌手「-」等。 */
+    suspend fun resolveSameSourceReplacementWithExclusions(
+        song: Song,
+        rejectedUrls: Set<String>,
+        rejectedIds: Set<String>,
+        extended: Boolean = false
+    ): CrossSourceResult? =
+        resolveReplacementFromSources(song, rejectedUrls, rejectedIds, extended, includeOriginalSource = true)
+
+    /**
+     * 短曲重解析用的真实时长探测：由 NasMusicApp 注入 `PlayerManager.probeDuration`；
+     * 未注入（普通播放链路、单测）时不把关。
+     */
+    var streamDurationProbe: (suspend (Song, String) -> Long)? = null
+
+    /**
+     * 候选直链实测仍是 ≤60s ⇒ 视为同一首试听版，调用方丢弃并继续下一个候选。
+     * 网易云这类源每次返回的直链路径都带新的日期 / 签名段，URL 指纹每次不同，
+     * 但内容仍是试听版——只按指纹去重会「换了个链接还是 30 秒」。
+     */
+    private suspend fun isStillTrial(song: Song, url: String): Boolean {
+        val probe = streamDurationProbe ?: return false
+        val durationMs = try {
+            probe(song, url)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            -1L
+        }
+        val trial = durationMs > 0 && durationMs <= ShortTrackPolicy.SHORT_TRACK_THRESHOLD_MS
+        if (trial) {
+            AppLog.e(TAG, "候选实测 ${durationMs}ms 仍是短曲，跳过 title='${song.title}' artist='${song.artist}'")
+        }
+        return trial
+    }
+
+    /** 短曲重解析 S2：多源层（同源没有才走）。开关规则与 S1 相同。 */
+    suspend fun resolveCrossSourceWithExclusions(
+        song: Song,
+        rejectedUrls: Set<String>,
+        rejectedIds: Set<String>,
+        extended: Boolean = false
+    ): CrossSourceResult? =
+        resolveReplacementFromSources(song, rejectedUrls, rejectedIds, extended, includeOriginalSource = false)
 
     suspend fun resolveNetworkReplacementForLocalLoss(song: Song): CandidatePicker.Replacement? {
         if (song.title.isBlank()) return null

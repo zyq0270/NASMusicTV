@@ -1774,6 +1774,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
     val autoReloadMessage: StateFlow<String?> = _autoReloadMessage.asStateFlow()
     private var autoReloadVersion: Long = 0L
     private var autoReloadShownAt: Long = 0L
+    /** 自动查找结果提示的停留时长 */
+    private val autoReloadResultMs = 2500L
 
     // --- 连接状态（R-1：已迁至 ServerViewModel，保留本地 connectMessage 通道供多域共用）---
     private val _isLibraryLoading = MutableStateFlow(false)
@@ -1805,18 +1807,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
                 }
             }
         }
-        // 自动模式的结果通知走中性 connectMessage，⛔ 不叠加红色 errorMessage
+        // 自动模式的结果通知复用同一条提示，自带版本号清除：⛔ 不借 connectMessage
+        // （会被 serverVM 的流随时覆盖），也不走红色 errorMessage——查找结果不是错误。
         viewModelScope.launch {
             nasMusicApp.shortTrackCoordinator.events.collect { event ->
-                if (event.mode == com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Mode.AUTO_SHORT) {
-                    val msg = when (event.outcome) {
-                        is com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Switched ->
-                            getApplication<Application>().getString(R.string.np_reload_switched)
-                        com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.NoNewResult ->
-                            getApplication<Application>().getString(R.string.np_reload_no_result)
-                        com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Discarded -> null
-                    }
-                    if (msg != null) postLocalConnectMessage(msg)
+                if (event.mode != com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Mode.AUTO_SHORT) {
+                    return@collect
+                }
+                val msg = when (event.outcome) {
+                    is com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Switched ->
+                        getApplication<Application>().getString(
+                            if ((event.outcome as com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Switched).strategy
+                                == com.nasmusic.tv.backend.network.FullSongResolver.Strategy.EXTENDED
+                            ) R.string.np_reload_switched_extended else R.string.np_reload_switched
+                        )
+                    com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.NoNewResult ->
+                        getApplication<Application>().getString(R.string.np_reload_no_result)
+                    com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Discarded -> null
+                }
+                if (msg != null) {
+                    postTransientNeutral(msg)
+                } else {
+                    ++autoReloadVersion
+                    _autoReloadMessage.value = null
                 }
             }
         }
@@ -1838,6 +1851,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         viewModelScope.launch {
             delay(clearAfterMs)
             if (token == connectMessageVersion) _connectMessage.value = null
+        }
+    }
+
+    /**
+     * 中性短提示：手动 / 自动重解析的结果共用同一条提示条（v2.39.42 第 3 轮修订）。
+     * 自增版本号以作废尚未到期的清除，按自己的时长停留。
+     */
+    fun postTransientNeutral(msg: String, durationMs: Long = autoReloadResultMs) {
+        val token = ++autoReloadVersion
+        _autoReloadMessage.value = msg
+        viewModelScope.launch {
+            delay(durationMs)
+            if (token == autoReloadVersion) _autoReloadMessage.value = null
         }
     }
 
@@ -5811,6 +5837,8 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         // v2.39.43：手动重解析的 Switched/NoNewResult 提示此前因 playerVM.showMessage
         // 从未注入而被静默丢弃（PlayerViewModel 已收到事件，只是出口为空）。
         playerVM.showMessage = { showError(it) }
+        // 重解析结果走中性条：手动与自动查找的提示样式保持一致
+        playerVM.showNeutralMessage = { postTransientNeutral(it) }
         searchVM.showMessage = { showError(it) }
         searchVM.showMessageFor = { added, skipped, _ ->
             serverVM.postConnectMessage(

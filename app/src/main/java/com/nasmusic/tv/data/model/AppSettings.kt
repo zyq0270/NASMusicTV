@@ -37,6 +37,8 @@ data class AppSettings(
     val autoPlayNext: Boolean = true,
     /** 短曲自动替换开关（v2.39.42，默认关）。 */
     val autoReplaceShortTrack: Boolean = false,
+    /** 扩展重解析范围开关（v2.39.42，默认关）：找不到新可播版本时再按歌名搜歌手未标注的同名曲与现场版等变体。 */
+    val extendedReloadScope: Boolean = false,
     val defaultPlayMode: PlayMode = PlayMode.SEQUENTIAL,
     val cacheLyrics: Boolean = true,
     val cacheCover: Boolean = true,

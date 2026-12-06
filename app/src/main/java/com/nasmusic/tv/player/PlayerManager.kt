@@ -91,6 +91,8 @@ class PlayerManager(private val applicationContext: Context) {
     /** 短曲观察回调：由 NasMusicApp 接到 ShortTrackReplacementCoordinator。 */
     var onShortTrackDetected: ((Song, Int, Long, String) -> Unit)? = null
     private var lastShortTrackToken: String? = null
+    /** 诊断留痕去重键：每首歌（索引|id）只记一次「为何未触发」 */
+    private var lastShortTrackDiagKey: String? = null
 
     /**
      * 来源绑定钩子。NAS 必须由已连接后端提供 SongSourceIdentity（含 serverId/backendType）；
@@ -286,24 +288,42 @@ class PlayerManager(private val applicationContext: Context) {
         if (!autoReplaceShortTrack) return
         val playerRef = p ?: player ?: return
         if (playerRef.playbackState != Player.STATE_READY) return
-        if (!wantsToPlay.value) return
-        if (crossfadeController.isFading() || pendingShortFade) return
+        // 第 3 轮修订：过渡态只看真正在向下一首交叉淡化的状态。GAPLESS 的 pendingShortFade
+        // 只是一次音量淡入，与重解析无冲突，不再作为闸门。
+        val fading = crossfadeController.isFading()
         val actual = playerRef.duration
         val song = _playerState.value.currentSong ?: return
-        if (!com.nasmusic.tv.backend.network.ShortTrackPolicy.shouldReplace(
+        // 播放意图与真实出声态取并集：曲终后只按「下一首」不会触发 playWhenReadyChanged，
+        // wantsToPlay 可能停留在 false 而实际正在播放。
+        val wants = wantsToPlay.value || playerRef.isPlaying
+        val index = _playerState.value.currentIndex
+        if (fading || !com.nasmusic.tv.backend.network.ShortTrackPolicy.shouldReplace(
                 enabled = autoReplaceShortTrack,
                 isNetworkSong = song.isNetworkSong,
                 networkSource = song.networkSource,
                 actualDurationMs = actual,
                 metadataDurationMs = song.durationMs,
-                wantsToPlay = wantsToPlay.value,
-                inTransition = crossfadeController.isFading() || pendingShortFade
+                wantsToPlay = wants,
+                inTransition = fading
             )
-        ) return
-        val index = _playerState.value.currentIndex
+        ) {
+            // 诊断必须用 e（release 下 d/i/w 被 R8 整块折掉）；每首歌只记一次
+            val diagKey = "$index|${song.id}"
+            if (diagKey != lastShortTrackDiagKey) {
+                lastShortTrackDiagKey = diagKey
+                AppLog.e(
+                    "ShortTrackReload",
+                    "detect: 未触发 fading=$fading actual=${actual}ms meta=${song.durationMs}ms " +
+                        "net=${song.isNetworkSong} src=${song.networkSource} wantsPlay=${wantsToPlay.value} " +
+                        "isPlaying=${playerRef.isPlaying} state=${playerRef.playbackState} title='${song.title}'"
+                )
+            }
+            return
+        }
         val token = "$index|${song.id}|${song.streamUrl}"
         if (token == lastShortTrackToken) return
         lastShortTrackToken = token
+        AppLog.e("ShortTrackReload", "detect: 触发 actual=${actual}ms title='${song.title}' artist='${song.artist}'")
         callback(song, index, actual, token)
     }
 
@@ -982,6 +1002,97 @@ class PlayerManager(private val applicationContext: Context) {
             .setUri(Uri.parse(playableUri))
             .setMediaMetadata(metadata)
             .build()
+    }
+
+    /**
+     * 探测一条直链的**真实时长**（v2.39.42 第 3 轮修订）：只读到 READY 为止，不播放、不抢焦点、静音。
+     *
+     * 短曲重解析在换歌前用它把关：仍是 ≤60s 的「新链接」其实是同一首试听版的另一个签名地址
+     * （网易云每次返回的路径都带新的日期 / 签名段，URL 指纹每次不同），必须丢弃后继续找。
+     *
+     * ⚠️ 只能在主线程调用。返回毫秒；探测失败 / 超时 / 时长未知一律返回 -1（调用方按未知放行）。
+     */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    suspend fun probeDuration(song: Song, url: String, timeoutMs: Long = 5000L): Long {
+        val ctx = applicationContext
+        val extractors = androidx.media3.extractor.DefaultExtractorsFactory()
+            .setMp3ExtractorFlags(
+                androidx.media3.extractor.mp3.Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING or
+                    androidx.media3.extractor.mp3.Mp3Extractor.FLAG_ENABLE_CONSTANT_BITRATE_SEEKING
+            )
+        // 与主播放器同一套数据源（百度 dlink 请求头注入等）与解封装熔断
+        val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+            com.nasmusic.tv.backend.network.baidu.BaiduHttpDataSourceFactory.create(ctx),
+            FlacGuard.extractorsFactory(extractors)
+        )
+        // 探测播放器不带音频 / 视频 / 字幕渲染器：只解封装读时长，不创建音轨、不出声，
+        // 也就不需要写音量（主播放器音量写入只归 ReplayGainController，见 ReplayGainGateTest）。
+        val silentRenderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(ctx) {
+            override fun buildAudioRenderers(
+                context: android.content.Context,
+                extensionRendererMode: Int,
+                mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+                enableDecoderFallback: Boolean,
+                audioSink: androidx.media3.exoplayer.audio.AudioSink,
+                eventHandler: android.os.Handler,
+                eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener,
+                audioRenderers: java.util.ArrayList<androidx.media3.exoplayer.Renderer>
+            ) {
+            }
+
+            override fun buildVideoRenderers(
+                context: android.content.Context,
+                extensionRendererMode: Int,
+                mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+                enableDecoderFallback: Boolean,
+                eventHandler: android.os.Handler,
+                eventListener: androidx.media3.exoplayer.video.VideoRendererEventListener,
+                skippedFramesBeforeDropping: Long,
+                videoRenderers: java.util.ArrayList<androidx.media3.exoplayer.Renderer>
+            ) {
+            }
+
+            override fun buildTextRenderers(
+                context: android.content.Context,
+                output: androidx.media3.exoplayer.text.TextOutput,
+                looper: android.os.Looper,
+                extensionRendererMode: Int,
+                textRenderers: java.util.ArrayList<androidx.media3.exoplayer.Renderer>
+            ) {
+            }
+        }
+        val probe = androidx.media3.exoplayer.ExoPlayer.Builder(ctx, silentRenderers)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build()
+        var pending: kotlinx.coroutines.CancellableContinuation<Long>? = null
+        fun finish(value: Long) {
+            pending?.let { c ->
+                pending = null
+                c.resumeWith(Result.success(value))
+            }
+        }
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) finish(probe.duration)
+                else if (playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED) finish(-1L)
+            }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) { finish(-1L) }
+        }
+        try {
+            probe.addListener(listener)
+            probe.setMediaItem(buildMediaItem(song, url))
+            probe.prepare()
+            return kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+                kotlinx.coroutines.suspendCancellableCoroutine<Long> { c -> pending = c }
+            } ?: -1L
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            AppLog.e("ShortTrackReload", "probeDuration failed", e)
+            return -1L
+        } finally {
+            probe.removeListener(listener)
+            probe.release()
+        }
     }
 
     fun playSong(displayedSong: Song) {

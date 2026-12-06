@@ -50,6 +50,8 @@ class PlayerViewModel(
     var onRecordPlay: ((Song) -> Unit)? = null
     /** 错误消息通道（经 MainViewModel 的 errorMessage 语义） */
     var showMessage: ((String) -> Unit)? = null
+    /** 中性短提示通道：重解析结果走这里（查找结果不是错误，不冒充红色错误条）。 */
+    var showNeutralMessage: ((String) -> Unit)? = null
     /** UI 展示曲入库前还原原曲，避免 override 写入持久化队列 JSON。 */
     var queueInputNormalizer: ((Song) -> Song)? = null
 
@@ -115,15 +117,20 @@ class PlayerViewModel(
         viewModelScope.launch {
             nasMusicApp.shortTrackCoordinator.events.collect { event ->
                 val text = when (event.outcome) {
-                    is com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Switched ->
-                        getApplication<Application>().getString(R.string.np_reload_switched)
+                    is com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Switched -> {
+                        val switched = event.outcome as com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Switched
+                        getApplication<Application>().getString(
+                            if (switched.strategy == com.nasmusic.tv.backend.network.FullSongResolver.Strategy.EXTENDED) R.string.np_reload_switched_extended
+                            else R.string.np_reload_switched
+                        )
+                    }
                     com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.NoNewResult ->
                         getApplication<Application>().getString(R.string.np_reload_no_result)
                     com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Discarded -> null
                 }
                 if (text != null &&
                     event.mode == com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Mode.MANUAL
-                ) showMessage?.invoke(text)
+                ) (showNeutralMessage ?: showMessage)?.invoke(text)
             }
         }
     }

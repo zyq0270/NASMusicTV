@@ -1,6 +1,7 @@
 package com.nasmusic.tv.backend.network
 
 import com.nasmusic.tv.data.model.Song
+import com.nasmusic.tv.util.AppLog
 
 /**
  * 短曲重解析会话（v1.5 §4.2）：`logicalKey` 跨替换产物保持不变，
@@ -16,16 +17,27 @@ data class ReloadSession(
 /**
  * 统一重解析编排（纯逻辑 + lambda 注入，单测不打网络）。
  *
- * 一次调用 = 一条策略链：S0 原曲强刷 → S1 同源候选 → S2 跨源候选，
- * 停在第一条「未被拒且可播」的链接；⛔ 一次点击不等于「一定拿到完整版」。
+ * 一次调用 = 一条策略链：S0 原曲强刷 → S1 同源候选 → S2 多源候选（同源没有才走），
+ * 停在第一条「未被拒、可播、且**不是短曲**」的链接；⛔ 一次点击不等于「一定拿到完整版」。
+ *
+ * 「扩展重解析范围」开关原样透传给 S1 / S2 两层：关 = 两层都只收同名同歌手；
+ * 开 = 两层都扩展收 live / 歌手「-」这类版本，不做优先级排序，先找到可用者即用。
+ * 开关打开时命中的若不是「同名同歌手」，策略标为 [Strategy.EXTENDED]（提示文案用）。
+ *
+ * ⚠️ 每条候选链接在放行前都过一次**真实时长探测**（第 3 轮修订）：网易云这类源每次
+ * 返回的直链路径里都带新的日期 / 签名段，URL 指纹每次不同，但内容仍是同一首试听版——
+ * 不实测时长就会「换了个链接还是 30 秒」，两秒内把自动次数耗光。探测不到时长的按未知放行。
  */
 class FullSongResolver(
     private val forceRefresh: suspend (Song, Int, Set<String>) -> ResolveResult,
-    private val sameSource: suspend (Song, Set<String>, Set<String>) -> CandidatePicker.Replacement?,
-    private val crossSource: suspend (Song, Set<String>, Set<String>) -> NetworkMusicManager.CrossSourceResult?
+    private val sameSource: suspend (Song, Set<String>, Set<String>, Boolean) -> NetworkMusicManager.CrossSourceResult?,
+    private val crossSource: suspend (Song, Set<String>, Set<String>, Boolean) -> NetworkMusicManager.CrossSourceResult?,
+    /** 返回真实时长毫秒；失败 / 超时 / 未知返回 -1（按未知放行）。 */
+    private val probeDuration: suspend (Song, String) -> Long = { _, _ -> -1L },
+    private val shortTrackThresholdMs: Long = ShortTrackPolicy.SHORT_TRACK_THRESHOLD_MS
 ) {
 
-    enum class Strategy { FORCE_REFRESH, SAME_SOURCE, CROSS_SOURCE }
+    enum class Strategy { FORCE_REFRESH, SAME_SOURCE, CROSS_SOURCE, EXTENDED }
 
     data class Result(
         val song: Song,
@@ -34,30 +46,60 @@ class FullSongResolver(
         val actualQuality: Int
     )
 
-    suspend fun resolve(song: Song, quality: Int, session: ReloadSession): Result? {
+    suspend fun resolve(
+        song: Song,
+        quality: Int,
+        session: ReloadSession,
+        extendedEnabled: Boolean = false
+    ): Result? {
         // S0：原曲强刷（指纹闸门在 manager / service 两层均有，此处再兜一次）
         val forced = forceRefresh(song, quality, session.rejectedUrls)
-        if (forced.isSuccess && !forced.url.isNullOrBlank() &&
-            !PlayUrlFingerprint.isRejected(forced.url, session.rejectedUrls)
-        ) {
+        if (forced.isSuccess && accept(song, forced.url, session)) {
             return Result(song, forced.url!!, Strategy.FORCE_REFRESH, forced.actualQuality)
         }
         forced.url?.let { session.rejectedUrls.add(PlayUrlFingerprint.of(it) ?: it) }
 
-        // S1：同源候选
-        val same = sameSource(song, session.rejectedUrls, session.rejectedIds)
-        if (same != null && !PlayUrlFingerprint.isRejected(same.playUrl, session.rejectedUrls)) {
-            session.rejectedIds.add(same.song.id)
-            return Result(same.song, same.playUrl, Strategy.SAME_SOURCE, quality)
+        // S1：同源候选（优先）
+        val same = sameSource(song, session.rejectedUrls, session.rejectedIds, extendedEnabled)
+        if (same != null && accept(same.replacement, same.playUrl, session)) {
+            session.rejectedIds.add(same.replacement.id)
+            return Result(same.replacement, same.playUrl, strategyOf(same, song, Strategy.SAME_SOURCE), quality)
         }
-        same?.let { session.rejectedUrls.add(PlayUrlFingerprint.of(it.playUrl) ?: it.playUrl) }
 
-        // S2：跨源候选
-        val cross = crossSource(song, session.rejectedUrls, session.rejectedIds)
-        if (cross != null && !PlayUrlFingerprint.isRejected(cross.playUrl, session.rejectedUrls)) {
+        // S2：多源候选（同源没有才走）
+        val cross = crossSource(song, session.rejectedUrls, session.rejectedIds, extendedEnabled)
+        if (cross != null && accept(cross.replacement, cross.playUrl, session)) {
             session.rejectedIds.add(cross.replacement.id)
-            return Result(cross.replacement, cross.playUrl, Strategy.CROSS_SOURCE, quality)
+            return Result(cross.replacement, cross.playUrl, strategyOf(cross, song, Strategy.CROSS_SOURCE), quality)
         }
         return null
+    }
+
+    /** 开关打开时命中的若不是「同名同歌手」（live 版 / 歌手「-」等），标为扩展范围。 */
+    private fun strategyOf(hit: NetworkMusicManager.CrossSourceResult, song: Song, base: Strategy): Strategy =
+        if (ExtendedCandidateMatcher.isSameNameSameArtist(
+                hit.replacement.title, hit.replacement.artist, song.title, song.artist)
+        ) base else Strategy.EXTENDED
+
+    /**
+     * 候选链接放行判定：非空、未被拒，且实测时长不是短曲。
+     * 不放行的链接指纹记入会话，后续层不再重复拿到它。
+     */
+    private suspend fun accept(song: Song, url: String?, session: ReloadSession): Boolean {
+        if (url.isNullOrBlank()) return false
+        if (PlayUrlFingerprint.isRejected(url, session.rejectedUrls)) return false
+        val durationMs = try {
+            probeDuration(song, url)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            -1L
+        }
+        if (durationMs > 0 && durationMs <= shortTrackThresholdMs) {
+            AppLog.e("ShortTrackReload", "accept: 仍是短曲 ${durationMs}ms，丢弃 title='${song.title}'")
+            session.rejectedUrls.add(PlayUrlFingerprint.of(url) ?: url)
+            return false
+        }
+        AppLog.e("ShortTrackReload", "accept: 放行 duration=${durationMs}ms title='${song.title}'")
+        return true
     }
 }

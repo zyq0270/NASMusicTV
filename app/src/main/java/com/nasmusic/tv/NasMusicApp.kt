@@ -702,11 +702,16 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
         playerManager.onShortTrackDetected = { song, index, actualMs, token ->
             shortTrackCoordinator.onShortTrackDetected(song, index, actualMs, token)
         }
+        // 短曲重解析：各层候选逐条实测真实时长，仍是试听版的丢弃后继续下一个候选
+        networkMusicManager.streamDurationProbe = { s, u -> playerManager.probeDuration(s, u) }
         applicationScope.launch {
             appPreferences.appSettings
-                .map { it.autoReplaceShortTrack }
+                .map { it.autoReplaceShortTrack to it.extendedReloadScope }
                 .distinctUntilChanged()
-                .collect { playerManager.autoReplaceShortTrack = it }
+                .collect { (autoReplace, extendedScope) ->
+                    playerManager.autoReplaceShortTrack = autoReplace
+                    shortTrackCoordinator.extendedScopeEnabled = extendedScope
+                }
         }
 
         // 歌单导入补全器：依赖 backendRegistry + networkMusicManager + appPreferences

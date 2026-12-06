@@ -84,9 +84,9 @@ internal fun PlayerSettingsSection(
     // 短曲自动替换开关：应用级偏好直写（⛔ 不再给 SettingsBranch 巨型方法新增 lambda 参数）
     val settingsContext = LocalContext.current.applicationContext
     val settingsScope = rememberCoroutineScope()
-    val toggleAutoReplace: (Boolean) -> Unit = { enabled ->
+    val writePref: ((suspend (com.nasmusic.tv.data.prefs.AppPreferences) -> Unit) -> Unit) = { block ->
         (settingsContext as? com.nasmusic.tv.NasMusicApp)?.let { app ->
-            settingsScope.launch { app.appPreferences.setAutoReplaceShortTrack(enabled) }
+            settingsScope.launch { block(app.appPreferences) }
         }
     }
     Column {
@@ -94,7 +94,8 @@ internal fun PlayerSettingsSection(
         // 卡① 播放行为（§3.2）
         SettingsGroupCard(title = stringResource(R.string.settings_group_play_behavior)) {
             SettingSwitch(label = stringResource(R.string.settings_auto_play), description = stringResource(R.string.settings_auto_play_desc), checked = state.settings.autoPlayNext, onClick = { actions.onToggleAutoPlayNext(!state.settings.autoPlayNext) })
-            SettingSwitch(label = stringResource(R.string.settings_auto_replace_short_track), description = stringResource(R.string.settings_auto_replace_short_track_desc), checked = state.settings.autoReplaceShortTrack, onClick = { toggleAutoReplace(!state.settings.autoReplaceShortTrack) })
+            SettingSwitch(label = stringResource(R.string.settings_auto_replace_short_track), description = stringResource(R.string.settings_auto_replace_short_track_desc), checked = state.settings.autoReplaceShortTrack, onClick = { writePref { p -> p.setAutoReplaceShortTrack(!state.settings.autoReplaceShortTrack) } })
+            SettingSwitch(label = stringResource(R.string.settings_extended_reload_scope), description = stringResource(R.string.settings_extended_reload_scope_desc), checked = state.settings.extendedReloadScope, onClick = { writePref { p -> p.setExtendedReloadScope(!state.settings.extendedReloadScope) } })
             PlayModeSelector(
                 current = state.settings.defaultPlayMode,
                 onSelect = { actions.onChangePlayMode(it) },

@@ -30093,3 +30093,25 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
    **验证**：全量单测 3706 例通过（唯一失败为文档一致性门禁，已同步两分支 docs 解除）；
    `assembleRelease` 成功；未 push / tag / release。
 
+13. **v2.39.42 短曲重解析实测修复（同版本内第 3 轮修订 - 2026-12-06）**
+   手机 debug 包（借 release 签名覆盖安装）+ logcat 实测三轮定位并修复：
+   ① 自动查找整段跑在 IO 线程，`pause()` 抛「Player is accessed on the wrong thread」被作用域异常处理器
+   吞掉 ⇒ 协调器整段改在 `Dispatchers.Main.immediate` 内执行；
+   ② 网易云每次返回的直链路径都带新日期 / 签名段，URL 指纹每次不同但内容仍是同一首试听版 ⇒
+   新增 `PlayerManager.probeDuration`（临时 ExoPlayer 读到 READY 取真实时长，不播放不抢焦点）与
+   `NetworkMusicManager.streamDurationProbe` 注入，每条候选放行前实测，≤60s 丢弃并继续下一个候选 / 下一个源；
+   ③ 新增「扩展重解析范围」开关（`AppSettings.extendedReloadScope`，默认关），所有者定稿规则：
+   **同源优先，同源没有才扩展多源；两层各自按开关二选一**——关 = 关键词「歌名 + 歌手」只收同名同歌手，
+   开 = 仅按歌名搜，收歌手未标注 / 与原歌手一致、标题全等或白名单版本后缀（live / 现场版 …）；
+   live / 歌手「-」/ 同歌手同名不做优先级排序，先找到可用者即用；另一位具名歌手的翻唱不收。
+   同源与多源统一实现为 `NetworkMusicManager.resolveReplacementFromSources`（候选上限沿用 3），
+   `FullSongResolver` 的 S1 / S2 lambda 增加开关参数，独立的 S3 层已删除；命中的不是「同名同歌手」时
+   策略标为 `EXTENDED`（仅用于提示文案）。新增纯函数 `ExtendedCandidateMatcher` 与 6 例单测。
+   ④ 手动与自动结果提示统一走中性通道 `PlayerViewModel.showNeutralMessage` → `MainViewModel.postTransientNeutral`。
+   ⑤ 探测播放器不带音频 / 视频 / 字幕渲染器（不创建音轨即静音），⛔ 不写 `volume`（音量写入只归
+   `ReplayGainController`，见 `ReplayGainGateTest`）。
+   ⑥ 试修百度域请求 `Accept-Encoding: identity`（网盘歌总时长为 0 的推断成因：透明解压后流长度未知），**未实测验证**。
+   **实测**：「爱的代价 / 李宗盛」开关开 ⇒ 同源第 2 个候选「爱的代价(Live)」实测 273815ms 放行、
+   `strategy=EXTENDED`；开关关 ⇒ 同源 3 个候选实测 45035 / 30040 / 30040ms 全部丢弃、网盘 0 结果、提示未找到。
+   **未覆盖**：网盘歌手「-」同名曲的命中路径与网盘歌总时长显示。
+

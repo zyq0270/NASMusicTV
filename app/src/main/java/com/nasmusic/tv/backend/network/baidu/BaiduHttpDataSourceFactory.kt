@@ -70,6 +70,9 @@ object BaiduHttpDataSourceFactory {
                 isBaiduHost -> req.newBuilder()
                     .header("User-Agent", BaiduNetdiskConfig.BAIDU_UA)
                     .header("Referer", BaiduNetdiskConfig.BAIDU_REFERER)
+                    // 音频不做压缩传输：OkHttp 默认会透明解压 gzip，解压后流长度未知，
+                    // MP3 在开头算不出时长（表现为总时长 0，读完整文件才出现）。
+                    .header("Accept-Encoding", "identity")
                     .build()
                 isBilibiliHost -> req.newBuilder()
                     .header("User-Agent", BILIBILI_UA)
@@ -92,7 +95,12 @@ object BaiduHttpDataSourceFactory {
                     backendHeaders.forEach { (name, value) -> header(name, value) }
                 }.build()
             }
-            chain.proceed(finalReq)
+            val response = chain.proceed(finalReq)
+            if (isBaiduHost) {
+                AppLog.d(TAG, "baidu stream contentLength=${response.body?.contentLength()} " +
+                    "encoding=${response.header("Content-Encoding")} transferEncoding=${response.header("Transfer-Encoding")}")
+            }
+            response
         }
         // 安全修复（C-1）：移除 trust-all，恢复系统默认证书校验。
         // 百度/B 站等端点均为正规 CA 证书；老设备若遇 Let's Encrypt 端点握手失败，
