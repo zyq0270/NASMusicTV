@@ -1921,4 +1921,7 @@
     <string name="np_auto_find_full_hint">正在查找完整版本…</string>
     <string name="settings_auto_replace_short_track">自动找完整歌曲</string>
     <string name="settings_auto_replace_short_track_desc">仅对网络歌曲、实际时长不超过 60 秒时自动换链，默认关闭</string>
+    <string name="settings_extended_reload_scope">扩展重解析范围</string>
+    <string name="settings_extended_reload_scope_desc">找不到新的可播版本时，再按歌名搜索歌手为空或「-」的同名曲，以及现场版等版本，默认关闭</string>
+    <string name="np_reload_switched_extended">已切换到扩展范围的版本（歌手或版本与原曲不同）</string>
 </resources>

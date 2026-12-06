@@ -1910,4 +1910,7 @@
     <string name="np_auto_find_full_hint">Looking for the full version…</string>
     <string name="settings_auto_replace_short_track">Find full songs automatically</string>
     <string name="settings_auto_replace_short_track_desc">Only for network songs up to 60 seconds of actual playback. Off by default.</string>
+    <string name="settings_extended_reload_scope">Widen re-resolve scope</string>
+    <string name="settings_extended_reload_scope_desc">When no new playable version is found, search by title only for same-title songs with an unmarked artist, or live and other versions. Off by default.</string>
+    <string name="np_reload_switched_extended">Switched to a version found with the widened scope (different artist or version)</string>
 </resources>
