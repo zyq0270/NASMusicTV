@@ -47,22 +47,24 @@ object NetworkPlaybackResolver {
         effectiveQuality: Int,
         localUriFor: suspend (Int) -> String?,
         localUriAny: suspend () -> String?,
-        resolveOnline: suspend (Int) -> ResolveResult
+        resolveOnline: suspend (Int) -> ResolveResult,
+        preferLocal: Boolean = true
     ): Decision? {
-        // 1. 该档已下载 → 播本地
-        localUriFor(effectiveQuality)?.let {
+        // 1. 该档已下载 → 播本地（重载/自动路径 preferLocal=false，跳过）
+        if (preferLocal) localUriFor(effectiveQuality)?.let {
             return Decision(it, fromLocal = true, actualQuality = effectiveQuality)
         }
         // 2. 走网络解析
         val result = resolveOnline(effectiveQuality)
         if (result.url == null) {
-            // 4. 解析彻底失败 → 任意已下载档兜底
+            // 4. 解析彻底失败 → 任意已下载档兜底（重载路径必须跳过，否则静默播回本地试听版）
+            if (!preferLocal) return null
             val fallback = localUriAny()
                 ?: return null   // 无源可播
             return Decision(fallback, fromLocal = true, actualQuality = effectiveQuality)
         }
         // 3. 降级且降级后的档已下载 → 优先本地
-        if (result.isDowngradedFrom(effectiveQuality)) {
+        if (preferLocal && result.isDowngradedFrom(effectiveQuality)) {
             localUriFor(result.actualQuality)?.let {
                 return Decision(it, fromLocal = true, actualQuality = result.actualQuality)
             }

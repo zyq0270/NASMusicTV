@@ -1769,6 +1769,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
 
     // B-13: playMode 由 PlayerViewModel 拥有（UI/设置状态，不归 PlayerManager）
 
+    // --- 自动查找完整版的进行中提示（v2.39.42）---
+    private val _autoReloadMessage = MutableStateFlow<String?>(null)
+    val autoReloadMessage: StateFlow<String?> = _autoReloadMessage.asStateFlow()
+    private var autoReloadVersion: Long = 0L
+    private var autoReloadShownAt: Long = 0L
+
     // --- 连接状态（R-1：已迁至 ServerViewModel，保留本地 connectMessage 通道供多域共用）---
     private val _isLibraryLoading = MutableStateFlow(false)
     val isLibraryLoading: StateFlow<Boolean> = _isLibraryLoading.asStateFlow()
@@ -1781,6 +1787,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         // 合并 ServerViewModel 的连接消息到本地通道（AppRoot 只订阅一处）
         viewModelScope.launch {
             serverVM.connectMessage.collect { _connectMessage.value = it }
+        }
+        // 自动查找：Finding 立即显示，终止后至少可见 800ms 再清（防网络极快时闪一下）
+        viewModelScope.launch {
+            nasMusicApp.shortTrackCoordinator.uiState.collect { state ->
+                val token = ++autoReloadVersion
+                if (state is com.nasmusic.tv.player.ShortTrackReplacementCoordinator.ReloadUiState.Finding) {
+                    autoReloadShownAt = System.currentTimeMillis()
+                    _autoReloadMessage.value = getApplication<Application>()
+                        .getString(R.string.np_auto_find_full_hint)
+                } else if (_autoReloadMessage.value != null) {
+                    val remaining = 800L - (System.currentTimeMillis() - autoReloadShownAt)
+                    if (remaining > 0) delay(remaining)
+                    if (token == autoReloadVersion) _autoReloadMessage.value = null
+                }
+            }
+        }
+        // 自动模式的结果通知走中性 connectMessage，⛔ 不叠加红色 errorMessage
+        viewModelScope.launch {
+            nasMusicApp.shortTrackCoordinator.events.collect { event ->
+                if (event.mode == com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Mode.AUTO_SHORT &&
+                    event.outcome == com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.NoNewResult
+                ) {
+                    postLocalConnectMessage(
+                        getApplication<Application>().getString(R.string.np_reload_no_result)
+                    )
+                }
+            }
         }
     }
 
@@ -4916,6 +4949,10 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
 
     fun updateAutoPlayNext(enabled: Boolean) = viewModelScope.launch {
         prefs.player.setAutoPlayNext(enabled)
+    }
+
+    fun updateAutoReplaceShortTrack(enabled: Boolean) = viewModelScope.launch {
+        prefs.player.setAutoReplaceShortTrack(enabled)
     }
 
     fun updateDefaultPlayMode(mode: PlayMode) = viewModelScope.launch {

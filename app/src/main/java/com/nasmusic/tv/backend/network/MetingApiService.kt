@@ -504,7 +504,25 @@ class MetingApiService(
      * 设备侧（release）只需这一行就能判断「这首歌彻底不可播」。
      */
     override suspend fun resolvePlayUrlDetailed(song: Song, quality: Int): ResolveResult =
-        withContext(Dispatchers.IO) {
+        resolveDetailedInternal(song, quality, emptySet())
+
+    override suspend fun resolvePlayUrlDetailedWithExclusions(
+        song: Song,
+        quality: Int,
+        rejectedUrls: Set<String>
+    ): ResolveResult = resolveDetailedInternal(song, quality, rejectedUrls)
+
+    private suspend fun resolveDetailedInternal(
+        song: Song,
+        quality: Int,
+        rejectedUrls: Set<String>
+    ): ResolveResult = withContext(Dispatchers.IO) {
+            // 短曲重解析：已拒指纹不许从任何放行路径漏出。
+            fun guard(result: ResolveResult): ResolveResult =
+                if (PlayUrlFingerprint.isRejected(result.url, rejectedUrls)) {
+                    AppLog.d(TAG, "resolvePlayUrl: 命中已拒指纹，跳过该结果")
+                    ResolveResult.failure(quality, probedDead = false)
+                } else guardPlayUrl(result, quality)
             // 洛雪增强（新增路径）：命中即返回；null / 异常继续走下面原 302 链路。
             // ⚠️ CancellationException 必须原样抛出：吞掉取消会让播放抢占失效。
             if (enhancer != null) {
@@ -516,10 +534,10 @@ class MetingApiService(
                     AppLog.w(TAG, "enhance: 增强层异常，回退原链路 —— ${t.javaClass.simpleName}")
                     null
                 }
-                if (enhanced != null) return@withContext guardPlayUrl(enhanced, quality)
+                if (enhanced != null) return@withContext guard(enhanced)
             }
             val netId = song.networkId
-                ?: return@withContext guardPlayUrl(ResolveResult(song.streamUrl, quality), quality)
+                ?: return@withContext guard(ResolveResult(song.streamUrl, quality))
             // 平台快照优先：搜索结果/收藏回放的 Song 携带收藏时的 networkPlatform，
             // 按原平台取链；历史数据缺字段时回退当前全局平台（与旧行为逐字符一致）。
             // ⚠️ 无 Song 上下文的路径（searchWithEndpoint / getPlaylist / findArtist）仍用 serverProvider()。
@@ -546,6 +564,11 @@ class MetingApiService(
                         val fetched = fetchPlayUrl(url, deadline)
                         when (fetched) {
                             is PlayUrlFetch.Found -> {
+                                if (PlayUrlFingerprint.isRejected(fetched.url, rejectedUrls)) {
+                                    misses += "$endpoint br=$br → rejected fingerprint"
+                                    AppLog.d(TAG, "resolvePlayUrl: 已拒指纹 via '$endpoint' br=$br for netId=$netId")
+                                    continue
+                                }
                                 // br == null（AUTO 档）时 actualQuality 记为请求档位本身，不产生降级提示
                                 val actual = br ?: quality
                                 // §3.8 第 1 步（Q4）：判据**只加在跟链那一侧**（重定向 → 直链）。
@@ -563,7 +586,7 @@ class MetingApiService(
                                     }
                                 }
                                 AppLog.d(TAG, "resolvePlayUrl: resolved via '$endpoint' br=$br (actual=$actual) for netId=$netId")
-                                return@withContext guardPlayUrl(ResolveResult(fetched.url, actual), quality)
+                                return@withContext guard(ResolveResult(fetched.url, actual))
                             }
                             is PlayUrlFetch.Miss -> {
                                 misses += "$endpoint br=$br → ${fetched.reason}"

@@ -97,6 +97,19 @@ interface NetworkMusicService {
         ResolveResult(resolvePlayUrl(song, quality), quality)
 
     /**
+     * 短曲重解析专用：排除指定 URL 指纹后取链。
+     *
+     * 默认实现委托老方法（Jamendo / 百度网盘等非 Meting 源零改动）；
+     * ⛔ 老方法 `resolvePlayUrlDetailed(song, quality)` 签名原样保留——
+     * override 的签名必须与被覆盖方法完全一致，改动它会让 MetingApiService 的 override 编译不过。
+     */
+    suspend fun resolvePlayUrlDetailedWithExclusions(
+        song: Song,
+        quality: Int,
+        rejectedUrls: Set<String>
+    ): ResolveResult = resolvePlayUrlDetailed(song, quality)
+
+    /**
      * 获取歌词（LRC 文本）。
      * 可为空，回退到 LyricsNetworkProvider。
      *

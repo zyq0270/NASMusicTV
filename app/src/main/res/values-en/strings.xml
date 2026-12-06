@@ -1903,4 +1903,11 @@
     <string name="yearly_report_no_top_artists">No artist chart available</string>
     <string name="yearly_report_unavailable">Unavailable</string>
     <string name="yearly_report_duration_format">%1$d h %2$d min</string>
+    <string name="np_resolve_again">Reload</string>
+    <string name="np_resolving">Resolving…</string>
+    <string name="np_reload_switched">Switched to a new result</string>
+    <string name="np_reload_no_result">No new playable version found, keeping the current song</string>
+    <string name="np_auto_find_full_hint">Looking for the full version…</string>
+    <string name="settings_auto_replace_short_track">Find full songs automatically</string>
+    <string name="settings_auto_replace_short_track_desc">Only for network songs up to 60 seconds of actual playback. Off by default.</string>
 </resources>

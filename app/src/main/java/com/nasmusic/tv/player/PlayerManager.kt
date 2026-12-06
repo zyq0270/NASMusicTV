@@ -84,6 +84,14 @@ class PlayerManager(private val applicationContext: Context) {
     private var pendingShortFade = false
     private var pendingShortFadeKey: String? = null
 
+    /** 短曲自动替换（v2.39.42）：由 NasMusicApp 在 applicationScope 收集设置写入。 */
+    @Volatile
+    var autoReplaceShortTrack: Boolean = false
+
+    /** 短曲观察回调：由 NasMusicApp 接到 ShortTrackReplacementCoordinator。 */
+    var onShortTrackDetected: ((Song, Int, Long, String) -> Unit)? = null
+    private var lastShortTrackToken: String? = null
+
     /**
      * 来源绑定钩子。NAS 必须由已连接后端提供 SongSourceIdentity（含 serverId/backendType）；
      * 未接线时 SongKeys.bindSource 只能自动绑定本地/网络来源，NAS 安全地保持无增益。
@@ -264,8 +272,39 @@ class PlayerManager(private val applicationContext: Context) {
             // F2-5：临近曲尾触发 crossfade（1 秒粒度检查，controller 内部有防重）
             maybeTriggerGapless(p, dur)
             maybeTriggerCrossfade(p, dur)
+            detectShortTrack(p)
             progressHandler.postDelayed(this, 1000)
         }
+    }
+
+    /**
+     * 短曲观察（v2.39.42）：在 STATE_READY 与 1Hz 轮询里各判一次，
+     * 同一播放尝试用 token 去重，避免重复触发自动替换。
+     */
+    private fun detectShortTrack(p: androidx.media3.exoplayer.ExoPlayer? = null) {
+        val callback = onShortTrackDetected ?: return
+        if (!autoReplaceShortTrack) return
+        val playerRef = p ?: player ?: return
+        if (playerRef.playbackState != Player.STATE_READY) return
+        if (!wantsToPlay.value) return
+        if (crossfadeController.isFading() || pendingShortFade) return
+        val actual = playerRef.duration
+        val song = _playerState.value.currentSong ?: return
+        if (!com.nasmusic.tv.backend.network.ShortTrackPolicy.shouldReplace(
+                enabled = autoReplaceShortTrack,
+                isNetworkSong = song.isNetworkSong,
+                networkSource = song.networkSource,
+                actualDurationMs = actual,
+                metadataDurationMs = song.durationMs,
+                wantsToPlay = wantsToPlay.value,
+                inTransition = crossfadeController.isFading() || pendingShortFade
+            )
+        ) return
+        val index = _playerState.value.currentIndex
+        val token = "$index|${song.id}|${song.streamUrl}"
+        if (token == lastShortTrackToken) return
+        lastShortTrackToken = token
+        callback(song, index, actual, token)
     }
 
     /** F2-5：进度钩子——剩余时长进入 crossfade 窗口时启动淡入淡出 */
@@ -621,10 +660,12 @@ class PlayerManager(private val applicationContext: Context) {
                 // 会话变更兜底：ExoPlayer 重建/切轨更换 audioSession 时重建均衡器，
                 // 避免 EQ 静默失效（此前仅用户下次拖动频段才重建）。
                 playerEqualizer.ensureEqualizerForSession(player)
+                detectShortTrack()
             }
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            lastShortTrackToken = null
             updateCurrentSongFromPlayer()
             prepareReplayGain(_playerState.value.currentSong)
             commitCurrentReplayGain()
@@ -1100,7 +1141,7 @@ class PlayerManager(private val applicationContext: Context) {
      * 即便强转成 Long 也只是「从第 N 毫秒开始播当前这一首」，语义完全不同。
      * 正确做法是 [replaceMediaItem] 原地换掉该位置 + [seekTo] 定位。
      */
-    fun replayAt(index: Int) {
+    fun replayAt(index: Int, autoPlay: Boolean = true) {
         val p = player ?: return
         val song = _playerState.value.queue.getOrNull(index) ?: return
         val url = song.streamUrl?.takeIf { it.isNotBlank() } ?: return
@@ -1117,7 +1158,7 @@ class PlayerManager(private val applicationContext: Context) {
             }
             p.seekTo(index, 0L)
             p.prepare()
-            p.play()
+            if (autoPlay) p.play()
         }.onFailure { AppLog.w(TAG, "replayAt($index) failed", it) }
     }
 

@@ -202,6 +202,8 @@ internal fun NowPlayingBranch(
                             // === 应用内音量（应用级增益，独立于系统音量）===
                             appVolume = viewModel.playerVM.appVolume.collectAsState(initial = 1f).value,
                             onChangeAppVolume = { viewModel.playerVM.setAppVolume(it) },
+                            onReloadCurrentSong = { viewModel.playerVM.reloadCurrentSong() },
+                            resolvingAgain = viewModel.playerVM.reloadFinding.collectAsState(initial = false).value,
                         )
 
                         // 队列快速切歌拨盘：纯队列顺序，不读任何热度统计

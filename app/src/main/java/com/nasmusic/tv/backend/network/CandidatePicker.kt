@@ -24,7 +24,19 @@ class CandidatePicker(
     /**
      * @return 第一个可播的替代曲；无可播替代 / 搜索失败返回 null（由调用方决定跳下一首）
      */
-    suspend fun pick(title: String, artist: String, excludeId: String): Replacement? {
+    suspend fun pick(title: String, artist: String, excludeId: String): Replacement? =
+        pickExcluding(title, artist, setOf(excludeId), emptySet())
+
+    /**
+     * 短曲重解析专用：同时按已试候选 id 与已拒 URL 指纹排除。
+     * ⛔ 不给 [pick] 加带默认值的同名参数——既有 3 参调用会落到不带排除集的重载上。
+     */
+    suspend fun pickExcluding(
+        title: String,
+        artist: String,
+        excludeIds: Set<String>,
+        rejectedUrls: Set<String>
+    ): Replacement? {
         val query = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" ").trim()
         if (query.isBlank()) {
             AppLog.w(DIAG, "CandidatePicker: title 与 artist 均为空，跳过同源重搜")
@@ -40,7 +52,7 @@ class CandidatePicker(
             emptyList()
         }
         val candidates = pool
-            .filter { it.id != excludeId && titleMatches(it.title, title) }
+            .filter { it.id !in excludeIds && titleMatches(it.title, title) }
             .distinctBy { it.id }
             .take(maxCandidates)
         for (c in candidates) {
@@ -51,6 +63,10 @@ class CandidatePicker(
                 null
             }
             val url = r?.url
+            if (PlayUrlFingerprint.isRejected(url, rejectedUrls)) {
+                AppLog.d(DIAG, "CandidatePicker: 已拒指纹，跳过候选 ${c.title}")
+                continue
+            }
             if (r != null && r.isSuccess && !url.isNullOrBlank()) {
                 // 替换即可播：直链挂在副本上，⛔ 不写回收藏/下载（R8）
                 return Replacement(c.copy(streamUrl = url), url)

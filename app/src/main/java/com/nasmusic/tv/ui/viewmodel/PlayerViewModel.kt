@@ -24,6 +24,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -81,6 +82,22 @@ class PlayerViewModel(
         viewModelScope.launch { prefs.player.setAppVolume(volume) }
     }
 
+    /** 短曲重解析在途态（来自应用级 coordinator，UI 只订阅不计时）。 */
+    val reloadFinding: StateFlow<Boolean> = nasMusicApp.shortTrackCoordinator.uiState
+        .map { it is com.nasmusic.tv.player.ShortTrackReplacementCoordinator.ReloadUiState.Finding }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
+
+    /** 手动重解析：只做 UI 委托，编排在应用级 coordinator。 */
+    fun reloadCurrentSong() {
+        val state = playerState.value
+        val song = state.currentSong ?: return
+        nasMusicApp.shortTrackCoordinator.reload(
+            song, state.currentIndex,
+            com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Mode.MANUAL,
+            song.streamUrl
+        )
+    }
+
     init {
         externalPlaybackController.onPlayModeChanged = { onPlayModeChanged?.invoke(it) }
         // F2-5：crossfade 设置注入 PlayerManager（volatile 字段，进度轮询读取）
@@ -93,6 +110,21 @@ class PlayerViewModel(
         // 应用内音量：启动恢复 + 外部变更同步（与 crossfade 同款 collect 模式）
         viewModelScope.launch {
             prefs.player.appVolume.collect { playerManager.applyAppVolume(it) }
+        }
+        // 短曲重解析结果提示（手动/自动共用同一条出口）
+        viewModelScope.launch {
+            nasMusicApp.shortTrackCoordinator.events.collect { event ->
+                val text = when (event.outcome) {
+                    is com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Switched ->
+                        getApplication<Application>().getString(R.string.np_reload_switched)
+                    com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.NoNewResult ->
+                        getApplication<Application>().getString(R.string.np_reload_no_result)
+                    com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Discarded -> null
+                }
+                if (text != null &&
+                    event.mode == com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Mode.MANUAL
+                ) showMessage?.invoke(text)
+            }
         }
     }
 

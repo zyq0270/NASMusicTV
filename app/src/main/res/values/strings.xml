@@ -1914,4 +1914,11 @@
     <string name="yearly_report_no_top_artists">暂无歌手排行</string>
     <string name="yearly_report_unavailable">暂无</string>
     <string name="yearly_report_duration_format">%1$d 小时 %2$d 分钟</string>
+    <string name="np_resolve_again">重解析</string>
+    <string name="np_resolving">解析中…</string>
+    <string name="np_reload_switched">已切换新解析结果</string>
+    <string name="np_reload_no_result">未找到新的可播版本，已保留当前歌曲</string>
+    <string name="np_auto_find_full_hint">正在查找完整版本…</string>
+    <string name="settings_auto_replace_short_track">自动找完整歌曲</string>
+    <string name="settings_auto_replace_short_track_desc">仅对网络歌曲、实际时长不超过 60 秒时自动换链，默认关闭</string>
 </resources>

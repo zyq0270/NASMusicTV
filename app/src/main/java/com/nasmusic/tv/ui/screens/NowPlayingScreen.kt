@@ -198,6 +198,9 @@ fun NowPlayingScreen(
     // === 应用内音量（应用级增益 0.0–1.0，独立于系统音量；播放页 OSD / 控制条）===
     appVolume: Float = 1f,
     onChangeAppVolume: (Float) -> Unit = {},
+    /** 短曲重解析（v2.39.42） */
+    onReloadCurrentSong: () -> Unit = {},
+    resolvingAgain: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var showInfoPanel by remember { mutableStateOf(false) }
@@ -306,6 +309,8 @@ fun NowPlayingScreen(
             onOpenQueue = onOpenQueue,
             appVolume = appVolume,
             onChangeAppVolume = onChangeAppVolume,
+            onReloadCurrentSong = onReloadCurrentSong,
+            resolvingAgain = resolvingAgain,
             playPauseFocusRequester = playPauseFocusRequester,
         )
         return
@@ -429,7 +434,9 @@ fun NowPlayingScreen(
                             onSearchArtist = onSearchArtist,
                             // v2.35.0 多码率：音质入口放在「信息 + 来源」行
                             qualityLabel = qualityLabel,
-                            onOpenQuality = { showQualityDialog = true }
+                            onOpenQuality = { showQualityDialog = true },
+                            onReloadCurrentSong = onReloadCurrentSong,
+                            resolvingAgain = resolvingAgain
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -943,7 +950,9 @@ private fun CoverColumn(
     onSearchArtist: (String) -> Unit = {},
     // v2.35.0 多码率：音质入口（放在「信息 + 来源」同一行，方案 §5.1）
     qualityLabel: String = "",
-    onOpenQuality: () -> Unit = {}
+    onOpenQuality: () -> Unit = {},
+    onReloadCurrentSong: () -> Unit = {},
+    resolvingAgain: Boolean = false
 ) {
     Column(
         modifier = Modifier.width(300.dp),
@@ -1128,6 +1137,29 @@ Text(
                     fontSize = FontSize.small(),
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
+            }
+            // 短曲重解析：横屏放在「信息」右侧；⛔ FocusableSurface 没有 enabled 参数，
+            // 在 onClick 首行短路并改文案/颜色表达在途（v2.39.42）
+            if (currentSong?.isNetworkSong == true && currentSong?.networkSource != "weather") {
+                Spacer(modifier = Modifier.width(8.dp))
+                FocusableSurface(
+                    onClick = { if (!resolvingAgain) onReloadCurrentSong() },
+                    shape = RoundedCornerShape(6.dp),
+                    focusedScale = 1.08f,
+                    animationDurationMs = 150,
+                    containerColor = NasMusicColors.Surface.copy(alpha = if (resolvingAgain) 0.15f else 0.3f),
+                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+                    contentColor = if (resolvingAgain) NasMusicColors.TextSecondary else NasMusicColors.Primary,
+                    focusedContentColor = NasMusicColors.Primary
+                ) {
+                    Text(
+                        text = if (resolvingAgain) stringResource(R.string.np_resolving)
+                               else stringResource(R.string.np_resolve_again),
+                        color = if (resolvingAgain) NasMusicColors.TextSecondary else NasMusicColors.Primary,
+                        fontSize = FontSize.small(),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
             // 歌曲来源标识：统一走 MusicSourceType / SourceBadge 体系
             // （修复：原为硬编码 "NET"，百度网盘 / Jamendo / 电台等一律显示 NET）
@@ -1518,6 +1550,8 @@ private fun NowPlayingPortrait(
     onOpenQueue: () -> Unit,
     appVolume: Float,
     onChangeAppVolume: (Float) -> Unit,
+    onReloadCurrentSong: () -> Unit = {},
+    resolvingAgain: Boolean = false,
     playPauseFocusRequester: FocusRequester,
 ) {
     var mode by remember { mutableStateOf(PortraitNowPlayingMode.COVER) }
@@ -1807,6 +1841,9 @@ private fun NowPlayingPortrait(
                     PortraitSecondaryChips(
                         qualityLabel = qualityLabel,
                         onOpenQuality = { showQualityDialog = true },
+                        reloadAvailable = currentSong?.isNetworkSong == true && currentSong?.networkSource != "weather",
+                        resolvingAgain = resolvingAgain,
+                        onReloadCurrentSong = onReloadCurrentSong,
                         sleepTimerState = sleepTimerState,
                         onOpenSleepTimer = { showSleepTimerDialog = true },
                         onEnterVisualizer = onEnterVisualizer,
@@ -2341,6 +2378,9 @@ private fun PortraitTopBarButton(
 private fun PortraitSecondaryChips(
     qualityLabel: String,
     onOpenQuality: () -> Unit,
+    reloadAvailable: Boolean = false,
+    resolvingAgain: Boolean = false,
+    onReloadCurrentSong: () -> Unit = {},
     sleepTimerState: com.nasmusic.tv.player.SleepTimerController.State?,
     onOpenSleepTimer: () -> Unit,
     onEnterVisualizer: () -> Unit,
@@ -2359,6 +2399,15 @@ private fun PortraitSecondaryChips(
     ) {
         if (qualityLabel.isNotBlank()) {
             SourceTag(label = qualityLabel, available = true, selected = false, onClick = onOpenQuality)
+        }
+        if (reloadAvailable) {
+            SourceTag(
+                label = if (resolvingAgain) stringResource(R.string.np_resolving)
+                        else stringResource(R.string.np_resolve_again),
+                available = !resolvingAgain,
+                selected = false,
+                onClick = onReloadCurrentSong,
+            )
         }
         SourceTag(
             label = when (val st = sleepTimerState) {

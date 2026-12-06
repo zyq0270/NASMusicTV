@@ -384,6 +384,7 @@ class AppPreferences internal constructor(private val context: Context) {
     private val keyThemeMode = stringPreferencesKey("settings_theme_mode")
     private val keyAnimations = booleanPreferencesKey("settings_animations")
     private val keyAutoPlayNext = booleanPreferencesKey("settings_auto_play_next")
+    private val keyAutoReplaceShortTrack = booleanPreferencesKey("settings_auto_replace_short_track")
     private val keyPlayMode = intPreferencesKey("settings_play_mode")
     private val keyCacheLyrics = booleanPreferencesKey("settings_cache_lyrics")
     private val keyCacheCover = booleanPreferencesKey("settings_cache_cover")
@@ -995,6 +996,7 @@ class AppPreferences internal constructor(private val context: Context) {
             themeMode = themeMode,
             animationsEnabled = prefs[keyAnimations] ?: true,
             autoPlayNext = prefs[keyAutoPlayNext] ?: true,
+            autoReplaceShortTrack = prefs[keyAutoReplaceShortTrack] ?: false,
             defaultPlayMode = PlayMode.fromOrdinal(prefs[keyPlayMode] ?: 0),
             cacheLyrics = prefs[keyCacheLyrics] ?: true,
             cacheCover = prefs[keyCacheCover] ?: true,
@@ -1104,6 +1106,8 @@ class AppPreferences internal constructor(private val context: Context) {
     suspend fun setAnimationsEnabled(enabled: Boolean) = dataStore.edit { it[keyAnimations] = enabled }
 
     suspend fun setAutoPlayNext(enabled: Boolean) = dataStore.edit { it[keyAutoPlayNext] = enabled }
+
+    suspend fun setAutoReplaceShortTrack(enabled: Boolean) = dataStore.edit { it[keyAutoReplaceShortTrack] = enabled }
 
     suspend fun setDefaultPlayMode(mode: PlayMode) = dataStore.edit { it[keyPlayMode] = mode.ordinal }
 
@@ -2503,6 +2507,7 @@ class AppPreferences internal constructor(private val context: Context) {
                 prefs[keyDarkTheme] = restoredMode != ThemeMode.LIGHT
                 prefs[keyAnimations] = settings.animationsEnabled
                 prefs[keyAutoPlayNext] = settings.autoPlayNext
+                prefs[keyAutoReplaceShortTrack] = settings.autoReplaceShortTrack
                 prefs[keyPlayMode] = settings.defaultPlayMode.ordinalOrDefault()
                 prefs[keyCacheLyrics] = settings.cacheLyrics
                 prefs[keyCacheCover] = settings.cacheCover

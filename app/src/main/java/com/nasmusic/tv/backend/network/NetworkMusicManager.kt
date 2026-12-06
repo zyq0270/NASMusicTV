@@ -138,6 +138,18 @@ class NetworkMusicManager(
         return override ?: qualityTierProvider()
     }
 
+    /**
+     * 短曲重解析：按 URL 指纹删除该歌所有档位的缓存直链与负面判定。
+     * 否则被拒的试听链接仍会从 playUrlCache 捞回普通播放路径。
+     */
+    fun invalidatePlayUrl(song: Song, url: String?) {
+        val fp = PlayUrlFingerprint.of(url) ?: return
+        val removed = playUrlCache.entries.removeAll { (_, v) -> PlayUrlFingerprint.of(v.url) == fp }
+        val prefix = "${song.networkSource}:${song.networkPlatform ?: "-"}:${song.networkId}:"
+        deadProbeCache.keys.removeAll { it.startsWith(prefix) }
+        if (removed) AppLog.d(TAG, "invalidatePlayUrl: removed cached url with fp=${fp.take(8)}")
+    }
+
     /** 清空全部播放直链缓存（含负面探测缓存）。档位变化时由 AppPreferences.setQualityTier() 调用（修 G5）。 */
     fun clearPlayUrlCache() {
         val size = playUrlCache.size
@@ -269,6 +281,20 @@ class NetworkMusicManager(
         song: Song,
         quality: Int,
         forceRefresh: Boolean = false
+    ): ResolveResult = resolvePlayUrlDetailedWithExclusions(song, quality, forceRefresh, emptySet())
+
+    /**
+     * 短曲重解析专用：带已拒 URL 指纹的取链。
+     *
+     * ⛔ 老方法 `resolvePlayUrlDetailed(song, quality, forceRefresh)` 原样保留签名并委托本方法——
+     * 它带 `forceRefresh = false` 默认值且全仓有 60+ 处 2 参调用，
+     * 加带默认值的同名参数会让那些调用点静默丢失排除集。
+     */
+    suspend fun resolvePlayUrlDetailedWithExclusions(
+        song: Song,
+        quality: Int,
+        forceRefresh: Boolean,
+        rejectedUrls: Set<String>
     ): ResolveResult {
         if (!song.isNetworkSong) return ResolveResult(song.streamUrl, quality)
         val src = song.networkSource ?: run {
@@ -281,7 +307,7 @@ class NetworkMusicManager(
         }
         AppLog.d(TAG, "resolvePlayUrl: 路由到 source=$src (song id=${song.id} networkId=${song.networkId}) quality=$quality forceRefresh=$forceRefresh")
 
-        return resolvePlayUrlInternal(song, quality, forceRefresh, preserveOldUrl = false)
+        return resolvePlayUrlInternal(song, quality, forceRefresh, preserveOldUrl = false, rejectedUrls = rejectedUrls)
     }
 
     /**
@@ -315,7 +341,7 @@ class NetworkMusicManager(
                 if (before != null && !PlayUrlPrefetchScheduler.shouldRefresh(before.timestamp, now)) {
                     PrefetchResult(PrefetchStatus.ALREADY_FRESH, before.url)
                 } else {
-                    val result = resolvePlayUrlInternal(song, quality, forceRefresh = true, preserveOldUrl = true)
+                    val result = resolvePlayUrlInternal(song, quality, forceRefresh = true, preserveOldUrl = true, rejectedUrls = emptySet())
                     val after = playUrlCache[cacheKey]
                     val refreshed = result.isSuccess && after != null && after.timestamp != before?.timestamp
                     val completedAt = nowMs()
@@ -339,11 +365,12 @@ class NetworkMusicManager(
         quality: Int,
         forceRefresh: Boolean,
         preserveOldUrl: Boolean,
+        rejectedUrls: Set<String>,
     ): ResolveResult {
         val src = song.networkSource ?: return ResolveResult.failure(quality)
         val svc = services[src] ?: return ResolveResult.failure(quality)
         val cacheKey = playUrlKey(song, quality)
-        val cached = playUrlCache[cacheKey]
+        val cached = playUrlCache[cacheKey]?.takeUnless { PlayUrlFingerprint.isRejected(it.url, rejectedUrls) }
         val now = nowMs()
         maintainPlayUrlCache(now)
 
@@ -361,10 +388,15 @@ class NetworkMusicManager(
         }
 
         return try {
-            val result = svc.resolvePlayUrlDetailed(song, quality)
+            val result = if (rejectedUrls.isEmpty()) svc.resolvePlayUrlDetailed(song, quality)
+                else svc.resolvePlayUrlDetailedWithExclusions(song, quality, rejectedUrls)
             val completedAt = nowMs()
             val stillRegistered = services[src] === svc
             if (result.isSuccess) {
+                if (PlayUrlFingerprint.isRejected(result.url, rejectedUrls)) {
+                    AppLog.d(TAG, "resolvePlayUrl: 已拒指纹，不写缓存 key=$cacheKey")
+                    return ResolveResult.failure(quality, probedDead = false)
+                }
                 if (stillRegistered) {
                     playUrlCache[cacheKey] = CachedPlayUrl(result.url!!, completedAt, result.actualQuality)
                     maintainPlayUrlCache(completedAt)
@@ -716,6 +748,67 @@ class NetworkMusicManager(
      *
      * @return 可播替代（已带直链）；无可用替代返回 null（调用方走「提示重下 + 跳下一首」）
      */
+    /** 短曲重解析 S1：同源候选，同时按已试 id 与已拒 URL 指纹排除。 */
+    suspend fun resolveSameSourceReplacementWithExclusions(
+        song: Song,
+        rejectedUrls: Set<String>,
+        rejectedIds: Set<String>
+    ): CandidatePicker.Replacement? {
+        if (!song.isNetworkSong) return null
+        val src = song.networkSource ?: return null
+        val svc = services[src] ?: return null
+        val quality = effectiveQuality(song)
+        return CandidatePicker(
+            search = { query -> svc.search(query) },
+            resolve = { candidate ->
+                resolvePlayUrlDetailedWithExclusions(candidate, quality, true, rejectedUrls)
+            }
+        ).pickExcluding(
+            title = song.title,
+            artist = song.artist,
+            excludeIds = rejectedIds + song.id,
+            rejectedUrls = rejectedUrls
+        )
+    }
+
+    /** 短曲重解析 S2：跨源候选。原源可播也要跑（与既有失败兜底不同），并逐条过指纹闸门。 */
+    suspend fun resolveCrossSourceWithExclusions(
+        song: Song,
+        rejectedUrls: Set<String>,
+        rejectedIds: Set<String>
+    ): CrossSourceResult? {
+        if (!song.isNetworkSong) return null
+        val src = song.networkSource ?: return null
+        val query = listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ").trim()
+        if (query.isEmpty()) return null
+        val originalArtist = ArtistSplitter.normalizeKey(song.artist)
+        for (svc in orderedServices()) {
+            if (svc.sourceId == src || !services.containsKey(svc.sourceId)) continue
+            val candidates = try {
+                svc.search(query)
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                emptyList()
+            }
+            val relevant = candidates
+                .filter { it.id !in rejectedIds && CandidatePicker.titleMatches(it.title, song.title) }
+                .sortedByDescending { c ->
+                    originalArtist.isNotEmpty() && ArtistSplitter.normalizeKey(c.artist) == originalArtist
+                }
+            for (candidate in relevant) {
+                val url = try {
+                    svc.resolvePlayUrl(candidate)
+                } catch (e: Exception) {
+                    e.rethrowIfCancellation()
+                    null
+                }
+                if (url.isNullOrBlank() || PlayUrlFingerprint.isRejected(url, rejectedUrls)) continue
+                return CrossSourceResult(candidate.copy(streamUrl = url), url, svc.sourceId)
+            }
+        }
+        return null
+    }
+
     suspend fun resolveNetworkReplacementForLocalLoss(song: Song): CandidatePicker.Replacement? {
         if (song.title.isBlank()) return null
         // 按优先级逐个网络源尝试；每个源内用 CandidatePicker 做「搜索 → 标题闸门 → 可播校验」

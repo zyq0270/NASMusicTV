@@ -120,6 +120,8 @@ class NasMusicApp : Application(), ImageLoaderFactory {
     lateinit var roadmapPreferences: RoadmapPreferences
         private set
     lateinit var playerManager: PlayerManager
+    /** 短曲重解析应用级编排（手动/自动共用；无 UI 启动也生效）。 */
+    lateinit var shortTrackCoordinator: com.nasmusic.tv.player.ShortTrackReplacementCoordinator
         private set
     lateinit var sourceIdentityProvider: (Song) -> SongSourceIdentity?
         internal set
@@ -694,6 +696,18 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
         // 默认源自愈（§7.6 第 2 条）：持久化值可能指向已关闭/已删除的源。
         // 异步执行——启动路径不该为一次设置修复多等一轮 IO。
         applicationScope.launch { repairDefaultNetworkSource() }
+
+        // 短曲重解析：应用级 coordinator 必须先于首个短曲回调完成注入（v2.39.42）
+        shortTrackCoordinator = com.nasmusic.tv.player.ShortTrackReplacementCoordinator(this, applicationScope)
+        playerManager.onShortTrackDetected = { song, index, actualMs, token ->
+            shortTrackCoordinator.onShortTrackDetected(song, index, actualMs, token)
+        }
+        applicationScope.launch {
+            appPreferences.appSettings
+                .map { it.autoReplaceShortTrack }
+                .distinctUntilChanged()
+                .collect { playerManager.autoReplaceShortTrack = it }
+        }
 
         // 歌单导入补全器：依赖 backendRegistry + networkMusicManager + appPreferences
         // 放在各后端注册完成后，供 PlayerViewModel / MainViewModel 播放时同步补全 stub

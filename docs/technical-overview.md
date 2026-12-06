@@ -30077,3 +30077,11 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 **涉及文件**：`visualizer/lighthouse/`（14 个源文件：场景 / 网格 / 海面 / 噪声 / 波表 / 时间线 / 音频调制 / 画质分级 / 自适应画质 / View / 渲染器 / glsl 两段）、`visualizer/lighthouse/LighthouseShaderDumpTest.kt`、`visualizer/lighthouse/LighthouseNoiseGoldenTest.kt`、`visualizer/lighthouse/LighthouseUniformUploadGateTest.kt`、`visualizer/lighthouse/LighthouseQualityTest.kt`、`visualizer/lighthouse/LighthouseAdaptiveQualityTest.kt`、`visualizer/lighthouse/LighthouseSeaGeometryTest.kt`、`visualizer/lighthouse/LighthouseShaderHardeningGateTest.kt`、`tools/lighthouse/check_glsl.mjs`、`data/model/AppSettings.kt`、`VisualizerRendererFactory.kt`（+ 覆盖层同名）、`res/values/strings.xml`、`res/values-en/strings.xml`、`VisualizerThemeTest.kt`、`StarrySkyTest.kt`、`docs/visualizer-effects-list.md`、本节。
 
+11. **v2.39.42 短曲重解析（2026-12-06）**
+   新增正在播放页「重解析」入口与「自动找完整歌曲」设置开关（默认关，60 秒阈值，自动最多 2 次）；
+   手动 / 自动共用应用级编排，试听直链在同一逻辑歌曲会话内去重且不写回缓存；
+   自动查找期间顶部显示中性提示条。新增 `PlayUrlFingerprint` / `RejectedPlayUrlStore` /
+   `FullSongResolver` / `ShortTrackReplacementCoordinator` / `ShortTrackPolicy` /
+   `TransientMessageBar` 与对应四个单测类；既有解析接口一律新增方法名、老签名原样保留。
+   **验证**：编译通过、单测全绿、`assembleRelease` 成功；未 push / tag / release。
+

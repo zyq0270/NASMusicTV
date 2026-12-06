@@ -22,6 +22,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -56,6 +58,7 @@ import com.nasmusic.tv.ui.screens.ExitConfirmDialog
 import com.nasmusic.tv.ui.theme.NASMusicTVTheme
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.components.TransientMessageBar
 import com.nasmusic.tv.ui.theme.NasPalettes
 import com.nasmusic.tv.ui.theme.navigationBarSurfaceColor
 import com.nasmusic.tv.ui.theme.statusBarSurfaceColor
@@ -349,6 +352,7 @@ class MainActivity : ComponentActivity() {
                     val showConnectPrompt by viewModel.serverVM.showConnectPrompt.collectAsState(initial = false)
                     val connectMessage by viewModel.connectMessage.collectAsState(initial = null)
                     val errorMessage by viewModel.errorMessage.collectAsState(initial = null)
+                    val autoReloadMessage by viewModel.autoReloadMessage.collectAsState(initial = null)
 
                     // 焦点判据的实测读数写进日志页「调试」档（release 也写）。
                     // 出问题的往往是**用户的**盒子，那边连不上 adb，日志页截图是唯一取证通道。
@@ -458,49 +462,23 @@ class MainActivity : ComponentActivity() {
                             )
                         }
 
-                        // D-3: 错误提示消息（数据加载/操作失败时显示，5秒后自动清除）
-                        errorMessage?.let { msg ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 80.dp)
-                                    .background(
-                                        color = NasMusicColors.Danger.copy(alpha = 0.9f),
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                    .padding(horizontal = 32.dp, vertical = 16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = msg,
-                                    color = NasMusicColors.TextPrimary,
-                                    fontSize = FontSize.button(),
-                                    fontWeight = FontWeight.Medium
-                                )
+                        // 顶部瞬态消息统一走一个 Column（替换原来的硬编码 80/140dp 条件位移）
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .align(Alignment.TopCenter)
+                                .padding(top = 80.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            errorMessage?.let {
+                                TransientMessageBar(it, NasMusicColors.Danger.copy(alpha = 0.9f))
                             }
-                        }
-
-                        // 连接结果提示消息（短时悬浮显示）
-                        connectMessage?.let { msg ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = if (errorMessage != null) 140.dp else 80.dp)
-                                    .background(
-                                        color = NasMusicColors.Surface.copy(alpha = 0.95f),
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                    .padding(horizontal = 32.dp, vertical = 16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = msg,
-                                    color = NasMusicColors.TextPrimary,
-                                    fontSize = FontSize.button(),
-                                    fontWeight = FontWeight.Medium
-                                )
+                            autoReloadMessage?.let {
+                                TransientMessageBar(it, NasMusicColors.Surface.copy(alpha = 0.95f))
+                            }
+                            connectMessage?.let {
+                                TransientMessageBar(it, NasMusicColors.Surface.copy(alpha = 0.95f))
                             }
                         }
                     }

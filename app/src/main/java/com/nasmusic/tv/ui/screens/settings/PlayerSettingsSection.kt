@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -23,6 +25,7 @@ import com.nasmusic.tv.data.model.SeamlessMode
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * 播放设置分区状态（v2.39.0 收窄：人声分离/模型 → `LyricsKaraokeSettingsSection`，
@@ -78,11 +81,20 @@ internal fun PlayerSettingsSection(
     state: PlayerSettingsState,
     actions: PlayerSettingsActions
 ) {
+    // 短曲自动替换开关：应用级偏好直写（⛔ 不再给 SettingsBranch 巨型方法新增 lambda 参数）
+    val settingsContext = LocalContext.current.applicationContext
+    val settingsScope = rememberCoroutineScope()
+    val toggleAutoReplace: (Boolean) -> Unit = { enabled ->
+        (settingsContext as? com.nasmusic.tv.NasMusicApp)?.let { app ->
+            settingsScope.launch { app.appPreferences.setAutoReplaceShortTrack(enabled) }
+        }
+    }
     Column {
         SectionTitle(stringResource(R.string.settings_playback))
         // 卡① 播放行为（§3.2）
         SettingsGroupCard(title = stringResource(R.string.settings_group_play_behavior)) {
             SettingSwitch(label = stringResource(R.string.settings_auto_play), description = stringResource(R.string.settings_auto_play_desc), checked = state.settings.autoPlayNext, onClick = { actions.onToggleAutoPlayNext(!state.settings.autoPlayNext) })
+            SettingSwitch(label = stringResource(R.string.settings_auto_replace_short_track), description = stringResource(R.string.settings_auto_replace_short_track_desc), checked = state.settings.autoReplaceShortTrack, onClick = { toggleAutoReplace(!state.settings.autoReplaceShortTrack) })
             PlayModeSelector(
                 current = state.settings.defaultPlayMode,
                 onSelect = { actions.onChangePlayMode(it) },
