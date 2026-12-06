@@ -65,7 +65,7 @@
 > 一次 `glDrawArrays` 画完全场景，绘制路径零分配；自动玩 bot 驱动、无需遥控操作即可自行推进。
 > 渲染器 ⛔ **不读** `ctx.quality.maxParticles` ⇒ `needsParticleBudget = false` ⇒ **三档画质全部可选（含 LOW）**。
 > 实现已公开入仓（`visualizer/arcade/` + `app/src/main/assets/e54_arcade/contra_atlas.png`），
-> 素材出处与许可事实见 `docs/e54-sprite-attribution.md`。
+> 素材出处与许可事实见 `docs/archive/e54-sprite-attribution.md`。
 > 编号为 **`"55"`**（✅ 2026-11-10 所有者裁定「按已开发完成代码中既有的现实来确认」= 枚举 `ARCADE_GAMES` 的
 > `ordinalLabel`）：`"54"` 已被 `E54 生态地球` 占用并随 v2.39.14 发布（改号会让老用户看到编号跳变）⇒ ⛔ 不改回 `"54"`。
 > ⚠️ 脚本与历史文件名仍带 `e54_` 前缀（`scripts/e54_*.py`、标记区 `E54-POOL10`、`app/src/e54-upstream/`）——

@@ -7,7 +7,6 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
 // 原型可能在 docs/（原始）或 docs/archive/（2026-12-04 归档）⇒ 按候选顺序找；都找不到就复用已抽取的 JSON
 const HTML_CANDIDATES = [
-  'docs/海上灯塔 · 从黄昏到暴风雨夜.html',
   'docs/archive/海上灯塔 · 从黄昏到暴风雨夜.html',
   'logs_temp/pre_archive_2026-12-04/海上灯塔 · 从黄昏到暴风雨夜.html',
 ].map((p) => path.join(ROOT, p));
@@ -98,7 +97,7 @@ function emit(raw) {
   push('package com.nasmusic.tv.visualizer.lighthouse.glsl');
   push('');
   push('/**');
-  push(' * E57「灯塔」14 段着色器常量 —— 从原型 `docs/海上灯塔 · 从黄昏到暴风雨夜.html` 逐行抽取，');
+  push(' * E57「灯塔」14 段着色器常量 —— 从原型 `docs/archive/海上灯塔 · 从黄昏到暴风雨夜.html` 逐行抽取，');
   push(' * 并完成 ES 1.00 → ES 3.00 的机械改写（方案 §3.4 / §7.1 / §7.2）。');
   push(' *');
   push(' * ## 改写清单（原型实测 44 处 + 4 处注入）');

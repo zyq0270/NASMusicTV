@@ -552,7 +552,7 @@ enum class VisualizerTheme(
      * 由 Gradle 属性 `arcade.enabled` 控制，**缺省 true**；显式写 `arcade.enabled=false` 才裁掉）。
      * ⚠️ 与 E51「像素城市」/ E52「旷野公路」方向相反 —— 那两个的实现 ⛔ 不随仓库外发，故缺省 false。
      * 枚举项本身**必须照常声明**（`entries.size`、双语字符串门禁、预算门禁都按声明计数）。
-     * 素材出处与许可事实见 `docs/e54-sprite-attribution.md`。
+     * 素材出处与许可事实见 `docs/archive/e54-sprite-attribution.md`。
      *
      * ## 归 [Tier.ADV] + `needsParticleBudget = false`
      * - **ADV**：与 E51/E52 同档（两者同样标 `false` ⇒ 三档全可用）。
@@ -589,7 +589,7 @@ enum class VisualizerTheme(
      * E57「灯塔」：海上灯塔，从黄昏到暴风雨夜，**180 s（3 分钟）一循环**（所有者 2026-12-04 裁定；
      * 原型是 30 s，本效果把**叙事时间** ×6，动态元素仍按实时走 —— 见方案 §2.9）。
      *
-     * 视觉参照 `docs/灯塔频谱效果开发方案.md`（原型：`docs/海上灯塔 · 从黄昏到暴风雨夜.html`）。
+     * 视觉参照 `docs/archive/灯塔频谱效果开发方案.md`（原型：`docs/archive/海上灯塔 · 从黄昏到暴风雨夜.html`）。
      * 原生 OpenGL ES 3.0 逐行移植：14 段着色器字符串（4 段公共头 + 10 段编译单元）拼成 **8 个 program**、
      * 7 个 pass、6 个帧缓冲（含 1 个深度纹理）、64³ 3D 噪声纹理。
      *

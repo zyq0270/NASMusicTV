@@ -188,7 +188,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 - ⛔ **E51「像素城市」+ E52「旷野公路」：文档公开、代码私有**（所有者 2026-10-22 / 10-30 / **2026-11-04** 三次裁决）
   - ⭐ **E55「街机合集」不在此列 —— 它是公开的**（所有者 2026-11-10 裁定「魂斗罗应当是公开的、在 main 分支下的」）：
     实现 `app/src/main/java/com/nasmusic/tv/visualizer/arcade/`、图集 `app/src/main/assets/e54_arcade/contra_atlas.png`、
-    6 个测试与 `docs/e54-sprite-attribution.md` 全部在 `main` 上，公开构建**默认带**该效果
+    6 个测试与 `docs/archive/e54-sprite-attribution.md` 全部在 `main` 上，公开构建**默认带**该效果
     （`arcade.enabled` **缺省 true**）。⛔ 但它的**上游原件**（`app/src/e54-upstream/`，ROM 提取的精灵与瓦片）
     仍然 **.gitignore**、仍然只在私有分支本机作对账基线 —— **那部分不可再分发**，别把它一起拷进 `main`。
   - **文档公开**（两个分支都可访问）：`main` 上在 `docs/archive/`（`e51-lofi-city-plan.md` / `e52-highway-opengl-plan.md` /

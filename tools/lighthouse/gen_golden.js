@@ -6,7 +6,6 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '../..');
 const HTML_CANDIDATES = [
-  'docs/海上灯塔 · 从黄昏到暴风雨夜.html',
   'docs/archive/海上灯塔 · 从黄昏到暴风雨夜.html',
   'logs_temp/pre_archive_2026-12-04/海上灯塔 · 从黄昏到暴风雨夜.html',
 ].map((p) => path.join(ROOT, p));

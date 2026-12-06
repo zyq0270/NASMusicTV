@@ -1,7 +1,7 @@
 package com.nasmusic.tv.visualizer.lighthouse.glsl
 
 /**
- * E57「灯塔」14 段着色器常量 —— 从原型 `docs/海上灯塔 · 从黄昏到暴风雨夜.html` 逐行抽取，
+ * E57「灯塔」14 段着色器常量 —— 从原型 `docs/archive/海上灯塔 · 从黄昏到暴风雨夜.html` 逐行抽取，
  * 并完成 ES 1.00 → ES 3.00 的机械改写（方案 §3.4 / §7.1 / §7.2）。
  *
  * ## 改写清单（原型实测 44 处 + 4 处注入）

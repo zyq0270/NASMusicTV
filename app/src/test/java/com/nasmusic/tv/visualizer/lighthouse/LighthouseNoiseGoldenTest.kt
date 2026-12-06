@@ -8,7 +8,7 @@ import java.security.MessageDigest
  * E57 噪声体黄金对账 —— 与原型 `Jc(64)`（内部 `zi(20240917)`）**逐字节一致**。
  *
  * 参考值由 `node logs_temp/e57_sky_render/proto_noise.js <out.bin>` 再生
- * （`Jc`/`zi` 原文提取自 `docs/海上灯塔 · 从黄昏到暴风雨夜.html` @537502）：
+ * （`Jc`/`zi` 原文提取自 `docs/archive/海上灯塔 · 从黄昏到暴风雨夜.html` @537502）：
  *
  * ```
  * bytes  = 1048576

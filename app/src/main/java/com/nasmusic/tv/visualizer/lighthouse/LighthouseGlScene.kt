@@ -25,7 +25,7 @@ import javax.microedition.khronos.opengles.GL10
  * ⭐ 表里的步数是原型档（`PROTOTYPE`）：档 ≥ 6 时 1 / 3 / 7 三个 program 换绑成 `LighthouseShaderProfile.LOW`
  * （同一段着色器原文、`#define` 步数更少），由 [ensureProfile] 在每帧出图前对齐；其余 5 个与档位无关。
  *
- * ## ⚠️ 当前完成度（请连同 `docs/E57-灯塔-开发工作记录.md` 一起读）
+ * ## ⚠️ 当前完成度（请连同 `docs/archive/E57-灯塔-开发工作记录.md` 一起读）
  *
  * 7 个 pass / 8 个 program / 6 个 FBO + 深度纹理全部接线：`uWaveA/B/C` + `uDetail` 取自
  * `LighthouseWavePack`（逐位对拍）、9 组 mesh 取自 `LighthouseLighthouseMesh`、相机与灯位

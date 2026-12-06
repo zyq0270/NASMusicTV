@@ -806,7 +806,7 @@
 1. ⛔ **确认键打断无实际入口**（W9 / D4 半落地）：`ArcadeInputQueue.requestInterrupt()` 无 UI 调用方。
 2. ⛔ **T6 卫生门禁未扩扩展名**：`UpstreamOriginalsHygieneTest` 仍只扫 `.js/.mjs`，未覆盖 `.c/.h/.s/.asm`
    ⇒ 对 `app/src/e54-upstream/` 的保护尚不完整。
-3. ⛔ **`UPSTREAM.md` 落在 gitignored 目录**里 ⇒ 不入仓；长期 NOTICE 由 `docs/e54-sprite-attribution.md` 承担。
+3. ⛔ **`UPSTREAM.md` 落在 gitignored 目录**里 ⇒ 不入仓；长期 NOTICE 由 `docs/archive/e54-sprite-attribution.md` 承担。
 4. ⛔ **§0.4 的上游镜像未迁 `logs_temp/`** ⇒ `e54_uefi_contra_probe.py --offline` 仍不可用。
 5. ⛔ **私有分支那一份 `scripts/sync_private_overlay.py` 尚未同步本轮的 arcade 登记**（两分支此刻脚本内容不一致）。
 6. ⚠️ **main 上仍含「魂斗罗」/ `UEFI_Contra` 字样**（本文档标题与 §5.2 的硬检查原文）—— 方案 §5.2 的硬检查只约束
@@ -932,7 +932,7 @@
 ### 📌 `docs/` 根口径（2026-11-11 实测 `git ls-tree --name-only HEAD docs/`）
 
 **入库 Markdown 11 → 5 篇** = 活文档 2（`technical-overview.md` / `conventions-adaptive-ui.md`）
-+ 现役名册 1（`visualizer-effects-list.md`）+ 素材归属登记 1（`e54-sprite-attribution.md` —— E55 图集出处与分发边界，**随效果持续维护 ⇒ 活文档性质**）
++ 现役名册 1（`visualizer-effects-list.md`）+ 素材归属登记 1（`docs/archive/e54-sprite-attribution.md` —— E55 图集出处与分发边界，**随效果持续维护 ⇒ 活文档性质**，2026-12-06 第三十四轮随其余 6 份一同归档）
 + **在办方案 1**（`e54-run-and-gun-survey.md` —— E55 街机合集的上游调研，**仍在根**）。
 
 **入库原型 html = 1 份**（`globe-present.html` —— E54 页面生成器的**唯一再生源**，⛔ 不得归档、不得手工改产物）。
@@ -1010,7 +1010,25 @@
 
 **为什么归档**：三份均为已完成方案或一次性原型，留在 `docs/` 根会持续读作「在办」。
 
-**未归档（在办）**：`灯塔频谱效果开发方案.md` 与 `海上灯塔 · 从黄昏到暴风雨夜.html` 经所有者 2026-12-04 纠正，E57 尚未开发完成，仍留在 `docs/` 根目录；待实施完成后再考虑归档。
+**未归档（在办）**：~~`灯塔频谱效果开发方案.md` 与 `海上灯塔 · 从黄昏到暴风雨夜.html` 经所有者 2026-12-04 纠正，E57 尚未开发完成，仍留在 `docs/` 根目录；待实施完成后再考虑归档。~~ ⇒ **已于 2026-12-06 第三十四轮归档**（所有者确认 E57 开发完成，见下节）。
+
+## 第三十四轮（2026-12-06 归档，7 份）—— 所有者确认功能开发完成，集中归档
+
+| 文档 | 判定依据 | 备注 |
+|---|---|---|
+| `灯塔频谱效果开发方案.md` | E57「灯塔」开发方案 v1.4；E57 已随 v2.39.41 发布（CHANGELOG「新增频谱效果灯塔」），实现见 `app/src/main/java/com/nasmusic/tv/visualizer/lighthouse/`，真机调试记录见 `technical-overview.md` §10.437 | 上一轮因「E57 尚未开发完成」暂缓，本轮随效果发布归档 |
+| `海上灯塔 · 从黄昏到暴风雨夜.html` | E57 原型（three.js r187 内联，694 KB），方案 §参考物；着色器为页面作者原创，本项目只移植自有场景代码、未用页内 three.js | 一次性原型，仅作历史参照 |
+| `E57-灯塔-开发工作记录.md` | E57 实施工作记录（含两轮真机修复），随效果发布归档 | — |
+| `e54-sprite-attribution.md` | E55「街机合集」素材归属 NOTICE；E55 已随 v2.39.18 公开分发（`arcade.enabled` 缺省 true），素材事实与所有者裁决留档 | NOTICE 持续维护 ⇒ 活文档性质，随本轮归档 |
+| `immersive-playback-simplification-plan.md` | 沉浸播放页精简方案（移除歌词上方按钮行、进度条改细线）；已实施（`NowPlayingScreen.kt` 内 `ImmersiveThinProgress` 等），所有者 2026-12-06 确认开发完成 | — |
+| `meting-resolve-resilience-plan.md` | Meting 解析韧性方案（端点级死链钉死 + Hedged 对冲解析）；所有者 2026-12-06 确认开发完成 | — |
+| `short-track-reresolve-plan.md` | 试听版歌曲重解析方案 v1.5；已随 v2.39.42 发布（CHANGELOG「重解析」条目），实现见 `player/ShortTrackReplacementCoordinator.kt` | — |
+
+**为什么归档**：所有者 2026-12-06 确认以上功能全部开发完成，方案 / 工作记录 / NOTICE / 原型留在 `docs/` 根会持续读作「在办」。
+
+**引用同步**：`docs/technical-overview.md`、`docs/visualizer-effects-list.md`、`AGENTS.md`、`CLAUDE.md`、`AppSettings.kt`、`visualizer/lighthouse/` 下 5 个源文件、`LighthouseNoiseGoldenTest.kt`、`app/src/e54-upstream/UPSTREAM.md`、`tools/lighthouse/{gen_glsl,gen_golden}.js` 中 `docs/<文件名>` 形式的引用已改为 `docs/archive/<文件名>`；`docs/archive/README.md` 内指向被移动文件的引用（含裸文件名）同步改写。
+
+**文档一致性**：本节与 7 份归档件同步覆盖到 `feat/e51-private`，`python scripts/check_doc_parity.py` 复核通过。
 
 **引用同步**：`docs/technical-overview.md` 中 K歌方案引用已改为归档路径；灯塔两份文档的引用已回退为 `docs/` 根路径。
 

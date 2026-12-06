@@ -11,7 +11,7 @@
 >   `app/src/main/assets/e54_arcade/contra_atlas.png`），`arcade.enabled` **缺省 true**
 >   ⇒ 公开 APK **默认带**该效果（公开版可选 26 → 27 套）。
 >   ⛔ **仍然不可再分发的只有上游原件**（`app/src/e54-upstream/`，ROM 提取的精灵与瓦片）—— 保持 `.gitignore`。
->   素材出处与许可事实见 `docs/e54-sprite-attribution.md`；落点分工见本文件 §5.2 的 ⭐ 补记。
+>   素材出处与许可事实见 `docs/archive/e54-sprite-attribution.md`；落点分工见本文件 §5.2 的 ⭐ 补记。
 > - **离线诊断与补丁工具**留档 `docs/archive/verification/e54/`（两分支同一份，2026-11-10 同步）。
 > - **状态**（v1.2 原行，已过期）：~~**待开发**~~ ⇒ ✅ **第一阶段已交付**（v2.39.17 / versionCode 202，2026-11-10）。
 > - ⭐ **效果编号 = E55（已定，2026-11-10 所有者裁决「按已开发完成代码中既有的现实来确认」）**：枚举
@@ -35,7 +35,7 @@
 > 改为按本方案 §3.1 / §1.4 的**原定管线**取 `vermiceli/nes-contra-us` 的 **232 张精灵 PNG**
 > 与 UEFI_Contra `tiles_c.h` 的 **256 块 level 1 瓦片**，由 `scripts/e54_pack_sprites.py`
 > 打成 `assets/e54_arcade/contra_atlas.png`（1024×1024 / 489 帧 / 约 56 KB，⛔ 自绘帧已全部删除）。
-> 详见 `docs/technical-overview.md` §10.376 与 `docs/e54-sprite-attribution.md`。
+> 详见 `docs/technical-overview.md` §10.376 与 `docs/archive/e54-sprite-attribution.md`。
 >
 > **版本**: v1.3（2026-11-10 定稿：正文 = 一次性全量口径 + 四轮落地纪实；两分支同一份）
 > **关联**:
@@ -513,7 +513,7 @@ interface ArcadeGame {
 > | 工厂**真实**分支 `-> ArcadeRenderer(context)` | `main` | ✅ |
 > | `visualizer/arcade/**`（14 个源文件）+ 6 个测试 | `main` | ✅ |
 > | `app/src/main/assets/e54_arcade/contra_atlas.png`（489 帧烘焙图集） | `main` | ✅ |
-> | `docs/e54-sprite-attribution.md`（NOTICE）+ `scripts/e54_pack_sprites.py` | `main` | ✅ |
+> | `docs/archive/e54-sprite-attribution.md`（NOTICE）+ `scripts/e54_pack_sprites.py` | `main` | ✅ |
 > | `app/src/e54-upstream/**`（**上游 ROM 提取原件**） | 本机 gitignored（两分支皆是） | ⛔ |
 > | E51 / E52 的实现与资产 | `feat/e51-private` + 覆盖层 | ⛔（**不受本次裁决影响**） |
 >

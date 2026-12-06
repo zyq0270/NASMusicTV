@@ -6,7 +6,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * 移植自 `docs/海上灯塔 · 从黄昏到暴风雨夜.html` 的自有场景代码（该页面的着色器为其作者原创；本项目未使用页内内联的 three.js）。
+ * 移植自 `docs/archive/海上灯塔 · 从黄昏到暴风雨夜.html` 的自有场景代码（该页面的着色器为其作者原创；本项目未使用页内内联的 three.js）。
  *
  * ## 原型装配原文（`x0()` 内；`tools/lighthouse/scene_code.js` 786 行 / HTML 5054 行）
  *

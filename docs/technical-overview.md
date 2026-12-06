@@ -26395,7 +26395,7 @@ rifle man shooting / boss eye / base 2 boss 金属头盔 / default·M·S·F·L b
 ⑤ `assets/e54_arcade/` 里**只有一张烘焙图集**（不许把 232 张 ROM 原件散着塞进 APK）、PNG 头宽高 = 1024；
 ⑥ 文字帧 key 规则稳定。
 
-**归属与分发边界**（完整 NOTICE 见 `docs/e54-sprite-attribution.md`）：
+**归属与分发边界**（完整 NOTICE 见 `docs/archive/e54-sprite-attribution.md`）：
 `nes-contra-us` 实测 `license = null`、精灵自述 "extracted from the ROM"；
 `UEFI_Contra` 仓库内无 LICENSE（README 自称 MIT）、`tiles_c.h` 是 ROM 图形字节；
 《Contra》为 Konami 商业 IP ⇒ 法律口径仍是 **all-rights-reserved**，
@@ -26410,7 +26410,7 @@ rifle man shooting / boss eye / base 2 boss 金属头盔 / default·M·S·F·L b
 
 - 改：`render/{ArcadeAtlas,ArcadeGlScene,ArcadeGLSurfaceView,ContraArt,ContraSpriteFrames}.kt`（新增 2 / 重写 1 / 改 2）、
   `scripts/e54_pack_sprites.py`（新增）、`app/src/main/assets/e54_arcade/contra_atlas.png`（新增）、
-  `UpstreamSpriteAtlasTest.kt`（新增）、`docs/e54-sprite-attribution.md`（新增）、
+  `UpstreamSpriteAtlasTest.kt`（新增）、`docs/archive/e54-sprite-attribution.md`（新增）、
   `CHANGELOG.md` / `docs/archive/e54-contra-porting-plan.md` / `docs/technical-overview.md`
 - 未改：sim / bot / 舞台 / 版本号 —— **仍是 v2.39.17 / versionCode 202**
 - ⚠️ 同版本号、同文件名的第二个包 ⇒ 交付时必须给**包指纹**（字节数 / 修改时间 / SHA256 短码），
@@ -26640,7 +26640,7 @@ Kotlin class 直接在 JVM 上跑参数化诊断 `docs/archive/verification/e54/
 | `docs/visualizer-effects-list.md` | 「占位号 / 待裁定」⇒ 已定 `E55 街机合集` |
 | `docs/e54-run-and-gun-survey.md` | 标题与正文 26 处**效果编号**自引用 E54 → E55（脚本 ↔ 文档的契约不动，见下） |
 | `docs/archive/e54-contra-porting-plan.md` | §0.0「占位 `"55"`」⇒ 已裁决 `"55"`（E55）；「遗留」行闭合 |
-| `docs/e54-sprite-attribution.md` | 标题与正文的效果编号自引用 ⇒ 已定 E55（文件名保持 `e54-`） |
+| `docs/archive/e54-sprite-attribution.md` | 标题与正文的效果编号自引用 ⇒ 已定 E55（文件名保持 `e54-`） |
 | `AppSettings.kt` 枚举 KDoc | 「待所有者裁定 E54/E55 归属」⇒ 已定 E55 |
 | `docs/archive/README.md` 第二十五轮 | 占位号口径 ⇒ 已定 E55 |
 
@@ -26677,7 +26677,7 @@ Kotlin class 直接在 JVM 上跑参数化诊断 `docs/archive/verification/e54/
 | `app/src/test/java/com/nasmusic/tv/visualizer/arcade/**` | 6 文件 | 42 个用例 |
 | `app/src/main/assets/e54_arcade/contra_atlas.png` | 1 | 489 帧烘焙图集（55,839 B） |
 | `scripts/e54_pack_sprites.py` | 1 | 图集生成器（输入仍是本机 gitignored 的 `app/src/e54-upstream/`） |
-| `docs/e54-sprite-attribution.md` | 1 | NOTICE（分发边界改写为公开口径） |
+| `docs/archive/e54-sprite-attribution.md` | 1 | NOTICE（分发边界改写为公开口径） |
 
 **开关与门控改向**（与 E51 / E52 **相反** —— 那两个的实现 ⛔ 不随仓库外发，故缺省 false）：
 
@@ -26706,7 +26706,7 @@ Kotlin class 直接在 JVM 上跑参数化诊断 `docs/archive/verification/e54/
 仍只在私有分支与覆盖层。⛔ 公开包里进的是**烘焙图集 + 本项目自写的 sim / bot / 关卡内容**。
 
 **文档同步**：名册（公开版可选 26 → 27；E55 去掉 ⚠️ 门控标记）、`AGENTS.md` / `CLAUDE.md`（两分支一致）、
-`docs/e54-sprite-attribution.md` §2 / §3、归档方案 §五 补记、`docs/archive/README.md` 补记、
+`docs/archive/e54-sprite-attribution.md` §2 / §3、归档方案 §五 补记、`docs/archive/README.md` 补记、
 `.gitignore` 注释、`scripts/e54_pack_sprites.py` 文件头（效果编号 E55、文件名保持 `e54_`）。
 
 ### 10.382 两分支**文档**逐字节对齐（合并 §10.374–§10.378 的编号撞车）（2026-11-10）
@@ -29954,7 +29954,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 ### 10.437 E57「灯塔」频谱效果（2026-12-05，在办）
 
-**需求**：在既有可视化框架内新增「海上灯塔」频谱效果——从黄昏到暴风雨夜的 180 s（3 分钟）一循环叙事：体积云天空、8 波 Gerstner 海面、礁石/灯塔/悬崖 3D 场景、体积光束、雨雾、闪电、后期 bloom。方案见 `docs/灯塔频谱效果开发方案.md`（原型：`docs/海上灯塔 · 从黄昏到暴风雨夜.html`）。
+**需求**：在既有可视化框架内新增「海上灯塔」频谱效果——从黄昏到暴风雨夜的 180 s（3 分钟）一循环叙事：体积云天空、8 波 Gerstner 海面、礁石/灯塔/悬崖 3D 场景、体积光束、雨雾、闪电、后期 bloom。方案见 `docs/archive/灯塔频谱效果开发方案.md`（原型：`docs/archive/海上灯塔 · 从黄昏到暴风雨夜.html`）。
 
 > ⚠️ 本节原编号为 §10.436，与 2026-12-01 的「我的页面歌名截断」一节撞号，2026-12-05 顺延为 **§10.437**。
 

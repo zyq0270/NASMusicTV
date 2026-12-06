@@ -3,7 +3,7 @@ package com.nasmusic.tv.visualizer.lighthouse
 /**
  * 原型 PRNG 的**逐位复刻**（方案 §6.5 / P-2 的 `LighthouseRandomTest`）。
  *
- * 原型原文（`docs/海上灯塔 · 从黄昏到暴风雨夜.html`）：
+ * 原型原文（`docs/archive/海上灯塔 · 从黄昏到暴风雨夜.html`）：
  *
  * ```js
  * function zi(i) {

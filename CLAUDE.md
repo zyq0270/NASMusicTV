@@ -248,7 +248,7 @@ scripts/lofi_city_registry_sync.py      // Sync script (parses upstream bundle)
 
 - Owner ruling: 「魂斗罗应该是公开的，在 main 分支下的」⇒ the implementation
   (`visualizer/arcade/`), the baked sprite atlas (`app/src/main/assets/e54_arcade/contra_atlas.png`),
-  the 6 test files and the NOTICE (`docs/e54-sprite-attribution.md`) are **all in `main`**.
+  the 6 test files and the NOTICE (`docs/archive/e54-sprite-attribution.md`) are **all in `main`**.
 - `arcade.enabled` now defaults to **`true`** ⇒ the public APK ships the effect
   (selectable effects 26 → **27**); set `arcade.enabled=false` to drop it.
 - ⛔ Still **not** redistributable: the upstream originals in `app/src/e54-upstream/`
