@@ -30085,3 +30085,11 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
    `TransientMessageBar` 与对应四个单测类；既有解析接口一律新增方法名、老签名原样保留。
    **验证**：编译通过、单测全绿、`assembleRelease` 成功；未 push / tag / release。
 
+12. **v2.39.43 短曲重解析实测修复（2026-12-06）**
+   修复 v2.39.42 电视实测暴露的三处问题：短曲判据不再用元数据时长反证（试听版元数据本身
+   就写成短时长时会把最需要替换的场景整段挡掉）；`playerVM.showMessage` 补齐注入，手动
+   重解析的切换/未找到结果不再静默丢弃；进行中提示条改为携带模式，仅自动查找显示顶部条，
+   自动模式成功也给出中性结果提示。同步修正判据单测。
+   **验证**：全量单测 3706 例通过（唯一失败为文档一致性门禁，已同步两分支 docs 解除）；
+   `assembleRelease` 成功；未 push / tag / release。
+

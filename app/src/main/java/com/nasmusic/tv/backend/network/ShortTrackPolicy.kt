@@ -23,8 +23,11 @@ object ShortTrackPolicy {
         if (!isNetworkSong || networkSource == "weather") return false
         if (!wantsToPlay || inTransition) return false
         if (actualDurationMs <= 0 || actualDurationMs > SHORT_TRACK_THRESHOLD_MS) return false
-        // 元数据本来就是短歌（1..60s）⇒ 不是试听版，不替换
-        if (metadataDurationMs in 1..SHORT_TRACK_THRESHOLD_MS) return false
+        // v2.39.43 修订：元数据时长不再作为反证。
+        // 试听版在源站侧的元数据本身就可能写成 30s（搜索结果即试听版），旧判据把
+        // 最需要替换的场景整体挡掉。用户主动开启开关即视为授权：只要实际时长
+        // <= 60s 就尝试替换；真短歌无更长新链接时会保留原曲并提示，
+        // AUTO_MAX_ATTEMPTS 同时限制自动次数。
         return true
     }
 }

@@ -33,7 +33,7 @@ class ShortTrackReplacementCoordinator(
 
     sealed interface ReloadUiState {
         data object Idle : ReloadUiState
-        data object Finding : ReloadUiState
+        data class Finding(val mode: Mode) : ReloadUiState
     }
 
     sealed interface Outcome {
@@ -95,7 +95,7 @@ class ShortTrackReplacementCoordinator(
 
         // 当前 URL 先入会话，否则 S0 强刷返回原链接会被当成新结果
         rejectedStore.seed(song, currentUrl ?: song.streamUrl)
-        _uiState.value = ReloadUiState.Finding
+        _uiState.value = ReloadUiState.Finding(mode)
         val outcome = try {
             val session = com.nasmusic.tv.backend.network.ReloadSession(
                 logicalKey = rejectedStore.logicalKey(song),

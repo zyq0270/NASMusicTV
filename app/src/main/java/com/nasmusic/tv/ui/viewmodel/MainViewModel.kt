@@ -1792,7 +1792,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         viewModelScope.launch {
             nasMusicApp.shortTrackCoordinator.uiState.collect { state ->
                 val token = ++autoReloadVersion
-                if (state is com.nasmusic.tv.player.ShortTrackReplacementCoordinator.ReloadUiState.Finding) {
+                if (state is com.nasmusic.tv.player.ShortTrackReplacementCoordinator.ReloadUiState.Finding &&
+                    state.mode == com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Mode.AUTO_SHORT
+                ) {
                     autoReloadShownAt = System.currentTimeMillis()
                     _autoReloadMessage.value = getApplication<Application>()
                         .getString(R.string.np_auto_find_full_hint)
@@ -1806,12 +1808,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         // 自动模式的结果通知走中性 connectMessage，⛔ 不叠加红色 errorMessage
         viewModelScope.launch {
             nasMusicApp.shortTrackCoordinator.events.collect { event ->
-                if (event.mode == com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Mode.AUTO_SHORT &&
-                    event.outcome == com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.NoNewResult
-                ) {
-                    postLocalConnectMessage(
-                        getApplication<Application>().getString(R.string.np_reload_no_result)
-                    )
+                if (event.mode == com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Mode.AUTO_SHORT) {
+                    val msg = when (event.outcome) {
+                        is com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Switched ->
+                            getApplication<Application>().getString(R.string.np_reload_switched)
+                        com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.NoNewResult ->
+                            getApplication<Application>().getString(R.string.np_reload_no_result)
+                        com.nasmusic.tv.player.ShortTrackReplacementCoordinator.Outcome.Discarded -> null
+                    }
+                    if (msg != null) postLocalConnectMessage(msg)
                 }
             }
         }
@@ -5803,6 +5808,9 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         searchVM.localDeviceSongsProvider = { visibleLocalSongsNow() }
         searchVM.onAddToQueue = { playerManager.addToQueue(it) }
         searchVM.onPlayBatch = { songs, startIndex -> playNetworkBatch(songs, startIndex) }
+        // v2.39.43：手动重解析的 Switched/NoNewResult 提示此前因 playerVM.showMessage
+        // 从未注入而被静默丢弃（PlayerViewModel 已收到事件，只是出口为空）。
+        playerVM.showMessage = { showError(it) }
         searchVM.showMessage = { showError(it) }
         searchVM.showMessageFor = { added, skipped, _ ->
             serverVM.postConnectMessage(

@@ -34,11 +34,12 @@ class ShortTrackPolicyTest {
     }
 
     @Test
-    fun `元数据短曲反证`() {
-        assertFalse(judge(40_000, metadata = 30_000))
+    fun `元数据短时长不再阻断自动替换`() {
+        // 试听版的元数据本身可能就是 30s，用户开启开关后仍应尝试替换
+        assertTrue(judge(40_000, metadata = 30_000))
         assertTrue(judge(40_000, metadata = 0))
         assertTrue(judge(40_000, metadata = 200_000))
-        assertFalse(judge(60_000, metadata = 60_000))
+        assertTrue(judge(60_000, metadata = 60_000))
     }
 
     @Test
