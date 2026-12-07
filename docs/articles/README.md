@@ -12,4 +12,6 @@
 | `zhihu-article-v2.18-to-v2.22.md` | 版本演进文章 v2.18 → v2.22 |
 | `zhihu-article-2026-09-v2.22-to-v2.32.md` + `.html` | 版本演进文章 v2.22 → v2.32（md 为源、html 为发布稿） |
 
+> 已发布文章已移入 `docs/archive/articles/`（见该目录与 `docs/archive/README.md` 各轮记录）。
+
 > 新增文章请直接放本目录，不要放回 `docs/` 根。
