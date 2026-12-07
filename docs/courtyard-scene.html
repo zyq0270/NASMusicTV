@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>三进四合院 · three.js 复刻</title>
+<title>五进四合院 · three.js 复刻</title>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#d4c9a8;
             font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
@@ -32,8 +32,10 @@
   <button data-v="one">一进院</button>
   <button data-v="two">二进院</button>
   <button data-v="three">三进院</button>
+  <button data-v="four">四进院</button>
+  <button data-v="five">五进院</button>
 </div>
-<div id="hint">拖动旋转 · 滚轮缩放 · 左上角切换院落视角</div>
+<div id="hint">拖动旋转 · 滚轮缩放 · 左上角切换五进院落视角</div>
 
 <script type="importmap">
 {
@@ -63,19 +65,19 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 app.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xd4c9a8, 0.0034);
+scene.fog = new THREE.FogExp2(0xd4c9a8, 0.0018);
 
-/* 相机：东南向高空俯视，三进院落由南到北依次排开，视线越过正房屋脊可俯瞰三进院
-   far 由 1400 收到 900 压缩近远比（提升远处深度精度）；near 保持 0.6 以免贴近墙体时被裁穿 */
-const camera = new THREE.PerspectiveCamera(33, window.innerWidth / window.innerHeight, 0.6, 900);
-camera.position.set(36, 70, 50);
+/* 相机：东南向高空俯视，五进院落由南到北依次排开，视线越过正房屋脊可俯瞰三进院
+   far 由 900 放宽到 1200：背景改为天球（半径 700），相机最远拉远时天球远侧仍在远裁剪面内 */
+const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.6, 1200);
+camera.position.set(30, 62, 46);
 
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0, -11);
+controls.target.set(0, 0, -14);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.minDistance = 16;
-controls.maxDistance = 220;
+controls.maxDistance = 260;
 controls.minPolarAngle = 0.12;
 controls.maxPolarAngle = 1.42;
 controls.enablePan = false;
@@ -88,17 +90,17 @@ const sun = new THREE.DirectionalLight(0xf0e4c8, 1.75);
 sun.position.set(-78, 96, 66);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
-sun.shadow.camera.left = -48;
-sun.shadow.camera.right = 48;
-sun.shadow.camera.top = 48;
-sun.shadow.camera.bottom = -48;
+sun.shadow.camera.left = -58;
+sun.shadow.camera.right = 58;
+sun.shadow.camera.top = 58;
+sun.shadow.camera.bottom = -58;
 sun.shadow.camera.near = 30;
-sun.shadow.camera.far = 320;
+sun.shadow.camera.far = 420;
 sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 0.06;
 scene.add(sun);
 const sunTarget = new THREE.Object3D();
-sunTarget.position.set(0, 0, -12);
+sunTarget.position.set(0, 0, -18);
 scene.add(sunTarget);
 sun.target = sunTarget;
 
@@ -268,14 +270,10 @@ const matPlaqueWood = new THREE.MeshStandardMaterial({ color: 0x3d2415, roughnes
 const matCap = new THREE.MeshStandardMaterial({ color: 0x8d8579, roughness: 0.94 });
 /* 铺地（院内大面石板） */
 const matPaveYard = new THREE.MeshStandardMaterial({
-  map: cloneTex(paveTex, 7, 10.5), color: 0xffffff, roughness: 0.92,
+  map: cloneTex(paveTex, 7, 12.4), color: 0xffffff, roughness: 0.92,
   polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
 });
-/* 甬路（青砖墁地） */
-const matPavePath = new THREE.MeshStandardMaterial({
-  map: cloneTex(paveTex, 1.4, 9), color: 0xf2eee2, roughness: 0.9,
-  polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
-});
+/* 甬路（青砖墁地，贴图按实际尺寸铺排） */
 
 /* 瓦面材质 —— 泛旧灰瓦，双面 */
 const matRoofPan  = new THREE.MeshStandardMaterial({ color: 0x5a5852, roughness: 0.95, metalness: 0.03, side: THREE.DoubleSide });
@@ -483,18 +481,18 @@ function houseRoof(len, halfW, rise, lift, cx, cy, cz, faceSouth = true) {
 }
 
 /* ══════════════════════════════════════════════════════════
-   4. 地形与院基（三进院落整体台地）
+   4. 地形与院基（五进院落整体台地）
    ══════════════════════════════════════════════════════════ */
 /* 场外草地 */
 const meadow = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ color: 0x9a8a5a, roughness: 1 }));
 meadow.rotation.x = -Math.PI / 2;
-meadow.position.set(0, -1.62, -14);
+meadow.position.set(0, -1.62, -17);
 meadow.receiveShadow = true;
 scene.add(meadow);
 
-/* 院基台地：整块抬高，覆盖三进院落全部纵深（z = -38 ~ 13.6）
+/* 院基台地：整块抬高，覆盖五进院落全部纵深（z = -49 ~ 13.6）
    台地顶面留在 y=-0.02，铺地平面单独抬到 y=0，避免两个大面共面闪烁 */
-const PL = { x0: -17.6, x1: 17.6, z0: -38.0, z1: 13.6 };
+const PL = { x0: -17.6, x1: 17.6, z0: -49.0, z1: 13.6 };
 const plinth = new THREE.Mesh(new THREE.BoxGeometry(PL.x1 - PL.x0, 1.58, PL.z1 - PL.z0), matStone);
 plinth.position.set(0, -0.81, (PL.z0 + PL.z1) / 2);
 plinth.receiveShadow = true; plinth.castShadow = true;
@@ -508,18 +506,24 @@ courtPave.receiveShadow = true;
 scene.add(courtPave);
 
 /* ══════════════════════════════════════════════════════════
-   5. 建筑：三进四合院
+   5. 建筑：五进四合院
    ──────────────────────────────────────────────────────────
    轴向：z 正 = 南（大门一侧），z 负 = 北（后罩房一侧）
-     一进院 z ∈ [  2.0,  13.0]  倒座房 + 影壁 + 大门
-     二进院 z ∈ [-21.0,   2.0]  正房 + 东西厢房 + 抄手游廊
-     三进院 z ∈ [-36.4, -21.0]  后罩房 + 耳房 + 后院游廊 + 花坛
-   院墙内净宽 x ∈ [-16.25, 16.25]
+     一进院 z ∈ [  8.0,  13.0]  门房院：大门 + 影壁 + 倒座房
+     二进院 z ∈ [ -1.0,   8.0]  外院：轴线贯通 + 东外客厅 + 西外书房
+     三进院 z ∈ [-21.6,  -1.0]  正院：正房 + 东西厢房 + 抄手游廊 + 花台
+     四进院 z ∈ [-32.0, -21.6]  内院：东西小厢房 + 抄手游廊 + 石桌花池
+     五进院 z ∈ [-47.0, -32.0]  后花园：后罩房 + 耳房 + 假山花坛
+   四道垂花门（z = 8 / -1 / -21.6 / -32）逐进分隔，院墙内净宽 x ∈ [-16.25, 16.25]
    ══════════════════════════════════════════════════════════ */
 const WALL_X = 16.5, WALL_T = 0.5, WALL_H = 2.9;
-const Z_GATE = 13.0, Z_MEN = 2.0;
+const Z_GATE = 13.0, Z_NORTH = -48.2;
+const MEN_Z = [8.0, -1.0, -21.6, -32.0];      // 四道垂花门（自南向北）
+const MEN_S = [1.00, 0.95, 0.88, 0.82];      // 逐进递减
+const MEN_HALF = 4.6;                        // 垂花门台明半宽（未缩放）
 const shadowsOn = m => { m.castShadow = true; m.receiveShadow = true; return m; };
 const matSoil = new THREE.MeshStandardMaterial({ color: 0x6b5a3f, roughness: 1 });
+const matRock = new THREE.MeshStandardMaterial({ color: 0x9a958a, roughness: 0.95, flatShading: true });
 
 /* ---------- 通用：院墙（砖砌 + 压顶帽） ---------- */
 function courtyardWall(axis, fixed, a0, a1, h = WALL_H) {
@@ -624,13 +628,31 @@ function stoneTable(x, z) {
   scene.add(g);
 }
 
-/* ════════════════ 院墙：东西北三面圈合三进院落 ════════════════ */
-scene.add(courtyardWall('z', -WALL_X, -36.8, Z_GATE));
-scene.add(courtyardWall('z',  WALL_X, -36.8, Z_GATE));
-scene.add(courtyardWall('x', -36.8, -WALL_X, WALL_X));
-/* 垂花门两侧院墙：一进院与二进院之间的隔墙，贯穿东西 */
-scene.add(courtyardWall('x', Z_MEN, -WALL_X, -3.95));
-scene.add(courtyardWall('x', Z_MEN, 3.95, WALL_X));
+/* ---------- 通用：甬路（矩形墁地带，贴图按实际尺寸铺排） ---------- */
+function paveStrip(x0, x1, z0, z1) {
+  const w = x1 - x0, d = z1 - z0;
+  const mat = new THREE.MeshStandardMaterial({
+    map: cloneTex(paveTex, w / 2.43, d / 1.16), color: 0xf2eee2, roughness: 0.9,
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+  });
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
+  p.rotation.x = -Math.PI / 2;
+  p.position.set((x0 + x1) / 2, 0.014, (z0 + z1) / 2);
+  p.receiveShadow = true;
+  scene.add(p);
+  return p;
+}
+
+/* ════════════════ 院墙：东西北三面圈合五进院落 ════════════════ */
+scene.add(courtyardWall('z', -WALL_X, Z_NORTH, Z_GATE));
+scene.add(courtyardWall('z',  WALL_X, Z_NORTH, Z_GATE));
+scene.add(courtyardWall('x', Z_NORTH, -WALL_X, WALL_X));
+/* 每道垂花门两侧的隔墙：把院落切成"进" */
+MEN_Z.forEach((mz, i) => {
+  const h = MEN_HALF * MEN_S[i];
+  scene.add(courtyardWall('x', mz, -WALL_X, -h));
+  scene.add(courtyardWall('x', mz,  h, WALL_X));
+});
 
 /* ════════════════ 一进院：倒座房（南房，檐口朝北） ════════════════ */
 /* 内端止于 |x|=4.4：与影壁（|x|=2.2）之间留 2.2m 侧向通道，供人绕过影壁进出 */
@@ -662,20 +684,14 @@ const DAO_Z = 11.0, DAO_D = 2.9;
   scene.add(g);
 }
 
-/* ════════════════ 一进院：中央甬路（大门 → 影壁 → 垂花门） ════════════════ */
-{
-  const path = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 10.4), matPavePath);
-  path.rotation.x = -Math.PI / 2;
-  path.position.set(0, 0.014, 7.6);
-  path.receiveShadow = true;
-  scene.add(path);
-}
+/* ════════════════ 一进院：中央甬路（大门 → 影壁 → 垂花门①） ════════════════ */
+paveStrip(-1.7, 1.7, 8.0, 12.9);
 
-/* ════════════════ 垂花门（一进院与二进院的分隔） ════════════════ */
-{
+/* ════════════════ 垂花门（四道，逐进缩小，兼作各"进"的分隔） ════════════════ */
+function makeChuihuaMen(z, s) {
   const g = new THREE.Group();
-  /* 台明 */
-  g.add(box(9.2, 0.36, 3.4, matStoneD, 0, 0.18, 0, g));
+  /* 台明（高 0.42，与倒座房台明 0.36 错开，避免顶面共面闪烁） */
+  g.add(box(9.2, 0.42, 3.4, matStoneD, 0, 0.21, 0, g));
   /* 四柱：外檐两柱 + 内檐两柱 */
   const colX = [-3.3, -1.15, 1.15, 3.3];
   colX.forEach(px => {
@@ -719,12 +735,47 @@ const DAO_Z = 11.0, DAO_D = 2.9;
   /* 山墙：-x 端翻转绕序使法线朝外 */
   g.add(gableWall('x', -4.45, -1.55, 1.55, 0, 5.55, 4.25, 3.9, 0.40, matGable, true));
   g.add(gableWall('x', 4.45, -1.55, 1.55, 0, 5.55, 4.25, 3.9, 0.40, matGable, false));
-  g.position.set(0, 0, Z_MEN);
+  g.scale.setScalar(s);
+  g.position.set(0, 0, z);
   scene.add(g);
+  return g;
+}
+MEN_Z.forEach((mz, i) => makeChuihuaMen(mz, MEN_S[i]));
+
+/* ════════════════ 二进院：轴线贯通，东西外客厅与外书房 ════════════════ */
+/* 轴线刻意留空：自垂花门①望进去可一路看到垂花门②，贯通五进的"一眼望穿" */
+paveStrip(-1.7, 1.7, -1.0, 8.0);
+/* 东外客厅：体量略高，檐口朝西向院 */
+{
+  const g = makeHouse(6.0, 4.4, 3.85, 2.10, 0.58);
+  g.rotation.y = -Math.PI / 2;
+  g.position.set(14.0, 0, 4.2);
+  scene.add(g);
+  facade(g, 4.4, [
+    { t: 'door', x: 0, w: 1.45, h: 2.50 },
+    { t: 'door', x: -1.9, w: 1.20, h: 2.25 },
+    { t: 'door', x: 1.9, w: 1.20, h: 2.25 },
+    { t: 'win', x: -3.4, w: 1.2, h: 1.30, y: 1.75, c: 3, r: 2 },
+    { t: 'win', x: 3.4, w: 1.2, h: 1.30, y: 1.75, c: 3, r: 2 }
+  ], 1);
+}
+/* 西外书房：略小，檐口朝东向院 */
+{
+  const g = makeHouse(5.2, 3.6, 3.45, 1.85, 0.50);
+  g.rotation.y = Math.PI / 2;
+  g.position.set(-14.0, 0, 4.2);
+  scene.add(g);
+  facade(g, 3.6, [
+    { t: 'door', x: 0, w: 1.25, h: 2.30 },
+    { t: 'door', x: -1.8, w: 1.15, h: 2.15 },
+    { t: 'door', x: 1.8, w: 1.15, h: 2.15 },
+    { t: 'win', x: -3.1, w: 1.1, h: 1.25, y: 1.70, c: 3, r: 2 },
+    { t: 'win', x: 3.1, w: 1.1, h: 1.25, y: 1.70, c: 3, r: 2 }
+  ], 1);
 }
 
-/* ════════════════ 二进院：正房（北房，檐口朝南） ════════════════ */
-const HOUSE = { w: 19.0, d: 6.6, z: -17.7, wall: 5.0 };
+/* ════════════════ 三进院：正房（北房，檐口朝南） ════════════════ */
+const HOUSE = { w: 19.0, d: 6.6, z: -14.0, wall: 5.0 };
 {
   const h = makeHouse(HOUSE.w, HOUSE.d, HOUSE.wall, 2.60, 0.78, { base: 0.42 });
   h.position.set(0, 0, HOUSE.z);
@@ -737,7 +788,7 @@ const HOUSE = { w: 19.0, d: 6.6, z: -17.7, wall: 5.0 };
     { t: 'win', x: 7.70, w: 1.8, h: 1.60, y: 1.95, c: 3, r: 2 },
     { t: 'win', x: -7.70, w: 1.8, h: 1.60, y: 1.95, c: 3, r: 2 }
   ], 1);
-  /* 北立面：后门通三进院 */
+  /* 北立面：后门通四进院 */
   facade(h, HOUSE.d, [
     { t: 'door', x: 0, w: 1.6, h: 2.45 },
     { t: 'win', x: 4.60, w: 1.5, h: 1.30, y: 1.95, c: 3, r: 2 },
@@ -745,16 +796,17 @@ const HOUSE = { w: 19.0, d: 6.6, z: -17.7, wall: 5.0 };
   ], -1);
 }
 
-/* ════════════════ 二进院：正房檐廊（柱列 + 单坡廊檐） ════════════════ */
+/* ════════════════ 三进院：正房檐廊（柱列 + 单坡廊檐） ════════════════ */
+/* 廊脊贴正房南墙外沿 z=-10.15，柱列前挑至 z=-8.85 */
 {
   const w = makeWalkway(19.6, 1.30, 5.05, 3.95, 3.95, 1, { spacing: 2.45, lift: 0.10 });
-  w.position.set(0, 0, -13.85);
+  w.position.set(0, 0, -10.15);
   scene.add(w);
 }
 
-/* ════════════════ 二进院：东西厢房（檐口朝院内） ════════════════ */
-const WING = { d: 4.2, wall: 3.85, z0: -19.6, z1: 0.8 };
-[[-13.6, Math.PI / 2], [13.6, -Math.PI / 2]].forEach(([cx, rot]) => {
+/* ════════════════ 三进院：东西厢房（檐口朝院内） ════════════════ */
+const WING = { d: 4.2, wall: 3.85, z0: -17.8, z1: -1.8 };
+[[-13.5, Math.PI / 2], [13.5, -Math.PI / 2]].forEach(([cx, rot]) => {
   const len = WING.z1 - WING.z0;
   const g = makeHouse(len, WING.d, WING.wall, 2.35, 0.62);
   g.rotation.y = rot;
@@ -771,55 +823,91 @@ const WING = { d: 4.2, wall: 3.85, z0: -19.6, z1: 0.8 };
   ], 1);
 });
 
-/* ════════════════ 二进院：抄手游廊（厢房内侧，连垂花门与正房） ════════════════ */
+/* ════════════════ 三进院：抄手游廊（厢房内侧，连垂花门②与正房） ════════════════ */
 {
-  const z0 = -12.4, z1 = 0.8;
+  const z0 = -11.6, z1 = -1.8;
   const len = z1 - z0, mid = (z0 + z1) / 2;
   const wW = makeWalkway(len, 1.65, 3.90, 2.95, 2.95, 1, { spacing: 2.6 });
   wW.rotation.y = Math.PI / 2;
-  wW.position.set(-10.95, 0, mid);
+  wW.position.set(-10.9, 0, mid);
   scene.add(wW);
   const wE = makeWalkway(len, 1.65, 3.90, 2.95, 2.95, 1, { spacing: 2.6 });
   wE.rotation.y = -Math.PI / 2;
-  wE.position.set(10.95, 0, mid);
+  wE.position.set(10.9, 0, mid);
   scene.add(wE);
 }
 
-/* ════════════════ 二进院：中央花台 + 石桌石凳 ════════════════ */
+/* ════════════════ 三进院：中央花台 + 石桌石凳 ════════════════ */
+/* 花台北沿止于 z=-3.7（垂花门②），南沿止于 z=-8.5（正房檐廊柱列 -8.85） */
 {
   const g = new THREE.Group();
-  g.add(box(7.7, 0.34, 6.9, matStoneD, 0, 0.17, 0, g));      /* 花台砖沿（顶 0.34） */
-  g.add(box(7.2, 0.22, 6.4, matSoil, 0, 0.13, 0, g));       /* 花土（顶 0.24，低于砖沿 10cm） */
-  g.position.set(0, 0, -7.6);
+  g.add(box(7.7, 0.34, 4.8, matStoneD, 0, 0.17, 0, g));      /* 花台砖沿（顶 0.34） */
+  g.add(box(7.2, 0.22, 4.3, matSoil, 0, 0.13, 0, g));       /* 花土（顶 0.24，低于砖沿 10cm） */
+  g.position.set(0, 0, -6.1);
   scene.add(g);
 }
-stoneTable(-6.4, -7.6);
-stoneTable(6.4, -7.6);
+stoneTable(-6.4, -6.1);
+stoneTable(6.4, -6.1);
+/* 垂花门② → 花台 的甬路 */
+paveStrip(-1.7, 1.7, -3.7, -1.0);
 
-/* ════════════════ 三进院：后院游廊（正房后墙 + 东西院墙内侧） ════════════════ */
+/* ════════════════ 三进院：正房后廊（柱列朝北，通四进院） ════════════════ */
 {
-  /* 正房后廊：柱列朝北 */
-  const rear = makeWalkway(31.4, 1.60, 4.05, 3.05, 3.05, -1, { spacing: 2.6 });
-  rear.position.set(0, 0, -21.0);
+  const rear = makeWalkway(19.6, 1.30, 4.05, 3.05, 3.05, -1, { spacing: 2.6 });
+  rear.position.set(0, 0, -17.3);
   scene.add(rear);
-  /* 东廊 */
-  const len = 11.2;
-  const e = makeWalkway(len, 1.60, 3.60, 2.75, 2.75, 1, { spacing: 2.6 });
-  e.rotation.y = -Math.PI / 2;
-  e.position.set(16.25, 0, -27.2);
-  scene.add(e);
-  /* 西廊 */
-  const wst = makeWalkway(len, 1.60, 3.60, 2.75, 2.75, 1, { spacing: 2.6 });
-  wst.rotation.y = Math.PI / 2;
-  wst.position.set(-16.25, 0, -27.2);
-  scene.add(wst);
 }
 
-/* ════════════════ 三进院：后罩房 + 东西耳房（北面建筑群） ════════════════ */
+/* ════════════════ 四进院：东西小厢房 + 抄手游廊 + 中央石桌花池 ════════════════ */
+const SIDE = { d: 3.8, wall: 3.40, z0: -30.6, z1: -22.4 };
+[[-14.3, Math.PI / 2], [14.3, -Math.PI / 2]].forEach(([cx, rot]) => {
+  const len = SIDE.z1 - SIDE.z0;
+  const g = makeHouse(len, SIDE.d, SIDE.wall, 1.70, 0.50);
+  g.rotation.y = rot;
+  g.position.set(cx, 0, (SIDE.z0 + SIDE.z1) / 2);
+  scene.add(g);
+  facade(g, SIDE.d, [
+    { t: 'door', x: 0, w: 1.20, h: 2.20 },
+    { t: 'door', x: -2.7, w: 1.10, h: 2.05 },
+    { t: 'door', x: 2.7, w: 1.10, h: 2.05 },
+    { t: 'win', x: -1.3, w: 1.1, h: 1.20, y: 1.65, c: 3, r: 2 },
+    { t: 'win', x: 1.3, w: 1.1, h: 1.20, y: 1.65, c: 3, r: 2 }
+  ], 1);
+});
+/* 抄手游廊（贴小厢房内侧） */
 {
-  /* 后罩房：五间，檐口朝南 */
+  const z0 = -30.6, z1 = -22.4;
+  const len = z1 - z0, mid = (z0 + z1) / 2;
+  const wW = makeWalkway(len, 1.65, 3.50, 2.60, 2.60, 1, { spacing: 2.6 });
+  wW.rotation.y = Math.PI / 2;
+  wW.position.set(-11.9, 0, mid);
+  scene.add(wW);
+  const wE = makeWalkway(len, 1.65, 3.50, 2.60, 2.60, 1, { spacing: 2.6 });
+  wE.rotation.y = -Math.PI / 2;
+  wE.position.set(11.9, 0, mid);
+  scene.add(wE);
+}
+/* 中央石桌花池 */
+{
+  const g = new THREE.Group();
+  g.add(box(8.0, 0.34, 5.0, matStoneD, 0, 0.17, 0, g));     /* 花池砖沿（顶 0.34） */
+  g.add(box(7.5, 0.22, 4.5, matSoil, 0, 0.13, 0, g));      /* 花土（顶 0.24，低于砖沿 10cm） */
+  g.position.set(0, 0, -26.5);
+  scene.add(g);
+}
+stoneTable(-7.2, -26.5);
+stoneTable(7.2, -26.5);
+/* 环池甬路：绕花池一周，连接垂花门③与垂花门④ */
+paveStrip(-1.7, 1.7, -24.0, -21.6);
+paveStrip(-1.7, 1.7, -32.0, -29.0);
+paveStrip(-5.7, -4.0, -29.0, -24.0);
+paveStrip(4.0, 5.7, -29.0, -24.0);
+
+/* ════════════════ 五进院：后罩房 + 东西耳房（北面建筑群） ════════════════ */
+{
+  /* 后罩房：七间，檐口朝南 */
   const g = makeHouse(19.2, 3.0, 3.15, 1.50, 0.40, { base: 0.34 });
-  g.position.set(0, 0, -34.5);
+  g.position.set(0, 0, -45.5);
   scene.add(g);
   facade(g, 3.0, [
     { t: 'door', x: 0, w: 1.40, h: 2.30 },
@@ -833,7 +921,7 @@ stoneTable(6.4, -7.6);
   /* 耳房：后罩房两翼，尺度略低 */
   [-12.9, 12.9].forEach(cx => {
     const g2 = makeHouse(5.8, 2.8, 2.85, 1.30, 0.35, { base: 0.30 });
-    g2.position.set(cx, 0, -34.6);
+    g2.position.set(cx, 0, -45.6);
     scene.add(g2);
     facade(g2, 2.8, [
       { t: 'door', x: 0, w: 1.10, h: 2.05 },
@@ -843,18 +931,46 @@ stoneTable(6.4, -7.6);
   });
 }
 
-/* ════════════════ 三进院：花坛 + 后门石阶 ════════════════ */
+/* ════════════════ 五进院：轴线甬路 + 东西游廊 + 后花园 ════════════════ */
+/* 甬路自垂花门④直通后罩房 */
+paveStrip(-1.7, 1.7, -44.0, -32.0);
+/* 东西游廊：贴院墙内侧，框住后花园 */
 {
-  const g = new THREE.Group();
-  g.add(box(11.5, 0.34, 6.1, matStoneD, 0, 0.17, 0, g));     /* 花坛砖沿（顶 0.34） */
-  g.add(box(11.0, 0.22, 5.6, matSoil, 0, 0.13, 0, g));      /* 花土（顶 0.24，低于砖沿 10cm） */
-  g.position.set(0, 0, -28.0);
-  scene.add(g);
-  /* 正房后门 → 花坛 的踏步石 */
-  for (let i = 0; i < 4; i++) {
-    const z = -22.1 - i * 0.62;
-    scene.add(box(0.92, 0.08, 0.40, matStoneD, (i % 2 ? 0.30 : -0.30), 0.04, z));
-  }
+  const len = 10.0, mid = -38.5;
+  const wE = makeWalkway(len, 1.40, 3.30, 2.45, 2.45, 1, { spacing: 2.6 });
+  wE.rotation.y = -Math.PI / 2;
+  wE.position.set(15.7, 0, mid);
+  scene.add(wE);
+  const wW = makeWalkway(len, 1.40, 3.30, 2.45, 2.45, 1, { spacing: 2.6 });
+  wW.rotation.y = Math.PI / 2;
+  wW.position.set(-15.7, 0, mid);
+  scene.add(wW);
+}
+/* 后花园：西侧假山 + 东侧花坛 */
+{
+  const rock = new THREE.Group();
+  [[0, 0, 1.70, 1.20], [1.35, 0.55, 1.20, 0.85], [-1.15, 0.80, 1.45, 1.00], [0.35, -1.20, 1.10, 0.78]]
+    .forEach(([rx, rz, rs, rh]) => {
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(rs, 0), matRock);
+      m.position.set(rx, rh * 0.52, rz);
+      m.scale.y = 0.78;
+      m.rotation.set(rnd() * 0.6, rnd() * 6.28, rnd() * 0.6);
+      m.castShadow = true; m.receiveShadow = true;
+      rock.add(m);
+    });
+  rock.position.set(-8.6, 0, -38.5);
+  scene.add(rock);
+  const bed = new THREE.Group();
+  bed.add(box(6.4, 0.34, 6.4, matStoneD, 0, 0.17, 0, bed));
+  bed.add(box(5.9, 0.22, 5.9, matSoil, 0, 0.13, 0, bed));
+  bed.position.set(8.6, 0, -38.5);
+  scene.add(bed);
+}
+
+/* ════════════════ 三进院：正房后门 → 垂花门③ 的踏步石 ════════════════ */
+for (let i = 0; i < 3; i++) {
+  const z = -18.9 - i * 0.62;
+  scene.add(box(0.92, 0.08, 0.40, matStoneD, (i % 2 ? 0.30 : -0.30), 0.04, z));
 }
 
 /* ---------- 门窗 ---------- */
@@ -1164,45 +1280,63 @@ function pottedBall(x, z, scale = 1, tall = false) {
   }
 }
 
-/* 正房檐廊下摆盆（廊柱在 z=-12.55，坐凳在 z=-13.45） */
+/* 正房檐廊下摆盆（廊柱在 z=-8.85，坐凳在 z=-9.75） */
 for (let x = -8.2; x <= 8.6; x += 1.12) {
   if (x > -1.0 && x < 1.0) continue;                // 避开门前
   if (rnd() < 0.12) continue;
   const kind = rnd();
-  if (kind < 0.42) pottedBall(x + rr(-0.1, 0.1), -12.95, rr(0.85, 1.15));
-  else if (kind < 0.72) pottedRose(x + rr(-0.1, 0.1), -12.95, rr(0.85, 1.1));
-  else pottedBall(x + rr(-0.1, 0.1), -12.95, rr(0.8, 1.0), true);
+  if (kind < 0.42) pottedBall(x + rr(-0.1, 0.1), -9.95, rr(0.85, 1.15));
+  else if (kind < 0.72) pottedRose(x + rr(-0.1, 0.1), -9.95, rr(0.85, 1.1));
+  else pottedBall(x + rr(-0.1, 0.1), -9.95, rr(0.8, 1.0), true);
 }
-/* 西厢抄手游廊下（廊柱在 x=-9.30） */
-[-11.0, -9.0, -7.0, -5.0, -3.0, -1.0].forEach(z => {
+/* 三进院抄手游廊下（廊柱在 x=∓9.30） */
+[-11.0, -9.0, -7.0, -5.0, -3.0, -2.4].forEach(z => {
   if (rnd() < 0.25) return;
   if (rnd() < 0.5) pottedBall(-9.7, z, rr(0.8, 1.05));
   else pottedRose(-9.7, z, rr(0.8, 1.0));
 });
-/* 东厢抄手游廊下（廊柱在 x=9.30） */
-[-11.0, -9.0, -7.0, -5.0, -3.0, -1.0].forEach(z => {
+[-11.0, -9.0, -7.0, -5.0, -3.0, -2.4].forEach(z => {
   if (rnd() < 0.25) return;
   if (rnd() < 0.5) pottedBall(9.7, z, rr(0.8, 1.05));
   else pottedRose(9.7, z, rr(0.8, 1.0));
 });
-/* 一进院摆盆（倒座房与垂花门之间，避开中央甬路与影壁侧向通道） */
+/* 一进院摆盆（垂花门①与倒座房之间，避开中央甬路与影壁侧向通道） */
 [-9.0, -6.4, -4.6, 4.6, 6.4, 9.0].forEach(x => {
-  [-3.0, 4.2, 7.6].forEach(z => {
+  [8.6, 9.2].forEach(z => {
     if (rnd() < 0.35) return;
     if (rnd() < 0.5) pottedBall(x + rr(-0.15, 0.15), z, rr(0.8, 1.0));
     else pottedRose(x + rr(-0.15, 0.15), z, rr(0.8, 1.0));
   });
 });
-/* 三进院：后游廊下摆盆（廊柱在 z=-22.60） */
-[-13.0, -10.0, -7.0, 7.0, 10.0, 13.0].forEach(x => {
-  if (rnd() < 0.3) return;
-  if (rnd() < 0.5) pottedBall(x + rr(-0.15, 0.15), -23.0, rr(0.8, 1.05));
-  else pottedRose(x + rr(-0.15, 0.15), -23.0, rr(0.8, 1.0));
+/* 二进院摆盆（轴线两侧，避开东西外客厅 / 外书房） */
+[-8.5, -5.6, -4.2, 4.2, 5.6, 8.5].forEach(x => {
+  [0.2, 2.2, 6.6, 7.4].forEach(z => {
+    if (rnd() < 0.3) return;
+    if (rnd() < 0.5) pottedBall(x + rr(-0.15, 0.15), z, rr(0.8, 1.0));
+    else pottedRose(x + rr(-0.15, 0.15), z, rr(0.8, 1.0));
+  });
 });
-/* 三进院小花园摆盆 */
-[-4, 0, 4].forEach(x => {
+/* 三进院：正房后廊下摆盆（廊柱在 z=-18.60） */
+[-9.0, -6.5, -4.0, 4.0, 6.5, 9.0].forEach(x => {
   if (rnd() < 0.3) return;
-  pottedBall(x, -20, rr(0.85, 1.1));
+  if (rnd() < 0.5) pottedBall(x + rr(-0.15, 0.15), -19.3, rr(0.8, 1.05));
+  else pottedRose(x + rr(-0.15, 0.15), -19.3, rr(0.8, 1.0));
+});
+/* 四进院：抄手游廊下摆盆（廊柱在 x=∓10.25） */
+[-29.6, -27.6, -25.6, -23.6].forEach(z => {
+  if (rnd() < 0.25) return;
+  if (rnd() < 0.5) pottedBall(-10.7, z, rr(0.8, 1.05));
+  else pottedRose(-10.7, z, rr(0.8, 1.0));
+});
+[-29.6, -27.6, -25.6, -23.6].forEach(z => {
+  if (rnd() < 0.25) return;
+  if (rnd() < 0.5) pottedBall(10.7, z, rr(0.8, 1.05));
+  else pottedRose(10.7, z, rr(0.8, 1.0));
+});
+/* 五进院：后花园摆盆（假山与花坛之间） */
+[[-5.2, -34.5], [5.2, -34.5], [-5.2, -42.0], [5.2, -42.0], [-3.0, -38.5], [3.0, -38.5]].forEach(([x, z]) => {
+  if (rnd() < 0.2) return;
+  pottedBall(x, z, rr(0.85, 1.1));
 });
 
 /* ---------- 墙边月季丛 ---------- */
@@ -1226,9 +1360,9 @@ wallOuterX.forEach((x) => {
   potAt(x, WALL_Z + 1.7, 0.38, 0.5, scene, -1.5);
   roseBush(x, WALL_Z + 1.7, rr(1.0, 1.35), -1.5);
 });
-/* 倒座房北墙（院内一侧）倚墙月季 —— 避开影壁两侧通道 */
+/* 倒座房北墙（院内一侧）倚墙月季 —— 避开影壁两侧通道，落在倒座房台明上（顶 0.36） */
 [-13.5, -9.5, -6.0, 6.0, 9.5, 13.5].forEach(x => {
-  roseBush(x, 9.35, rr(0.9, 1.2), 0.85);
+  roseBush(x, 9.35, rr(0.9, 1.2), 0.36);
 });
 /* 门柱两侧大丛（街侧） */
 roseBush(-2.5, WALL_Z + 1.7, 1.3, -1.5);
@@ -1242,39 +1376,57 @@ function wildTuft(x, z, s) {
     puff('green', x + Math.cos(a) * rad, rr(0.05, 0.55) * s, z + Math.sin(a) * rad, rr(0.12, 0.22) * s, GREEN[Math.floor(rnd() * 5)], 1.3);
   }
 }
-/* 一进院杂草（倒座房与垂花门之间） */
-for (let i = 0; i < 34; i++) {
-  const x = rr(-14.5, 14.5), z = rr(2.4, 9.2);
+/* 一进院杂草（垂花门①与倒座房之间的窄地） */
+for (let i = 0; i < 16; i++) {
+  const x = rr(-14.5, 14.5), z = rr(8.1, 9.15);
   if (Math.abs(x) < 2.1) continue;                   // 避开中央甬路
   wildTuft(x, z, rr(0.7, 1.3));
 }
-/* 二进院杂草（避开中央花台） */
-for (let i = 0; i < 28; i++) {
-  const x = rr(-10.4, 10.4), z = rr(-13.0, 1.2);
-  if (Math.abs(x) < 4.5 && Math.abs(z + 7.6) < 3.9) continue;
+/* 二进院杂草（轴线两侧） */
+for (let i = 0; i < 24; i++) {
+  const x = rr(-11.5, 11.5), z = rr(-0.9, 7.9);
+  if (Math.abs(x) < 2.1) continue;                   // 避开轴线甬路
   wildTuft(x, z, rr(0.6, 1.2));
 }
-/* 三进院杂草（避开花坛） */
-for (let i = 0; i < 24; i++) {
-  const x = rr(-14.5, 14.5), z = rr(-33.0, -22.6);
-  if (Math.abs(x) < 6.1 && Math.abs(z + 28.0) < 3.5) continue;
+/* 三进院杂草（避开中央花台） */
+for (let i = 0; i < 26; i++) {
+  const x = rr(-10.6, 10.6), z = rr(-21.3, -1.1);
+  if (Math.abs(x) < 4.2 && Math.abs(z + 6.1) < 2.8) continue;
+  wildTuft(x, z, rr(0.7, 1.2));
+}
+/* 四进院杂草（避开中央花池） */
+for (let i = 0; i < 20; i++) {
+  const x = rr(-11.4, 11.4), z = rr(-31.7, -21.9);
+  if (Math.abs(x) < 4.6 && Math.abs(z + 26.5) < 2.9) continue;
+  wildTuft(x, z, rr(0.7, 1.2));
+}
+/* 五进院杂草（后花园，避开轴线甬路与假山花坛） */
+for (let i = 0; i < 22; i++) {
+  const x = rr(-14.6, 14.6), z = rr(-43.7, -32.3);
+  if (Math.abs(x) < 2.1) continue;
+  if (Math.abs(x + 8.6) < 3.2 && Math.abs(z + 38.5) < 3.2) continue;
+  if (Math.abs(x - 8.6) < 3.6 && Math.abs(z + 38.5) < 3.6) continue;
   wildTuft(x, z, rr(0.7, 1.2));
 }
 /* 墙根杂草 */
-for (let i = 0; i < 30; i++) {
+for (let i = 0; i < 34; i++) {
   const side = rnd() < 0.5 ? -1 : 1;
-  wildTuft(side * (15.9 + rr(-0.4, 0.4)), rr(-35, 12), rr(0.6, 1.0));
+  wildTuft(side * (15.9 + rr(-0.4, 0.4)), rr(-47, 12), rr(0.6, 1.0));
 }
 
-/* ---------- 二进院花台：海棠 ---------- */
-[[-2.3, -6.0], [2.3, -9.4]].forEach(([x, z]) => {
+/* ---------- 二进院：轴线两侧的花木 ---------- */
+[[-8.6, 5.4], [8.6, 1.0]].forEach(([x, z]) => {
+  blossomTree(x, z, rr(0.85, 1.05));
+});
+/* ---------- 三进院中央花台：海棠 ---------- */
+[[-2.2, -5.2], [2.2, -7.0]].forEach(([x, z]) => {
   blossomTree(x, z, rr(0.8, 1.0), false, 0.24);
 });
-/* 二进院花台：矮灌木与月季 */
+/* 三进院花台：矮灌木与月季 */
 for (let i = 0; i < 16; i++) {
-  const x = rr(-3.2, 3.2), z = rr(-10.4, -4.8);
-  if (Math.abs(x + 2.3) < 1.1 && Math.abs(z + 6.0) < 1.1) continue;
-  if (Math.abs(x - 2.3) < 1.1 && Math.abs(z + 9.4) < 1.1) continue;
+  const x = rr(-3.2, 3.2), z = rr(-8.2, -4.0);
+  if (Math.abs(x + 2.2) < 1.1 && Math.abs(z + 5.2) < 1.1) continue;
+  if (Math.abs(x - 2.2) < 1.1 && Math.abs(z + 7.0) < 1.1) continue;
   if (rnd() < 0.45) {
     for (let k = 0; k < 7; k++) {
       puff('green', x + rr(-0.35, 0.35), 0.24 + rr(0.15, 0.5), z + rr(-0.35, 0.35),
@@ -1284,9 +1436,9 @@ for (let i = 0; i < 16; i++) {
     roseBush(x, z, rr(0.55, 0.8), 0.24);
   }
 }
-/* ---------- 三进院花坛：灌木、月季、盆景 ---------- */
-for (let i = 0; i < 22; i++) {
-  const x = rr(-5.1, 5.1), z = rr(-30.4, -25.6);
+/* ---------- 四进院中央花池：灌木、月季 ---------- */
+for (let i = 0; i < 20; i++) {
+  const x = rr(-3.4, 3.4), z = rr(-28.6, -24.4);
   if (rnd() < 0.4) {
     for (let k = 0; k < 8; k++) {
       puff('green', x + rr(-0.4, 0.4), 0.24 + rr(0.15, 0.62), z + rr(-0.4, 0.4),
@@ -1296,21 +1448,32 @@ for (let i = 0; i < 22; i++) {
     roseBush(x, z, rr(0.6, 0.85), 0.24);
   }
 }
-/* 三进院花坛边的盆景 */
-[[-7.4, -26.0], [7.4, -26.0], [-7.4, -30.0], [7.4, -30.0]].forEach(([x, z]) => {
+/* 四进院花池边的盆景 */
+[[-6.2, -24.6], [6.2, -24.6], [-6.2, -28.4], [6.2, -28.4]].forEach(([x, z]) => {
   pottedBall(x, z, rr(0.95, 1.2));
 });
-/* 三进院东西廊下的盆景 */
-[[-14.4, -24.0], [-14.4, -31.0], [14.4, -24.0], [14.4, -31.0]].forEach(([x, z]) => {
-  pottedRose(x, z, rr(0.9, 1.15));
-});
-/* 三进院：花木（后院园景） */
-[[-11.8, -26.6], [11.8, -26.6]].forEach(([x, z]) => {
+/* 四进院：花木 */
+[[-9.4, -25.0], [9.4, -28.0]].forEach(([x, z]) => {
   blossomTree(x, z, rr(0.9, 1.15));
 });
-[[-12.6, -31.6], [12.6, -31.6]].forEach(([x, z]) => {
+[[-9.8, -28.8], [9.8, -23.6]].forEach(([x, z]) => {
   greenTree(x, z, rr(0.8, 1.0));
 });
+/* ---------- 五进院后花园：假山绿树 + 花坛灌木月季 ---------- */
+[[-12.4, -40.6], [-6.0, -33.4]].forEach(([x, z]) => {
+  greenTree(x, z, rr(0.85, 1.1));
+});
+for (let i = 0; i < 16; i++) {
+  const x = rr(6.4, 11.0), z = rr(-41.2, -35.8);
+  if (rnd() < 0.45) {
+    for (let k = 0; k < 7; k++) {
+      puff('green', x + rr(-0.35, 0.35), 0.24 + rr(0.15, 0.55), z + rr(-0.35, 0.35),
+        rr(0.16, 0.27), GREEN[Math.floor(rnd() * 5)], 1.12);
+    }
+  } else {
+    roseBush(x, z, rr(0.6, 0.85), 0.24);
+  }
+}
 
 /* ---------- 爬墙藤蔓：白墙斑驳处的攀援植物 ---------- */
 function vineOnWall(x, z, h, side) {
@@ -1326,19 +1489,19 @@ function vineOnWall(x, z, h, side) {
   }
 }
 /* 西墙爬藤（内墙面 x=-16.25） */
-for (let z = -34; z <= 12; z += rr(4, 7)) {
+for (let z = -47; z <= 12; z += rr(4, 7)) {
   if (rnd() < 0.3) continue;
   vineOnWall(-16.2, z, rr(2.5, 3.8), 1);
 }
 /* 东墙爬藤（内墙面 x=16.25） */
-for (let z = -34; z <= 12; z += rr(4, 7)) {
+for (let z = -47; z <= 12; z += rr(4, 7)) {
   if (rnd() < 0.3) continue;
   vineOnWall(16.2, z, rr(2.5, 3.8), -1);
 }
 /* 正房后墙爬藤 */
 for (let x = -9; x <= 9; x += rr(3, 5)) {
   if (rnd() < 0.3) continue;
-  vineOnWall(x, -21.05, rr(2.0, 3.0), -1);
+  vineOnWall(x, -17.35, rr(2.0, 3.0), -1);
 }
 
 /* ---------- 台基边缘杂草 ---------- */
@@ -1349,7 +1512,7 @@ for (let i = 0; i < 12; i++) {
 }
 
 /* ══════════════════════════════════════════════════════════
-   8. 背景：花林、水塘、树木、民居、远山（整体后移外扩）
+   8. 背景：花林、树木、民居、远山（整体后移外扩）
    ══════════════════════════════════════════════════════════ */
 function blossomTree(x, z, s = 1, far = false, baseY = 0) {
   const h = rr(2.1, 3.2) * s;
@@ -1374,56 +1537,41 @@ function greenTree(x, z, s = 1, kind = 'green', far = false) {
   }
 }
 
-/* 水塘（后移至正房/后罩房以北更远处） */
-const pondShapeTex = makeTex(256, 256, (g, w, h) => {
-  g.fillStyle = '#93aaa2'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 60; i++) {
-    const x = rr(0, w), y = rr(0, h), r = rr(10, 60);
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, rnd() < 0.5 ? 'rgba(226,196,206,0.45)' : 'rgba(170,206,208,0.4)');
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.29); g.fill();
-  }
-});
-{
-  const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshStandardMaterial({
-    map: pondShapeTex, color: 0xcfe0d8, roughness: 0.14, metalness: 0.10
-  }));
-  pond.scale.set(19, 8.2, 1);
-  pond.rotation.x = -Math.PI / 2;
-  pond.position.set(-32, -1.48, -60);
-  scene.add(pond);
-  /* 塘岸 */
-  const bank = new THREE.Mesh(new THREE.RingGeometry(0.94, 1.16, 48), new THREE.MeshStandardMaterial({ color: 0x8fa37b, roughness: 1 }));
-  bank.scale.set(19, 8.2, 1);
-  bank.rotation.x = -Math.PI / 2;
-  bank.position.set(-32, -1.50, -60);
-  scene.add(bank);
-}
+/* 院后水塘已按业主要求移除（原 z=-60 处的池面与塘岸整体删除） */
 
 /* 紧邻院后的一排绿树（退到院墙北面之外） */
 for (let i = 0; i < 16; i++) {
   const x = rr(-58, -18);
-  greenTree(x, rr(-44, -56), rr(0.9, 1.3));
+  greenTree(x, rr(-49, -60), rr(0.9, 1.3));
 }
 for (let i = 0; i < 10; i++) {
   const x = rr(16, 52);
-  greenTree(x, rr(-44, -52), rr(0.8, 1.1));
+  greenTree(x, rr(-49, -58), rr(0.8, 1.1));
 }
 /* 院墙北面外：绿树与花树交错，高出后罩房屋脊形成背景 */
 for (let i = 0; i < 15; i++) {
-  const x = rr(-10, 14), z = rr(-40, -50);
+  const x = rr(-10, 14), z = rr(-50, -58);
   if (i % 3 === 0) greenTree(x, z, rr(0.85, 1.05));
   else blossomTree(x, z, rr(0.95, 1.2));
+}
+/* 院西侧远处的树林：填补全览画面左侧的空场，不遮院落 */
+for (let i = 0; i < 58; i++) {
+  const x = rr(-104, -24), z = rr(-46, 30);
+  if (rnd() < 0.58) greenTree(x, z, rr(0.9, 1.6));
+  else blossomTree(x, z, rr(0.9, 1.4));
+}
+/* 院西南角远处的花林 */
+for (let i = 0; i < 16; i++) {
+  blossomTree(rr(-86, -34), rr(22, 46), rr(1.0, 1.5), true);
 }
 /* 院后右侧近处花林 */
 for (let i = 0; i < 30; i++) {
   const x = rr(18, 78), z = rr(-42, -58);
   blossomTree(x, z, rr(0.85, 1.2));
 }
-/* 水塘对岸花林 */
+/* 院北远处花林 */
 for (let i = 0; i < 22; i++) {
-  blossomTree(rr(-54, -8), rr(-64, -74), rr(1.1, 1.5), true);
+  blossomTree(rr(-54, -8), rr(-62, -74), rr(1.1, 1.5), true);
 }
 
 /* 大片花林（横向铺开，作为粉色背景） */
@@ -1463,25 +1611,51 @@ villageHouse(-25, -88, 0.85, -0.2);
 villageHouse(-44, -90, 0.9, 0.9);
 villageHouse(-16, -85, 0.7, 0.3);
 
-/* 远山：多峰山脊（锥体 + 顶点扰动），避免"两个椭圆"的观感 */
-function mountainRange(color, peaks) {
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
+/* 远山：多峰山脊（锥体 + 顶点扰动），避免"两个椭圆"的观感
+   snow：雪线高度（占峰高的比例），0 = 无雪。
+   雪白由顶点色按顶点高度在岩色与雪白之间插值得到，雪线用稳定哈希打散成锯齿状 */
+function hash01(i, s) {
+  const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+}
+function mountainRange(color, peaks, snow = 0) {
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 1, flatShading: true, vertexColors: true
+  });
+  const rock = new THREE.Color(color);
+  const cap = new THREE.Color(0xf4f7fa);
+  const c = new THREE.Color();
   peaks.forEach(p => {
-    const g = new THREE.ConeGeometry(p.r, p.h, p.seg || 9, 5);
+    const g = new THREE.ConeGeometry(p.r, p.h, p.seg || 14, 10);
     const pos = g.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
       const radial = Math.hypot(vx, vz);
-      /* 半径方向强扰动 + 沿高度错位，形成参差山脊而非规则棱锥 */
-      const j = 1 + (rnd() - 0.5) * p.jag * (0.4 + radial / p.r);
+      const up = (vy + p.h / 2) / p.h;
+      const ang = Math.atan2(vz, vx);
+      /* 半径方向：平滑的多瓣起伏（正弦）叠少量随机，避免碎冰晶状的星芒轮廓 */
+      const lobe = Math.sin(ang * 3.1 + p.x * 0.11) * 0.6 + Math.sin(ang * 5.7 + p.z * 0.07) * 0.4;
+      const j = 1 + lobe * p.jag * (0.35 + radial / p.r) * 0.5 + (rnd() - 0.5) * p.jag * 0.18;
       pos.setX(i, vx * j);
       pos.setZ(i, vz * j);
-      /* 山脊线起伏：越高处横向偏移越大（形成侧脊与不对称峰形） */
-      const up = (vy + p.h / 2) / p.h;
-      pos.setX(i, pos.getX(i) + (rnd() - 0.5) * p.r * 0.22 * up);
-      pos.setZ(i, pos.getZ(i) + (rnd() - 0.5) * p.r * 0.22 * up);
-      if (vy < p.h / 2 - 0.01) pos.setY(i, vy - rnd() * p.h * 0.12);
+      /* 山脊线起伏：越高处横向偏移越大；乘 radial 因子，锥尖不被摊开成碎块 */
+      const lat = (rnd() - 0.5) * p.r * 0.22 * up * (radial / p.r);
+      pos.setX(i, pos.getX(i) + lat + (p.lean || 0) * up);
+      pos.setZ(i, pos.getZ(i) + lat * 0.6);
+      if (vy < p.h / 2 - 0.01) pos.setY(i, vy - rnd() * p.h * 0.10);
+      /* 雪：按扰动后的顶点高度在岩色与雪白之间插值，雪线窄带 + 哈希打散成锯齿 */
+      let t = 0;
+      if (snow > 0) {
+        const rel = (pos.getY(i) + p.h / 2) / p.h;
+        const jag = (hash01(i, p.x * 0.13 + p.z * 0.07) - 0.5) * 0.09;
+        t = Math.min(1, Math.max(0, (rel - (snow - 0.04)) / 0.08 + jag));
+        t = t * t * (3 - 2 * t);
+      }
+      c.lerpColors(rock, cap, t);
+      colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
     }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);
     m.position.set(p.x, -1.6, p.z);
@@ -1490,29 +1664,29 @@ function mountainRange(color, peaks) {
     scene.add(m);
   });
 }
-/* 近山：可辨山脊（最近一列，压深色以在雾中仍有轮廓） */
-mountainRange(0x9a9276, [
-  { x: -150, z: -150, r: 62, h: 30, jag: 0.70 },
-  { x: -78,  z: -168, r: 46, h: 24, jag: 0.78 },
-  { x: 42,   z: -158, r: 58, h: 34, jag: 0.66 },
-  { x: 128,  z: -176, r: 40, h: 21, jag: 0.82 },
-  { x: 236,  z: -154, r: 66, h: 28, jag: 0.72 }
-]);
-/* 中山：更高更远 */
-mountainRange(0xb0a892, [
-  { x: -240, z: -268, r: 104, h: 56, jag: 0.58 },
-  { x: -96,  z: -292, r: 86,  h: 46, jag: 0.64 },
-  { x: 58,   z: -276, r: 112, h: 62, jag: 0.54 },
-  { x: 214,  z: -300, r: 78,  h: 40, jag: 0.66 },
-  { x: 330,  z: -272, r: 96,  h: 50, jag: 0.60 }
-]);
-/* 远山：雾中淡影 */
-mountainRange(0xbdb69f, [
-  { x: -330, z: -400, r: 150, h: 74, jag: 0.44 },
-  { x: -40,  z: -430, r: 130, h: 64, jag: 0.48 },
-  { x: 250,  z: -405, r: 145, h: 70, jag: 0.44 },
-  { x: 480,  z: -440, r: 120, h: 58, jag: 0.50 }
-]);
+/* 近山：可辨山脊（最近一列，压深色以在雾中仍有轮廓），山顶见雪 */
+mountainRange(0x4e4a3a, [
+  { x: -150, z: -150, r: 68, h: 48, jag: 0.55, seg: 14, lean: 12 },
+  { x: -78,  z: -168, r: 52, h: 40, jag: 0.60, seg: 14, lean: -9 },
+  { x: 42,   z: -158, r: 64, h: 54, jag: 0.52, seg: 14, lean: 10 },
+  { x: 128,  z: -176, r: 46, h: 36, jag: 0.62, seg: 14, lean: -7 },
+  { x: 236,  z: -154, r: 72, h: 46, jag: 0.56, seg: 14, lean: 14 }
+], 0.76);
+/* 中山：更高更远，雪线更低 */
+mountainRange(0x4f4a3b, [
+  { x: -240, z: -268, r: 116, h: 98, jag: 0.48, seg: 12, lean: 20 },
+  { x: -96,  z: -292, r: 98,  h: 84, jag: 0.52, seg: 12, lean: -16 },
+  { x: 58,   z: -276, r: 126, h: 112, jag: 0.46, seg: 12, lean: 22 },
+  { x: 214,  z: -300, r: 90,  h: 76, jag: 0.54, seg: 12, lean: -15 },
+  { x: 330,  z: -272, r: 108, h: 92, jag: 0.50, seg: 12, lean: 18 }
+], 0.76);
+/* 远山：雾中淡影，雪线最低 */
+mountainRange(0x5d5747, [
+  { x: -330, z: -400, r: 168, h: 152, jag: 0.40, seg: 10, lean: 30 },
+  { x: -40,  z: -430, r: 146, h: 132, jag: 0.44, seg: 10, lean: -26 },
+  { x: 250,  z: -405, r: 162, h: 148, jag: 0.40, seg: 10, lean: 28 },
+  { x: 480,  z: -440, r: 136, h: 124, jag: 0.46, seg: 10, lean: -24 }
+], 0.70);
 
 /* 云团已移除（低模块面在远景下像石头），天空云层全部由贴图绘制：
    成簇的椭圆团块，中心较实、边缘虚化，读作积云 */
@@ -1526,63 +1700,96 @@ buildBucket(bucket.lime);
 buildTrunks();
 
 /* ══════════════════════════════════════════════════════════
-   9. 天空
+   9. 天空：等距柱状贴图 + BackSide 天球
+   ──────────────────────────────────────────────────────────
+   不能用 scene.background = 贴图：那是屏幕空间的，无论怎么转视角
+   云都钉在屏幕上不动。改投到半径 700 的内表面球上，云才有视差。
+   球面 UV：v=1 在天顶、v=0 在天底；CanvasTexture 默认 flipY，
+   故画布第 0 行 = 天顶、第 h/2 行 = 地平线、第 h 行 = 天底。
    ══════════════════════════════════════════════════════════ */
 const skyTex = makeTex(1024, 512, (g, w, h) => {
   const grd = g.createLinearGradient(0, 0, 0, h);
-  grd.addColorStop(0.00, '#9fb0b8');
-  grd.addColorStop(0.30, '#b9c0b6');
-  grd.addColorStop(0.62, '#cfcab0');
-  grd.addColorStop(1.00, '#dcd4b4');
+  grd.addColorStop(0.00, '#7d9bad');   // 天顶：偏冷蓝灰
+  grd.addColorStop(0.14, '#93a8b1');
+  grd.addColorStop(0.28, '#a6b4b6');
+  grd.addColorStop(0.40, '#b7bcb2');
+  grd.addColorStop(0.47, '#cbc7ae');
+  grd.addColorStop(0.50, '#d4c9a8');   // 地平线：与雾色一致，草地边缘无缝
+  grd.addColorStop(0.60, '#cdc2a0');
+  grd.addColorStop(1.00, '#bcb08e');   // 天底：远地面色
   g.fillStyle = grd; g.fillRect(0, 0, w, h);
   /* 云层：成簇椭圆团块，中心实、边缘虚 */
-  const paintCloud = (cx, cy, s, alpha) => {
-    const puffs = 6 + Math.floor(rnd() * 7);
-    for (let k = 0; k < puffs; k++) {
-      const x = cx + rr(-s, s);
-      const y = cy + rr(-s * 0.26, s * 0.26);
-      const rx = s * rr(0.34, 0.72);
-      const ry = rx * rr(0.48, 0.78);
-      const gr = g.createRadialGradient(x, y, 0, x, y, rx);
-      gr.addColorStop(0.00, `rgba(255,255,253,${alpha})`);
-      gr.addColorStop(0.55, `rgba(255,254,248,${(alpha * 0.62).toFixed(3)})`);
-      gr.addColorStop(1.00, 'rgba(255,253,246,0)');
-      g.fillStyle = gr;
-      g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
+  const makeCloud = (s) => {
+    const puffs = [];
+    const n = 9 + Math.floor(rnd() * 8);
+    for (let k = 0; k < n; k++) {
+      const dx = rr(-s, s), dy = rr(-s * 0.24, s * 0.24);
+      const rx = s * rr(0.30, 0.66);
+      puffs.push({ dx, dy, rx, ry: rx * rr(0.52, 0.82) });
     }
+    return puffs;
   };
-  /* 高层稀薄云 + 中层主云带 + 低层薄云 */
-  for (let layer = 0; layer < 3; layer++) {
-    const cy0 = h * (0.05 + layer * 0.20);
-    const count = 10 - layer * 2;
+  const paintCloud = (cx, cy, s, puffs, alpha) => {
+    puffs.forEach(p => {
+      const x = cx + p.dx, y = cy + p.dy;
+      const gr = g.createRadialGradient(x, y, 0, x, y, p.rx);
+      /* 实心白核 + 只在边缘虚化，读作积云而非雾团 */
+      gr.addColorStop(0.00, `rgba(255,255,254,${alpha})`);
+      gr.addColorStop(0.72, `rgba(254,254,250,${(alpha * 0.88).toFixed(3)})`);
+      gr.addColorStop(1.00, 'rgba(253,252,246,0)');
+      g.fillStyle = gr;
+      g.beginPath(); g.ellipse(x, y, p.rx, p.ry, 0, 0, Math.PI * 2); g.fill();
+    });
+    /* 云底微暗，体积感 */
+    const sh = g.createRadialGradient(cx, cy + s * 0.40, 0, cx, cy + s * 0.40, s * 1.1);
+    sh.addColorStop(0, 'rgba(146,150,148,0.055)');
+    sh.addColorStop(1, 'rgba(146,150,148,0)');
+    g.fillStyle = sh;
+    g.beginPath(); g.ellipse(cx, cy + s * 0.40, s * 1.1, s * 0.34, 0, 0, Math.PI * 2); g.fill();
+  };
+  /* 四层云带：最低一层压到 ~11° 仰角（视平线往上一抬头就能看见） */
+  for (let layer = 0; layer < 4; layer++) {
+    const cy0 = h * (0.44 - layer * 0.07);
+    const count = 14 - layer * 2;
     for (let i = 0; i < count; i++) {
       const cx = rr(-30, w + 30);
-      const cy = cy0 + rr(-h * 0.045, h * 0.045);
-      const s = rr(16, 40) * (1 + layer * 0.28);
-      const alpha = 0.72 - layer * 0.16;
-      paintCloud(cx, cy, s, alpha);
-      /* 云底微暗，体积感 */
-      const sh = g.createRadialGradient(cx, cy + s * 0.35, 0, cx, cy + s * 0.35, s * 1.5);
-      sh.addColorStop(0, 'rgba(150,152,146,0.10)');
-      sh.addColorStop(1, 'rgba(150,152,146,0)');
-      g.fillStyle = sh;
-      g.beginPath(); g.ellipse(cx, cy + s * 0.35, s * 1.5, s * 0.5, 0, 0, Math.PI * 2); g.fill();
+      const cy = cy0 + rr(-h * 0.028, h * 0.028);
+      const s = rr(16, 32) * (1 + layer * 0.30);
+      const alpha = 0.95 - layer * 0.07;
+      const puffs = makeCloud(s);
+      /* 经度首尾相接：同一簇云在 x-w / x / x+w 各画一次，绕球一周无接缝
+         （三份必须共用同一组随机参数，故先算参数再分别落笔） */
+      paintCloud(cx, cy, s, puffs, alpha);
+      paintCloud(cx - w, cy, s, puffs, alpha);
+      paintCloud(cx + w, cy, s, puffs, alpha);
     }
   }
 });
-skyTex.wrapS = skyTex.wrapT = THREE.ClampToEdgeWrapping;
-scene.background = skyTex;
+/* 经度方向可重复（绕球一周），纬度方向钳制（不重复） */
+skyTex.wrapS = THREE.RepeatWrapping;
+skyTex.wrapT = THREE.ClampToEdgeWrapping;
+/* 天球：BackSide 内表面，相机在球内；不写深度、最先渲染，场景物体始终压在其上 */
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(700, 64, 40),
+  new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })
+);
+skyDome.renderOrder = -1;
+scene.add(skyDome);
+/* 兜底底色：任何未覆盖处取雾色 */
+scene.background = new THREE.Color(0xd4c9a8);
 
 /* ══════════════════════════════════════════════════════════
    10. 循环与交互
    ══════════════════════════════════════════════════════════ */
 
-/* ---------- 视角预设：全览 / 一进 / 二进 / 三进 ---------- */
+/* ---------- 视角预设：全览 / 一进 / 二进 / 三进 / 四进 / 五进 ---------- */
 const VIEWS = {
-  all:   { pos: [36, 70, 50],  tgt: [0, 0, -11] },
-  one:   { pos: [16, 26, 30],  tgt: [0, 1.5, 6] },
-  two:   { pos: [20, 30, 14],  tgt: [0, 2, -7] },
-  three: { pos: [24, 34, 0],   tgt: [0, 2, -28] }
+  all:   { pos: [30, 62, 46],  tgt: [0, 0, -14] },
+  one:   { pos: [20, 30, 34],  tgt: [0, 1.5, 10.5] },
+  two:   { pos: [22, 30, 22],  tgt: [0, 2, 3.5] },
+  three: { pos: [24, 34, 8],   tgt: [0, 2, -11] },
+  four:  { pos: [22, 30, -12], tgt: [0, 2, -26.5] },
+  five:  { pos: [24, 32, -24], tgt: [0, 2, -40] }
 };
 let camTween = null;
 function gotoView(key, snap = false) {
