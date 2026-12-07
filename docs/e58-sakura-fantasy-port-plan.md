@@ -1,9 +1,9 @@
 # E58「樱花幻境」开发方案 —— sakura-fantasy 一比一移植
 
-> **版本**：v2.2（2026-12-07 文案口径修订：外语文案**中英双语、按软件语言选择展示**；v2.1 二轮审阅修订：MSAA 内存重导 / CC BY 清单勘误 / 「效果优先」裁决 / FBO 统计口径 / onFrame 先例改口 / world 行数口径；v2.0 一轮修订；v1.0 初稿）
+> **版本**：v3.0（2026-12-07 可开发化：新增 **§9.6 防黑块专项**（E57 NaN 教训）/ 规格数据拆至附录 `e58-sakura-spec-appendix.md` / 俳句英文版直接复用上游 / bloom 链分辨率修正；v2.2 文案双语口径；v2.1 二轮审阅修订；v2.0 一轮修订；v1.0 初稿）
 > **上游**：[sakura-fantasy-main](file:///D:/hxzhang/MyGithubSoftware/sakura-fantasy-main)（桜幻想，Sakura Fantasy）
 > **效果编号**：`"58"`（E57「灯塔」占 `"57"`）
-> **状态**：方案待所有者终审 —— 本文是**我们自己的移植方案**（不含上游代码本体）⇒ 公开文档，两分支一致。
+> **状态**：可开发（待所有者终审）—— 本文是**我们自己的移植方案**（不含上游代码文件本体）⇒ 公开文档，两分支一致；规格数据见 `e58-sakura-spec-appendix.md`。
 
 ---
 
@@ -22,6 +22,8 @@
    降级只在真跑不动时兜底（§十），且先降采样 / 降 MSAA，不动观感结构。参照 E57「观感优先」先例。
 6. **音频反应是净新增**：上游**没有任何频谱反应层**（生成式音乐，grep `analyser|FFT|spectrum` = 0 命中）⇒
    移植时新建，数据源复用本仓 `AudioFrame`（§五）。
+7. **防黑块是继承性硬规则**（所有者 2026-12-07 点名）：E57 灯塔的黑块问题（NaN × bloom 泛化）在 E58 的同款
+   风险组合（水面高光瓣 + 夜景灯笼/烟花闪点 + 13-tap bloom）必然再现 ⇒ 按灯塔四条硬规则从第一天预防（§9.6）。
 
 ## 二、上游项目画像（调研修正值）
 
@@ -85,7 +87,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 | 色彩+深度拷贝 | 单通道 RT（折射采样用） | |
 | 水面（折射/反射/尾流/泡沫） | 同 | **最硬的墙**（§七.2） |
 | 透明 FX（7000 实例） | `glDrawElementsInstanced` + 顶点着色器驱动 | CPU 每帧 6 权重 |
-| 后处理（bloom 13-tap + shaft + 合成） | 同 | bloom 1/4 分辨率 |
+| 后处理（bloom 13-tap + shaft + 合成） | 同 | bloom mip 链**起 H/2 逐级减半至 H/64**（6 下采 + 5 上采）；日光 shaft **¼ 分辨率**（细节见附录 B） |
 
 ## 四、场景组合系统（参照 E52 上下键切换）
 
@@ -98,7 +100,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 - **地点 7**（`layout.js:168-176`，逐字对应）：**朝雾之濑 / 樱并木 / 朱红太鼓桥 / 五重塔之里 / 竹林峡 / 千本鸟居 / 御神木之湖**
   （`asagiri/sakura/bridge/village/gorge/torii/lake`；朝雾之濑是旅程起点，z=+10）
 
-组合总数 **4 × 5 × 7 = 140**。表由 `SakuraSceneTable` 数据驱动，**提取脚本公开**：
+组合总数 **4 × 5 × 7 = 140**（地点 z 位与旅程/相机参数见附录 D.3）。表由 `SakuraSceneTable` 数据驱动，**提取脚本公开**：
 `scripts/e58/e58_scene_extract.mjs`（从上游 `environment.js` / `ui.js` / `layout.js` 生成）+ 黄金向量
 `docs/archive/verification/results/e58_scene_vectors.json` + 逐字节重生成门禁（同 E50 的 `e50_*_upstream_probe.js` 口径）。
 
@@ -149,17 +151,17 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 
 ## 六、文字层（裁决：完整移植，俳句中英双语，按软件语言选择）
 
-1. **范围**（逐字对照 `ui.js` / `haiku.js`）：
+1. **范围**（逐字对照 `ui.js` / `haiku.js`；**全部字符串原文与上游英文译文已提取，见附录 C**）：
    - 标题卡「桜幻想 / 一舟、四季、千灯」竖排 → 中文「樱花幻境 / 一舟、四季、千灯」/ 英文 "Sakura Fantasy / One Boat, Four Seasons, a Thousand Lanterns"
-   - **28 首俳句**（7 地点 × 4 季）+ 歌人署名 + 印章（`fillText` 画 `桜` 字形）
-   - 地点字幕（上游 jp/kana/en 三行 → 中/英地名 + 中/英副题，按软件语言选择）
-   - 季卡（`SEASON_CARDS`）、时钟「〜の刻」→「○时」
+   - **28 首俳句**（7 地点 × 4 季）+ 歌人署名 + 印章（`fillText` 画 `桜` 字形）—— ⭐ **英文版直接复用上游自带英文译文（附录 C.3，零翻译成本）**，中文版为新增翻译
+   - 地点字幕（上游 jp/kana/en 三行 → 中/英地名 + 中/英副题，英文复用附录 C.4，按软件语言选择）
+   - 季卡（`SEASON_CARDS`）、时钟「〜の刻」→「○时」；天气/相机/键位提示等全部字符串见附录 C.5
 2. **实现**：Android `Canvas`/`Paint` 叠加层（`text/` 包），竖排用逐字定位；动画时序与上游一致（淡入/停留/淡出秒数）。
 3. **字体（两套内置）**：中文界面 **Noto Serif SC（OFL，1–3MB）**；英文界面 **Cormorant Garamond（SIL OFL，上游同款拉丁衬线）**。
    都放 `res/font/`，文字层按软件语言选择字体；字重按上游（B1/Regular）近似。
-4. **翻译工作**：28 首俳句 × **中英两版** + 7 地名 + 季卡/时钟用语 —— 独立任务项，译文进
-   `text/haiku_zh.kt` + `text/haiku_en.kt`（或字符串资源表），按软件语言切换；门禁 `SakuraTextLayerTest`
-   （数量 28×2、两版都无日文假名残留、locale 切换正确）。
+4. **翻译工作**：28 首俳句 + 7 地名 + 季卡/时钟用语 —— **英文版直接复用上游自带译文（附录 C，零成本）**；
+   中文版为新增翻译（独立任务项），译文进 `text/haiku_zh.kt`（英版 `text/haiku_en.kt` 即上游原文表），
+   按软件语言切换；门禁 `SakuraTextLayerTest`（数量 28×2、两版都无日文假名残留、locale 切换正确）。
 5. ⛔ 不依赖 CDN / 网络字体（运行时零网络，同 E54 纪律）。
 
 ## 七、四堵硬墙与对策
@@ -198,7 +200,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 |---|---|---|
 | 主画布像素 | **0.6–1.5 Mpx**（1080p 电视 L≈0.54–0.85 起步） | 与灯塔 9 档阶梯 Mpx 自洽 |
 | 场景 RT | 上游**只有 `rtOpaque` 开 MSAA**（`pipeline.js:27` `samples:4`；`:51` dpr≥1.5?2:4；`rtMain` 无 MSAA）。RGBA16F 8B/px + DEPTH24 4B/px ⇒ 1080p 每目标 ≈25MB | `maxSamples` 阶梯字段（4/2/0），仅不透明场景目标开 MSAA |
-| FBO 总字节 | `SakuraMemoryTest` 按**全部 FBO** 统计（含反射半分辨率 + 阴影 2048² + bloom/shaft ¼ ≈11MB 辅助）：HIGH（L≈0.85，samples=4：MSAA 存储 72MB + 解析 18MB + rtMain 18MB）≈ **120MB** / MEDIUM（samples=0）≈ **47MB** / LOW（L≈0.54，samples=0）≈ **25MB** | 真机超限先降 `maxSamples` 再降 L |
+| FBO 总字节 | `SakuraMemoryTest` 按**全部 FBO** 统计。辅助 FBO @1080p ≈ **24MB**（反射半分辨率色+深 ≈6.2MB、阴影 2048² DEPTH24 ≈4MB、bloom mip 链 H/2→H/64 ≈11MB、shaft ¼×2 ≈2.6MB）：HIGH（L≈0.85，samples=4：MSAA 72 + 解析 18 + rtMain 18 + 辅助 ≈17）≈ **125MB** / MEDIUM（samples=0）≈ **57MB** / LOW（L≈0.54）≈ **33MB** | 真机超限先降 `maxSamples` 再降 L |
 | 纹理内存 | **≈40MB（ETC2 RGB8 ~1024² + mipmap）**；512² ≈10MB | ⚠️ 0.5B/px 仅 RGB8 成立；带 alpha / 法线贴图需 RGBA8/EAC（1B/px）⇒ 上界翻倍风险由 512² 兜底 |
 | draw call | ≤ 40（植被 instanced + 分块剔除） | |
 | 程序数 | ≤ **20**（含 LOW 档；含阴影深度/拷贝/bloom 变体） | |
@@ -216,7 +218,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 
 - 真实 dt 时间轴（⛔ 固定步长）；重建/链接帧排除统计；GL 线程自测 FPS；`adb shell settings put global nasmusic_sf_level N` 设备钉住。
 - **着色器步数档位**：⛔ 不砍光步（灯塔实测砍采样在创维零收益且亮化暴风夜 +13%/+52%）；任何档位改动**像素级 A/B**。
-- **NaN 硬化在组装器**（`SakuraShaders` 精确补丁 + 命中数断言；`SakuraGlsl.kt` 与生成物逐字节一致）。
+- **NaN 硬化在组装器** —— 细则升级为专项章节 **§9.6 防黑块**；`SakuraGlsl.kt` 与生成物逐字节一致。
 - **确定性**：凡进入黄金向量的路径一律用上游 `lib/math.js` 的 seeded rng；唯一豁免 = 闪电（`environment.js:178-180`）。
 
 ### 9.4 着色器生成物
@@ -230,6 +232,36 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 - 分阶段进度（纹理 → 世界 → 首帧），进度经 `text/` 叠加显示。
 - **首帧预算**：进入效果后 N 秒（M1 实测填）未出首帧 ⇒ 回落上一效果 + 记日志（与 §十「永不黑屏」对齐）。
 - 世界重建期间同理（§4.3）。
+
+### 9.6 ⛔ 防黑块专项（E57 血泪教训，所有者 2026-12-07 点名）
+
+**E57 根因回顾**（`docs/technical-overview.md` §10.437 项 10 / AGENTS.md）：GLSL 的 `min/max/clamp` 对 NaN
+是**实现定义**行为 —— Adreno 丢掉 NaN、PowerVR 放行 ⇒ 同一着色器手机干净、创维电视黑块。根因 = 三个 GGX 瓣
+在 `dot(N,H) ≤ 0` 时算出 `0/0`（`d2` 钳 0 后进分母），86–100% 的 NaN 种子来自**夜灯瓣**（灯亮才有有效方向 ⇒
+仅夜间），每个种子被 5-tap × 4-pass bloom 泛化成 ~25×25 四分之一分辨率方块 ⇒ 合并成 25–50% 画幅的静态拼块。
+**签名：静态合并方块、仅夜间、抗画布降采样 = NaN + bloom，不是 GPU tile。**
+
+**E58 的同款风险点（移植第一天处理；真值见附录 F）**：
+1. **水面日耀/灯笼/烟花闪点瓣**：`pow(nh, eS)` 在 `nh<0` 时即 NaN 种子（`eS=clamp(1/(sig²+0.0016),60,600)`
+   分母已有下限但 `nh` 负值未防）⇒ 套灯塔同款：分母 `max(·, 1e-6)` + `nh = max(nh, 0)` 连续延拓。
+2. **反射 footprint**：上游自己写了「NaN 回退平面投影查找」（water.js 反射段）⇒ **照搬，不许删**。
+3. **夜景灯串（`uLampPos[10]`/`uLampCol[10]`）与烟花 HDR 产出（`uFwL/uFwC`，爆点强度可达数千）**：
+   输出上限 60000 钳（E57 同值，< RGBA16F max 65504，防 +Inf 在浮点 RT 复活）。
+4. **bloom 13-tap 链**：E58 与 E57 同为多 pass bloom ⇒ 种子泛化放大器同在；**NaN 必须死在产出点，不能指望 bloom 洗掉**。
+
+**四条硬规则（灯塔实证，逐字继承）**：
+(a) 钳 0 后进分母的量加下限 `max(·, 1e-6)`（连续延拓，视觉全同）；
+(b) NaN 只用 **isnan 三元**消毒（`lhSane()` 模板见附录 I），⛔ 永不指望 `min/clamp` 单独挡；
+(c) 硬化住在**组装器**（`SakuraShaders`），字面补丁 + **恰好命中 1 次**断言；`SakuraGlsl.kt` 保持与生成器逐字节一致；
+(d) 离线复现：`SakuraShaderDumpTest` 导出组装后程序 → 无头 SwiftShader 在**首个 `min()` 之前**插 `isnan()` 探针
+（平台 NaN 语义即失效，手机/电视结果一致）。
+
+**消毒范围（对齐 E57：只包 HDR 产出点）**：天空 / 天空半球（反射变体）/ 水面 / 场景 mesh 四个程序；
+纯 pass（拷贝/bloom 下上采/shaft/合成）刻意不包（那里不产 HDR）。门禁 `SakuraShaderHardeningGateTest`
+（纯 JVM，照抄 `LighthouseShaderHardeningGateTest` 四条断言，含「0/≥2 命中必须抛」tripwire，§十二）。
+
+**同类静默失败一并继承**：`glUniform*` 类型与声明不匹配**静默被拒**（只置错误标志，编译/离线检查都不报）⇒
+`SakuraUniformUploadGateTest` 逐 uniform 对账：31 个共享 + 水面专用 6 组（`uBoatInv/uOar/uEddy[8]/uWake[16]/uRes/uNearFar`）一个不漏。
 
 ## 十、API 22 / 老电视兼容
 
@@ -267,7 +299,8 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 | `SakuraSceneTableGateTest` | 140 组合（4×5×7）、key 互异、中文显示名互异、与 `e58_scene_vectors.json` 逐值一致 |
 | `SakuraEnvTransitionTest` | 淡化状态机（方向语义 ±1、回绕、pending 折叠、地点切换进度态） |
 | `SakuraAdaptiveQualityTest` | 治理器（预热/跳级/探针/黑名单/暂停免疫/长帧隔离）—— 纯 JVM |
-| `SakuraShaderDumpTest` | 导出全部程序 → 离线无头浏览器复现 + NaN 探针 |
+| `SakuraShaderDumpTest` | 导出全部程序 → 离线无头浏览器复现 + NaN 探针（首个 `min()` 之前，§9.6） |
+| `SakuraShaderHardeningGateTest` | 硬化补丁恰 1 次命中 / `lhSane` 恰包 4 个 HDR 产出点 / 生成物保持原始式 / 档位仅 defines 差异（照抄灯塔四条断言，§9.6） |
 | `SakuraUniformUploadGateTest` | **31 个 uniform** 上传类型 vs 声明 + 声明全覆盖 |
 | `SakuraGlslByteIdentityTest` | `SakuraGlsl.kt` 与生成器输出逐字节一致 |
 | `SakuraTextLayerTest` | 28 俳句 × 中英两版（两版都无日文假名残留）+ 双语字符串资源成对 + 字体资源两套 + 无网络字体引用 |
@@ -299,11 +332,11 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 |---|---|---|
 | M0 评审 | 本文档定稿 | 所有者签字 |
 | M1 骨架 | 枚举/工厂/舞台分支/接口 delta/双语/质量阶梯/治理器/加载策略 | 编译 + 全 JVM 单测绿；占位场景手机跑起自适应（⭐电视）；程序数 ≤2、draw call ≤2 |
-| M2 文字层 + 场景表 + 输入 | 28 俳句**中英双语** + 双字体 + 叠加层；140 组合表 + 生成脚本；上下键 + 徽章 + 过渡 | `SakuraTextLayerTest`/`SakuraSceneTableGateTest` 绿；手机**竖滑**实测（手机无 D-pad）⭐电视上下键 |
-| M3 天与水 | 天空 keyframes + 水面 pass（反射/折射/尾流） | 离线 shader dump 复现，与上游像素对账 maxAbs diff ≤ 目标值（先测后定） |
+| M2 文字层 + 场景表 + 输入 | 28 俳句**中英双语**（英文复用附录 C，中文新译）+ 双字体 + 叠加层；140 组合表 + 生成脚本；上下键 + 徽章 + 过渡 | `SakuraTextLayerTest`/`SakuraSceneTableGateTest` 绿；手机**竖滑**实测（手机无 D-pad）⭐电视上下键 |
+| M3 天与水 | 天空 keyframes + 水面 pass（反射/折射/尾流） | 离线 shader dump 复现 + **isnan 探针 0 种子**（§9.6），与上游像素对账 maxAbs diff ≤ 目标值（先测后定） |
 | M4a 世界 · 植被 | 地形 + trees/grass/foliage-tex（Canvas 图集） | 单地点与上游截图对账 |
 | M4b 世界 · 建筑/道具/船/人物 | architecture/props/boat/figures（IK 蒙皮）+ sky/waterfall | 同上 |
-| M5 FX + 后处理 | 7000 实例落瓣/雨雪 + bloom/shaft/合成 | draw call ≤40、程序 ≤20、全部 FBO 字节 ≤ 阶梯预算（§9.1 口径） |
+| M5 FX + 后处理 | 7000 实例落瓣/雨雪 + bloom/shaft/合成 | draw call ≤40、程序 ≤20、全部 FBO 字节 ≤ 阶梯预算（§9.1 口径）；`SakuraShaderHardeningGateTest` 绿（§9.6） |
 | M6 音频反应 | §五映射 | `SakuraAudioMappingGateTest` 绿；节拍→舟/水、低音→波、中音→瓣、高音→灯可感知（⭐） |
 | M7 真机验收 | ⭐所有者在创维电视 + 手机 | fps 达标（storm 上界）、降级序可用、无黑块、API 22 可用、首帧回落生效 |
 | M8 收尾 | 门禁全绿 + 覆盖层 0 漂移 + 文档两分支一致 + CHANGELOG + About 署名 | CI 绿 |
@@ -320,6 +353,21 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
    —— 与 E41/E54/E57 同现状，可辩护，但**必须如实告知用户**（设置页说明）。
    `needsParticleBudget=false` 在 ULTRA 档不被读取 ⇒ 事实陈述：渲染器不读 `ctx.quality.maxParticles`，
    7000 实例由 `SakuraQuality` 管。
+
+## 十五、配套规格附录
+
+**`docs/e58-sakura-spec-appendix.md`（v1.0）** —— 上游逐项提取的移植直读数据，实现与门禁的真值来源：
+- 附录 A：31 uniform 表（名称/类型/语义/写入方）
+- 附录 B：pass/程序清单（帧序、RT 分辨率、MSAA、bloom 13-tap 细节、composite 全链）
+- 附录 C：文字层字符串清单（28 俳句日文原文 + 上游英文译文 + 歌人、地点字幕、季卡、时钟、按钮/提示）
+- 附录 D：场景数据 schema（天空关键帧 7 行、5 天气预设参数、旅程 DAY 表、layout 常量）
+- 附录 E：FX 七套粒子（实例数/属性/门控/运动）
+- 附录 F：水面参数全表（流/涟漪/尾流/泡沫/反射/折射/闪点）
+- 附录 G：蒙皮人物与船动画（IK 链、姿态公式、蓑衣条件）
+- 附录 H：资产清单（字节精确）
+- 附录 I：E57 NaN 硬化模板（补丁机制 / `lhSane` / 对账门禁）
+
+⛔ 附录数值是**移植对账基线**：实现必须逐值一致；上游更新时重跑提取脚本重新对账。
 
 ---
 
