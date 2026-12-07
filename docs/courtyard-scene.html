@@ -243,6 +243,10 @@ function cloneTex(t, rx, ry) {
 const matBrick = new THREE.MeshStandardMaterial({ map: cloneTex(brickTex, 10.5, 1.15), color: 0xffffff, roughness: 0.9 });
 const matBrickPost = new THREE.MeshStandardMaterial({ map: cloneTex(brickTex, 0.26, 1.3), color: 0xffffff, roughness: 0.9 });
 const matPlaster = new THREE.MeshStandardMaterial({ map: plasterTex, color: 0xffffff, roughness: 0.97 });
+/* 山墙薄板：双面渲染，任何一侧看都不能透空 */
+const matGable = matPlaster.clone();
+matGable.side = THREE.DoubleSide;
+matGable.shadowSide = THREE.DoubleSide;
 const matWood    = new THREE.MeshStandardMaterial({ map: woodTex, color: 0xffffff, roughness: 0.72 });
 const matDarkWood= new THREE.MeshStandardMaterial({ color: 0x3b2417, roughness: 0.62 });
 const matStone   = new THREE.MeshStandardMaterial({ color: 0xb7b3a8, roughness: 0.92 });
@@ -426,8 +430,10 @@ function ridgeCap(len) {
 }
 
 /* 山墙：沿屋面曲线生成的竖向封山板
-   axis='z'：墙位于 z=fixed、沿 x 展开；axis='x'：墙位于 x=fixed、沿 z 展开 */
-function gableWall(axis, fixed, a0, a1, ridge, yRidge, yEave, baseY, lift, mat) {
+   axis='z'：墙位于 z=fixed、沿 x 展开；axis='x'：墙位于 x=fixed、沿 z 展开
+   flip：翻转三角面绕序，使法线朝向外侧（默认绕序下 axis='x' 的法线恒为 +x，
+        故位于 -x 端的山墙必须翻转，否则被背面剔除 → 屋檐下三角透空） */
+function gableWall(axis, fixed, a0, a1, ridge, yRidge, yEave, baseY, lift, mat, flip = false) {
   const seg = 40, pos = [], idx = [];
   const vert = (a, y) => axis === 'z' ? [a, y, fixed] : [fixed, y, a];
   for (let i = 0; i <= seg; i++) {
@@ -441,7 +447,8 @@ function gableWall(axis, fixed, a0, a1, ridge, yRidge, yEave, baseY, lift, mat) 
   }
   for (let i = 0; i < seg; i++) {
     const a = i * 2;
-    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    if (flip) idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    else       idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -472,15 +479,6 @@ function houseRoof(len, halfW, rise, lift, cx, cy, cz, faceSouth = true) {
   g.add(ridgeCap(len));
   if (!faceSouth) g.rotation.y = Math.PI;
   g.position.set(cx, cy, cz);
-  return g;
-}
-
-/* 通用山墙对 */
-function houseGables(cx, cz, w, d, yRidge, yEave, baseY, lift, mat) {
-  const g = new THREE.Group();
-  [cx - w / 2 - 0.06, cx + w / 2 + 0.06].forEach(gx => {
-    g.add(gableWall('x', gx, cz - d / 2, cz + d / 2, cz, yRidge, yEave, baseY, lift, mat));
-  });
   return g;
 }
 
@@ -553,10 +551,10 @@ function makeHouse(w, d, wall, rise, lift, opt = {}) {
   g.add(box(w, wall, d, bodyMat, 0, wall / 2, 0, g));
   /* 屋面：前后两坡，檐口朝 +z */
   g.add(houseRoof(w + 0.9, half, rise, lift, 0, ridgeY, 0, true));
-  /* 山墙：沿屋面全跨（兼做出檐） */
-  [-(w / 2 + 0.06), w / 2 + 0.06].forEach(gx => {
-    g.add(gableWall('x', gx, -half, half, 0, ridgeY, eaveY, wall - 0.1, lift * 0.92, bodyMat));
-  });
+  /* 山墙：沿屋面全跨（兼做出檐）；-x 端翻转绕序，使法线朝外不致被背面剔除 */
+  const gableMat = opt.gableMat || matGable;
+  g.add(gableWall('x', -(w / 2 + 0.06), -half, half, 0, ridgeY, eaveY, wall - 0.1, lift * 0.92, gableMat, true));
+  g.add(gableWall('x', (w / 2 + 0.06), -half, half, 0, ridgeY, eaveY, wall - 0.1, lift * 0.92, gableMat, false));
   return g;
 }
 
@@ -718,10 +716,9 @@ const DAO_Z = 11.0, DAO_D = 2.9;
   });
   /* 屋面：单檐，脊高 5.55 */
   g.add(houseRoof(8.8, 1.55, 1.30, 0.40, 0, 5.55, 0, true));
-  /* 山墙 */
-  [-4.45, 4.45].forEach(gx => {
-    g.add(gableWall('x', gx, -1.55, 1.55, 0, 5.55, 4.25, 3.9, 0.40, matPlaster));
-  });
+  /* 山墙：-x 端翻转绕序使法线朝外 */
+  g.add(gableWall('x', -4.45, -1.55, 1.55, 0, 5.55, 4.25, 3.9, 0.40, matGable, true));
+  g.add(gableWall('x', 4.45, -1.55, 1.55, 0, 5.55, 4.25, 3.9, 0.40, matGable, false));
   g.position.set(0, 0, Z_MEN);
   scene.add(g);
 }
@@ -1470,46 +1467,51 @@ villageHouse(-16, -85, 0.7, 0.3);
 function mountainRange(color, peaks) {
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true });
   peaks.forEach(p => {
-    const g = new THREE.ConeGeometry(p.r, p.h, p.seg || 8, 3);
+    const g = new THREE.ConeGeometry(p.r, p.h, p.seg || 9, 5);
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
-      const vy = pos.getY(i);
-      /* 顶点扰动：半径方向抖动 + 山脊起伏，形成不规则岩峰 */
-      const j = 1 + (rnd() - 0.5) * p.jag;
-      pos.setX(i, pos.getX(i) * j);
-      pos.setZ(i, pos.getZ(i) * (1 + (rnd() - 0.5) * p.jag));
-      if (vy < p.h / 2 - 0.01) pos.setY(i, vy - rnd() * p.h * 0.10);
+      const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+      const radial = Math.hypot(vx, vz);
+      /* 半径方向强扰动 + 沿高度错位，形成参差山脊而非规则棱锥 */
+      const j = 1 + (rnd() - 0.5) * p.jag * (0.4 + radial / p.r);
+      pos.setX(i, vx * j);
+      pos.setZ(i, vz * j);
+      /* 山脊线起伏：越高处横向偏移越大（形成侧脊与不对称峰形） */
+      const up = (vy + p.h / 2) / p.h;
+      pos.setX(i, pos.getX(i) + (rnd() - 0.5) * p.r * 0.22 * up);
+      pos.setZ(i, pos.getZ(i) + (rnd() - 0.5) * p.r * 0.22 * up);
+      if (vy < p.h / 2 - 0.01) pos.setY(i, vy - rnd() * p.h * 0.12);
     }
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);
     m.position.set(p.x, -1.6, p.z);
     m.rotation.y = rr(0, 6.28);
-    m.rotation.z = rr(-0.05, 0.05);
+    m.rotation.z = rr(-0.06, 0.06);
     scene.add(m);
   });
 }
 /* 近山：可辨山脊（最近一列，压深色以在雾中仍有轮廓） */
 mountainRange(0x9a9276, [
-  { x: -150, z: -150, r: 62, h: 30, jag: 0.42 },
-  { x: -78,  z: -168, r: 46, h: 24, jag: 0.46 },
-  { x: 42,   z: -158, r: 58, h: 34, jag: 0.40 },
-  { x: 128,  z: -176, r: 40, h: 21, jag: 0.50 },
-  { x: 236,  z: -154, r: 66, h: 28, jag: 0.44 }
+  { x: -150, z: -150, r: 62, h: 30, jag: 0.70 },
+  { x: -78,  z: -168, r: 46, h: 24, jag: 0.78 },
+  { x: 42,   z: -158, r: 58, h: 34, jag: 0.66 },
+  { x: 128,  z: -176, r: 40, h: 21, jag: 0.82 },
+  { x: 236,  z: -154, r: 66, h: 28, jag: 0.72 }
 ]);
 /* 中山：更高更远 */
 mountainRange(0xb0a892, [
-  { x: -240, z: -268, r: 104, h: 56, jag: 0.34 },
-  { x: -96,  z: -292, r: 86,  h: 46, jag: 0.38 },
-  { x: 58,   z: -276, r: 112, h: 62, jag: 0.32 },
-  { x: 214,  z: -300, r: 78,  h: 40, jag: 0.40 },
-  { x: 330,  z: -272, r: 96,  h: 50, jag: 0.36 }
+  { x: -240, z: -268, r: 104, h: 56, jag: 0.58 },
+  { x: -96,  z: -292, r: 86,  h: 46, jag: 0.64 },
+  { x: 58,   z: -276, r: 112, h: 62, jag: 0.54 },
+  { x: 214,  z: -300, r: 78,  h: 40, jag: 0.66 },
+  { x: 330,  z: -272, r: 96,  h: 50, jag: 0.60 }
 ]);
 /* 远山：雾中淡影 */
 mountainRange(0xbdb69f, [
-  { x: -330, z: -400, r: 150, h: 74, jag: 0.26 },
-  { x: -40,  z: -430, r: 130, h: 64, jag: 0.28 },
-  { x: 250,  z: -405, r: 145, h: 70, jag: 0.26 },
-  { x: 480,  z: -440, r: 120, h: 58, jag: 0.30 }
+  { x: -330, z: -400, r: 150, h: 74, jag: 0.44 },
+  { x: -40,  z: -430, r: 130, h: 64, jag: 0.48 },
+  { x: 250,  z: -405, r: 145, h: 70, jag: 0.44 },
+  { x: 480,  z: -440, r: 120, h: 58, jag: 0.50 }
 ]);
 
 /* 云团已移除（低模块面在远景下像石头），天空云层全部由贴图绘制：
