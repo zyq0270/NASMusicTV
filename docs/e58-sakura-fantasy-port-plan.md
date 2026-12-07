@@ -1,6 +1,6 @@
 # E58「樱花幻境」开发方案 —— sakura-fantasy 一比一移植
 
-> **版本**：v3.0（2026-12-07 可开发化：新增 **§9.6 防黑块专项**（E57 NaN 教训）/ 规格数据拆至附录 `e58-sakura-spec-appendix.md` / 俳句英文版直接复用上游 / bloom 链分辨率修正；v2.2 文案双语口径；v2.1 二轮审阅修订；v2.0 一轮修订；v1.0 初稿）
+> **版本**：v3.1（2026-12-07 §八补资产格式速览表；v3.0 可开发化：新增 **§9.6 防黑块专项**（E57 NaN 教训）/ 规格数据拆至附录 `e58-sakura-spec-appendix.md` / 俳句英文版直接复用上游 / bloom 链分辨率修正；v2.2 文案双语口径；v2.1 二轮审阅修订；v2.0 一轮修订；v1.0 初稿）
 > **上游**：[sakura-fantasy-main](file:///D:/hxzhang/MyGithubSoftware/sakura-fantasy-main)（桜幻想，Sakura Fantasy）
 > **效果编号**：`"58"`（E57「灯塔」占 `"57"`）
 > **状态**：可开发（待所有者终审）—— 本文是**我们自己的移植方案**（不含上游代码文件本体）⇒ 公开文档，两分支一致；规格数据见 `e58-sakura-spec-appendix.md`。
@@ -178,6 +178,18 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
    `boat.js` 283、`journey/camera.js` 173。⛔ 「世界生成最容易」的估法作废。
 
 ## 八、资产方案
+
+**文件格式速览**（全部来自上游 `public/assets/`，是运行时加载的**资源**而非代码）：
+
+| 格式 | 是什么 | 上游用途 | 本方案处置 |
+|---|---|---|---|
+| **GLB** | glTF Binary 二进制 3D 模型：网格顶点 + 材质 + 节点层级 +（人物）骨骼蒙皮，内嵌压缩纹理 | 场景每件实体一个：boat=屋形船、boatman/passenger=船夫/乘客、wagasa=油纸伞、komainu×2=狛犬、jizo=地藏、tree_stump/fern/rock_moss/dead_tree_trunk=植被道具 | 离线解码为顶点缓冲；hi 层丢弃 |
+| **models/hi/** | 同 9 模型的 **2K 贴图升级版**（上游"全速档"，首帧后流式换入） | 高配设备画质升级 | **整体丢弃** |
+| **models/figures/** | 带**骨骼蒙皮**的人物（IK 驱动动画） | 船夫划橹 / 乘客 / 伞；无 hi 变体 | 必须进包（≈7.7MB） |
+| **tex/*.webp** | 贴图：19 组平铺材质对（`_c` 颜色 + `_n` 法线）+ 9 组植被图集 | 颜色图定表面长相（树皮/草皮/石墙/瓦），法线图给凹凸；图集是树叶/花瓣卡片 | 强制离线转 ETC2/ASTC |
+| **KTX2/basis/meshopt** | GLB 内部 GPU 纹理压缩 + 网格压缩，运行时需 WASM 解码器 | three.js 加载时解压 | 离线预解码；转码器（0.55MB WASM）**不进 APK** |
+| **audio/*.mp3 + index.json** | 上游**自带生成式配乐**的采样（古筝 28 单音/笙/尺八/环境录音） | 上游自己放背景音乐 | **不移植**（本 App 播用户音乐） |
+| **fonts/*.woff2** | 日文衬线 Shippori Mincho B1 + 拉丁衬线 Cormorant Garamond | CDN 加载做文字层 | 换内置 Noto Serif SC（中）+ Cormorant Garamond（英） |
 
 | 项 | 方案 |
 |---|---|
