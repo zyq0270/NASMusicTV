@@ -1,6 +1,6 @@
 # E58「樱花幻境」开发方案 —— sakura-fantasy 一比一移植
 
-> **版本**：v2.1（2026-12-07 二轮审阅修订：MSAA 内存重导 / CC BY 清单勘误 / 「效果优先」裁决 / FBO 统计口径 / onFrame 先例改口 / world 行数口径；v2.0 同日一轮修订；v1.0 初稿）
+> **版本**：v2.2（2026-12-07 文案口径修订：外语文案**中英双语、按软件语言选择展示**；v2.1 二轮审阅修订：MSAA 内存重导 / CC BY 清单勘误 / 「效果优先」裁决 / FBO 统计口径 / onFrame 先例改口 / world 行数口径；v2.0 一轮修订；v1.0 初稿）
 > **上游**：[sakura-fantasy-main](file:///D:/hxzhang/MyGithubSoftware/sakura-fantasy-main)（桜幻想，Sakura Fantasy）
 > **效果编号**：`"58"`（E57「灯塔」占 `"57"`）
 > **状态**：方案待所有者终审 —— 本文是**我们自己的移植方案**（不含上游代码本体）⇒ 公开文档，两分支一致。
@@ -10,10 +10,11 @@
 ## 一、目标与口径（所有者裁决，2026-12-07）
 
 1. **一比一复刻**：上游的几何、着色器数学、资产、时序、关键帧**逐字移植**，不引入自创分层 / 替代路径 / 简化变体。
-2. **外语文案全部翻译成中文**：效果内所有日文 / 英文 UI 字符串、地名、**28 首俳句**、注释一律中文呈现；
+2. **外语文案本地化为中英双语**（裁决修订 2026-12-07）：效果内所有日文 / 英文 UI 字符串、地名、**28 首俳句**、注释一律翻译，
+   **按软件语言选择展示**（默认中文 + `values-en` 英文，同主题显示名既有口径）；
    **几何 / 着色器 / 数学 / 时序数值不变**。⛔ 上游原项目不动。
 3. **文字层完整移植**（裁决：是）—— 标题卡、7 地名 × 4 季共 28 首俳句 + 歌人署名 + 印章、地点字幕、季卡、时钟。
-   俳句译为中文（§六）。
+   俳句译为**中英双语**，按软件语言选择展示（§六）。
 4. **场景组合切换参照 E52「旷野公路」**：上下键循环切换 **季节 × 天气 × 地点** 全维度组合；
    **切地点需重流世界** ⇒ 走「淡出 → 进度 → 淡入」长过渡（允许数秒），⛔ 不承诺秒切（§四）。
 5. **⭐ 首要目标：保证效果**（所有者 2026-12-07 裁决）：**视觉还原质量（1:1）优先于性能**。
@@ -65,7 +66,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 ├── SakuraLoadPolicy.kt        # 首帧/加载策略（§9.5）
 ├── world/                     # 地形/植被/建筑/道具/人物/船/天空/瀑布（上游 world/* 移植层）
 ├── fx/                        # 7000 实例顶点着色器粒子
-├── text/                      # 文字层：标题卡/俳句/季卡/时钟/地名字幕/印章（§六）
+├── text/                      # 文字层（中英双语，按软件语言）：标题卡/俳句/季卡/时钟/地名字幕/印章（§六）
 ├── journey/                   # 相机导演 + 俳句时序（上游 journey/* 移植层）
 └── glsl/
     ├── SakuraShaders.kt       # 组装器（硬化补丁在此，E57 纪律）
@@ -101,7 +102,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 `scripts/e58/e58_scene_extract.mjs`（从上游 `environment.js` / `ui.js` / `layout.js` 生成）+ 黄金向量
 `docs/archive/verification/results/e58_scene_vectors.json` + 逐字节重生成门禁（同 E50 的 `e50_*_upstream_probe.js` 口径）。
 
-**文案全中文**：枚举键保留上游 key 作内部标识，显示名一律中文。
+**文案双语**：枚举键保留上游 key 作内部标识，显示名走字符串资源（默认中文 + `values-en` 英文，按软件语言选择）。
 
 ### 4.2 输入链路
 
@@ -117,7 +118,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
    - 季节/天气切换 = 淡出 0.5s → 重建 → 淡入 0.5s，**淡出经当前雾色**（`U.uFogAway`，⛔ 上游无白闪，不发明白帧）；
    - **地点切换 = 淡出 → 加载进度（text/ 叠加显示）→ 淡入**，时长按重建实测（允许数秒），⛔ 不承诺秒切。
 7. **标签徽章**：2Hz 轮询 → 右下角 `EnvLabelBadge`（覆盖层 `VisualizerStage.kt:1064` 调用 / `:1323` 定义），
-   显示如「樱并木 · 春 · 晴」。
+   中文界面显示如「樱并木 · 春 · 晴」，英文界面如 "Sakura Row · Spring · Clear"（走字符串资源）。
 8. 自动切换：切歌顺序进位（`envCursor = (envCursor+1) % count`，E52 同款）；手动切换不持久化。
 
 ### 4.3 世界重流预算
@@ -146,18 +147,19 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
   **先例 = 覆盖层 `HighwayRenderer.onFrame`（`:151`，其 KDoc `:32` 已写明 volatile 快照交接）⇒ 按它做**，并补单测。
 - ⛔ 不新增 `RECORD_AUDIO`、不用 `AudioRecord`/`Visualizer`（E41 裁决口径）。
 
-## 六、文字层（裁决：完整移植，俳句译中文）
+## 六、文字层（裁决：完整移植，俳句中英双语，按软件语言选择）
 
 1. **范围**（逐字对照 `ui.js` / `haiku.js`）：
-   - 标题卡「桜幻想 / 一舟、四季、千灯」竖排 → 中文：「樱花幻境 / 一舟、四季、千灯」
+   - 标题卡「桜幻想 / 一舟、四季、千灯」竖排 → 中文「樱花幻境 / 一舟、四季、千灯」/ 英文 "Sakura Fantasy / One Boat, Four Seasons, a Thousand Lanterns"
    - **28 首俳句**（7 地点 × 4 季）+ 歌人署名 + 印章（`fillText` 画 `桜` 字形）
-   - 地点字幕（上游 jp/kana/en 三行 → 中文地名 + 中文副题）
+   - 地点字幕（上游 jp/kana/en 三行 → 中/英地名 + 中/英副题，按软件语言选择）
    - 季卡（`SEASON_CARDS`）、时钟「〜の刻」→「○时」
 2. **实现**：Android `Canvas`/`Paint` 叠加层（`text/` 包），竖排用逐字定位；动画时序与上游一致（淡入/停留/淡出秒数）。
-3. **字体**：上游用 Shippori Mincho B1 + Cormorant Garamond（SIL OFL）。⚠️ 俳句译成**中文**后需覆盖简体
-   中文的衬线字体 ⇒ **内置 Noto Serif SC（OFL）**（1–3MB，`res/font/`），字重按上游（B1/Regular）近似。
-4. **翻译工作**：28 首俳句 + 7 地名 + 季卡/时钟用语 —— 独立任务项，译文进 `text/haiku_zh.kt`（数据表）+ 门禁
-   `SakuraTextLayerTest`（数量 28、无日文假名残留、无英文残留）。
+3. **字体（两套内置）**：中文界面 **Noto Serif SC（OFL，1–3MB）**；英文界面 **Cormorant Garamond（SIL OFL，上游同款拉丁衬线）**。
+   都放 `res/font/`，文字层按软件语言选择字体；字重按上游（B1/Regular）近似。
+4. **翻译工作**：28 首俳句 × **中英两版** + 7 地名 + 季卡/时钟用语 —— 独立任务项，译文进
+   `text/haiku_zh.kt` + `text/haiku_en.kt`（或字符串资源表），按软件语言切换；门禁 `SakuraTextLayerTest`
+   （数量 28×2、两版都无日文假名残留、locale 切换正确）。
 5. ⛔ 不依赖 CDN / 网络字体（运行时零网络，同 E54 纪律）。
 
 ## 七、四堵硬墙与对策
@@ -181,7 +183,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 | quick 层（根 9 ≈11.1MB + figures 3 ≈7.7MB ⇒ **≈18.8MB / 13 文件**） | 离线解码为顶点缓冲；纹理转 **ETC2/ASTC**（⛔ 不带 KTX2/meshopt/basis 转码器） |
 | tex 56 WebP（24MB） | **强制离线转 ETC2/ASTC**（目标 ~1024²，§9.1 预算 ≈40MB；⛔ RGBA8 2048² 原始 = 940MB 不可行） |
 | audio 55 MP3（3.9MB） | **不移植**（上游自生成配乐；本仓播放用户音乐） |
-| fonts | **内置 Noto Serif SC（OFL）**，`res/font/`（§六.3）；Cormorant 仅拉丁装饰可省 |
+| fonts | **内置两套**：Noto Serif SC（中文界面）+ Cormorant Garamond（英文界面，SIL OFL），`res/font/`（§六.3） |
 | 署名 | CC BY 项**必须逐项、按真实 license 进 app 内 About 页**（`ui/screens/settings/AboutSection.kt`，`about_license` 条目）：雕像 **狛犬 + 地藏**（CC BY 4.0）、录音 5 段（CC BY 4.0）、**铃虫（CC BY 2.1 JP，标注独条）**；`docs/archive/e58-asset-attribution.md` 作完整表并存 |
 
 ## 九、性能预算与优化（参照 E57 灯塔实测手册）
@@ -246,7 +248,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 | `ui/components/VisualizerStage.kt` | `onPreviewKeyEvent` 加 SAKURA 分支 + 竖滑；⚠️ 覆盖层掩蔽 ⇒ 两处同改 |
 | `values/strings.xml` + `values-en/strings.xml` | 双语显示名（⛔ 漏 values-en 运行时崩） |
 | `ui/screens/settings/AboutSection.kt` | CC BY 署名条目（逐项 license，§八） |
-| `res/font/` | Noto Serif SC（§六.3） |
+| `res/font/` | Noto Serif SC + Cormorant Garamond（§六.3，双语两套） |
 | `docs/visualizer-effects-list.md` | E58 行 + 三处计数（31→32 等） |
 | `CHANGELOG.md` | 落地后按惯例 |
 
@@ -268,7 +270,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 | `SakuraShaderDumpTest` | 导出全部程序 → 离线无头浏览器复现 + NaN 探针 |
 | `SakuraUniformUploadGateTest` | **31 个 uniform** 上传类型 vs 声明 + 声明全覆盖 |
 | `SakuraGlslByteIdentityTest` | `SakuraGlsl.kt` 与生成器输出逐字节一致 |
-| `SakuraTextLayerTest` | 28 俳句 + 中文（无假名/无英文残留）+ 字体资源存在 + 无网络字体引用 |
+| `SakuraTextLayerTest` | 28 俳句 × 中英两版（两版都无日文假名残留）+ 双语字符串资源成对 + 字体资源两套 + 无网络字体引用 |
 | `SakuraAudioMappingGateTest` | **源码扫描**：音频路径不得写 `uPetal/uLeaf/uSnowFall/uRainFall/uK`（§五铁律） |
 | `SakuraAssetHygieneTest` | APK 无 KTX2/转码器/hi 层；纹理 ETC2；字体在 res/font |
 | `SakuraMemoryTest` | **全部 FBO** 字节 ≤ 阶梯预算（§9.1 口径） |
@@ -297,7 +299,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 |---|---|---|
 | M0 评审 | 本文档定稿 | 所有者签字 |
 | M1 骨架 | 枚举/工厂/舞台分支/接口 delta/双语/质量阶梯/治理器/加载策略 | 编译 + 全 JVM 单测绿；占位场景手机跑起自适应（⭐电视）；程序数 ≤2、draw call ≤2 |
-| M2 文字层 + 场景表 + 输入 | 28 俳句译中文 + 字体 + 叠加层；140 组合表 + 生成脚本；上下键 + 徽章 + 过渡 | `SakuraTextLayerTest`/`SakuraSceneTableGateTest` 绿；手机**竖滑**实测（手机无 D-pad）⭐电视上下键 |
+| M2 文字层 + 场景表 + 输入 | 28 俳句**中英双语** + 双字体 + 叠加层；140 组合表 + 生成脚本；上下键 + 徽章 + 过渡 | `SakuraTextLayerTest`/`SakuraSceneTableGateTest` 绿；手机**竖滑**实测（手机无 D-pad）⭐电视上下键 |
 | M3 天与水 | 天空 keyframes + 水面 pass（反射/折射/尾流） | 离线 shader dump 复现，与上游像素对账 maxAbs diff ≤ 目标值（先测后定） |
 | M4a 世界 · 植被 | 地形 + trees/grass/foliage-tex（Canvas 图集） | 单地点与上游截图对账 |
 | M4b 世界 · 建筑/道具/船/人物 | architecture/props/boat/figures（IK 蒙皮）+ sky/waterfall | 同上 |
@@ -311,7 +313,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 1. **水面 pass**：最大不确定性；真实风险 = 四目标内存/SR 编排（§9.1），M3 单列 + 像素对账先行。
 2. **蒙皮 IK 成本**：`figures.js` 905 行、1:1 口径下人物必须动 —— 这是**硬成本**，若要放宽需新裁决，⛔ 文档不预授权。
 3. **程序化世界**：除水面/人物 ≈4700 行（全目录 6221 行）且含 Canvas 实时图集绘制 —— 工作量最大的一堵墙（已拆 M4a/M4b）。
-4. **文字层**：28 俳句翻译质量 + 竖排排版 + 中文字体覆盖 —— 需人工审校（M2 内部小评审）。
+4. **文字层**：28 俳句中英双语翻译质量 + 竖排排版 + 双字体覆盖 —— 需人工审校（M2 内部小评审）。
 5. **APK 增长**（+30–40MB，>50%）：**产品决策待所有者**；可选项 = 纹理再降档 / 砍 figures 精度（⛔ 会破坏 1:1，须新裁决）。
 6. **老电视性能**：全部预算待真机；storm 场景可能低于可用帧率 ⇒ 降级序兜底（§十；⛔ 不以牺牲观感为代价）。
 7. **E58 在 ULTRA 档 ⇒ 默认 MEDIUM 画质下不可见**（`VisualQuality.Default = MEDIUM`，`AppSettings.kt:751`）
