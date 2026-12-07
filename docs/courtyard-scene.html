@@ -17,16 +17,29 @@
   #hint.fade{opacity:0}
   #views{position:fixed;left:18px;top:18px;z-index:10}
   #atlas{position:fixed;left:18px;top:62px;z-index:10}
-  #views .rrow,#atlas .rrow{display:flex;gap:8px;align-items:center}
-  #views .rlbl,#atlas .rlbl{font-size:11.5px;letter-spacing:.16em;color:#41505a;
+  #tour{position:fixed;left:18px;top:106px;z-index:10}
+  #views .rrow,#atlas .rrow,#tour .rrow{display:flex;gap:8px;align-items:center}
+  #views .rlbl,#atlas .rlbl,#tour .rlbl{font-size:11.5px;letter-spacing:.16em;color:#41505a;
         opacity:.72;margin-right:5px;white-space:nowrap}
-  #views button,#atlas button{font-family:inherit;font-size:13px;letter-spacing:.08em;color:#41505a;
+  #views button,#atlas button,#tour button{font-family:inherit;font-size:13px;letter-spacing:.08em;color:#41505a;
         background:rgba(255,255,255,.74);border:1px solid rgba(80,100,110,.16);
         border-radius:16px;padding:6px 15px;cursor:pointer;
         box-shadow:0 2px 8px rgba(60,80,90,.10);backdrop-filter:blur(4px);
         transition:background .18s,color .18s}
-  #views button:hover,#atlas button:hover{background:rgba(255,255,255,.96)}
-  #views button.on,#atlas button.on{background:#3f5b6b;color:#f3f0e6;border-color:#3f5b6b}
+  #views button:hover,#atlas button:hover,#tour button:hover{background:rgba(255,255,255,.96)}
+  #views button.on,#atlas button.on,#tour button.on{background:#3f5b6b;color:#f3f0e6;border-color:#3f5b6b}
+  #tourbar{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:12;
+        display:none;gap:9px;align-items:center;white-space:nowrap;
+        background:rgba(255,255,255,.84);border:1px solid rgba(80,100,110,.16);
+        border-radius:22px;padding:9px 17px;backdrop-filter:blur(6px);
+        box-shadow:0 4px 16px rgba(60,80,90,.16)}
+  #tourbar.show{display:flex}
+  #tourbar span{font-size:13px;letter-spacing:.06em;color:#41505a;margin-right:4px}
+  #tourbar button{font-family:inherit;font-size:12.5px;letter-spacing:.06em;color:#41505a;
+        background:rgba(255,255,255,.86);border:1px solid rgba(80,100,110,.16);
+        border-radius:15px;padding:5px 13px;cursor:pointer}
+  #tourbar button:hover{background:#fff}
+  #tourbar button.on{background:#3f5b6b;color:#f3f0e6;border-color:#3f5b6b}
 </style>
 </head>
 <body>
@@ -52,7 +65,25 @@
     <button data-v="five">五进院</button>
   </div>
 </div>
+<div id="tour">
+  <div class="rrow"><span class="rlbl">人形巡游</span>
+    <button data-t="yi">一进</button>
+    <button data-t="er">二进</button>
+    <button data-t="san">三进</button>
+    <button data-t="si">四进</button>
+    <button data-t="wu">五进</button>
+    <button data-t="kua">跨院</button>
+    <button data-t="all">全程</button>
+  </div>
+</div>
 <div id="hint">拖动旋转 · 滚轮缩放 · 左上角切换六院图谱与五进大宅视角</div>
+<div id="tourbar">
+  <span id="tourinfo">巡游</span>
+  <button id="tourpause">暂停</button>
+  <button id="tourprev">上一院</button>
+  <button id="tournext">下一院</button>
+  <button id="tourstop">结束巡游</button>
+</div>
 
 <script type="importmap">
 {
@@ -150,6 +181,60 @@ function box(w, h, d, mat, x, y, z, parent) {
   m.castShadow = true; m.receiveShadow = true;
   if (parent) parent.add(m);
   return m;
+}
+
+/* ══════════════════════════════════════════════════════════
+   可开合的院门
+   ──────────────────────────────────────────────────────────
+   门扇一律以「铰链」为原点建模（旋转门扇即开合），并把门登记进 DOORS，
+   由逐帧的 updateDoors() 按「人」与门的相对位置决定开合：
+   人从门外逼近 → 开启；穿过门洞进院后 → 关闭（门在墙线内摆动，不外伸）。
+   ══════════════════════════════════════════════════════════ */
+const DOORS = [];
+function gateLeaf(w, h, mat, dir, nails = true) {
+  const g = new THREE.Group();                    // 原点 = 铰链，dir 决定门扇伸向
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.09), mat);
+  body.position.set(dir * w / 2, h / 2, 0);
+  body.castShadow = true; body.receiveShadow = true;
+  g.add(body);
+  /* 门框：两道竖梃 ＋ 两道横档 */
+  box(0.11, h, 0.16, matDarkWood, dir * 0.06, h / 2, 0.02, g);
+  box(0.11, h, 0.16, matDarkWood, dir * (w - 0.06), h / 2, 0.02, g);
+  box(w, 0.11, 0.16, matDarkWood, dir * w / 2, h - 0.06, 0.02, g);
+  box(w, 0.11, 0.16, matDarkWood, dir * w / 2, 0.06, 0.02, g);
+  /* 金门钉 */
+  if (nails) {
+    for (let row = 0; row < 6; row++) for (let col = 0; col < 3; col++) {
+      const nail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.04, 8), matGold);
+      nail.position.set(dir * (0.24 + col * (w - 0.48) / 2), 0.26 + row * (h - 0.52) / 5, 0.07);
+      nail.rotation.x = Math.PI / 2;
+      g.add(nail);
+    }
+  }
+  /* 铺首衔环（装在门扇自由端一侧） */
+  const px = dir * (w - 0.17);
+  const pushou = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.30, 0.06), matBronze);
+  pushou.position.set(px, h * 0.52, 0.08);
+  g.add(pushou);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.025, 8, 20), matBronze);
+  ring.position.set(px, h * 0.52 - 0.20, 0.13);
+  g.add(ring);
+  return g;
+}
+/* 登记一扇可动门：anchor 落在门上，normal 指向门外一侧 */
+function registerDoor(parent, leafL, leafR, x, y, z, normalLocal, radius = 17, sL = 1, sR = 1) {
+  const anchor = new THREE.Object3D();
+  anchor.position.set(x, y, z);
+  parent.add(anchor);
+  DOORS.push({
+    anchor, leafL, leafR, sL, sR,
+    normal: normalLocal.clone().normalize(),
+    radius,
+    maxAngle: 1.5708,                            // ≈90°：门扇贴门框平面展开，不挡门洞
+    open: 0,
+    closeT: 0                                    // 关门缓冲（秒）
+  });
+  return anchor;
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -723,13 +808,13 @@ const DAO_Z = 11.0, DAO_D = 2.9;
 /* ════════════════ 一进院：影壁（正对大门） ════════════════ */
 {
   const g = new THREE.Group();
-  g.add(box(4.9, 0.46, 1.3, matStoneD, 0, 0.23, 0, g));            /* 须弥座 */
+  g.add(box(4.9, 0.46, 0.9, matStoneD, 0, 0.23, 0, g));            /* 须弥座（收薄，给转身留出走廊） */
   g.add(box(4.5, 2.95, 0.72, matPlaster, 0, 1.93, 0, g));          /* 壁身 */
   g.add(box(4.66, 0.16, 0.86, matStoneD, 0, 3.48, 0, g));          /* 砖檐 */
   g.add(box(4.76, 0.14, 0.94, matRoofEdge, 0, 3.62, 0, g));        /* 瓦顶 */
   g.add(box(2.6, 1.95, 0.12, matStoneD, 0, 1.95, 0.40, g));        /* 中心方框 */
   g.add(box(2.28, 1.63, 0.14, matPlaster, 0, 1.95, 0.42, g));
-  g.position.set(0, 0, 10.8);
+  g.position.set(0, 0, 10.2);   /* 北移：门扇与影壁之间留出可转身的走廊 */
   scene.add(g);
 }
 
@@ -737,7 +822,7 @@ const DAO_Z = 11.0, DAO_D = 2.9;
 paveStrip(-1.7, 1.7, 8.0, 12.9);
 
 /* ════════════════ 垂花门（四道，逐进缩小，兼作各"进"的分隔） ════════════════ */
-function makeChuihuaMen(z, s, parent = scene) {
+function makeChuihuaMen(z, s, parent = scene, opt = {}) {
   const g = new THREE.Group();
   /* 台明（高 0.42，与倒座房台明 0.36 错开，避免顶面共面闪烁） */
   g.add(box(9.2, 0.42, 3.4, matStoneD, 0, 0.21, 0, g));
@@ -768,9 +853,14 @@ function makeChuihuaMen(z, s, parent = scene) {
   [-0.55, 0.55].forEach(px => {
     g.add(box(0.12, 0.12, 0.34, matDarkWood, px, 3.42, 0, g));
   });
-  /* 中门两扇（朱红） */
-  doorPanel(1.05, 2.85, matVermilion, -0.55, 0, 0.10, 0, g);
-  doorPanel(1.05, 2.85, matVermilion, 0.55, 0, 0.10, 0, g);
+  /* 中门两扇（朱红，可开合：铰链在两侧门框，向院内摆动） */
+  const leafL = gateLeaf(1.05, 2.85, matVermilion, 1, true);
+  leafL.position.set(-1.07, 0, 0.10);
+  g.add(leafL);
+  const leafR = gateLeaf(1.05, 2.85, matVermilion, -1, true);
+  leafR.position.set(1.07, 0, 0.10);
+  g.add(leafR);
+  g.leafL = leafL; g.leafR = leafR;      /* 供外部按需重新登记（如转向的垂花门） */
   /* 抱鼓石 */
   [-3.95, 3.95].forEach(px => {
     g.add(box(0.85, 0.34, 0.68, matStoneD, px, 0.17, 0, g));
@@ -787,6 +877,7 @@ function makeChuihuaMen(z, s, parent = scene) {
   g.scale.setScalar(s);
   g.position.set(0, 0, z);
   parent.add(g);
+  if (opt.door !== false) registerDoor(g, leafL, leafR, 0, 0, 0, new THREE.Vector3(0, 0, 1), 15, 1, -1);
   return g;
 }
 MEN_Z.forEach((mz, i) => makeChuihuaMen(mz, MEN_S[i]));
@@ -1194,6 +1285,8 @@ scene.add(box(GATE_W + 0.24, 0.18, 0.56, matStoneD, GATE_CX, -0.07, WALL_Z));
   /* 门槛石（加宽） */
   scene.add(box(GATE_W + 0.4, 0.16, 0.50, matStoneD, GATE_CX, 0.02, WALL_Z + 0.06));
   scene.add(g);
+  /* 登记为可动门：左扇正转、右扇因镜像反号，两扇都朝院内（北）摆开 */
+  registerDoor(g, leftPanel, rightPanel, GATE_CX, 0, WALL_Z, new THREE.Vector3(0, 0, 1), 19, 1, -1);
 }
 
 /* 台阶：自大门门槛下至街面 */
@@ -1471,7 +1564,7 @@ for (let i = 0; i < 34; i++) {
   blossomTree(x, z, rr(0.85, 1.05));
 });
 /* ---------- 三进院中央花台：海棠 ---------- */
-[[-2.2, -5.2], [2.2, -7.0]].forEach(([x, z]) => {
+[[-3.4, -6.2], [3.4, -8.2]].forEach(([x, z]) => {   /* 让开轴线：垂花门②借景视线不被树冠挡住 */
   blossomTree(x, z, rr(0.8, 1.0), false, 0.24);
 });
 /* 三进院花台：矮灌木与月季 */
@@ -1837,9 +1930,16 @@ function flushGate(g, x, z, w = 2.6) {
   q.add(box(2.52, 0.78, 0.10, matGold, 0, 2.92, 0.22, q));
   q.add(box(2.4, 0.66, 0.06, matPlaqueWood, 0, 2.92, 0.30, q));
   [px, -px].forEach(p => q.add(box(0.16, 0.16, 0.20, matGold, p, 2.62, 0.16, q)));
-  /* 朱红门扇两扇（门板自带门槛石） */
-  doorPanel(w / 2 - 0.04, 2.6, matVermilion, -w / 4, 0, 0.08, 0, q);
-  doorPanel(w / 2 - 0.04, 2.6, matVermilion,  w / 4, 0, 0.08, 0, q);
+  /* 朱红门扇两扇（铰链在门框边，可开合，向院内摆动） */
+  const lw = w / 2 - 0.04;
+  const leafL = gateLeaf(lw, 2.6, matVermilion, 1, true);
+  leafL.position.set(-w / 2 + 0.02, 0, 0.08);
+  q.add(leafL);
+  const leafR = gateLeaf(lw, 2.6, matVermilion, -1, true);
+  leafR.position.set(w / 2 - 0.02, 0, 0.08);
+  q.add(leafR);
+  /* 门槛石 */
+  q.add(box(w + 0.4, 0.14, 0.42, matStoneD, 0, 0.03, 0.10, q));
   /* 门外台阶：自台地降到草地（与五进大宅同做法），不另立外伸门楼 */
   for (let i = 0; i < 4; i++) {
     const h = 1.62 - i * 0.405;
@@ -1847,6 +1947,7 @@ function flushGate(g, x, z, w = 2.6) {
   }
   q.position.set(x, 0, z);
   g.add(q);
+  registerDoor(q, leafL, leafR, 0, 0, 0, new THREE.Vector3(0, 0, 1), 17, 1, -1);
   return q;
 }
 
@@ -2361,26 +2462,27 @@ function buildKuaYuan(idx) {
     ], 1);
   }
   {
-    const h = makeHouse(11.0, 4.4, 3.85, 2.35, 0.62);
+    const h = makeHouse(9.0, 4.4, 3.85, 2.35, 0.62);
     h.rotation.y = -Math.PI / 2;
-    h.position.set(9.4, 0, -1.0);
+    h.position.set(9.4, 0, -9.5);
     g.add(h);
     facade(h, 4.4, [
       { t: 'door', x: 0, w: 1.3, h: 2.45 },
-      { t: 'door', x: -3.6, w: 1.3, h: 2.45 },
-      { t: 'win',  x: -1.8, w: 1.6, h: 1.45, y: 1.55, c: 3, r: 2 },
-      { t: 'win',  x: 1.8, w: 1.6, h: 1.45, y: 1.55, c: 3, r: 2 }
+      { t: 'door', x: -2.6, w: 1.3, h: 2.45 },
+      { t: 'win',  x: -1.3, w: 1.6, h: 1.45, y: 1.55, c: 3, r: 2 },
+      { t: 'win',  x:  1.3, w: 1.6, h: 1.45, y: 1.55, c: 3, r: 2 }
     ], 1);
   }
   paveStrip(-3.0 - 1.7, -3.0 + 1.7, -13.2, 17.0, g);
   stoneTable(-9.0, 2.0, g);
   stoneTable(3.0, 2.0, g);
   /* ---------- 东跨院花园 ---------- */
-  /* 通往花园的东西向垂花门 */
+  /* 通往花园的东西向垂花门（铰链在门框边，门朝花园一侧摆开） */
   {
-    const men = makeChuihuaMen(0, 0.95, g);
+    const men = makeChuihuaMen(0, 0.95, g, { door: false });
     men.rotation.y = Math.PI / 2;
     men.position.set(XG, 0, -2.0);
+    registerDoor(g, men.leafL, men.leafR, XG, 0, -2.0, new THREE.Vector3(-1, 0, 0), 15, 1, -1);
   }
   /* 水池 */
   atlasPond(g, 30.0, -3.0, 8.2);
@@ -2470,7 +2572,412 @@ buildBucket(bucket.lime);
 buildTrunks();
 
 /* ══════════════════════════════════════════════════════════
-   10. 天空：等距柱状贴图 + BackSide 天球
+   10. 人形巡游与院门开合
+   ──────────────────────────────────────────────────────────
+   巡游按"人的视角"编排：眼高 1.65m。路线＝院外草地 → 院门前 → 跨门槛进院
+   → 绕影壁 → 沿轴线过垂花门 → 正房檐廊前 → 侧看厢房／花园。
+   每院一条路线；「全程巡游」把六段串起来，院与院之间从草地走过去。
+
+   路径用「直线段 ＋ 圆角」而不是 Catmull-Rom：后者在直角拐点处按切线
+   过冲，会把机位甩进影壁、门扇里（实测过冲 1.5m）。圆角半径 ≤1m，
+   路径始终落在两站之间的走廊内。
+
+   路线约束（逐条对过几何）：
+   · 过门洞必须走门心（垂花门净宽 ±1.05、院门净宽 ±1.28），故门心一律
+     设为过路点（count=0），保证路径从门心穿过而不是撞门框。
+   · 绕影壁走侧通道：影壁半宽 2.45，通道中线取 x=±3.4～3.9。
+   · 门扇开启后贴着门框平面展开，占住门洞两侧；绕行点须落在门扇扫掠
+     区（门后 1.3m）以北，否则会撞到已打开的门扇。
+   · 不穿正房体块：正房是实心的，路线一律止步于正房檐廊之前。
+   · 不穿花池／石桌／亭柱／假山：绕行点已避开。
+
+   院门与垂花门统一登记进 DOORS（见第 1 节），由 updateDoors() 按"人"
+   与门的相对位置开合：人在门外逼近 → 开启；人穿过门洞 → 关闭。
+   ══════════════════════════════════════════════════════════ */
+
+/* ---------- 路线数据 ----------
+   每站：[站位x, 站位y, 站位z, 注视x, 注视y, 注视z, 停留秒数, 计站?]
+   站位 y：院内台地 y=0 ⇒ 眼高 1.65；院外草地 y=−1.62 ⇒ 眼高 0.03
+   坐标为各院局部坐标（加 ox / oz 得世界坐标）；五进大宅直接用世界坐标
+   第 8 位 0 = 过路点（转向、穿门），不计入「n/m」站数、也不停留
+*/
+const TOUR_SEGS = [
+  /* 一进院：院门 → 影壁 → 正房 → 东厢房 */
+  { key: 'yi', title: '一进院', ox: -236, oz: -17.7, gate: [0, 15], path: [
+    [ 0.0, 0.03, 27.0,  0.0, 2.8, 15.0, 1.2],   // 院外远眺大门
+    [ 0.0, 0.03, 21.5,  0.0, 2.6, 15.0, 1.0],   // 近看大门（门已开）
+    [ 0.0, 1.65, 13.4,  0.0, 2.3, 10.4, 1.2],   // 跨门槛，影壁迎面
+    [-3.9, 1.65, 13.4,  0.0, 2.0, 10.4, 0.9],   // 横移让开影壁
+    [-3.9, 1.65,  8.4,  0.0, 3.6,-11.6, 1.0],   // 绕出，回望正房轴线
+    [ 0.0, 1.65,  2.2,  0.0, 4.0,-11.6, 1.4],   // 中轴退到 10m 外看正房
+    [ 7.2, 1.65, -3.0, 12.9, 3.0,  0.5, 1.2]    // 侧看东厢房
+  ]},
+  /* 二进院：院门 → 影壁 → 垂花门借景 → 厅堂院正房 → 东厢房 */
+  { key: 'er', title: '二进院', ox: -178, oz: -17.7, gate: [0, 16], path: [
+    [ 0.0, 0.03, 28.0,  0.0, 2.8, 16.0, 1.2],
+    [ 0.0, 0.03, 22.5,  0.0, 2.6, 16.0, 1.0],
+    [ 0.0, 1.65, 14.4,  0.0, 2.3,  9.4, 1.2],   // 跨门槛，正对影壁
+    [-3.9, 1.65, 11.0,  0.0, 2.0,  9.4, 0.9],   // 绕影壁西侧
+    [-3.9, 1.65,  6.4,  0.0, 3.0,  1.0, 0.7],   // 转向垂花门①
+    [ 0.0, 1.65,  4.4,  0.0, 2.8,-12.4, 1.2],   // 垂花门①外 3.4m，借景正房
+    [ 0.0, 1.65,  1.0,  0.0, 2.6,-12.4, 0, 0],  // 过路点：穿垂花门①
+    [ 0.0, 1.65, -1.6,  0.0, 3.2,-12.4, 1.0],   // 门内，再看正房
+    [ 8.0, 1.65, -1.6, 13.3, 3.0, -3.3, 1.2]    // 侧看东厢房
+  ]},
+  /* 三进院：偏置大门 → 影壁 → 二门借景 → 正院正房 → 第三进院（后罩房院） */
+  { key: 'san', title: '三进院', ox: -120, oz: -17.7, gate: [11.5, 18], path: [
+    [11.5, 0.03, 30.0, 11.5, 2.8, 18.0, 1.2],
+    [11.5, 0.03, 24.5, 11.5, 2.6, 18.0, 1.0],
+    [11.5, 1.65, 16.4,  9.6, 2.3, 12.0, 1.2],   // 跨门槛，影壁偏在左侧
+    [ 9.8, 1.65, 10.2,  6.4, 2.0, 11.8, 0.9],   // 绕影壁东侧
+    [ 6.6, 1.65,  6.6,  0.0, 3.0,  2.0, 0.8],   // 转向二门
+    [ 0.0, 1.65,  5.6,  0.0, 2.8, -9.6, 1.2],   // 二门外 3.6m，借景正房
+    [ 0.0, 1.65,  2.0,  0.0, 2.6, -9.6, 0, 0],  // 过路点：穿二门
+    [ 0.0, 1.65,  0.0,  0.0, 4.0, -9.6, 1.0],   // 门内，正房 9.6m
+    [ 9.6, 1.65,  0.0, 14.2, 3.0, -1.8, 1.2],   // 侧看东厢房
+    [ 9.6, 1.65, -3.0,  0.0, 3.4,-12.8, 0, 0],  // 过路点：折向北
+    [11.0, 1.65, -6.5,  2.0, 2.8,-15.0, 0, 0],  // 过路点：绕到东厢房西侧
+    [15.2, 1.65, -6.5, 12.0, 2.2,-16.0, 0, 0],  // 过路点：穿过厢房与耳房之间的侧口
+    [15.2, 1.65,-13.5, 10.0, 2.2,-20.0, 0, 0],  // 过路点：侧廊北行
+    [11.5, 1.65,-13.6, -1.0, 2.4,-22.0, 1.4]   // 第三进院：借景后罩房（花坛在左）
+  ]},
+  /* 四进院：院门 → 影壁 → 垂花门① → 外院 → 垂花门② → 正院正房 → 内院 → 后罩房院 */
+  { key: 'si', title: '四进院', ox: -62, oz: -17.7, gate: [0, 20], path: [
+    [ 0.0, 0.03, 32.0,  0.0, 2.8, 20.0, 1.2],
+    [ 0.0, 0.03, 26.5,  0.0, 2.6, 20.0, 1.0],
+    [ 0.0, 1.65, 18.4,  0.0, 2.3, 12.6, 1.2],   // 跨门槛，正对影壁
+    [-3.9, 1.65, 13.9,  0.0, 2.0, 12.6, 0.9],   // 绕影壁西侧
+    [-3.9, 1.65, 11.6,  0.0, 2.8,  9.0, 0, 0],  // 过路点：影壁北侧移到轴线
+    [ 0.0, 1.65, 11.6,  0.0, 2.8,-11.0, 1.2],   // 垂花门①外 2.6m，借景正房
+    [ 0.0, 1.65,  9.0,  0.0, 2.8,-11.0, 0, 0],  // 过路点：穿垂花门①
+    [ 0.0, 1.65,  6.8,  0.0, 2.6,  2.0, 0.9],   // 外院：望垂花门②
+    [ 0.0, 1.65,  5.4,  0.0, 2.8,-11.0, 1.1],   // 垂花门②外 3.4m，借景正房
+    [ 0.0, 1.65,  2.0,  0.0, 2.6,-11.0, 0, 0],  // 过路点：穿垂花门②
+    [ 0.0, 1.65, -0.2,  0.0, 3.6,-11.0, 1.0],   // 门内，正房 10.8m
+    [-7.5, 1.65, -1.5,  0.0, 4.0,-11.0, 1.4],   // 正院西侧斜看正房
+    [ 9.8, 1.65, -1.2, 14.4, 3.0, -2.4, 1.2],   // 侧看东厢房
+    [10.4, 1.65, -6.2,  6.0, 3.0,-12.0, 0, 0],  // 过路点：折向北，正房东侧
+    [10.4, 1.65, -7.9, 12.0, 2.8,-13.5, 0, 0],  // 过路点：厢房与耳房之间的窄口
+    [16.3, 1.65, -7.9, 14.5, 2.6,-14.0, 0, 0],  // 过路点：转到耳房外侧
+    [16.3, 1.65,-15.0, 13.0, 2.4,-18.0, 0, 0],  // 过路点：绕到内院
+    [12.0, 1.65,-16.5,  9.0, 2.2,-19.0, 0, 0],  // 过路点：内院东南角
+    [ 9.0, 1.65,-17.5,  0.0, 2.4,-30.0, 1.4]    // 内院：借景后罩房（花木掩映）
+  ]},
+  /* 五进大宅：大门 → 影壁 → 垂花门① → 二进 → 垂花门② → 三进正房
+     → 抄手游廊绕正房 → 后廊踏步 → 垂花门③ → 四进院 → 垂花门④ → 后花园 */
+  { key: 'wu', title: '五进院', ox: 0, oz: 0, gate: [0, 13], path: [
+    [ 0.0, 0.03, 25.0,  0.0, 3.0, 13.0, 1.2],
+    [ 0.0, 0.03, 19.5,  0.0, 2.8, 13.0, 1.0],
+    [ 0.0, 1.65, 11.8,  0.0, 2.6, 10.7, 0, 0],  // 过路点：跨门槛（影壁迎面一闪而过）
+    [ 3.3, 1.65, 11.4,  1.0, 2.6,  8.8, 1.0],   // 横移让开影壁，沿侧向通道望垂花门①
+    [ 3.3, 1.65,  9.1,  0.0, 2.8,  8.0, 0, 0],  // 过路点：侧通道北端转回轴线
+    [ 0.0, 1.65,  9.1,  0.0, 2.8,-14.0, 0, 0],  // 过路点：转回轴线（站上垂花门①台明）
+    [ 0.0, 1.65,  5.0,  0.0, 2.8,-14.0, 1.1],   // 二进院：借景正房
+    [ 0.0, 1.65,  2.5,  0.0, 3.0,-14.0, 1.2],   // 垂花门②外 3.5m，借景正房
+    [ 0.0, 1.65, -1.0,  0.0, 2.8,-14.0, 0, 0],  // 过路点：穿垂花门②
+    [ 0.0, 1.65, -4.0,  0.0, 4.0,-14.0, 1.2],   // 三进院：正房 10m
+    [ 6.0, 1.65, -4.0,  0.0, 4.2,-14.0, 1.4],   // 斜看正房
+    [ 8.0, 1.65, -5.0, 13.5, 3.0, -9.0, 1.2],   // 侧看东厢房
+    [10.6, 1.65, -6.0, 10.6, 2.2,-19.0, 0, 0],  // 过路点：折东进抄手游廊
+    [10.6, 1.65,-13.0,  6.0, 2.4,-20.0, 0, 0],  // 过路点：游廊北行
+    [10.6, 1.65,-19.6,  0.0, 2.6,-21.6, 0, 0],  // 过路点：绕过正房北面
+    [ 0.0, 1.65,-20.4,  0.0, 2.8,-32.0, 0, 0],  // 过路点：回到轴线
+    [ 0.0, 1.65,-21.6,  0.0, 2.8,-32.0, 1.0],   // 垂花门③正中，借景四进院
+    [ 0.0, 1.65,-23.4,  0.0, 2.2,-26.5, 0, 0],  // 过路点：四进院南端
+    [ 5.2, 1.65,-24.0,  0.0, 1.4,-26.5, 0, 0],  // 过路点：绕中央花池东侧
+    [ 3.0, 1.65,-30.8, 12.0, 2.4,-25.0, 1.0],   // 四进院：东小厢房与抄手游廊（绕开花池花木）
+    [ 0.0, 1.65,-30.6,  0.0, 2.8,-40.0, 0, 0],  // 过路点：回轴线（穿垂花门④望后花园）
+    [ 0.0, 1.65,-32.0,  0.0, 2.6,-45.5, 1.2],   // 垂花门④正中，借景后罩房
+    [ 0.0, 1.65,-36.5,  0.0, 1.9,-45.5, 1.2],   // 后花园：后罩房
+    [-3.0, 1.65,-37.5, -8.6, 2.0,-38.5, 1.0]    // 望西侧假山花坛
+  ]},
+  /* 跨院：主院大门 → 影壁 → 垂花门 → 主院正房 → 花园门 → 东花园 */
+  { key: 'kua', title: '跨院', ox: 68, oz: -17.7, gate: [5, 22], path: [
+    [ 5.0, 0.03, 34.0,  5.0, 2.8, 22.0, 1.2],
+    [ 5.0, 0.03, 28.5,  5.0, 2.6, 22.0, 1.0],
+    [ 5.0, 1.65, 20.4,  5.0, 2.3, 15.0, 1.2],   // 跨门槛，正对影壁
+    [ 8.2, 1.65, 17.0,  5.0, 2.0, 15.0, 0.9],   // 绕影壁东侧
+    [ 8.2, 1.65, 11.0,  0.0, 3.0,  6.0, 0.8],   // 转向垂花门
+    [ 0.0, 1.65,  9.6,  0.0, 2.8,-17.0, 1.2],   // 垂花门外 3.6m，借景正房
+    [ 0.0, 1.65,  6.0,  0.0, 2.6,-17.0, 0, 0],  // 过路点：穿垂花门
+    [ 0.0, 1.65,  4.0,  0.0, 4.2,-17.0, 1.0],   // 门内，正房 21m
+    [-3.0, 1.65,  0.0, -3.0, 4.2,-17.0, 1.4],   // 主院看正房
+    [ 2.0, 1.65, -2.0, 12.0, 3.0, -2.0, 0.7],   // 折向花园门
+    [ 8.6, 1.65, -2.0, 12.0, 2.8, -2.0, 1.0],   // 花园门外 3.4m
+    [12.0, 1.65, -2.0, 30.0, 1.3, -3.0, 0, 0],  // 过路点：穿花园门
+    [16.5, 1.65, -2.0, 30.0, 1.3, -3.0, 1.2],   // 入门望水池
+    [21.5, 1.65, -8.0, 30.0, 1.4, -3.0, 1.2],   // 池西北岸
+    [19.0, 1.65,  2.0, 23.0, 3.0,  6.5, 1.0],   // 望八角亭
+    [17.0, 1.65,  6.0, 40.0, 2.6,-13.0, 1.2]    // 望北亭与北长房
+  ]}
+];
+
+/* 局部坐标 → 世界坐标 */
+function segWorld(seg) {
+  return seg.path.map(w => ({
+    p: [seg.ox + w[0], w[1], seg.oz + w[2]],
+    l: [seg.ox + w[3], w[4], seg.oz + w[5]],
+    hold: w[6] || 0,
+    count: w[7] === undefined ? 1 : w[7]
+  }));
+}
+
+/* 组装一轮巡游：单院＝只走本院；全程＝各院路线后接"退出—横穿草地"过渡 */
+function buildRuns(mode) {
+  const list = mode === 'all' ? TOUR_SEGS : TOUR_SEGS.filter(s => s.key === mode);
+  const runs = [];
+  for (let i = 0; i < list.length; i++) {
+    const sg = list[i];
+    const pts = segWorld(sg);
+    if (mode === 'all' && i < list.length - 1) {
+      /* 院内原路折返（掉头朝大门走），再出门、横穿草地去下一院 */
+      const inner = pts.slice(2);
+      const gx = sg.ox + sg.gate[0], gz = sg.oz + sg.gate[1];
+      for (let k = inner.length - 2; k >= 0; k--) {
+        pts.push({ p: inner[k].p, l: [gx, 2.0, gz], hold: 0, count: 0 });
+      }
+      pts.push({ p: [gx, 1.65, gz - 1.9], l: [gx, 2.2, gz], hold: 0.4, count: 0 });
+      pts.push({ p: [gx, 0.03, gz + 7], l: [gx, 2.6, gz], hold: 0.5, count: 0 });
+      const ng = list[i + 1];
+      const nx = ng.ox + ng.gate[0], nz = ng.oz + ng.gate[1];
+      pts.push({ p: [(gx + nx) / 2, 0.03, Math.max(gz, nz) + 11], l: [nx, 2.0, nz], hold: 0.3, count: 0 });
+    }
+    runs.push({ seg: sg, pts });
+  }
+  return runs;
+}
+
+/* ---------- 路径：直线段 ＋ 圆角（不走 Catmull-Rom，避免拐点过冲） ---------- */
+function buildPath(pts) {
+  const P = pts.map(w => new THREE.Vector3(w.p[0], w.p[1], w.p[2]));
+  const L = pts.map(w => new THREE.Vector3(w.l[0], w.l[1], w.l[2]));
+  const n = P.length;
+  const pIn = [], pOut = [];
+  for (let i = 0; i < n; i++) {
+    if (i === 0 || i === n - 1) { pIn[i] = P[i].clone(); pOut[i] = P[i].clone(); continue; }
+    const v1 = new THREE.Vector3().subVectors(P[i - 1], P[i]);
+    const v2 = new THREE.Vector3().subVectors(P[i + 1], P[i]);
+    const l1 = v1.length(), l2 = v2.length();
+    const r = Math.min(0.6, l1 * 0.4, l2 * 0.4);
+    if (r < 0.06) { pIn[i] = P[i].clone(); pOut[i] = P[i].clone(); continue; }
+    pIn[i] = P[i].clone().addScaledVector(v1.divideScalar(l1), r);
+    pOut[i] = P[i].clone().addScaledVector(v2.divideScalar(l2), r);
+  }
+  const nodes = [];
+  nodes.push({ p: P[0].clone(), l: L[0].clone() });
+  for (let i = 0; i < n - 1; i++) {
+    const a = pOut[i], b = pIn[i + 1];
+    const len = a.distanceTo(b);
+    const steps = Math.max(1, Math.ceil(len / 2.0));
+    for (let k = 0; k < steps; k++) {
+      const t = k / steps;
+      nodes.push({ p: a.clone().lerp(b, t), l: L[i].clone().lerp(L[i + 1], t) });
+    }
+    const c = i + 1;
+    if (c < n - 1 && pIn[c].distanceTo(P[c]) > 0.06) {
+      const K = 5;
+      for (let k = 1; k < K; k++) {
+        const t = k / K;
+        const q = new THREE.Vector3()
+          .addScaledVector(pIn[c], (1 - t) * (1 - t))
+          .addScaledVector(P[c], 2 * (1 - t) * t)
+          .addScaledVector(pOut[c], t * t);
+        nodes.push({ p: q, l: L[c].clone() });
+      }
+    }
+  }
+  nodes.push({ p: P[n - 1].clone(), l: L[n - 1].clone() });
+  const cum = [0];
+  for (let i = 1; i < nodes.length; i++) cum.push(cum[i - 1] + nodes[i].p.distanceTo(nodes[i - 1].p));
+  const total = cum[cum.length - 1] || 1;
+  /* 每站对应的弧长参数：取离该站最近的节点，并保证单调递增 */
+  const stopU = [];
+  let prevU = -1;
+  for (let i = 0; i < n; i++) {
+    let best = 0, bd = Infinity;
+    for (let k = 0; k < nodes.length; k++) {
+      const d = nodes[k].p.distanceToSquared(P[i]);
+      if (d < bd) { bd = d; best = k; }
+    }
+    let u = cum[best] / total;
+    if (u <= prevU) u = Math.min(1, prevU + 0.0005);
+    prevU = u;
+    stopU.push(u);
+  }
+  return {
+    nodes, cum, total, stopU,
+    getPointAt(u) {
+      const s = Math.max(0, Math.min(1, u)) * total;
+      let i = 1;
+      while (i < cum.length - 1 && cum[i] < s) i++;
+      const seg = cum[i] - cum[i - 1] || 1;
+      const t = Math.max(0, Math.min(1, (s - cum[i - 1]) / seg));
+      return {
+        p: nodes[i - 1].p.clone().lerp(nodes[i].p, t),
+        l: nodes[i - 1].l.clone().lerp(nodes[i].l, t)
+      };
+    },
+    sample(n) {
+      const out = [];
+      for (let k = 0; k <= n; k++) out.push(this.getPointAt(k / n).p);
+      return out;
+    }
+  };
+}
+
+/* ---------- 巡游播放器 ---------- */
+const TOUR = {
+  active: false, mode: 'yi', runs: [], runIdx: 0, data: null,
+  u: 0, speed: 1.35, stopIdx: 0, phase: 'move', holdT: 0, sway: 0, paused: false
+};
+const tourClock = new THREE.Clock();
+
+function loadRun(i) {
+  TOUR.runIdx = i;
+  const run = TOUR.runs[i];
+  const path = buildPath(run.pts);
+  const stops = run.pts.map((w, k) => ({
+    u: path.stopU[k],
+    hold: w.hold || 0,
+    count: w.count === undefined ? 1 : w.count
+  }));
+  TOUR.data = { path, stops, total: path.total };
+  TOUR.u = 0; TOUR.stopIdx = 0; TOUR.phase = 'move'; TOUR.sway = 0;
+}
+
+function startTour(mode) {
+  const list = mode === 'all' ? TOUR_SEGS : TOUR_SEGS.filter(s => s.key === mode);
+  if (!list.length) return;
+  TOUR.mode = mode;
+  TOUR.runs = buildRuns(mode);
+  TOUR.active = true;
+  TOUR.paused = false;
+  camTween = null;
+  controls.enabled = false;
+  loadRun(0);
+  camera.fov = 60; camera.updateProjectionMatrix();
+  document.getElementById('tourbar').classList.add('show');
+  document.getElementById('tourpause').textContent = '暂停';
+  document.getElementById('tourpause').classList.remove('on');
+  document.querySelectorAll('#tour button').forEach(b => b.classList.toggle('on', b.dataset.t === mode));
+  document.querySelectorAll('#views button').forEach(b => b.classList.remove('on'));
+  document.querySelectorAll('#atlas button').forEach(b => b.classList.remove('on'));
+  syncTourInfo();
+}
+function endTour(restore = true) {
+  if (!TOUR.active) return;
+  TOUR.active = false;
+  controls.enabled = true;
+  document.getElementById('tourbar').classList.remove('show');
+  document.querySelectorAll('#tour button').forEach(b => b.classList.remove('on'));
+  if (!restore) return;
+  if (lastPreset) {
+    if (lastPreset.type === 'atlas') gotoAtlas(lastPreset.key);
+    else gotoView(lastPreset.key);
+  } else {
+    gotoAtlas('row');
+  }
+}
+function tourStep(dir) {
+  if (!TOUR.active) return;
+  if (TOUR.mode === 'all') {
+    const ni = TOUR.runIdx + dir;
+    if (ni < 0 || ni >= TOUR.runs.length) return;
+    loadRun(ni);
+  } else {
+    const cur = TOUR_SEGS.findIndex(s => s.key === TOUR.mode);
+    const ni = cur + dir;
+    if (ni < 0 || ni >= TOUR_SEGS.length) return;
+    startTour(TOUR_SEGS[ni].key);
+    return;
+  }
+  syncTourInfo();
+}
+function syncTourInfo() {
+  const run = TOUR.runs[TOUR.runIdx];
+  if (!run || !TOUR.data) return;
+  const S = TOUR.data.stops;
+  const total = S.filter(s => s.count).length;
+  let done = 0;
+  for (let i = 0; i < Math.min(TOUR.stopIdx + 1, S.length); i++) if (S[i].count) done++;
+  document.getElementById('tourinfo').textContent =
+    (TOUR.mode === 'all' ? '全程巡游 · ' : '') + run.seg.title + ' · ' + done + '/' + total;
+}
+
+function updateTour(dt) {
+  if (!TOUR.paused) {
+    const T0 = TOUR.data;
+    if (TOUR.phase === 'hold') {
+      TOUR.holdT -= dt;
+      TOUR.sway += dt * 0.85;
+      if (TOUR.holdT <= 0) { TOUR.phase = 'move'; TOUR.stopIdx++; }
+    } else if (TOUR.stopIdx >= T0.stops.length - 1) {
+      TOUR.phase = 'done';
+    } else {
+      const targetU = T0.stops[TOUR.stopIdx + 1].u;
+      TOUR.u = Math.min(targetU, TOUR.u + TOUR.speed * dt / T0.total);
+      if (TOUR.u >= targetU - 1e-6) {
+        const st = T0.stops[TOUR.stopIdx + 1];
+        if (st.hold > 0) { TOUR.phase = 'hold'; TOUR.holdT = st.hold; }
+        else TOUR.stopIdx++;
+      }
+    }
+    if (TOUR.phase === 'done') {
+      if (TOUR.runIdx < TOUR.runs.length - 1) loadRun(TOUR.runIdx + 1);
+      else { endTour(); return; }
+    }
+  }
+  const T = TOUR.data;
+  const q = T.path.getPointAt(Math.min(TOUR.u, 1));
+  if (TOUR.phase === 'hold') {                 // 停留时视线缓慢摇移，像人在打量
+    q.l.x += Math.sin(TOUR.sway) * 0.55;
+    q.l.y += Math.sin(TOUR.sway * 0.63) * 0.18;
+  }
+  camera.position.copy(q.p);
+  controls.target.copy(q.l);
+  camera.lookAt(q.l);
+  syncTourInfo();
+}
+
+/* ---------- 院门开合 ----------
+   判据：门在半径内时，人若"正朝门走"就开，走过门洞就关。
+   门外：朝门走 → 开；离开 → 关（人走了，门在身后合上）。
+   门内：朝外走 → 开（出门时门要开）；往里走 → 关。
+   关门前留 0.85s 缓冲，避免门扇贴脸扫过。 */
+const _dp = new THREE.Vector3(), _dn = new THREE.Vector3(), _dv = new THREE.Vector3();
+const _prevCam = new THREE.Vector3(), _camVel = new THREE.Vector3();
+let _camVelReady = false;
+function updateDoors(dt) {
+  if (!_camVelReady) { _prevCam.copy(camera.position); _camVelReady = true; }
+  _camVel.copy(camera.position).sub(_prevCam).divideScalar(Math.max(dt, 1e-3));
+  _prevCam.copy(camera.position);
+  for (let i = 0; i < DOORS.length; i++) {
+    const d = DOORS[i];
+    d.anchor.getWorldPosition(_dp);
+    _dn.copy(d.normal).transformDirection(d.anchor.matrixWorld);
+    _dv.copy(camera.position).sub(_dp);
+    const dist = _dv.length();
+    const side = _dv.dot(_dn);                 // >0：人还在门外一侧
+    const vOut = _camVel.dot(_dn);             // >0：人正朝门外走
+    let want = 0;
+    if (dist < d.radius) {
+      if (side > 0) want = (vOut > 0.05) ? 0 : 1;   // 门外：走近则开、走远则关
+      else want = (vOut > 0.05) ? 1 : 0;              // 门内：往外走则开
+    }
+    if (want) {
+      d.closeT = 0.85;
+      d.open += (1 - d.open) * Math.min(1, dt * 3.2);
+    } else {
+      d.closeT -= dt;
+      if (d.closeT <= 0) d.open += (0 - d.open) * Math.min(1, dt * 2.0);
+    }
+    const a = d.open * d.maxAngle;
+    if (d.leafL) d.leafL.rotation.y = a * d.sL;
+    if (d.leafR) d.leafR.rotation.y = a * d.sR;
+  }
+}
+/* ══════════════════════════════════════════════════════════
+   11. 天空：等距柱状贴图 + BackSide 天球
    ──────────────────────────────────────────────────────────
    不能用 scene.background = 贴图：那是屏幕空间的，无论怎么转视角
    云都钉在屏幕上不动。改投到半径 700 的内表面球上，云才有视差。
@@ -2549,7 +3056,7 @@ scene.add(skyDome);
 scene.background = new THREE.Color(0xd4c9a8);
 
 /* ══════════════════════════════════════════════════════════
-   11. 循环与交互
+   12. 循环与交互
    ══════════════════════════════════════════════════════════ */
 
 /* ---------- 视角预设：全览 / 一进 / 二进 / 三进 / 四进 / 五进 ---------- */
@@ -2562,9 +3069,12 @@ const VIEWS = {
   five:  { pos: [24, 32, -24], tgt: [0, 2, -40] }
 };
 let camTween = null;
+let lastPreset = null;          // 巡游结束后回到的视角
 function gotoView(key, snap = false) {
   const v = VIEWS[key];
   if (!v) return;
+  if (TOUR.active) endTour(false);
+  lastPreset = { type: 'view', key };
   const toPos = new THREE.Vector3(v.pos[0], v.pos[1], v.pos[2]);
   const toTgt = new THREE.Vector3(v.tgt[0], v.tgt[1], v.tgt[2]);
   const toFov = v.fov || 32;
@@ -2586,6 +3096,7 @@ function gotoView(key, snap = false) {
     b.classList.toggle('on', b.dataset.v === key);
   });
   document.querySelectorAll('#atlas button').forEach(b => b.classList.remove('on'));
+  document.querySelectorAll('#tour button').forEach(b => b.classList.remove('on'));
 }
 
 /* ---------- 形制图谱：六个院子横向并排的视角预设 ----------
@@ -2602,6 +3113,8 @@ const ATLAS_VIEWS = {
 function gotoAtlas(key, snap = false) {
   const v = ATLAS_VIEWS[key];
   if (!v) return;
+  if (TOUR.active) endTour(false);
+  lastPreset = { type: 'atlas', key };
   const toPos = new THREE.Vector3(v.pos[0], v.pos[1], v.pos[2]);
   const toTgt = new THREE.Vector3(v.tgt[0], v.tgt[1], v.tgt[2]);
   const toFov = v.fov || 38;
@@ -2621,6 +3134,7 @@ function gotoAtlas(key, snap = false) {
   }
   document.querySelectorAll('#atlas button').forEach(b => b.classList.toggle('on', b.dataset.a === key));
   document.querySelectorAll('#views button').forEach(b => b.classList.remove('on'));
+  document.querySelectorAll('#tour button').forEach(b => b.classList.remove('on'));
 }
 document.querySelectorAll('#atlas button').forEach(b => {
   b.addEventListener('click', () => gotoAtlas(b.dataset.a));
@@ -2642,6 +3156,20 @@ function syncShadow() {
 document.querySelectorAll('#views button').forEach(b => {
   b.addEventListener('click', () => gotoView(b.dataset.v));
 });
+/* 人形巡游：按钮 ＋ 控制条 */
+document.querySelectorAll('#tour button').forEach(b => {
+  b.addEventListener('click', () => startTour(b.dataset.t));
+});
+document.getElementById('tourpause').addEventListener('click', () => {
+  TOUR.paused = !TOUR.paused;
+  const btn = document.getElementById('tourpause');
+  btn.textContent = TOUR.paused ? '继续' : '暂停';
+  btn.classList.toggle('on', TOUR.paused);
+});
+document.getElementById('tourstop').addEventListener('click', () => endTour());
+document.getElementById('tournext').addEventListener('click', () => tourStep(1));
+document.getElementById('tourprev').addEventListener('click', () => tourStep(-1));
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && TOUR.active) endTour(); });
 /* 手动操作时打断镜头过渡 */
 renderer.domElement.addEventListener('pointerdown', () => { camTween = null; });
 
@@ -2654,21 +3182,28 @@ function onResize() {
 window.addEventListener('resize', onResize);
 
 renderer.setAnimationLoop(() => {
+  const dt = Math.min(0.05, tourClock.getDelta());
   syncShadow();
-  if (camTween) {
-    const k = Math.min(1, (performance.now() - camTween.t0) / camTween.dur);
-    const e = k < 0.5
-      ? 2 * k * k
-      : 1 - Math.pow(-2 * k + 2, 2) / 2;
-    camera.position.lerpVectors(camTween.fromPos, camTween.toPos, e);
-    controls.target.lerpVectors(camTween.fromTgt, camTween.toTgt, e);
-    if (camTween.fromFov !== undefined) {
-      camera.fov = camTween.fromFov + (camTween.toFov - camTween.fromFov) * e;
-      camera.updateProjectionMatrix();
+  if (TOUR.active) {
+    /* 巡游中接管相机：不走 OrbitControls，避免最小距离把机位推远 */
+    updateTour(dt);
+  } else {
+    if (camTween) {
+      const k = Math.min(1, (performance.now() - camTween.t0) / camTween.dur);
+      const e = k < 0.5
+        ? 2 * k * k
+        : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      camera.position.lerpVectors(camTween.fromPos, camTween.toPos, e);
+      controls.target.lerpVectors(camTween.fromTgt, camTween.toTgt, e);
+      if (camTween.fromFov !== undefined) {
+        camera.fov = camTween.fromFov + (camTween.toFov - camTween.fromFov) * e;
+        camera.updateProjectionMatrix();
+      }
+      if (k >= 1) camTween = null;
     }
-    if (k >= 1) camTween = null;
+    controls.update();
   }
-  controls.update();
+  updateDoors(dt);
   renderer.render(scene, camera);
 });
 
@@ -2687,6 +3222,91 @@ window.__THREE = THREE;
 window.__gotoView = gotoView;
 window.__gotoAtlas = gotoAtlas;
 window.__atlasModels = ATLAS_MODELS;
+window.__startTour = startTour;
+window.__endTour = endTour;
+window.__tour = TOUR;
+window.__doors = DOORS;
+/* 调试：把巡游机位直接落到某一站（截图用） */
+window.__tourSeek = (i) => {
+  const T = TOUR.data;
+  if (!T) return 'no tour';
+  const k = Math.max(0, Math.min(T.stops.length - 1, i));
+  TOUR.u = T.stops[k].u; TOUR.stopIdx = k; TOUR.phase = 'move'; TOUR.holdT = 0;
+  const q = T.path.getPointAt(TOUR.u);
+  camera.position.copy(q.p); controls.target.copy(q.l); camera.lookAt(q.l);
+  const p = q.p;
+  return 'u=' + TOUR.u.toFixed(3) + ' p=' + p.toArray().map(v => v.toFixed(1)).join(',');
+};
+/* 调试：巡游路线穿模检查——沿"全程巡游"的每段路线采样投射线，报告撞到的构件 */
+window.__tourClip = () => {
+  const rc = new THREE.Raycaster();
+  const out = [];
+  const runs = buildRuns('all');
+  /* 巡游时门是开着的，故检查前把所有门扇摆到开启位（否则会误判为撞到关闭的门扇） */
+  const saved = DOORS.map(d => [d.leafL ? d.leafL.rotation.y : 0, d.leafR ? d.leafR.rotation.y : 0]);
+  DOORS.forEach(d => {
+    if (d.leafL) d.leafL.rotation.y = d.maxAngle * d.sL;
+    if (d.leafR) d.leafR.rotation.y = d.maxAngle * d.sR;
+  });
+  scene.updateMatrixWorld(true);
+  for (const run of runs) {
+    const path = buildPath(run.pts);
+    const N = 260;
+    const pts = path.sample(N);
+    let prev = pts[0];
+    for (let i = 1; i <= N; i++) {
+      const p = pts[i];
+      const d = p.clone().sub(prev);
+      const len = d.length();
+      if (len > 1e-4) {
+        rc.far = len * 1.02;
+        /* 人体尺度：中心 ＋ 四周四条偏心射线，避免只测机位中心线漏掉擦边 */
+        const perp = new THREE.Vector3(-d.z, 0, d.x).normalize();
+        const OFFS = [
+          [0, 0], [0.35, 0], [-0.35, 0], [0, 0.3], [0, -0.3]
+        ];
+        for (const [ox2, oy2] of OFFS) {
+        const from = prev.clone().addScaledVector(perp, ox2);
+        from.y += oy2;
+        rc.set(from, d.clone().normalize());
+        const hits = rc.intersectObjects(scene.children, true);
+        for (const h of hits) {
+          const o = h.object;
+          if (!o.visible || o.isInstancedMesh) continue;
+          if (o.geometry && o.geometry.type === 'PlaneGeometry') continue;
+          if (h.distance < 0.01) continue;
+          const bb = new THREE.Box3().setFromObject(o);
+          const sz = bb.getSize(new THREE.Vector3());
+          out.push({
+            run: run.seg.key, u: +(i / N).toFixed(3),
+            from: [+prev.x.toFixed(1), +prev.y.toFixed(1), +prev.z.toFixed(1)],
+            hit: [+h.point.x.toFixed(1), +h.point.y.toFixed(1), +h.point.z.toFixed(1)],
+            box: [+bb.min.x.toFixed(1), +bb.min.y.toFixed(1), +bb.min.z.toFixed(1),
+                  +sz.x.toFixed(1), +sz.y.toFixed(1), +sz.z.toFixed(1)]
+          });
+          break;                       // 每段只报最近的阻挡物
+        }
+        }
+      }
+      prev = p;
+    }
+  }
+  DOORS.forEach((d, i) => {
+    if (d.leafL) d.leafL.rotation.y = saved[i][0];
+    if (d.leafR) d.leafR.rotation.y = saved[i][1];
+  });
+  scene.updateMatrixWorld(true);
+  return out;
+};
+/* 调试：列出当前巡游的站位（含过路点） */
+window.__tourStops = () => TOUR.runs.map((r, i) => ({
+  run: i, key: r.seg.key, n: r.pts.length,
+  p: r.pts.map(w => [+w.p[0].toFixed(1), +w.p[1].toFixed(2), +w.p[2].toFixed(1)])
+}));/* 调试：当前各门的开启度 */
+window.__doorState = () => DOORS.map((d, i) => ({
+  i, open: +d.open.toFixed(2),
+  p: d.anchor.getWorldPosition(new THREE.Vector3()).toArray().map(v => Math.round(v))
+})).filter(d => d.open > 0.01);
 </script>
 </body>
 </html>
