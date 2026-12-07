@@ -66,8 +66,8 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xd4c9a8, 0.0034);
 
 /* 相机：东南向高空俯视，三进院落由南到北依次排开，视线越过正房屋脊可俯瞰三进院
-   near 由 0.4 提到 1.2、far 由 1400 收到 900：压缩近远平面比值，消除远处地面/花坛的深度打架 */
-const camera = new THREE.PerspectiveCamera(33, window.innerWidth / window.innerHeight, 1.2, 900);
+   far 由 1400 收到 900 压缩近远比（提升远处深度精度）；near 保持 0.6 以免贴近墙体时被裁穿 */
+const camera = new THREE.PerspectiveCamera(33, window.innerWidth / window.innerHeight, 0.6, 900);
 camera.position.set(36, 70, 50);
 
 const controls = new OrbitControls(camera, renderer.domElement);
