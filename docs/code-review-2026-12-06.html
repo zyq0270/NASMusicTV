@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NASMusicTV 近期提交代码审阅（v2.39.40 → v2.39.42）</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --sub:#57606a; --line:#e3e6ea;
+    --p1:#b54708; --p1bg:#fff4e5; --p2:#4a5568; --p2bg:#eef1f5; --ok:#116329; --okbg:#e6f4ea;
+    --accent:#0b5cad; --code:#f2f4f7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:36px 24px 64px}
+  header h1{font-size:26px;margin:0 0 6px;letter-spacing:.2px}
+  header .meta{color:var(--sub);font-size:13.5px}
+  header .meta code{background:var(--code);padding:1px 5px;border-radius:4px}
+  .sum{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:22px 0 8px}
+  .sum div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .sum b{display:block;font-size:22px;line-height:1.2}
+  .sum span{color:var(--sub);font-size:12.5px}
+  .sum .p1 b{color:var(--p1)} .sum .p2 b{color:var(--p2)} .sum .ok b{color:var(--ok)}
+  section{margin-top:34px}
+  h2{font-size:19px;margin:0 0 4px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+  h2 .cnt{font-size:13px;color:var(--sub);font-weight:400;margin-left:8px}
+  h3{font-size:15.5px;margin:0}
+  .lead{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:8px;padding:14px 18px;margin:18px 0}
+  .lead p{margin:6px 0}
+  .issue{background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:16px 18px;margin:14px 0}
+  .ih{display:flex;gap:10px;align-items:baseline}
+  .sev{flex:none;font-size:11.5px;font-weight:700;letter-spacing:.4px;
+    padding:2px 7px;border-radius:5px;transform:translateY(-1px)}
+  .sev.p1{color:var(--p1);background:var(--p1bg);border:1px solid #f5c99a}
+  .sev.p2{color:var(--p2);background:var(--p2bg);border:1px solid #d5dbe3}
+  .loc{margin:6px 0 10px;font-size:12.5px;color:var(--sub);font-family:ui-monospace,Consolas,monospace}
+  .blk{margin:8px 0}
+  .blk b{font-size:12.5px;color:var(--sub);font-weight:600;letter-spacing:.3px}
+  .blk p{margin:3px 0 0}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:7px;
+    padding:10px 12px;overflow-x:auto;margin:6px 0 0;font-size:12.5px;line-height:1.55}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:.94em}
+  p code,li code,td code{background:var(--code);padding:1px 4px;border-radius:4px}
+  table{width:100%;border-collapse:collapse;background:var(--card);
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:12px 0;font-size:13.5px}
+  th,td{padding:9px 11px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+  th{background:#f0f2f5;font-size:12.5px;color:var(--sub);font-weight:600;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td.file{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--sub);white-space:nowrap}
+  .oklist{background:var(--okbg);border:1px solid #b7dfc3;border-radius:10px;padding:14px 20px}
+  .oklist li{margin:4px 0}
+  .note{color:var(--sub);font-size:13px}
+  footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+  @media (max-width:760px){.sum{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>NASMusicTV 近期提交代码审阅</h1>
+  <div class="meta">
+    范围 <code>78b2784^</code>..<code>6a89c80</code>（28 个提交，v2.39.40 → v2.39.42，含 E57） ·
+    HEAD <code>6a89c80</code> · 首轮 2026-12-06 / 复审 2026-12-07 ·
+    方法：提交 diff + 当前源码静态审阅（复审轮实跑生成器对账与 git 计数），未执行 Gradle 编译 / 单测 / 真机运行
+  </div>
+</header>
+
+<div class="sum">
+  <div class="ok"><b>0</b><span>P0 阻断级问题</span></div>
+  <div class="p1"><b>15</b><span>P1 应修问题</span></div>
+  <div class="p2"><b>47</b><span>P2 建议项</span></div>
+  <div><b>4</b><span>组独立改动</span></div>
+</div>
+
+<div class="lead">
+  <p><b>总体判断</b>：四组改动没有发现会导致崩溃、数据损坏或功能完全不可用的 P0 缺陷；主干设计是清楚的——头像解析收口到唯一入口、短曲替换的写回集中在主线程无挂起点、E57 带了生成物对账与画质阶梯。但存在 15 个 P1，集中在三个方向：<b>头像链路的键域错配</b>让持久缓存这一"第一优先级"整体失效；<b>短曲重解析对播放器的控制过强</b>（自动流程会覆盖用户暂停、暂停态点重解析会直接起播、单次解析无预算无取消）；<b>E57 的三处工程缺口</b>（生成器与提交产物不一致、GL 资源无释放路径、8 条音频调制只接了 2 条）。</p>
+  <p><b>建议修复顺序</b>：① 头像键域 + 门禁（用户可见退化，改动小）→ ② 短曲重解析的 pause/resume 与预算（体感最差，且改动局限在协调器）→ ③ E57 释放路径与生成器对齐（防后续回归与显存占用）→ ④ 其余 P2 随手清理。</p>
+  <p><b>复审（2026-12-07）结论</b>：15 条 P1 逐条比对 HEAD 源码后全部仍成立，无一条已被后续提交修掉、也没有误判为 P1 的条目；本轮新做三件事——实跑 <code>node tools/lighthouse/gen_glsl.js</code> 得到生成器与提交产物的真实 diff（B2 由"重跑会坏"升级为可复现对照）、确认 <code>6283205</code> 的两份 strings.xml 均无该键（C-编译性由"疑似"改为确定）、修正首轮的范围口径（实为 28 个提交而非 15 个）。另修正 1 处乱码字符，并补 2 条首轮漏检的 P2（等级误标、id 别名未归一化）。未新增 P1。</p>
+</div>
+
+<!-- ============ 主题 A ============ -->
+<section>
+<h2>主题 A · 艺术家头像四级链路与单源化 <span class="cnt">6 个提交 · 6 个 P1 / 10 个 P2</span></h2>
+<p class="note">提交：78b2784、bd32cd4、c3fb414、c56261d、0a53f67、3e87e98。核心文件：<code>MainViewModel.kt</code>、<code>ArtistCoverResolver.kt</code>、<code>CoverUrlPersistentCache.kt</code>、<code>ArtistList.kt</code>、<code>ArtistDetailScreen.kt</code> 及两份门禁测试。</p>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>持久缓存按 artistId 写、按名字读：冷启动第 1 级缓存永不命中</h3></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/ui/viewmodel/MainViewModel.kt:308-312, 327-332, 3552 · backend/local/CoverUrlPersistentCache.kt:190-218</div>
+  <div class="blk"><b>证据</b>
+<pre><code>// exportTrustedArtistPortraits() 返回 id to url
+nasMusicApp.coverUrlPersistentCache.exportTrustedArtistPortraits().forEach { (id, url) -&gt;
+    m[PORTRAIT_KEY_PREFIX + id] = ResolvedPortrait(url, ArtistCoverTier.BACKEND)   // 只登记 "id:&lt;artistId&gt;"
+}
+// 读取却按名字查
+return resolvedArtistCovers[key]?.url
+    ?: resolvedArtistCovers[PORTRAIT_KEY_PREFIX + artistName]?.url                 // "id:&lt;名字&gt;"，永不命中</code></pre></div>
+  <div class="blk"><b>影响</b><p>离线/冷启动时，历史已缓存的可信头像全部取不到；每个艺人首次进入都要重走 NAS → 网易云 → 酷狗 → iTunes 全链。KDoc 声称的"本地缓存第一优先级"实际只在同一进程内成立。<br>⚠️ 附带一处文档与实现不符：<code>:309-310</code> 的注释写"载入时同时登记 id 与名字两种键"，代码只写了 <code>id:</code> 一种——这类注释会让人误以为问题已修，建议连同代码一起改。</p></div>
+  <div class="blk"><b>建议</b><p>载入时保留 <code>id:</code> 别名，同时在 <code>portraitFor</code> / <code>syncArtistPortraits</code> 用 <code>PORTRAIT_KEY_PREFIX + artist.id</code> 回查；或在落盘时同时写一份名字键。落地后补一条"持久缓存 id 键可被名字命中"的断言。</p></div>
+</div>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>unrated 历史封面键域同样错配，三个用途全部失效</h3></div>
+  <div class="loc">MainViewModel.kt:313-314, 3222, 3403, 3451, 3504</div>
+  <div class="blk"><b>证据</b>
+<pre><code>unratedArtistCovers = nasMusicApp.coverUrlPersistentCache.exportUnratedArtistCovers()
+    .mapKeys { ArtistSplitter.normalizeKey(it.key) }      // it.key 是 artistId
+val unrated = unratedArtistCovers[ArtistSplitter.normalizeKey(artist.name)]   // 用名字查</code></pre></div>
+  <div class="blk"><b>影响</b><p>三个用途——首帧显示（:3222）、触发重解析（:3403）、镜像到详情页（:3504）——全部恒不命中。老用户的历史封面既不显示、也不会被自动升级，与 KDoc"仅作首帧显示、命中真头像后自动升级"相反。</p></div>
+  <div class="blk"><b>建议</b><p>保留 id 为 key，读取用 <code>artist.id</code>；或在 <code>updateMergedData</code> 里先把 id 映射成名字再并入名字域。补一条"unrated 的 key 必须能被 artist.id 命中"的门禁。</p></div>
+</div>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>列表可见卡片每次进入组合都发全链请求：无负缓存、无上限、不随页面取消</h3></div>
+  <div class="loc">ui/screens/library/browse/ArtistList.kt:160-166 · MainViewModel.kt:3547-3586</div>
+  <div class="blk"><b>证据</b>
+<pre><code>item(key = "artist_${index}_${artist.id}", ...) {
+    LaunchedEffect(artist.name, artist.id) { onNeedArtistPortrait(artist.name, artist.id) }
+}
+// viewModel 侧：
+if (resolvedArtistCovers[key]?.tier?.isPortrait == true) return   // 只挡已成功
+if (!artistPortraitInFlight.add(key)) return                      // 只在途去重</code></pre></div>
+  <div class="blk"><b>影响</b><p><code>LaunchedEffect</code> 随 item 进出组合触发/取消，但真正的网络工作在 <code>viewModelScope.launch</code>，不随页面取消。解析失败（无真头像）的艺人滚走再滚回就再发一轮（最多 4 个请求）；item key 带 <code>index</code>，筛选/排序变化导致全表重排时所有可见卡片 key 变化 ⇒ 全屏一次性重发。离开屏幕的请求仍占 <code>Semaphore(4)</code>，当前屏卡片要排队等不可见艺人跑完。另外单曲链<b>完全绕过</b>批量链的 <code>artistCoverMaxAttempts</code>（2 次）上限——<code>ensureArtistPortrait</code> 只判 <code>tier.isPortrait</code>，没有次数护栏 ⇒ 批量链停手后，列表滚动仍可持续发起全链请求。</p></div>
+  <div class="blk"><b>建议</b><p>① 加"本次会话已尝试"负缓存（带退避/短 TTL）；② 改为对 <code>layoutInfo.visibleItemsInfo</code> 做 <code>snapshotFlow</code> 统一派发；③ 记录 <code>Job</code> 并在离开/不可见时取消。</p></div>
+</div>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>单曲链无熔断、无调用超时、空结果不缓存，且与批量链并行重复请求</h3></div>
+  <div class="loc">backend/local/ArtistCoverResolver.kt:99-115, 403-425 · NasMusicApp.kt:375-382 · MainViewModel.kt:3436 与 3558</div>
+  <div class="blk"><b>证据</b>
+<pre><code>resolveNeteaseArtistCover(name)?.let { return@withContext ResolvedArtistCover(it, ArtistCoverTier.NETEASE) }  // 无失败计数/无缓存
+client.newCall(request).execute().use { resp -&gt; ... }   // 阻塞 execute，只有 connect15s/read20s，无 callTimeout</code></pre></div>
+  <div class="blk"><b>影响</b><p>批量链有 <code>SOURCE_FAIL_LIMIT=8</code> 熔断，单曲链完全没有；与批量链并行跑同一条链且互不去重，首屏打开曲库的第三方请求量约为必要量的 2 倍。网易云搜索接口对高频访问会限流（460/空体），与上一条的重复触发叠加后风险线性放大。单艺人最坏耗时约 4×(15+20)s。</p></div>
+  <div class="blk"><b>建议</b><p>加秒级节流 + 失败短路（源冷却或内存 memo）＋ 空结果短 TTL 缓存；给专用 client 设 <code>callTimeout</code>（如 8s）；批量与单曲共用一张"在途表"。</p></div>
+</div>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>兜底歌曲封面可能顶掉后端列表自带的真头像</h3></div>
+  <div class="loc">MainViewModel.kt:335-343, 3221-3231, 3433-3442</div>
+  <div class="blk"><b>证据</b>
+<pre><code>val existing = resolvedArtistCovers[key] ?: resolvedArtistCovers[PORTRAIT_KEY_PREFIX + artistId]
+if (existing != null &amp;&amp; existing.tier.isPortrait &amp;&amp; !tier.isPortrait) return   // existing==null 时 SONG_COVER 直接写入
+when {
+    resolved != null -&gt; artist.copy(coverUrl = resolved)     // resolved 可能是 SONG_COVER
+    artist.coverUrl != null -&gt; artist                       // 后端 Primary 被排到后面
+}</code></pre></div>
+  <div class="blk"><b>影响</b><p>批量链把 pending 的 <code>coverUrl</code> 抹掉重解析，P0 取不到、在线源又熔断时落到 P4 歌曲封面并写入统一表，随后 <code>resolved != null</code> 把 Jellyfin 真头像覆盖成专辑封面。表现为"本来有头像的艺人显示成专辑封面"。<span class="note">（依据代码路径推断，未用真实数据复现）</span></p></div>
+  <div class="blk"><b>建议</b><p><code>putPortrait</code> 在 <code>existing == null</code> 且后端已有 <code>coverUrl</code> 时不写 SONG_COVER；<code>updateMergedData</code> 优先级改为"真头像 → 后端 coverUrl → 兜底"；兜底图不进统一表。</p></div>
+</div>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>Subsonic / Navidrome 的 coverArt 仍被当头像，灰星占位图未根除</h3></div>
+  <div class="loc">backend/impl/NavidromeAdapter.kt:291-299 · backend/impl/SubsonicAdapter.kt:293-299 · ArtistList.kt:186-189 · ArtistDetailScreen.kt:336-338</div>
+  <div class="blk"><b>证据</b>
+<pre><code>obj.has("coverArt") &amp;&amp; !obj.get("coverArt").isJsonNull -&gt;
+    obj.get("coverArt").asString.takeIf { it.isNotBlank() }?.let { buildCoverUrl(it) }</code></pre></div>
+  <div class="blk"><b>影响</b><p>提交说明的根因是"Navidrome 对无艺人图条目返回灰星占位图（非 404）"，而这里拼出的 URL 与原来形状一致；只要 <code>getArtists</code> 响应带 <code>coverArt</code>，灰星图就会作为 <code>artist.coverUrl</code> 进入显示链路。缺陷只是把过滤点从 resolver 挪到 MainViewModel，未消除。<span class="note">（需抓一次 /rest/getArtists 响应确认实际返回体）</span></p></div>
+  <div class="blk"><b>建议</b><p>适配器层把 <code>coverArt</code> 标为"未知来源"，仅作最后兜底且不参与头像优先级；或给 <code>Artist</code> 增加"来自 artistImageUrl"的标记，显示侧只认该标记。</p></div>
+</div>
+
+<table>
+  <tr><th style="width:26%">位置</th><th>P2 问题与建议</th></tr>
+  <tr><td class="file">MainViewModel.kt:3575 / 3501-3510</td><td><b>实时头像表两个线程两个写点</b>，<code>_artistPortraits.value + pair</code> 非原子，可能闪回/偶发不刷新 → 两处改用 <code>MutableStateFlow.update</code>。</td></tr>
+  <tr><td class="file">MainViewModel.kt:335-343</td><td><b>putPortrait 检查-写入非原子</b>，真头像可能被并发写回的兜底图降级 → 用 <code>merge</code>/<code>compute</code> 合成一次原子操作。</td></tr>
+  <tr><td class="file">MainViewModel.kt:352 / 3451</td><td><b>unratedArtistCovers 非 volatile 且 <code>x = x - k</code> 并发丢更新</b> → <code>@Volatile</code> + <code>ConcurrentHashMap</code> 或 <code>AtomicReference</code>。</td></tr>
+  <tr><td class="file">MainViewModel.kt:3465-3474 · ArtistCoverResolver.kt:278-280</td><td><b>P4-only 补充通道对带 coverUrl 的艺人恒跳过</b>（内部首行 <code>if (artist.coverUrl != null) continue</code>），注释承诺的兜底对这些艺人从不发生 → 传入前同样 <code>copy(coverUrl = null)</code>。</td></tr>
+  <tr><td class="file">CoverUrlPersistentCache.kt:118-122, 129</td><td><b>无 TTL/失效校验；<code>artistTier:</code> 与 URL 共用容量</b>，每个头像占 2 条目、实际容量腰斩，tier 被淘汰后条目退化为 unrated 触发重解析 → tier 不计数（或合并成 <code>url|tier</code> 单条目），加软过期。</td></tr>
+  <tr><td class="file">ArtistPortraitSingleSourceGateTest.kt:161-166, 238-245</td><td><b>门禁负向自证空转</b>（replace 后断言不含原串，恒真），且 <code>:164</code> 把"按 id 别名短路"锁成违规，正好挡住 P1 修法 → 改为对语义违规变体执行真正判据；删掉冲突断言；补键域断言。</td></tr>
+  <tr><td class="file">MainViewModel.kt:3575 · LibraryBranch.kt:66</td><td><b>每个头像到达都换新 Map 实例</b>，整棵曲库页重组，首屏十几张陆续到达即十几次全屏重组 → 200ms 批次合并，或把头像表下推到卡片级 StateFlow。</td></tr>
+  <tr><td class="file">MainViewModel.kt:311</td><td><b>启动预载把来源等级一律写成 <code>BACKEND</code></b>：<code>exportTrustedArtistPortraits()</code> 返回的是 <code>id to url</code>，丢掉已落盘的 <code>artistTier:</code>，载入时统一 <code>ResolvedPortrait(url, ArtistCoverTier.BACKEND)</code> ⇒ 网易云/酷狗/iTunes 来源被误标为后端头像，后续任何"是否可信/能否被兜底覆盖"的判断都基于错误等级 → export 一并返回 tier（<code>Triple</code> 或 data class），或载入时按 id 回查 <code>getArtistCoverTier</code>。</td></tr>
+  <tr><td class="file">MainViewModel.kt:327-332</td><td><b>id 别名回查用了未归一化的名字</b>：<code>resolvedArtistCovers[PORTRAIT_KEY_PREFIX + artistName]</code>，而写入侧与 <code>key</code> 都用 <code>normalizeKey</code> ⇒ 即使将来真按 id 落键，名字含空白/大小写/全角差异的艺人仍会漏命中 → 统一用 <code>PORTRAIT_KEY_PREFIX + key</code>。</td></tr>
+  <tr><td class="file">CoverUrlPersistentCache.kt:190-218 · data/model/Artist.kt</td><td><b>格式越界</b>：两个 export 函数 1 空格缩进；<code>Artist.kt</code> 缺文件末尾换行 → 与类内风格对齐、补换行。</td></tr>
+</table>
+</section>
+
+<!-- ============ 主题 B ============ -->
+<section>
+<h2>主题 B · E57「灯塔」可视化 <span class="cnt">3 个提交 · 3 个 P1 / 11 个 P2</span></h2>
+<p class="note">约 5200 行 raw GLES30 代码（<code>visualizer/lighthouse/**</code>）+ 生成工具 <code>tools/lighthouse/**</code>。本次审阅重点：GL 生命周期、生成物可再生性、音频调制接线、门禁有效性。</p>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>8 条音频调制只接了 2 条，6 条算完即丢</h3></div>
+  <div class="loc">visualizer/lighthouse/LighthouseAudioModulation.kt:94-104 · LighthouseGlScene.kt:885, 889, 761, 680, 715, 732</div>
+  <div class="blk"><b>证据</b>
+<pre><code>waveAmpDelta = (MAX_WAVE_GAIN * bass).coerceIn(0f, MAX_WAVE_GAIN),   // 计算
+// 消费侧只上传了：
+glUniform1f(prog.loc("uWaveAmp"), p.waveAmp)          // 未叠加 waveAmpDelta
+glUniform1f(prog.loc("uWhitecap"), maxOf(p.whitecap, 0f))   // 未用 whitecapFloor
+// 全仓使用计数：waveAmpDelta 0、whitecapFloor 0、coverageDelta 0、
+//              rainFloor 0、camYOffset 0、sunElevDrop 0；lampDelta 1、mistDelta 2</code></pre></div>
+  <div class="blk"><b>影响</b><p>音乐实际只影响灯塔亮度与雾浓度；浪高、白浪、云量、雨、相机微震、太阳角完全不跟拍。单测只断言增益数值（<code>LighthouseTimeline180Test</code> 的 A1/A3 用例），掩盖了这条断链。</p></div>
+  <div class="blk"><b>建议</b><p>把 <code>gains</code> 传进各 upload 函数按 KDoc 公式接线；补一条源码门禁断言 8 个字段都在 <code>LighthouseGlScene</code> 被读取。</p></div>
+</div>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>LighthouseGlsl.kt 与 gen_glsl.js 产物不一致：重跑生成器会让 3 个 program 编译失败</h3></div>
+  <div class="loc">glsl/LighthouseGlsl.kt:304-307, 574-575 · tools/lighthouse/gen_glsl.js:76-78 · glsl/LighthouseShaders.kt:171</div>
+  <div class="blk"><b>证据</b>
+<pre><code>// 实测：node tools/lighthouse/gen_glsl.js 后 git diff（生成器读的是 docs/archive 原型）
+-in vec3 normal;                      ← 提交件没有，生成器注入了
+ in float aSpacing;
+-uniform mat4 projectionMatrix;
+-uniform mat4 viewMatrix;             ← 提交件有，生成器没注入
++uniform sampler3D uNoise;            ← SEA_FS 段
+-uniform sampler3D uNoise;            ← MESH_FS 段（生成器把它从 FS 挪到了 VS 位置）</code></pre></div>
+  <div class="blk"><b>影响</b><p>SEA_VS / MESH_VS 依赖 <code>projectionMatrix</code>/<code>viewMatrix</code>（<code>LighthouseGlScene.kt:566-567, 610-611</code> 每帧上传这两个 uniform），生成器不注入就是未声明标识符 ⇒ 重跑 <code>node tools/lighthouse/gen_glsl.js</code> 后海面与灯塔/礁石整块编译失败消失，而 Kotlin 编译与单测都不报错。文件头与 AGENTS.md 都写着"勿手改、与生成器逐字节一致"，但目前没有任何测试比对生成器输出与提交文件——本轮只能靠手工跑脚本才发现。</p></div>
+  <div class="blk"><b>建议</b><p>把 <code>projectionMatrix</code>/<code>viewMatrix</code> 注入回生成器的 rh 分支、去掉多余 <code>normal</code>；<code>uNoise</code> 只保留一处；补一条"生成器输出 == LighthouseGlsl.kt"的对账测试。</p></div>
+</div>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>GL 资源无显式释放路径：releaseGl() 是死代码、onExit() 未实现</h3></div>
+  <div class="loc">LighthouseGlScene.kt:1176-1177 · LighthouseRenderer.kt:23-65 · LighthouseGLSurfaceView.kt:54</div>
+  <div class="blk"><b>证据</b>
+<pre><code>/** `onExit`：GL 线程释放全部资源。 */
+fun releaseGl() { ... }            // 全仓仅此一处定义，无调用者
+preserveEGLContextOnPause = true   // 上下文被刻意保留
+// LighthouseRenderer 只覆写了 onEnter / onViewAttached / onViewDetached
+// 接口 VisualizerRenderer.onExit() {} 默认空实现</code></pre></div>
+  <div class="blk"><b>影响</b><p>6 张颜色目标（1080p 档 scene RGBA16F ≈16 MB）+ 24 位深度纹理 + 1 MB 3D 噪声 + 9 组 mesh VBO，只能等 EGL 上下文销毁才由驱动回收；而暂停期上下文被刻意保留、切主题时 View 被丢弃，释放时机不可控。与 E55 同形，但 E57 占用大一个量级。</p></div>
+  <div class="blk"><b>建议</b><p><code>LighthouseRenderer</code> 实现 <code>onExit()</code> → <code>view?.queueEvent { scene.releaseGl() }</code>；或在 View 的 <code>onDetachedFromWindow</code> 排队释放。用 <code>dumpsys meminfo</code> 对比"反复进出 10 次"验证不涨。</p></div>
+</div>
+
+<table>
+  <tr><th style="width:26%">位置</th><th>P2 问题与建议</th></tr>
+  <tr><td class="file">LighthouseGLSurfaceView.kt:49-70 · GlScene.kt:148, 174, 79</td><td><b>跨线程字段缺 @Volatile</b>：<code>pinLevel</code>/<code>levelIndex</code>/<code>adaptivePinned</code>/<code>onRenderSizeChanged</code>/<code>fps</code> 由主线程或 GL 线程单侧写、另一侧读，可能不可见 → 加 <code>@Volatile</code> 或统一走 <code>queueEvent</code>。</td></tr>
+  <tr><td class="file">LighthouseGlScene.kt:399-401, 417-421</td><td><b>恢复播放未重置 lastNs</b>，恢复首帧 dt 被夹到 1 s，叙事/云漂移/光束相位一次性跳进 → <code>onResume</code> 时置 <code>lastNs = now</code>。</td></tr>
+  <tr><td class="file">LighthouseStormTimeline.kt:247-254, 339 · GlScene.kt:344-354</td><td><b>timeline.tanX 全仓无赋值</b>，闪电横向范围恒按 16:9 展开，4:3/竖屏与原型不一致，失效重抽路径成死代码 → 在 <code>resizeTargets()</code> 里按画幅赋值并补 4:3 断言。</td></tr>
+  <tr><td class="file">LighthouseGlScene.kt:786, 801-808</td><td><b>闪电方向把 +250 加在 y，原型加在 z</b>，与"逐字移植"口径偏离 → 改回 dz，或注明有意修正。</td></tr>
+  <tr><td class="file">LighthouseGlScene.kt:885</td><td><b>uWaveAmp 丢了原型 ±0.65% 风摆</b>（<code>waveAmp*(1+.05*Ne)</code>）→ 复用同一 <code>ne</code>。</td></tr>
+  <tr><td class="file">LighthouseGlScene.kt:391, 423, 535-536, 566-567, 732</td><td><b>每帧大量短命对象</b>：<code>params()</code> 每帧调 6 次、每次 new 15 个 FloatArray；<code>FloatBuffer.wrap</code>；每 program 重建矩阵 → 缓存/复用，20fps 下每秒数千对象易触发 GC 抖动。</td></tr>
+  <tr><td class="file">LighthouseGlScene.kt:1345-1363, 1452-1459</td><td><b>链接失败被缓存成当前档次</b>，首帧失败无重试、只留一行 Log.e，用户侧只看到缺 pass 的画面 → 失败不写 <code>linkedProfile</code>，并走可见降级路径。</td></tr>
+  <tr><td class="file">LighthouseGlScene.kt:1085-1141</td><td><b>FBO 完整性只做 4×4 探针</b>，目标尺寸分配失败（OOM）时 FBO 不完整 → 采样全 0 黑屏无日志；<code>createColorTarget</code> 后判 <code>glCheckFramebufferStatus</code>，失败回落 RGBA8。</td></tr>
+  <tr><td class="file">LighthouseGlScene.kt:390-397 · GLSurfaceView.kt:70, 80-86</td><td><b>尺寸不匹配时每帧 post 一次 setFixedSize 并直接 return</b>，若 Surface 被 WM 约束成别的值则永久冻结 → 请求去重 + 2 s 超时回落并记日志。</td></tr>
+  <tr><td class="file">LighthouseGlScene.kt:917-938, 1029-1047</td><td><b>全屏 VBO 句柄丢失、噪声纹理重建前不删</b>（保留上下文/测试路径上真泄漏）→ 保存句柄并在 <code>releaseGl</code>/重建前删除。</td></tr>
+  <tr><td class="file">LighthouseLighthouseMesh.kt:51-58, 86-118 · LighthouseUniformUploadGateTest.kt:70-79</td><td><b>mesh 无黄金/结构测试</b>且 <code>Part</code> 常驻 2–3 MB CPU 数组；<b>uniform 门禁按全场景并集</b>不区分 program（某 uniform 只在另一 program 绑定期上传也会放行）→ 拆纯函数加黄金断言；门禁按 program 建集合。</td></tr>
+</table>
+</section>
+
+<!-- ============ 主题 C ============ -->
+<section>
+<h2>主题 C · 网络歌曲试听版 / 短曲重解析 <span class="cnt">5 个提交 · 5 个 P1 / 13 个 P2</span></h2>
+<p class="note">提交：d99f7fe、745777d、7f5006a、6283205、62978e2。核心文件：<code>ShortTrackReplacementCoordinator.kt</code>、<code>NetworkMusicManager.kt</code>、<code>FullSongResolver.kt</code>、<code>RejectedPlayUrlStore.kt</code>、<code>PlayerManager.kt</code>。</p>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>自动模式解析结束后无条件 resume()，会覆盖用户在查找期间的暂停</h3></div>
+  <div class="loc">player/ShortTrackReplacementCoordinator.kt:107, 129, 157</div>
+  <div class="blk"><b>证据</b>
+<pre><code>if (mode == Mode.AUTO_SHORT) app.playerManager.resume()   // 未找到 / 异常分支
+// wasPlaying 只在 :107 捕获，仅用于 :143 的 autoPlay，未参与 resume 判定</code></pre></div>
+  <div class="blk"><b>影响</b><p>解析可长达数十秒，用户在此期间按暂停后，<code>NoNewResult</code> 分支照样起播；<code>resume()</code> 只挡 MTV，不挡用户意图。"按了暂停却自己响起来"是最容易被投诉的行为。</p></div>
+  <div class="blk"><b>建议</b><p>恢复条件改为"当前 <code>wantsToPlay</code> 仍等于我们 pause 前的值"；或给 <code>PlayerManager</code> 加 <code>pauseTransient()/resumeTransient()</code> 成对 API，用户任何 <code>playPause()</code> 作废该标记。</p></div>
+</div>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>同源/多源命中走 playQueue，暂停态点「重解析」会直接起播</h3></div>
+  <div class="loc">ShortTrackReplacementCoordinator.kt:146-149 · player/PlayerManager.kt:1172</div>
+  <div class="blk"><b>证据</b>
+<pre><code>val queue = latest.queue.toMutableList()
+queue[index] = hit.song.copy(streamUrl = hit.playUrl)
+app.playerManager.playQueue(queue, index)
+// playQueue 内：
+p.prepare()
+if (!suppressPlayback) p.play()      // 只挡 MTV，不区分用户原本是否暂停</code></pre></div>
+  <div class="blk"><b>影响</b><p><code>wasPlaying</code> 只作用于 <code>FORCE_REFRESH</code> 分支，<code>SAME_SOURCE/CROSS_SOURCE</code> 没有等价开关，与协调器注释"暂停中手动重载：仍需回写队列，但不强制起播"直接矛盾。</p></div>
+  <div class="blk"><b>建议</b><p>给 <code>playQueue</code> 加 <code>autoPlay: Boolean = true</code> 参数（默认值保证既有调用点语义不变），协调器传 <code>autoPlay = mode == AUTO_SHORT || wasPlaying</code>。</p></div>
+</div>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>单次重解析无总预算、无取消：自动模式全程静音，可串到分钟级</h3></div>
+  <div class="loc">backend/network/NetworkMusicManager.kt:765-822 · FullSongResolver.kt:88-104 · PlayerManager.kt:1016</div>
+  <div class="blk"><b>证据</b>
+<pre><code>for (svc in targets) { for (candidate in pool) { ... } }        // 源 × 候选扇出
+suspend fun probeDuration(song: Song, url: String, timeoutMs: Long = 5000L): Long {
+// 端点链预算 RESOLVE_BUDGET_MS = 12_000L（MetingApiService.kt:158）</code></pre></div>
+  <div class="blk"><b>影响</b><p>单源最坏 ≈ 1 次搜索 + 3 次解析（每次 12s）+ 3 次 5s 探测 ≈ 60s；遍历其余源再翻倍。全程 <code>pause()</code> 按住，用户只看到顶部一行提示；切歌不取消在途请求（只在写回前丢弃结果）。"网络风暴 + 长时间静音"的组合。</p></div>
+  <div class="blk"><b>建议</b><p>加总 deadline（8–10s）与逐源/逐候选预算；候选上限降到 1–2；协调器保存 <code>Job</code> 并在 <code>onMediaItemTransition</code> 取消；自动模式改为不暂停或仅静音。</p></div>
+</div>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>命中候选被探测两次，且每次探测新建 OkHttpClient + 线程池</h3></div>
+  <div class="loc">NetworkMusicManager.kt:815 · FullSongResolver.kt:92 · PlayerManager.kt:1024-1026 · baidu/BaiduHttpDataSourceFactory.kt:52-54</div>
+  <div class="blk"><b>证据</b>
+<pre><code>if (isStillTrial(candidate, url)) continue            // manager 侧第一次探测
+val durationMs = try { probeDuration(song, url) } ...  // resolver 侧第二次探测
+val daemonExecutor = java.util.concurrent.Executors.newCachedThreadPool { r -&gt; ... }</code></pre></div>
+  <div class="blk"><b>影响</b><p>命中路径白跑一次完整探测（真实网络 + 解析头）；每次探测新建客户端与线程池，连接池无法复用，与项目既有"避免重复网络请求"的取向不一致。</p></div>
+  <div class="blk"><b>建议</b><p>探测结果随 <code>CrossSourceResult</code> 返回（加 <code>probedDurationMs</code>），resolver 不再重探；<code>BaiduHttpDataSourceFactory</code> 暴露进程级单例共用连接池。</p></div>
+</div>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>logicalKey 不跨替换产物稳定，自动次数与已拒集合被重置（存在链式反复替换）</h3></div>
+  <div class="loc">backend/network/RejectedPlayUrlStore.kt:27-28 · ExtendedCandidateMatcher.kt:37-46, 64-73</div>
+  <div class="blk"><b>证据</b>
+<pre><code>fun logicalKey(song: Song): String =
+    ArtistSplitter.normalizeKey(song.title) + "|" + ArtistSplitter.normalizeKey(song.artist)
+// 命中「晴天（Live）」后标题归一化为「晴天(live)」⇒ 与原曲不同键
+// 类注释却写「跨替换产物保持不变」</code></pre></div>
+  <div class="blk"><b>影响</b><p>扩展范围命中 live/未标注歌手版本后，会话键变化 ⇒ <code>autoAttempts</code> 归零、已拒 URL/已试 id 全丢；叠加"探测超时/UNKNOWN 放行"，一次探测失败就换到另一个短曲变体，下一轮又是新键、又是 2 次额度 ⇒ "换链接但永远 30 秒"的链式放大。</p></div>
+  <div class="blk"><b>建议</b><p>会话键取"首次触发时的逻辑键"并随替换继承（协调器迁移 session）；或键只取首次归一化标题 + 首次歌手。补一条"命中 Live 变体后 logicalKey 与原曲相同"的断言（现有测试用例名如此但断言对象错了，见下表）。</p></div>
+</div>
+
+<table>
+  <tr><th style="width:26%">位置</th><th>P2 问题与建议</th></tr>
+  <tr><td class="file">ShortTrackReplacementCoordinator.kt:63, 98, 160</td><td><b>generation 非原子、跨线程自增</b>（IO 线程 <code>++generation</code>），并发重载可能同代；先完成者把 <code>_uiState</code> 置 Idle，后一条 Finding 消失 → 改 <code>AtomicInteger</code>；Idle 只在 <code>myGeneration == generation</code> 时写。</td></tr>
+  <tr><td class="file">ShortTrackReplacementCoordinator.kt:99, 125, 133-137</td><td><b>自动次数检查与自增非原子</b>（中间隔着整段网络等待），且 Discarded 也计数 → store 提供 <code>tryAcquireAutoAttempt()</code> 原子方法，Discarded 回退。</td></tr>
+  <tr><td class="file">PlayerManager.kt:1233-1241</td><td><b>updateStreamUrl 只改 queue 不改 currentSong</b>，T3 一致性问题窗口；已下载曲目会被覆盖成 24 分钟失效的在线链接 → 同一 <code>update{}</code> 里同步 currentSong；已下载保留本地路径。</td></tr>
+  <tr><td class="file">PlayerManager.kt:1272</td><td><b>replayAt 缺 suppressPlayback 判断</b>，MTV 模式下可能起主播放器音量（<code>resume()</code> 专门防的就是这个）→ 与 <code>resume()</code> 同口径。</td></tr>
+  <tr><td class="file">ShortTrackReplacementCoordinator.kt:108-161</td><td><b>取消路径不复位 pause</b>：<code>CancellationException</code> 原样抛出（正确），但 <code>pause()</code> 已生效且 finally 只复位 UI 态 → 与 P1 合并成 transient pause API。</td></tr>
+  <tr><td class="file">MetingApiService.kt:596-600</td><td><b>catch (Exception) 吞掉取消</b>（项目既有 <code>rethrowIfCancellation()</code> 在此缺失），取消后仍会把端点链跑满 12s 预算 → catch 首行补上。</td></tr>
+  <tr><td class="file">RejectedPlayUrlStoreTest.kt:22-31</td><td><b>用例名"逻辑键不变"但断言对象是另一首默认标题的歌</b>，<code>replaced</code> 声明后未使用——按名补断言会失败，正是 P1 根因；另缺协调器/扇出/取消语义测试 → 修正并补 4 类用例。</td></tr>
+  <tr><td class="file">ExtendedCandidateMatcher.kt:42-45</td><td><b>isSameArtist 用包含判定</b>，"周杰"会被当成"周杰伦" → 按并列分隔符切分后逐段全等，或复用 <code>ArtistSplitter</code> 的切分结果。</td></tr>
+  <tr><td class="file">RejectedPlayUrlStore.kt:30-44, 102-106</td><td><b>TTL 只在容量满时检查</b>（不达 64 首永不清理，自动找完整版对某曲永久失效）；读接口也 <code>getOrPut</code> 建空会话；synchronized 与 ConcurrentHashMap 混用 → TTL 挪到读入口，读不建键，只保留一种并发设施。</td></tr>
+  <tr><td class="file">ShortTrackPolicy.kt:25-31 · PlayerManager.kt:305</td><td><b>60s 阈值去掉元数据反证</b>后，30–60s 的铃声/儿歌会被逐首替换，<code>metadataDurationMs</code> 成死参数 → 保留弱反证（元数据长、实际短 = 高置信试听版），短曲要求更高门槛。</td></tr>
+  <tr><td class="file">FullSongResolver.kt:102 · NetworkMusicManager.kt:792-819</td><td><b>成功放行也打 AppLog.e</b>，单次重解析十几行 error 淹没真机日志 → 成功只留首条，其余 <code>AppLog.d</code>。</td></tr>
+  <tr><td class="file">app/build.gradle.kts:266-267</td><td><b>versionCode 227 承载至少三版不同代码</b>（曾升 228 又回退）；若 227 曾对外分发，老用户永远收不到后续两轮修复 → 确认分发状态后决定是否换号，或显式写明"历史 227 包作废"。</td></tr>
+  <tr><td class="file">PlayerSettingsSection.kt:98 · values/strings.xml</td><td><b>6283205 单独不可编译</b>：引用 <code>settings_extended_reload_scope</code>，该提交内 values/ 与 values-en/ 两份 strings.xml 均无此键（实测各 0 处），由 62978e2 补齐 → 资源与引用合并同一提交，避免 bisect 误判。</td></tr>
+</table>
+</section>
+
+<!-- ============ 主题 D ============ -->
+<section>
+<h2>主题 D · 沉浸播放页简化与提交卫生 <span class="cnt">1 个 P1 / 13 个 P2</span></h2>
+
+<div class="issue">
+  <div class="ih"><span class="sev p1">P1</span><h3>进入沉浸态会销毁当前焦点节点，全页无焦点兜底（TV 遥控器退化）</h3></div>
+  <div class="loc">ui/screens/NowPlayingScreen.kt:320, 484, 727</div>
+  <div class="blk"><b>证据</b>
+<pre><code>if (!isImmersiveMode) {          // 工具条整行（+ 两个弹窗）在此条件内
+LaunchedEffect(Unit) { ... playPauseFocusRequester.requestFocus() }   // 仅首次组合执行
+FocusableSurface(onClick = onExitImmersive, modifier = modifier, ...)   // 无 focusRequester</code></pre></div>
+  <div class="blk"><b>影响</b><p>改动前工具条在沉浸态仍存在、焦点可原地保留；改后若从工具条（来源/高亮/音量等）点封面进入沉浸，焦点节点被移出组合，而沉浸页只有封面一个可聚焦元素且不主动抢焦点 ⇒ 可能"无焦点高亮、方向键无响应，只能按 OK/BACK 退出"。<span class="note">（代码推断，需真机确认；若实测能自动落焦则降为 P2）</span></p></div>
+  <div class="blk"><b>建议</b><p>沉浸分支加 <code>FocusRequester</code> 挂在封面并 <code>LaunchedEffect</code> 请求焦点；退出沉浸时把焦点还给播放/暂停按钮。</p></div>
+</div>
+
+<table>
+  <tr><th style="width:26%">位置</th><th>P2 问题与建议</th></tr>
+  <tr><td class="file">NowPlayingScreen.kt:579, 595, 605</td><td><b>睡眠定时 / 音质弹窗被连带包进非沉浸分支</b>，状态与可见性可能不同步（卸载不复位、退出后又弹出）→ 两个 <code>if (showXxxDialog)</code> 移到分支外，或进入沉浸时显式置 false。</td></tr>
+  <tr><td class="file">NowPlayingScreen.kt:841-873</td><td><b>沉浸进度线丢时长文本、直播标识与无障碍语义</b>，seek 只剩"点歌词行"一条路 → 补不可聚焦的 <code>progressBarRangeInfo</code> 语义，电台态保留直播标识。</td></tr>
+  <tr><td class="file">docs/archive/immersive-playback-simplification-plan.md:3, 71</td><td><b>归档方案仍标"待评审"</b>，且"删除 PortraitThinProgress"与实现不符（:2010 仍在用）→ 文档头改为"已实施（偏差：保留函数、弹窗改条件渲染）"，行号标注为方案期快照。</td></tr>
+  <tr><td class="file">ShortTrackPolicy.kt:26 · LibraryScreen.kt:247 · ArtistList.kt:57 · MainViewModel.kt:5837</td><td><b>4 处注释仍写从未出货的 v2.39.43</b>，与 2.39.42 / 无该 CHANGELOG 段矛盾 → 分别改为 v2.39.42（第 2 轮修订）与 v2.39.40（第 3/4 轮修订）。</td></tr>
+  <tr><td class="file">docs/technical-overview.md:29891</td><td><b>§10.444 把读取侧修复记成 v2.39.42</b>，与 §10.442 的 v2.39.40 冲突（2.39.42 实际是短曲版本）→ 引句改为"§10.442（合入 v2.39.40）"。</td></tr>
+  <tr><td class="file">docs/technical-overview.md:29676, 29955 · docs/archive/README.md:1019</td><td><b>§10.437 编号被两节重复占用</b>，归档 README 引用产生歧义；E57 段仍标"在办"（已随 v2.39.41 发布并定稿）→ E57 顺延空号并改标题，README 同步改号。</td></tr>
+  <tr><td class="file">CHANGELOG.md:19 · values/strings.xml:1926</td><td><b>CHANGELOG 引用不存在的文案</b>「已切换（扩展范围）」→ 改引实际字符串「已切换到扩展范围的版本」。</td></tr>
+  <tr><td class="file">app/build.gradle.kts:266（历史 3e87e98 / 7f5006a）</td><td><b>versionCode 历史出现下降</b>（228 → 225 → 227），Android 禁止降级安装；仓库内无 228 产物，属条件性风险 → 在技术总览补"228 未构建、未安装"结论，今后未出货号回退前先确认。</td></tr>
+  <tr><td class="file">refs/tags/v2.39.42</td><td><b>轻量标签</b>（commit），与 v2.39.35/36/38 的附注标签惯例不一致，发布记录丢失 → 经确认后重建附注标签（涉远端需先取得许可）。</td></tr>
+  <tr><td class="file">AGENTS.md:105 · app/src/test/.../visualizer/fx/FxCoverageScanTest.kt:116, 291</td><td><b>AGENTS 记"28 个渲染器"与测试判据 <code>&gt;= 27</code> 不一致</b>，删一个仍绿；<code>scannedRoots = ["renderers","photo"]</code> 也不含 lighthouse/ → 断言改 <code>&gt;= 28</code> 或精确值，AGENTS 注明独立包不在扫描根内。</td></tr>
+  <tr><td class="file">docs/visualizer-effects-list.md:3</td><td><b>版本戳落后</b>（v2.39.41 / 226）→ 有实质变化时再刷，或改为版本无关的"来源=VisualizerTheme"。</td></tr>
+  <tr><td class="file">.gitignore · docs/张宇晴歌单.txt</td><td><b>未跟踪文件未被忽略</b>，一次 <code>git add -A</code> 即入历史 → 写 <code>.git/info/exclude</code>（仅本机）或确认后加规则；不建议提交该文件（未评价内容）。</td></tr>
+  <tr><td class="file">NowPlayingScreen.kt:841, 2450 · KaraokePlaybackScreen.kt:612 · MvPlaybackScreen.kt:470</td><td><b>细进度线第 4 份重复实现</b>，四处各自维护轨道/渐变/2dp，且新实现用 <code>NasMusicBrushes.progressBar</code>、旧实现纯色 → 抽公共 <code>ThinProgressLine</code> 复用。</td></tr>
+</table>
+</section>
+
+<!-- ============ 无问题 ============ -->
+<section>
+<h2>已核查无问题的关键项</h2>
+<div class="oklist">
+<ul>
+  <li><b>短曲写回线程与原子性</b>：<code>reloadSuspend</code> 整段 <code>withContext(Dispatchers.Main.immediate)</code>，stale 校验（generation + queue[index].id）与写回之间无挂起点，未发现"校验完被插队"。</li>
+  <li><b>短曲触发判据</b>：用 ExoPlayer 实测时长而非元数据，排除项（!enabled / 非网络歌 / weather / !wantsToPlay / inTransition / ≤0）完整；1Hz 轮询有 transitionToken 去重。</li>
+  <li><b>排除集不会从 Meting 出口漏出</b>：guard 覆盖 enhancer 命中 / netId 为空 / 端点命中三个出口，写缓存前二次校验；负数缓存不被"只有试听版"污染。</li>
+  <li><b>设置项链路</b>：两个新开关默认 false、DataStore 读/写/导入齐全、live StateFlow 即时生效、关闭后首行早退；两份 strings.xml 10 个键语义一致。</li>
+  <li><b>头像链路的写入唯一性与持久化工程性</b>：批量 / P4 / 单曲三条路都经 <code>putPortrait</code>；落盘只存真头像；2s debounce + 版本 CAS + tmp/rename 重试 + 损坏 JSON 容错；IO 线程写。</li>
+  <li><b>头像解析链顺序与失败处理</b>：批量与单曲均为 BACKEND → NETEASE → KUGOU → ITUNES；网络层全部 try-catch 返回 null，不抛 UI；Jellyfin 只认 Primary、不再用 Backdrop 冒充。</li>
+  <li><b>minSdk 22 兼容</b>：新增代码未用 <code>newKeySet()/List.of/Map.of</code> 等 API 24+ 符号，<code>Collections.newSetFromMap</code> 有注释说明。</li>
+  <li><b>E57 相机/矩阵/uniform 接线</b>：<code>viewFromBasis</code> 与 <code>uCamFwd/Up/Right</code> 同源正交，<code>mul4</code> 列主序正确，uniform 名/类型/数组长度与声明一致，8 个 program 的纹理单元无冲突。</li>
+  <li><b>E57 帧率无关与状态契约</b>：dt 帧率无关、换档重建后跳过重建开销；LOW/HIGH 两档 uniform 集合相同；着色器加固补丁"恰好命中一次"有门禁。</li>
+  <li><b>E57 生成物（除 Glsl 外）可复现</b>：<code>gen_golden.js</code> 产出的 golden.json 与提交件逐字节一致，<code>golden.json</code> 与原型 HTML 不打进 APK。</li>
+  <li><b>E57 门禁计数与命名</b>：<code>VisualizerThemeTest</code> 31 条目、编号/显示名互异；values / values-en 文案齐全；工厂分支与覆盖层注释同步（916ab2b）。</li>
+  <li><b>沉浸页未破坏五级 BACK</b>：<code>MainActivity.kt:496-527</code> 的 Level 0→3 与 <code>AppRoot</code> 未改动；沉浸态无直达对话框，Level 1 只是不可达而非失效；<code>kotlin_comment_balance.py</code> 实跑 0 不配对。</li>
+  <li><b>版本主体自洽</b>：227 / 2.39.42 与 CHANGELOG 首段、口径注释（185+次版本号）一致；v2.39.43 已从 CHANGELOG/docs 清理，仅剩 4 处代码注释；tag v2.39.42 指向终版 62978e2。</li>
+  <li><b>归档无断链</b>：被移入 <code>docs/archive/</code> 的文档在仓库内已无旧路径引用，代码侧引用（AppSettings / Lighthouse / gen_glsl）已同步。</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ 待验证 ============ -->
+<section>
+<h2>待真机 / 实测确认（本轮无证据）</h2>
+<table>
+  <tr><th style="width:30%">事项</th><th>为何需要实测</th></tr>
+  <tr><td class="file">编译、单测、lint</td><td>本轮按约定未跑 Gradle；<code>testDebugUnitTest</code> 全量是否仍绿、<code>decls.size</code> 实测值、<code>NowPlayingTopGapGateTest</code> 状态均未验证。</td></tr>
+  <tr><td class="file">Navidrome/Subsonic 的 getArtists 响应</td><td>是否真的返回 <code>coverArt</code>，决定"灰星占位图"问题的实际影响面；不返回则降为潜在问题。</td></tr>
+  <tr><td class="file">网易云无头像歌手的默认占位图</td><td>代码未判"默认头像"，也未把结果名与查询名比对（直接取 <code>artists[0]</code>），存在"头像张冠李戴并永久落盘"的风险，需实测。</td></tr>
+  <tr><td class="file">E57 真机 GPU 行为</td><td>PowerVR G6110 对 RGBA16F 目标、glTexImage3D + mipmap、isnan 语义、setFixedSize 取整等；<code>releaseGl</code> 缺失的实际回收量也需 <code>dumpsys meminfo</code> 对比"进出 10 次"。</td></tr>
+  <tr><td class="file">E57 离线 GLSL 校验</td><td><code>check_glsl.mjs</code> 需要 <code>LighthouseShaderDumpTest</code> 生成的 manifest，本轮无法实跑"11/11 通过"。</td></tr>
+  <tr><td class="file">沉浸态焦点</td><td>进入沉浸后是否自动落焦到封面，决定 D1 是 P1 还是 P2。</td></tr>
+  <tr><td class="file">直链时长可得性</td><td>网易云 chunked 直链无 Content-Length 时探测返回 TIME_UNSET 被"未知放行"，比例决定链式替换是否真的会触发。</td></tr>
+  <tr><td class="file">playQueue 全量 setMediaItems 副作用</td><td>替换瞬间播放列表重建，是否丢"下一首已缓冲"、通知栏/车机闪烁、GAPLESS 预载被清空，需实机切歌。</td></tr>
+  <tr><td class="file">227 是否已对外分发</td><td>决定"同号无法感知修复"是补文档还是必须换号重发；仓库内无法确认 Release 资产。</td></tr>
+</table>
+</section>
+
+<footer>
+  <p>审阅方式：对 28 个提交逐一读 diff，再读当前 HEAD 源码与门禁测试；P1 条目已由主代理抽样复核行号与上下文（头像键域、E57 调制/生成器/释放、短曲 resume/playQueue、tag 类型、6283205 编译性）。P2 行号来自静态定位，若有偏移可直接按关键符号 grep。本报告不含对未跟踪私人文件内容的评价。<br>复审（2026-12-07）：重新核对 15 条 P1 的全部行号与上下文，另实跑生成器对账（<code>gen_glsl.js</code>）、<code>git rev-list</code> 计数与两处 strings.xml 键存在性；工作区已还原生成器产物（<code>git checkout</code>），未留下改动。</p>
+  <p>仓库：<code>D:/hxzhang/MyGithubSoftware/NasAudio/NASMusicTV</code> · HEAD <code>6a89c80</code> · 生成于 2026-12-06</p>
+</footer>
+
+</div>
+</body>
+</html>

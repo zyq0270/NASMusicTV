@@ -39,7 +39,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.key
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -324,6 +326,19 @@ fun NowPlayingScreen(
           } catch (_: Exception) {
               // 焦点请求失败时忽略
           }
+    }
+
+    // 代码审阅 2026-12-06 D1：退出沉浸态时，沉浸封面是唯一焦点节点且被移出组合
+    // ⇒ 必须把焦点显式还给普通态的播放/暂停按钮，否则 D-Pad 无高亮、方向键无响应。
+    // 用 isImmersiveMode 作 key，首次组合（false）也走一次，与上面的 LaunchedEffect(Unit) 幂等。
+    LaunchedEffect(isImmersiveMode) {
+        if (!isImmersiveMode) {
+            try {
+                playPauseFocusRequester.requestFocus()
+            } catch (_: Exception) {
+                // 焦点请求失败时忽略（节点尚未进入组合，下一帧会重试）
+            }
+        }
     }
 
     Box(
@@ -2169,6 +2184,17 @@ private fun PortraitImmersiveLyrics(
     }
     // 下沿渐黑：0.5 处仍半透明 → 底部纯黑。与横屏沉浸页同一套口径 ——
     // 该带内底色**确定是暗的**，文字才能固定用亮色，不必担心与任意封面撞色。
+    // 代码审阅 2026-12-06 D1：沉浸页只有封面一个可聚焦元素，且工具条焦点节点已被移出组合。
+    // 用裸 focusable + focusRequester（⛔ 不用 FocusableSurface，避免大幅封面的缩放/焦点环改变观感），
+    // 进入后主动请求焦点，保证 D-Pad 有高亮、方向键与 OK（退出沉浸）可用。
+    val immersiveCoverFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        try {
+            immersiveCoverFocusRequester.requestFocus()
+        } catch (_: Exception) {
+            // 焦点请求失败时忽略（节点可能尚未布局）
+        }
+    }
     val bottomFadeBrush = remember {
         Brush.verticalGradient(
             0f to Color.Transparent,
@@ -2197,7 +2223,10 @@ private fun PortraitImmersiveLyrics(
                     .fillMaxWidth()
                     .height(coverHeight)
                     // 点击封面退出沉浸（与横屏沉浸页的交互一致）
-                    .clickable(onClick = onExit),
+                    .clickable(onClick = onExit)
+                    // D1：作为沉浸态唯一焦点节点，必须可聚焦且可被主动请求。
+                    .focusable()
+                    .focusRequester(immersiveCoverFocusRequester),
             ) {
                 // 封面原图（清晰主体）
                 key(currentSong?.id) {

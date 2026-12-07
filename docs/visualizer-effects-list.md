@@ -1,7 +1,7 @@
 # 可视化效果列表
 
-> **版本**：v2.39.41（versionCode 226）
-> **更新日期**：2026-12-05
+> **版本**：v2.39.43（versionCode 228）
+> **更新日期**：2026-12-07
 > **来源**：`app/src/main/java/com/nasmusic/tv/data/model/AppSettings.kt` — `VisualizerTheme` 枚举
 
 共 **31** 个效果，分三档。档位只决定「在哪种画质下可选」：

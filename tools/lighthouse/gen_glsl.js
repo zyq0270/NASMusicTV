@@ -73,10 +73,24 @@ function convert(name, src) {
   }
   // 原型由 three.js 注入的内置 attribute / uniform ⇒ ES3 必须显式声明
   if (name === 'Ho') s = 'in vec2 position;\nin vec2 uv;\n' + s;
-  if (name === 'rh') s = 'in vec3 position;\nin vec3 normal;\n' + s;
-  if (name === 'oh') {
-    s = 'in vec3 position;\nin vec3 normal;\nuniform mat4 uModel;\n' + s.replace(/modelMatrix/g, 'uModel');
+  // SEA_VS：海面 VBO 只有 position + aSpacing 两个属性，没有 normal ⇒ ⛔ 不注入 normal；
+  // projectionMatrix / viewMatrix 是 three.js 内建 uniform，raw GLES 必须显式声明。
+  if (name === 'rh') {
+    // 矩阵声明必须放在 aSpacing 之后，与已验证的提交件逐字节一致（对账门禁要求字节相等）。
+    s = s.replace('in float aSpacing;',
+      'in float aSpacing;\nuniform mat4 projectionMatrix;\nuniform mat4 viewMatrix;');
+    s = 'in vec3 position;\n' + s;
   }
+  if (name === 'oh') {
+    s = 'in vec3 position;\nin vec3 normal;\nuniform mat4 uModel;\n' +
+      'uniform mat4 projectionMatrix;\nuniform mat4 viewMatrix;\n' +
+      s.replace(/modelMatrix/g, 'uModel');
+  }
+  // SEA_FS / MESH_FS 的 uNoise 由 LighthouseShaders 在拼接时统一前置注入
+  // （seaFs():149 / meshFs():171）—— 段内若保留会重复声明 ⇒ GLSL 编译失败。
+  // POST_FS(uh) 的 uNoise 是原型自带、拼接时不注入 ⇒ ⛔ 不动。
+  if (name === 'ah') s = s.replace('uniform sampler3D uNoise;\n', '');
+  if (name === 'lh') s = s.replace('uniform sampler3D uNoise;\n', '');
   // D8：原型注释与实现不符 —— 保留原文注释并追加实测说明（⛔ 不许按注释改代码）
   s = s.replace(
     '// omega, phase, Q, wavelength',

@@ -2,6 +2,7 @@ package com.nasmusic.tv.visualizer.lighthouse
 
 import com.nasmusic.tv.visualizer.AudioFrame
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -154,5 +155,91 @@ class LighthouseTimeline180Test {
         assertEquals(LighthouseAudioModulation.MAX_LAMP_GAIN, g.lampDelta, 0f)
         assertEquals(LighthouseAudioModulation.MAX_WHITECAP, g.whitecapFloor, 0f)
         assertEquals(LighthouseAudioModulation.MAX_RAIN, g.rainFloor, 0f)
+    }
+
+    @Test
+    fun `8 条调制字段全部在 GL 场景被消费`() {
+        // 代码审阅 2026-12-06 B1：8 条算完即丢 6 条。此门禁断言每条字段都在
+        // LighthouseGlScene 的 uniform 上传处被读取，防止「算了不接」回退。
+        val rel = "src/main/java/com/nasmusic/tv/visualizer/lighthouse/LighthouseGlScene.kt"
+        var dir: java.io.File? = java.io.File(System.getProperty("user.dir")).absoluteFile
+        var src: String? = null
+        repeat(6) {
+            if (src != null) return@repeat
+            val a = java.io.File(dir, rel)
+            val b = java.io.File(dir, "app/$rel")
+            when {
+                a.isFile -> src = a.readText()
+                b.isFile -> src = b.readText()
+            }
+            dir = dir?.parentFile
+        }
+        val scene = src ?: error("LighthouseGlScene.kt not found")
+        // 8 字段的消费形态：直接 glUniform 表达式 / audio.current.<f> / g.<f>
+        val consumed = listOf(
+            "waveAmpDelta", "whitecapFloor", "lampDelta", "mistDelta",
+            "coverageDelta", "rainFloor", "camYOffset", "sunElevDrop",
+        )
+        // A2/A5/A6/A7/A8 用 audio.current.<f>；A1 也用 audio.current.waveAmpDelta；
+        // A3/A4 用 g.<f>（uploadLamp 参数）。断言的是「字段名出现在消费表达式里」，
+        // ⛔ 不做全文否定（注释里出现过就通过）—— 只看 audio.current./g. 前缀后紧跟字段。
+        for (f in consumed) {
+            val audioUse = Regex("audio\\.current\\.$f\\b").containsMatchIn(scene)
+            val gUse = Regex("\\bg\\.$f\\b").containsMatchIn(scene)
+            assertTrue("调制字段 $f 必须在 LighthouseGlScene 的 uniform 上传处被读取", audioUse || gUse)
+        }
+    }
+
+    @Test
+    fun `生成器与提交 GLSL 的对账契约`() {
+        // 代码审阅 2026-12-06 B2：gen_glsl.js 产物与 LighthouseGlsl.kt 提交件曾不一致，
+        // 重跑生成器会让 SEA_VS/MESH_VS 编译失败。本门禁钉住四项契约（不依赖 node）：
+        // ① 提交件 SEA_VS / MESH_VS 显式声明 projectionMatrix / viewMatrix；
+        // ② 提交件 SEA_VS 不含 normal、uNoise 只由拼接期注入（SEA_FS/MESH_FS 段内无声明）；
+        // ③ 生成器源码含对应的注入与剔除规则；
+        // ④ 生成器里 SEA_VS 的矩阵注入紧跟 aSpacing（字节顺序）。
+        fun readRel(rel: String): String {
+            var dir: java.io.File? = java.io.File(System.getProperty("user.dir")).absoluteFile
+            var out: String? = null
+            repeat(6) {
+                if (out != null) return@repeat
+                val a = java.io.File(dir, rel)
+                val b = java.io.File(dir, "app/$rel")
+                when {
+                    a.isFile -> out = a.readText()
+                    b.isFile -> out = b.readText()
+                }
+                dir = dir?.parentFile
+            }
+            return out ?: error("$rel not found")
+        }
+        val glsl = readRel("src/main/java/com/nasmusic/tv/visualizer/lighthouse/glsl/LighthouseGlsl.kt")
+        val gen = readRel("tools/lighthouse/gen_glsl.js")
+
+        fun constBody(name: String): String {
+            val marker = "const val " + name + " = \"\"\""
+            val at = glsl.indexOf(marker)
+            assertTrue("找不到常量 $name", at >= 0)
+            val start = at + marker.length
+            val end = glsl.indexOf("\"\"\"", start)
+            return glsl.substring(start, end)
+        }
+        val seaVs = constBody("SEA_VS")
+        val meshVs = constBody("MESH_VS")
+        val seaFs = constBody("SEA_FS")
+        val meshFs = constBody("MESH_FS")
+
+        assertTrue("SEA_VS 必须声明 projectionMatrix", seaVs.contains("uniform mat4 projectionMatrix;"))
+        assertTrue("SEA_VS 必须声明 viewMatrix", seaVs.contains("uniform mat4 viewMatrix;"))
+        assertTrue("MESH_VS 必须声明 projectionMatrix", meshVs.contains("uniform mat4 projectionMatrix;"))
+        assertTrue("MESH_VS 必须声明 viewMatrix", meshVs.contains("uniform mat4 viewMatrix;"))
+        assertFalse("SEA_VS 不应有 normal（海面 VBO 无该属性）", seaVs.contains("in vec3 normal;"))
+        assertFalse("SEA_FS 的 uNoise 由拼接注入，段内不得重复声明", seaFs.contains("uniform sampler3D uNoise;"))
+        assertFalse("MESH_FS 的 uNoise 由拼接注入，段内不得重复声明", meshFs.contains("uniform sampler3D uNoise;"))
+
+        assertTrue("生成器必须为 SEA_VS 注入投影矩阵", gen.contains("uniform mat4 projectionMatrix;"))
+        assertTrue("生成器必须剔除 SEA_FS 的 uNoise", Regex("name === 'ah'[^\\n]*uNoise").containsMatchIn(gen))
+        assertTrue("生成器必须剔除 MESH_FS 的 uNoise", Regex("name === 'lh'[^\\n]*uNoise").containsMatchIn(gen))
+        assertTrue("生成器 SEA_VS 的矩阵注入须紧跟 aSpacing", gen.contains("'in float aSpacing;\\nuniform mat4 projectionMatrix;\\nuniform mat4 viewMatrix;'"))
     }
 }

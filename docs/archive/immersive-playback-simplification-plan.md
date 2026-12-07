@@ -1,6 +1,6 @@
 # 沉浸播放页面精简方案
 
-> 状态：方案待评审  
+> 状态：已实施（偏差：实际保留 `PortraitThinProgress` 函数仅条件渲染；两个弹窗改为按 `isImmersiveMode` 条件渲染而非删除）  
 > 日期：2026-12-05  
 > 目标文件：`app/src/main/java/com/nasmusic/tv/ui/screens/NowPlayingScreen.kt`
 
@@ -67,8 +67,8 @@ if (!isImmersiveMode) {
 
 **改动**：删除 `PortraitThinProgress` 调用，替换为 `ImmersiveThinProgress`（与横屏沉浸同款：2dp 细线、渐变填充、不可 seek、无时间标签）。
 
-**连带清理**：
-- `PortraitThinProgress` 函数（`:2357`–`:2373`）—— 全文件仅此一处调用，删除后函数本身也删除。
+**连带清理（方案期快照，实施时有偏差）**：
+- `PortraitThinProgress` 函数（行号为方案期快照）—— 实际实施**保留**该函数（普通态仍在用，沉浸态改用 `ImmersiveThinProgress`），未删除。
 - `PORTRAIT_IMMERSIVE_FADE_BAND_RATIO` 等常量保留（封面渐变带仍在用）。
 
 ### 2.3 保留内容

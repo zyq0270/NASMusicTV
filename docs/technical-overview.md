@@ -29888,7 +29888,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 **问题（所有者实测 + 判断）**：「刚打开曲库艺术家页显示兜底封面；打开某艺人详情能显示头像；返回列表后**只有这个艺人**显示头像，其余仍是兜底封面。判断详情和列表还是两条不一样的头像路线，没有缓存时列表并未从网易云获取头像。」
 
-所有者判断正确。v2.39.42 修好了**读取侧**（两页共读 `artistPortraits`），但列表页的头像**来源**仍只有批量 `resolveArtistCoversAsync`；打开详情页会触发 `ensureArtistPortrait` 单曲解析并写入 `_artistPortraits`，所以只有那一个艺人被点亮。
+所有者判断正确。§10.442（合入 v2.39.40，同版本内第 1 轮修订）修好了**读取侧**（两页共读 `artistPortraits`），但列表页的头像**来源**仍只有批量 `resolveArtistCoversAsync`；打开详情页会触发 `ensureArtistPortrait` 单曲解析并写入 `_artistPortraits`，所以只有那一个艺人被点亮。
 
 **批量链为何失效（三重收敛）**：
 
@@ -29952,32 +29952,32 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 **涉及文件**：`MainViewModel.kt`、`LibraryBranch.kt`、`ArtistDetailScreen.kt`、`ArtistList.kt`、`ArtistPortraitSingleSourceGateTest.kt`、`ArtistsListFlowGateTest.kt`、`app/build.gradle.kts`、`CHANGELOG.md`、本节。
 
-### 10.437 E57「灯塔」频谱效果（2026-12-05，在办）
+### 10.446 E57「灯塔」频谱效果（2026-12-05，已随 v2.39.41 发布并定稿）
 
 **需求**：在既有可视化框架内新增「海上灯塔」频谱效果——从黄昏到暴风雨夜的 180 s（3 分钟）一循环叙事：体积云天空、8 波 Gerstner 海面、礁石/灯塔/悬崖 3D 场景、体积光束、雨雾、闪电、后期 bloom。方案见 `docs/archive/灯塔频谱效果开发方案.md`（原型：`docs/archive/海上灯塔 · 从黄昏到暴风雨夜.html`）。
 
-> ⚠️ 本节原编号为 §10.436，与 2026-12-01 的「我的页面歌名截断」一节撞号，2026-12-05 顺延为 **§10.437**。
+> ⚠️ 本节原编号为 §10.436（与 2026-12-01「我的页面歌名截断」撞号），2026-12-05 顺延为 §10.437；2026-12-07 因 §10.437 至 §10.445 的编号均已占用，改为 **§10.446**（本节及以下子节同步）。
 
-#### 10.437.1 架构与主题注册
+#### 10.446.1 架构与主题注册
 
 - `VisualizerTheme.LIGHTHOUSE`（`ordinalLabel="57"`，`Tier.ULTRA`，`needsParticleBudget=false`）：**View 型**（`GLSurfaceView` + 原生 OpenGL ES 3.0），与 E52/E55 同模式，无编译期开关（所有者 2026-12-04 裁定代码可公开）⇒ 公开包默认带该效果。枚举项数门禁 30 → 31（`VisualizerThemeTest` 三处硬计数 + 注释、`StarrySkyTest` ⑥ 一处），`selectable` 基线 27 → 28 / 28 → 29（31 − E51 − E52，`arcade.enabled` 缺省 true）。
 - `LighthouseRenderer` 走 `createView()` 旁路：`LighthouseGLSurfaceView` 请求 GLES 3.0 上下文、`RENDERMODE_CONTINUOUSLY`、`isFocusable=false`（方向键留给 Compose 焦点系统，遥控器按键进不到 View——同 E55 的验收缺口）。切走 `onPause()` / 切回 `onResume()`（暂停 + 保留 180 s 时间线）。
 - 渲染器覆盖 `renderFps()`（GL 线程自测帧率 ⇒ 避免「徽章 59 fps、实际 6.5 fps」假象，同 E52 实测教训）。
 
-#### 10.437.2 场景管线（7 pass / 6 FBO + 1 深度纹理）
+#### 10.446.2 场景管线（7 pass / 6 FBO + 1 深度纹理）
 
 - `LighthouseGlScene`（`GLSurfaceView.Renderer`）：8 个 program（fullscreen VS + sky / skyHemi / skyBlit / sea / mesh / bright / blur / post 共 7 段 FS）、固定步长 1/60 s 时间步进（`LighthouseStormTimeline` 180 s 循环）、音频调制层自拉 `spectrumRepository.frame`（§8.4 同 E54 路径）。
 - pass 1 天空（体积云 raymarch，44 步）→ pass 2 高斯模糊（σ=1, 1.8 两遍）→ pass 3 半球反射（低分辨率）→ pass 4 场景（海面 + 网格，深度测试 + 深度纹理）→ pass 5 亮度提取 → pass 6 模糊 → pass 7 后期（bloom 合成 + 雨丝 + 雾 + 镜头光晕）。
 - 分辨率分级 `LighthouseQuality`（4 档按像素量：1.000 / 0.851 / 0.694 / 0.538）：sky/refl 独立低分辨率渲染。
 - 与原型的逐项对齐已核对（`logs_temp/e57_proto_pipeline.md`）：天空 target 高 = `renderH·skyScale·(SKY_TOP−SKY_BOTTOM)/2`（1080p 档 0 ⇒ 189）、`uSkyRect=(1/3−0.012, 1.02)`、天空与 bloom 共用同一 blur 材质（σ 1.0/1.8 与 1.0/2.2）、亮部提取 `uTexel` 用**全分辨率**倒数。
 
-#### 10.437.3 几何与噪声（全部运行时程序化生成，零外部资产）
+#### 10.446.3 几何与噪声（全部运行时程序化生成，零外部资产）
 
 - `LighthouseLighthouseMesh`（799 行）：从原型逐字移植 `eh()`（灯塔 4 组：white 塔身 / stone 基座 / dark 12 构件 / glass 灯室）、`Qc()/jc()`（礁石：中央大块 60×144 + 3 块卫星礁）、`th()`（悬崖 171×181 网格 + 9 块岩石）；法线两步逐字复刻（`computeVertexNormals()` 零平滑 + 接缝首尾两圈平均）。9 个 `Part`，位置/法线各一个 VBO（`stride=12`）。
 - `LighthouseSeaGeometry`：海面 448×336 = 150,528 顶点 / 898,470 索引（`UNSIGNED_INT`）；顶点是「相机射线 × y=0 平面」的投影网格，射线朝上时退到半径 6×10⁴，`aSpacing` 驱动波高 LOD。
 - `LighthouseNoiseVolume`：64³ 3D 噪声查找表（65536 值 float32），分帧生成（方案 §9.4 方案 B：首次进入不黑屏太久）+ 密度 CDF 修正。
 
-#### 10.437.4 着色器移植口径
+#### 10.446.4 着色器移植口径
 
 - `glsl/LighthouseGlsl.kt`：14 段着色器字符串（4 段公共头 + 10 段编译单元）逐行移植；`glsl/LighthouseShaders.kt` 负责拼接（⚠️ `WAVE_LIB` 同时拼进 sea VS 与 FS，§7.1 #7：各写一份会漂移）。
 - ⛔ **「整屏黑底 + 白色竖条」的两条硬错误（2026-12-05 修复，勿回归）**：
@@ -29987,7 +29987,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - uniform 口径照原型：`uWaveCrest = 2.6·waveAmp`（⛔ 不是常数 1）、`uNear=1.5 / uFar=90000`、`uBeamK=150 / uBeamR0=40 / uBeamOuter=cos(6.5°)`、`uLampUv` = 灯位投影 NDC→uv、`uBeamFacing = dt^60`、`uRainSlant = wind·(1+0.13·sin·sin)·0.62`、`uFlashPos/Dir` 取当前圈 flash 最大的那条 strike。
 - 顶点属性位置**显式绑定**（`glBindAttribLocation`，link 之前）：GLES 3.0 没有 `layout(location=…)` 时位置由链接器自选，不保证 0/1 顺序；原型走 three.js 也是显式绑定。
 
-#### 10.437.5 与开发文档 / 原型的偏差（如实记录）
+#### 10.446.5 与开发文档 / 原型的偏差（如实记录）
 
 1. 方案 §6.4 把基座写作 `uKind=1`，原型实际 `stone→0`（礁石岩石材质）、`white→1`——按任务纪律以原型为准。
 2. 礁石生成器 `Qc()/jc()` 方案 §6.4 未单列（只列了 `eh()/th()`），但原型礁石必需 ⇒ 已一并移植并注明。
@@ -29998,15 +29998,15 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 7. **视场角**：`perspectiveMatrix` 曾接 `TAN_Y * 2`（把正切值当弧度）⇒ 实际 41.7° 而非原型的 40°（物体小 4.6%）。已改为 `FOV_Y_RAD = 2·atan(TAN_Y)`。
 8. **颜色目标精度**：原型全部 `HalfFloat`；本仓优先 `RGBA16F`，**创建时探针**（`probeHalfFloatTargets()` 建 4×4 目标查 `glCheckFramebufferStatus`）不通过则回落 `RGBA8`。RGBA8 下 HDR 被夹到 1.0 ⇒ 亮部提取取不到东西 ⇒ **整场没有 bloom**（光晕全无），故不能无条件用 RGBA8。
 
-#### 10.437.6 验证状态
+#### 10.446.6 验证状态
 
 - `compileDebugKotlin` 通过；`testDebugUnitTest` 全绿；`assembleRelease` 通过。
 - ✅ **离线 GLSL 校验**：8/8 program 在真 WebGL2 编译器下 `compileShader` + `linkProgram` 全部通过（`node tools/lighthouse/check_glsl.mjs`，退出码 0）。这是本项目第一次把「着色器能否编译」变成**出包前**的确定性门禁。
 - ✅ **真机首测（2026-12-05）**：`uploadLamp` 里 `lampWorld` 传 3 分量向量而 `matMul` 按 4 分量列向量索引 ⇒ `ArrayIndexOutOfBoundsException: length=3; index=3` 闪退；已补齐次 `w=1f`。`matMul` 全场景仅此一个调用点，同类隐患已排查排除。
-- ✅ **真机第二轮（手机 22081212C，2026-12-05）**：画面仍空、且左侧中间多出一套歌名/艺术家 ⇒ 定位出 §10.437.7 的**五个新根因**（海面矩阵零值 / 相机 lookAt 口径 / 灯塔 D·N 复合 / 三处漏传 uniform / EGL alpha），全部已修；相机数学离线验证通过。
+- ✅ **真机第二轮（手机 22081212C，2026-12-05）**：画面仍空、且左侧中间多出一套歌名/艺术家 ⇒ 定位出 §10.446.7 的**五个新根因**（海面矩阵零值 / 相机 lookAt 口径 / 灯塔 D·N 复合 / 三处漏传 uniform / EGL alpha），全部已修；相机数学离线验证通过。
 - ⚠️ **真机画面待第三轮复验**：上述五项修复已编译进新包，但**画面是否与原型一致仍须真机确认**；帧率、四档画质分级、180 s 循环叙事时序亦待 P7 复验。
 
-#### 10.437.7 第二轮真机反馈（手机）：五个新根因（2026-12-05）
+#### 10.446.7 第二轮真机反馈（手机）：五个新根因（2026-12-05）
 
 所有者在手机上复测：仍「看不出灯塔场景」，且**左侧中间多出一套歌名/艺术家**。逐条定位与修复：
 
@@ -30016,13 +30016,13 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 3. **灯塔节点 N 必须按 `D·N` 复合**：原型场景图 `N.position.y=_a; D.add(N)`，本仓 group 1 只乘了 `N` ⇒ 塔身/灯室画在世界原点（相机脚下 30 单位）；基座 stone（`uKind=0`）还误归 group 0 ⇒ 低 5.5。已改为 `LighthouseLighthouseMesh` 显式声明 group（0=礁石 D、1=灯塔 D·N、2=世界系），场景侧新增列主序 `mul4` 复合 `modelReef·modelLamp`。
 4. **天空 / 反射 / 后期三处漏传 uniform**：原型 three.js 的 uniform 对象是**全材质共享**的，而 GL 的 uniform 是 **per-program** 的 ⇒ `passSky` / `passReflection` 从未传 `uLampPos / uLampPower / uBeamDir / uBeamK / uBeamR0 / uBeamOuter`（`SKY_COMMON.beamIrradiance` 读它们）⇒ **灯束在云里完全不发光**；`passPost` 从未传 `uRain`（`rain()` 首行 `if (uRain < 0.01) return vec3(0.0)`）⇒ **整场没有雨丝**。均已补传（`uploadLamp` + `uRain`）。
 5. **EGL 配置带了 alpha=8**：E52 `HighwayGLSurfaceView` 的真机教训（方案 §4.5 D-GL-05）写明「⛔ **不要 alpha**：GL 主题要**盖住** Compose 的背景层，有 alpha 就会与下层混合出脏色」。E57 首版照抄了 E55 的行数却把 alpha 写成 8 ⇒ `(8,8,8,**8**,24,0)`。已改回 `(8,8,8,0,24,0)`（深度保 24：海面/网格要深度测试；E55 用 16 是因为它是 2D 场景）。
-   ⚠️ **勘误（2026-12-05 第三轮）**：当时把「左侧中间多一套歌名」也归因给 alpha=8——**错了**。真因见 §10.437.8 第 1 条（私有分支 `VisualizerStage.kt` 整段重复）。alpha=8 本身仍是 D-GL-05 违规、必须修，但它不是那套歌名的来源。
+   ⚠️ **勘误（2026-12-05 第三轮）**：当时把「左侧中间多一套歌名」也归因给 alpha=8——**错了**。真因见 §10.446.8 第 1 条（私有分支 `VisualizerStage.kt` 整段重复）。alpha=8 本身仍是 D-GL-05 违规、必须修，但它不是那套歌名的来源。
 
 > ⚠️ **两条教训**：① View 型效果的 EGL 配置必须照抄 E52 的 D-GL-05 三条（alpha=0 / 无 sRGB / 深度按需），不要「看起来像」地重抄；② 「uniform 声明了但没上传」这类错——Kotlin 编译器与 GLSL 离线编译**都查不出**（8/8 编译门禁只保证「能编译」，不保证「喂到了」）——只有画面或一次 active-uniform 对账能查。已把 `logs_temp/e57_uniform_audit.py`（按导出源码列出 8 个 program 的全部声明 uniform）留作人工对账工具。
 
-#### 10.437.8 第三轮真机反馈：出图后的四条修正（2026-12-05）
+#### 10.446.8 第三轮真机反馈：出图后的四条修正（2026-12-05）
 
-第三版（§10.437.7 五项修复后）在手机上**已经出图**（海面/灯塔/光束/云都可见），所有者提四条：
+第三版（§10.446.7 五项修复后）在手机上**已经出图**（海面/灯塔/光束/云都可见），所有者提四条：
 
 1. **左侧中间仍多一套歌名/艺术家** —— 真因不在 GL/合成层：私有分支谱系的 `ui/components/VisualizerStage.kt`（在 e51-overlay 遮蔽清单里 ⇒ 本地构建实际编译它）把 **[歌词子模式 Toast + `Spacer(weight)` + 歌曲信息 Box] 整段插入了两次**（与 main 逐行 diff 确认：`insert main[904:904] priv[1024:1086]`，62 行）。门禁查不出：`sync_private_overlay.py --check` 只对账「overlay == 私有分支」，两边一样 ⇒ drift 恒 0；**main 那份一直是对的**（公开/CI 构建无此 bug）。像素取证：截图（2712×1220）里两块的 x 范围逐像素相同（239..671）、字号颜色相同（24sp/16sp 白/60% 白——全 app 唯一的 24sp 在 `SongInfoTexts`）⇒ 同一 composable 画了两遍。修复：私有分支 `1f7b017`（本地提交，⛔ 不推）删第二份，重跑 `sync_private_overlay.py` ⇒ drift 0。
    ⚠️ **教训：遮蔽文件的对账只保证「两边一致」，不保证「与 main 一致」**——遮蔽清单里的文件应定期与 main diff。
@@ -30115,3 +30115,13 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
    `strategy=EXTENDED`；开关关 ⇒ 同源 3 个候选实测 45035 / 30040 / 30040ms 全部丢弃、网盘 0 结果、提示未找到。
    **未覆盖**：网盘歌手「-」同名曲的命中路径与网盘歌总时长显示。
 
+
+### 10.447 代码审阅修复：灯塔音频调制接线 / 资源释放 / 沉浸页焦点（v2.39.43 - 2026-12-07）
+
+本轮依据 `docs/code-review-2026-12-06.html` 的审阅结论修复，仅处理与既有定稿无冲突的部分；头像链路（§10.439～§10.445）与短曲重解析维持定稿不动。
+
+- **灯塔音频调制**：方案 §8.2 定义的 8 条调制此前只有亮度与雾浓度两条接到画面，本轮把浪高、白浪、云量、雨强、相机微震、太阳仰角六条全部接上；相机微震统一作用于相机位置与视图矩阵，避免光束方向错位。新增门禁断言 8 条字段全部在场景侧被消费。
+- **灯塔着色器生成物**：生成脚本此前与提交产物不一致（顶点着色器缺矩阵声明、多注入未使用的法线、噪声声明位置不对），重跑会让海面与灯塔编译失败。已修生成器使其输出与提交件逐字节一致，并新增对账门禁。
+- **灯塔资源释放**：渲染器补齐 `onExit()`，切主题 / 离台时经 GL 线程释放纹理与缓冲；用上下文代次校验避免误删重建后的新句柄。
+- **竖屏沉浸播放页**：进入沉浸态后封面成为唯一可聚焦节点并主动请求焦点，退出时焦点归还播放/暂停按钮，恢复遥控器方向键操作。
+- **文档**：归档方案状态修正、技术总览章节编号去重、CHANGELOG 文案对齐、私人歌单文件仅本机排除。

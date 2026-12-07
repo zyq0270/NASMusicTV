@@ -166,6 +166,10 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
 
     private var noiseThread: Thread? = null
 
+    /** 上下文代次（每次 onSurfaceCreated 自增；主线程提交释放时快照，防误删新上下文的句柄）。 */
+    @Volatile
+    private var contextGeneration = 0
+
     /** GL 信息（`onSurfaceCreated` 里取一次，启动自检日志用）。 */
     private var glRenderer = "?"
     private var glVersion = "?"
@@ -299,6 +303,7 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        contextGeneration++
         // 属性位置必须在 glLinkProgram 之前绑定（原因见 [fsAttrs]）；sea / mesh 用各自的那张表。
         // ⚠️ 新上下文 ⇒ 旧 program 名全部失效：档次缓存直接清空（⛔ 不拿旧名字去删），再由 ensureProfile()
         //    按**当前档位**重新链接 sky / skyHemi / post —— 诊断用的 pinLevel() 在 GL 线程启动前就可能
@@ -476,7 +481,7 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         // 对象 `h` 是全材质共享的，每个 program 都会收到同一份值；GL 的 uniform 是
         // **per-program** 的，所以这里必须显式再传一遍（E57 第二次真机画面缺灯束的原因）。
         uploadLamp(prog, p, gains)
-        GLES30.glUniform1f(prog.loc("uRain"), p.rain)
+        GLES30.glUniform1f(prog.loc("uRain"), maxOf(p.rain, audio.current.rainFloor))
         // ⛔ 必须是 glUniform2f：`uSkyRect` 在着色器里是 `uniform vec2`。曾经写成 glUniform4f ⇒ GL 判类型
         //    不匹配、**只置错误标志不抛异常**、uniform 保持 (0,0) ⇒ SKY_FS 的 ndc.y 恒为 0 ⇒ 天空纹理
         //    111 行全是同一条射线（水平线以下 6.9°）⇒ 从没渲染过云、永远没有日盘（E57「看不到太阳」真因）。
@@ -513,7 +518,7 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         uploadFlash(prog)
         // 同 passSky：`skyHemi` 也含 SKY_COMMON ⇒ 灯束/雨/雾的值一并给全
         uploadLamp(prog, p, gains)
-        GLES30.glUniform1f(prog.loc("uRain"), p.rain)
+        GLES30.glUniform1f(prog.loc("uRain"), maxOf(p.rain, audio.current.rainFloor))
         bindNoise(0)
         GLES30.glUniform1i(prog.loc("uNoise"), 0)
         drawFullscreen(prog)
@@ -572,7 +577,7 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
             uploadWaves(prog, p)
             uploadSeaModulation(prog, p)
             uploadLamp(prog, p, gains)
-            GLES30.glUniform1f(prog.loc("uRain"), p.rain)
+            GLES30.glUniform1f(prog.loc("uRain"), maxOf(p.rain, audio.current.rainFloor))
             GLES30.glUniform1f(prog.loc("uBeamK"), BEAM_K)
             GLES30.glUniform1f(prog.loc("uBeamR0"), BEAM_R0)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -599,7 +604,7 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
             uploadFlash(mprog)
             uploadLamp(mprog, p, gains)
             uploadWaves(mprog, p)
-            GLES30.glUniform1f(mprog.loc("uRain"), p.rain)
+            GLES30.glUniform1f(mprog.loc("uRain"), maxOf(p.rain, audio.current.rainFloor))
             GLES30.glUniform1f(mprog.loc("uMist"), p.mist * (1f + gains.mistDelta))
             GLES30.glUniform1f(mprog.loc("uBeamK"), BEAM_K)
             GLES30.glUniform1f(mprog.loc("uBeamR0"), BEAM_R0)
@@ -677,7 +682,7 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         uploadLamp(prog, p, g)
         // ⛔ `rain()` 的第一行是 `if (uRain < 0.01) return vec3(0.0);` ⇒ 少了这一行就
         // **整场没有雨丝**（post 是唯一画雨的地方；海面/网格的雨只影响高光）。
-        GLES30.glUniform1f(prog.loc("uRain"), p.rain)
+        GLES30.glUniform1f(prog.loc("uRain"), maxOf(p.rain, audio.current.rainFloor))
         GLES30.glUniform2f(prog.loc("uResolution"), renderW.toFloat(), renderH.toFloat())
         GLES30.glUniform1f(prog.loc("uNear"), NEAR_PLANE)
         GLES30.glUniform1f(prog.loc("uFar"), FAR_PLANE)
@@ -712,7 +717,8 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         val pitch = Math.atan(TAN_Y / 3.0)
         val sinP = Math.sin(pitch).toFloat()
         val cosP = Math.cos(pitch).toFloat()
-        GLES30.glUniform3f(prog.loc("uCamPos"), 0f, CAM_HEIGHT, 0f)
+        // A7（方案 §8.2）：相机 Y 微震（上限 0.12）；与 cameraView().ey、uploadLamp.toCamY 同源。
+        GLES30.glUniform3f(prog.loc("uCamPos"), 0f, CAM_HEIGHT + audio.current.camYOffset, 0f)
         GLES30.glUniform3f(prog.loc("uCamFwd"), 0f, -sinP, -cosP)
         GLES30.glUniform3f(prog.loc("uCamRight"), 1f, 0f, 0f)
         GLES30.glUniform3f(prog.loc("uCamUp"), 0f, cosP, -sinP)
@@ -729,7 +735,8 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         // 原型 te()：G = Math.atan(-.46 * F.tanX)（随画幅变）；uSunDir = (sinG·cosEl, sinEl, -cosG·cosEl)
         val tanX = TAN_Y * (renderW.toFloat() / renderH)
         val g = Math.atan(-0.46 * tanX)
-        val el = Math.toRadians(paramsElev(timeline.params()).toDouble())
+        // A8（方案 §8.2）：太阳仰角下压 sunElevDrop（上限 0.6°）；静音时 0 ⇒ 原值。
+        val el = Math.toRadians((paramsElev(timeline.params()) - audio.current.sunElevDrop).toDouble())
         val sinG = Math.sin(g)
         val cosG = Math.cos(g)
         val cosEl = Math.cos(el)
@@ -758,7 +765,8 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
     }
 
     private fun uploadCloud(prog: Prog, p: LighthouseParams) {
-        GLES30.glUniform1f(prog.loc("uCoverage"), p.coverage)
+        // A5（方案 §8.2）：coverage += coverageDelta（上限 0.06）；静音时 delta=0 ⇒ 原值。
+        GLES30.glUniform1f(prog.loc("uCoverage"), p.coverage + audio.current.coverageDelta)
         GLES30.glUniform1f(prog.loc("uCovVar"), p.covVar)
         GLES30.glUniform1f(prog.loc("uCloudSigma"), p.cloudSigma)
         GLES30.glUniform1f(prog.loc("uCloudBase"), p.cloudBase)
@@ -844,7 +852,8 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         )
         // 原型：dt = max(0, dot(uBeamDir, normalize(uCamPos - uLampPos)))，uBeamFacing = dt^60
         val toCamX = 0f - ue.toFloat()
-        val toCamY = CAM_HEIGHT - (LAMP_BASE_Y + LAMP_HEIGHT)
+        // A7：与 uCamPos / cameraView().ey 同源，微震时灯束朝向计算不脱节。
+        val toCamY = CAM_HEIGHT + g.camYOffset - (LAMP_BASE_Y + LAMP_HEIGHT)
         val toCamZ = 0f - ie.toFloat()
         val tcLen = Math.sqrt(toCamX.toDouble() * toCamX + toCamY.toDouble() * toCamY + toCamZ.toDouble() * toCamZ)
         val dt = Math.max(0.0, (beamDirX * toCamX + beamDirY * toCamY + beamDirZ * toCamZ) / tcLen)
@@ -882,11 +891,15 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         GLES30.glUniform4fv(prog.loc("uWaveB"), LighthouseWavePack.WaveUniforms.COUNT, packs.waveB, 0)
         GLES30.glUniform4fv(prog.loc("uWaveC"), LighthouseWavePack.WaveUniforms.COUNT, packs.waveC, 0)
         GLES30.glUniform4fv(prog.loc("uDetail"), LighthouseWavePack.WaveUniforms.COUNT, packs.detail, 0)
-        GLES30.glUniform1f(prog.loc("uWaveAmp"), p.waveAmp)
-        // 原型：uWaveCrest = 2.6 * waveAmp
-        GLES30.glUniform1f(prog.loc("uWaveCrest"), 2.6f * p.waveAmp)
+        // A1（方案 §8.2）：waveAmp *= 1 + waveAmpDelta（上限 +35%）。
+        // 静音时 delta=0 ⇒ 原值，A-0 基线不变。
+        val waveAmp = p.waveAmp * (1f + audio.current.waveAmpDelta)
+        GLES30.glUniform1f(prog.loc("uWaveAmp"), waveAmp)
+        // 原型：uWaveCrest = 2.6 * waveAmp（用调制后的值，保持 crest/amp 同相同比）
+        GLES30.glUniform1f(prog.loc("uWaveCrest"), 2.6f * waveAmp)
         GLES30.glUniform1f(prog.loc("uDetailAmp"), p.detailAmp)
-        GLES30.glUniform1f(prog.loc("uWhitecap"), maxOf(p.whitecap, 0f))
+        // A2（方案 §8.2）：whitecap = max(whitecap, whitecapFloor)（上限 0.55）。
+        GLES30.glUniform1f(prog.loc("uWhitecap"), maxOf(p.whitecap, audio.current.whitecapFloor))
     }
 
     private fun uploadSeaModulation(prog: Prog, p: LighthouseParams) {
@@ -1173,6 +1186,21 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         }
     }
 
+    /**
+     * 主线程提交释放请求时读一次代次；GL 线程执行时若代次已变（上下文重建），
+     * 旧句柄名已失效甚至被新对象复用 ⇒ ⛔ 不能删，直接跳过（同 E52 的 contextGeneration）。
+     */
+    fun currentGeneration(): Int = contextGeneration
+
+    /** GL 线程释放全部资源（仅当代次与提交时一致）。 */
+    fun releaseGlIfCurrent(expectedGeneration: Int) {
+        if (contextGeneration != expectedGeneration) {
+            android.util.Log.w("Lighthouse", "skip release: context generation changed")
+            return
+        }
+        releaseGl()
+    }
+
     /** `onExit`：GL 线程释放全部资源。 */
     fun releaseGl() {
         releaseTargets()
@@ -1222,7 +1250,8 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
             right = floatArrayOf(1f, 0f, 0f),
             up = floatArrayOf(0f, cosP, -sinP),
             fwd = floatArrayOf(0f, -sinP, -cosP),
-            ex = 0f, ey = CAM_HEIGHT, ez = 0f,
+            // A7：眼点随微震上移，保证 viewMatrix 与 uCamPos 同源（否则灯束方向错位）。
+            ex = 0f, ey = CAM_HEIGHT + audio.current.camYOffset, ez = 0f,
         )
     }
 

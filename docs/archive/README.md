@@ -1016,7 +1016,7 @@
 
 | 文档 | 判定依据 | 备注 |
 |---|---|---|
-| `灯塔频谱效果开发方案.md` | E57「灯塔」开发方案 v1.4；E57 已随 v2.39.41 发布（CHANGELOG「新增频谱效果灯塔」），实现见 `app/src/main/java/com/nasmusic/tv/visualizer/lighthouse/`，真机调试记录见 `technical-overview.md` §10.437 | 上一轮因「E57 尚未开发完成」暂缓，本轮随效果发布归档 |
+| `灯塔频谱效果开发方案.md` | E57「灯塔」开发方案 v1.4；E57 已随 v2.39.41 发布（CHANGELOG「新增频谱效果灯塔」），实现见 `app/src/main/java/com/nasmusic/tv/visualizer/lighthouse/`，真机调试记录见 `technical-overview.md` §10.446 | 上一轮因「E57 尚未开发完成」暂缓，本轮随效果发布归档 |
 | `海上灯塔 · 从黄昏到暴风雨夜.html` | E57 原型（three.js r187 内联，694 KB），方案 §参考物；着色器为页面作者原创，本项目只移植自有场景代码、未用页内 three.js | 一次性原型，仅作历史参照 |
 | `E57-灯塔-开发工作记录.md` | E57 实施工作记录（含两轮真机修复），随效果发布归档 | — |
 | `e54-sprite-attribution.md` | E55「街机合集」素材归属 NOTICE；E55 已随 v2.39.18 公开分发（`arcade.enabled` 缺省 true），素材事实与所有者裁决留档 | NOTICE 持续维护 ⇒ 活文档性质，随本轮归档 |

@@ -1,6 +1,7 @@
 package com.nasmusic.tv.visualizer.lighthouse
 
 import android.annotation.SuppressLint
+import android.util.Log
 import android.content.Context
 import android.opengl.GLSurfaceView
 import android.view.MotionEvent
@@ -83,6 +84,20 @@ class LighthouseGLSurfaceView(
         fixedW = w
         fixedH = h
         holder.setFixedSize(w, h)
+    }
+
+    /**
+     * 释放 GL 资源（⛔ `glDelete*` 必须在 GL 线程 ⇒ 用 `queueEvent`；主线程只提交请求）。
+     * 提交时快照上下文代次，执行时比对，防上下文重建后误删新句柄（E52 同款）。
+     */
+    fun releaseGlResources() {
+        val generation = scene.currentGeneration()
+        try {
+            queueEvent { scene.releaseGlIfCurrent(generation) }
+        } catch (t: Throwable) {
+            // GL 线程已退出（AOSP 的 queueEvent 在线程退出时抛 RuntimeException）
+            Log.w("Lighthouse", "queueEvent(release) failed: ${t.message}")
+        }
     }
 
     /** 恢复播放：让场景重新热身（暂停期间的帧间隔不能算「慢」）。 */

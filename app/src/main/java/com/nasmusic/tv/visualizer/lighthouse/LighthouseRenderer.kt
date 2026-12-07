@@ -51,8 +51,16 @@ class LighthouseRenderer(context: Context) : VisualizerRenderer {
     }
 
     override fun onViewDetached() {
-        // 暂停 + 保留时间线（⛔ 不 reset）
+        // 切主题 / 离台时 View 会被丢弃 ⇒ GL 资源不能等 EGL 上下文回收，走 queueEvent 释放。
+        // 时间线本身仍保留（⛔ 不 reset），再 attach 时从暂停处继续。
+        view?.releaseGlResources()
         view?.onPause()
+    }
+
+    override fun onExit() {
+        // RendererSwapper 在硬切 / 淡出结束 / 离开舞台时调用；与 onViewDetached 双保险，
+        // releaseGlIfCurrent 幂等（句柄置 0），重复释放安全。
+        view?.releaseGlResources()
     }
 
     override fun renderFps(): Float = view?.currentFps() ?: 0f
