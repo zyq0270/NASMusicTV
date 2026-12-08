@@ -73,7 +73,7 @@
 
 | 端点 | 说明 |
 |---|---|
-| GD Music API `music-api.gdstudio.xyz/api.php` | ⚠️ **订正：2026-12-08 复验 `types=url` 200 返回直链，`types=search` 两次不同参数均 503**（起草时记为「验证存活」）⇒ 搜索接口须在 C 路径开工前重新复核，不通过则 C 不启动；搜索 + 取链 + 封面 + 歌词；HTTPS；限流 50 次/5 分钟；**CC BY-NC 4.0（仅非商业）** |
+| GD Music API `music-api.gdstudio.xyz/api.php` | ⚠️ **订正：2026-12-08 复验 `types=url` 200 返回直链，`types=search` 两次不同参数均 503**（起草时记为「验证存活」）；⚠️ 二轮订正：**503 是外部服务的瞬时状态，不作为开工门禁**——接口存活由运行期健康统计与失败降级处理（§4B 健康统计 / §4C 限流 429 熔断），不前置卡住开工；搜索 + 取链 + 封面 + 歌词；HTTPS；限流 50 次/5 分钟；**CC BY-NC 4.0（仅非商业）** |
 | 聚合 API `api.music.lerd.dpdns.org/{source}` | POST `{musicInfo:{songmid}, type:quality}`；wy/tx/kw/kg/mg；被大量 lx 源内嵌为标准后端 |
 | HYWmusic `103.79.184.97/api/music/url` | 公益、活跃维护；**卡密嵌在脚本里**——⛔ **新接入该 HTTP API** 不接入（他人凭据）。与出厂内置的 HYW LX 脚本（§2）关系：禁令针对的是**新接入 API**，内置脚本属既有社区脚本分发形态（§5 已裁定不改脚本分发），两者不构成同一合规判断 |
 | 念心 / 长青 SVIP 类 | 灰产资源站——⛔ 不接入 |
@@ -103,7 +103,7 @@
 - `buildEndpointFallbackOrder` 的预设清单**从现有 3 个扩至 5~6 个**（现有：mikus、redcha、qijieya，`MetingApiService.kt:184-188`），优先 cookie 注入型，匿名型作备份。mikus 探测时 522 属**瞬时状态**——cookie 注入型对 VIP 完整版的价值高于瞬时可用性，由本路径的健康统计机制处理其不稳定；
   - ⚠️ 订正：「cookie 注入型」指**端点自身是否内置鉴权**，App 侧不注入任何 cookie（`backend/network` 全目录无 cookie 处理）——实现时不要为此加 cookie / header 参数；
   - ⚠️ 订正：预设清单扩到 5~6 个会直接拉长设置页端点单选行（`NetworkMusicSection.kt:114` 遍历 `PRESET_ENDPOINTS` 渲染），需同步设计该区的滚动 / 折叠 / 健康状态列，否则设置页明显变长；
-  - ⚠️ 二轮订正：**拟新增的 2~3 个端点必须先列实再选**——目前 §3.1 明确标注自带鉴权（cookie 注入）的只有 qijieya / mikus，二者已在现有 3 个预设里；其余候选（`music.3e0.cn/`、`met.api.xiaoguan.fit/api`、`meting-api.saop.cc/api`、`api.injahow.cn/meting/`、`meting-api.9887665.xyz/api`）**未核实鉴权与平台支持**。开工前逐项核验「HTTP 200 + `type=search` 可用 + 支持平台 + 是否自带鉴权」，核验不通过不纳入预设；并把核验结果同步进 `NETEASE_ONLY_ENDPOINTS`（`MetingApiService.kt:197-200`，当前仅 mikus / redcha，且只在设置页灰字使用，见 `SettingsBranch.kt:188`），否则下方 kg/tx 平台过滤无法验收；
+  - ⚠️ 二轮订正：**拟新增的 2~3 个端点必须先列实再选**——目前 §3.1 明确标注自带鉴权（cookie 注入）的只有 qijieya / mikus，二者已在现有 3 个预设里；其余候选（`music.3e0.cn/`、`met.api.xiaoguan.fit/api`、`meting-api.saop.cc/api`、`api.injahow.cn/meting/`、`meting-api.9887665.xyz/api`）**未核实鉴权与平台支持**。候选按**服务固有属性**筛选（`type=search` 协议可用 + 支持平台 + 是否自带鉴权），据此决定纳入预设与 `NETEASE_ONLY_ENDPOINTS`；⚠️ 二轮订正：**「HTTP 200 存活」是外部网络状态，不作为开工核验项**——端点当前是否可达由运行期健康统计处理（下方第 1 条），不前置卡住开工；（`MetingApiService.kt:197-200`，当前仅 mikus / redcha，且只在设置页灰字使用，见 `SettingsBranch.kt:188`），否则下方 kg/tx 平台过滤无法验收；
 - 加**每端点失败计数 / 健康统计**（失败 N 次的端点临时降序），实现对齐 `LxSourceRegistry` 的健康注册表模式，两通道健康语义统一；
   - ⚠️ 订正：「对齐」需明确映射——`LxSourceRegistry` 是**两级**（脚本级 `Broken` 停整份脚本 / 平台级 `Degraded` 连败 3 次停 5 分钟、只停该平台），Meting 端点是**单级**：端点级对应其「平台级」（同阈值 3 次 / 冷却 5 分钟），脚本级无对应物——不要为了「语义统一」给端点凭空加一层；
 - ⚠️ 端点清单是用户可配置的（`getMetingApiBaseUrlSync`）——**用户自定义基址时也参与健康统计**，但不强制降级：用户显式选择的端点始终排第一，健康降序作用于其余候选（自定义端点不因健康降序被移出链，避免「用户选的端点被系统悄悄替换」的越权感）；
@@ -112,14 +112,14 @@
 
 ### 路径 C：接入 LX 生态 HTTP API 作并行源（中改动，收益最高）
 
-- 新增一个 `NetworkMusicService` 实现（继 `MetingApiService` / `BaiduNetdiskService` / `JamendoService` 之后的第 4 个，也是 **Meting 取链通道的第二个并行源实现**）；**【LX HTTP API】是本路径的功能 / 开关名，GD API 是该开关下首个接入的后端实现**，后续可替换为聚合 API 等候选（§3.2）；GD API 优先：文档最全、协议简单：搜索 + `type=url`；⚠️ 订正——其**搜索接口** 2026-12-08 复验 503（§3.2），开工前必须复核通过；
+- 新增一个 `NetworkMusicService` 实现（继 `MetingApiService` / `BaiduNetdiskService` / `JamendoService` 之后的第 4 个，也是 **Meting 取链通道的第二个并行源实现**）；**【LX HTTP API】是本路径的功能 / 开关名，GD API 是该开关下首个接入的后端实现**，后续可替换为聚合 API 等候选（§3.2）；GD API 优先：文档最全、协议简单：搜索 + `type=url`；⚠️ 订正——其**搜索接口** 2026-12-08 复验 503（§3.2）；⚠️ 二轮订正：该 503 属外部服务瞬时状态，**不作为开工门禁**，由运行期健康统计与降级处理（§4C 限流条）；
 - 接入范围：**先只做搜索 + 取链**；封面 / 歌词是否纳入待定——若纳入需评估与 Coil / LyricsManager 的兼容，不纳入则沿用现有链路；
 - ⚠️ **接口义务（订正补充）**：`NetworkMusicService.getPlaylist` **没有默认实现**（`NetworkMusicService.kt:164`；对比 `getArtistSongs(...): ArtistSongsPage? = null` 是有默认的），新实现必须至少显式返回空（`JamendoService.kt:123` 的写法）；`resolveLyrics` 同样无默认。而 `getPlaylist` / `findArtist` / `getArtistSongs` 当前**只有 Meting 覆盖**（`SourcesSettingsSection.kt:50` 注释）。⚠️ 二轮订正（更正上一轮判断）：**语义已由现有配置定义，不需要重新定义**——设置页【歌单与艺人数据源】（`settings_group_default_source`，`strings.xml:477-478`）以 `defaultNetworkSource` 精确路由这三个接口（`NetworkMusicManager.kt:491/511/524` 走 `services[defaultSource]`，不 fallback），候选只列 `providesCatalog=true` 的源（`SourcesSettingsSection.kt:472-478`），Meting 关闭时 UI 已有「歌单页与艺人页将没有数据」提示（`settings_catalog_source_disabled`）。新源不覆盖目录接口 ⇒ `providesCatalog=false` ⇒ 不进候选，歌单 / 艺人页继续走 Meting。实现侧只需守住一条：⛔ 别让 `defaultSource` 的自愈（`NetworkMusicManager.kt:205-210`，raw 不在注册表时取 `services.keys.firstOrNull()`）选到不提供目录的新源，否则页面空白；
 - **设置开关**：设置页【网络音乐源】区块内、【Meting】开关**上方**新增【LX HTTP API】开关；与【Meting】开关**互相独立**——两个开关各自可独立取链、独立支撑网络音乐源的数据播放：仅开 Meting 时播放完全走 Meting 链路；仅开 LX HTTP API 时由所选端点独立取链；两者同时开启时 LX HTTP API 在前试、未命中回退 Meting；开关状态驱动 `NetworkMusicManager` 的注册 / 注销时机（对齐 `BaiduNetdiskService` 的现有模式）；⚠️ 二轮订正：**「独立」在当前代码里不成立，必须与开关同批实现下列身份改造**——① `SourceVisibility.kt:70` 把 `NETWORK_MUSIC` 可见性绑在 `metingEnabled()`，Meting 关 ⇒ `SearchAggregator.kt:269-271` 整支跳过；② `SourceIdentifier.kt:65-67` 把未知 `networkSource` 归入 `NETWORK_MUSIC`，新源同样受 Meting 开关门控（两份源码注释 `SourceVisibility.kt:28-33` 已明确警告）；③ `SearchAggregator.kt:280` 再按 `networkSource == NetworkSongId.METING_SOURCE` 过滤，新源结果即使返回也被丢弃。⇒ 需新增独立 `networkSource` 常量 / `Song.sourceType` 映射 / `SourceVisibility` 判定 / 聚合过滤条件（改为「属于已启用的网络源」）；⛔ 不能让新服务沿用 `sourceId=meting` 绕过——`services` 是 `ConcurrentHashMap`（`NetworkMusicManager.kt:85-86`），同 key 会互相覆盖；
 - **端点列表**：通道内不设多开关，采用「**列表选默认端点 + 顺序回退**」（与 Meting 端点管理方式对称，避免用户误以为可并行启用）：内置候选端点（GD API 为默认）+ 用户可添加自定义端点 URL；用户**选择默认端点**，其余按健康统计排 fallback 顺序——用户选的始终排第一，健康降序作用于其余候选（对齐 §4 路径 B 的健康统计规则），端点列表显示验证 / 健康状态；
 - **链路交互**：多源取链的串行 / 并行策略与超时预算——三开关全开时的取链优先级为 **① LX HTTP API → ② LX 脚本 → ③ Meting**：LX HTTP API 最轻量（纯 HTTP、无 QuickJS runtime、协议简单），先试、命中即返回；LX 脚本为主力聚合层（内嵌 100+ 后端、覆盖面广），次之；Meting 为兜底（匿名 token 可能只给试听），最后走；各层命中即返回、不并行以避免时延叠加。现有 `RESOLVE_BUDGET_MS`（12s，`MetingApiService.kt:158`）为单曲总预算。⚠️ 二轮订正（层界）：**②不是独立服务，而是③内部的取链增强层**（`LxPlayUrlEnhancer.kt:104`）；①与③才是两个 `NetworkMusicService`。⚠️ 二轮订正（回退层必须先定义）：`orderedServices()` 只影响 `search` / `searchCoverUrl` / 跨源替换，**不改变 `resolvePlayUrl` 的精确路由**（`NetworkMusicManager.kt:68-71`；`:301-311` 按 `song.networkSource` 找服务、未注册即失败、无源间 fallback）；新源未列入 `FALLBACK_SOURCE_ORDER`（`:76`）还会被字典序排到最后（`:598-601`）。⇒ 开工前写明「回退」实现层（新服务内部串联，或 manager 的 resolve 链显式加跨源 fallback，须接 `RejectedPlayUrlStore` 指纹与 `ReplacementBudget` 配额），并把新源写入 `FALLBACK_SOURCE_ORDER` 的预期位置。⚠️ 二轮订正（数值定稿，§6 步骤 5 按此验收）：新层独立超时 **2s**，在 `RESOLVE_BUDGET_MS=12s` 总预算内前置扣减、不与端点链叠加；单曲最多 **1 次** GD 取链尝试；`ReplacementBudget` 的探测配额 **全局共享**（跨源复用，避免多源重复探测放大）；`searchNativeFirst` 仍只对 Meting 服务生效（`NetworkMusicService.kt:36` 默认回退 `search`），新源先命中时不产生原生调用，§4A 命中率须按 source 标注；
 - **限流**：GD API 限流 50 次/5 分钟——一次搜索可能触发多次取链，需做本地节流 + 命中限流（429）时降级回 Meting 链路，评估搜索频次与取链并发的影响；⚠️ 二轮订正（数值定稿，§6 步骤 5 按此验收）：5 分钟滚动窗口内对 GD 的搜索 + 取链合计 **≤45 次**（留 5 次余量）；同一「曲名+歌手」搜索命中后 **30s 内不重复取链**（用户手动重解析 / 短曲自动重解析会话除外，走 `ReloadSession` 独立配额）；命中 429 立即熔断该端点 **5 分钟**并回退 Meting，冷却期内不再试 GD；
-- 跨平台分发的意义：kw/kg/mg 平台免费完整版可能远比网易匿名访问多——**这是核心收益假设**；⚠️ 订正：**不能用路径 A 的结论验证它**——§4A 的五项诊断只覆盖现有链路（netease 原生 + LX 脚本 + 试听率分层），给不出 kw/kg/mg 的可得率。需**独立抽样实测**（N 首已知 VIP 曲目在 kw/kg/mg 的取链成功率与时长），该项不通过则 C 不启动；
+- 跨平台分发的意义：kw/kg/mg 平台免费完整版可能远比网易匿名访问多——**这是核心收益假设**；⚠️ 订正：**不能用路径 A 的结论验证它**——§4A 的五项诊断只覆盖现有链路（netease 原生 + LX 脚本 + 试听率分层），给不出 kw/kg/mg 的可得率。⚠️ 二轮订正：**跨平台可得率是收益假设，属外部环境的验证，不作为开工门禁**——保留为上线后的效果观察指标（按真实使用数据看 kw/kg/mg 的命中与时长），不前置卡住开工；⛔ 也无法用路径 A 的现有链路指标代替它；
 - 聚合 API 等其余候选（§3.2）：GD 先行，其余候选在路径 A 诊断结果出来后决定排期或明确排除；
 - ⚠️ GD API 为 CC BY-NC 4.0：App 保持个人非商业使用即可，README/文档注明来源；
 - ⛔ 不接入任何需要第三方卡密 / apikey 的端点（HYWmusic、chksz、念心、长青）——公开仓库掺入他人凭据有合规风险；
@@ -138,6 +138,8 @@
 - ⛔ 不出用户可见的「删除脚本」手动入口（产品决策）——失效内置源由**迁移期自动清死换活**处理，不交给用户手动删（见 §2 替换边界）。
 
 ## 6. 实施步骤与验收口径
+
+⚠️ 二轮订正（门禁口径）：**开工门禁只管可控项**——设计决策闭合（来源身份 / 取链回退层 / 排序位置）与代码侧前置实现完成（清死换活，步骤 4）。⛔ **外部网络环境的验证一律不进门禁**：端点可达性 / 接口存活 / 搜索接口瞬时 503 / 跨平台可得率，结果随时变化、瞬时失效，属于运行期健康统计与失败降级机制（§4B / §4C）的职责，或上线后的效果观察指标；
 
 1. **A 诊断**（本轮即可做）：真机播放一首已知 VIP 试听案例 → logcat 过滤 `MetingDiag`、`LxEnhance`、`ShortTrackReload`（⚠️ 订正：实际 tag 是 `ShortTrackReload`，`FullSongResolver.kt:114` 起；用 `-s ShortTrack` 精确匹配会漏） → 定位漏层（搜索层 / 取链层）；同时确认 `searchNativeFirst` 命中率、统计试听版率基线（⚠️ 二轮订正：用 Debug 构建抓日志，统计口径见 §4A）；
 2. **A 修复**：按诊断结果修（开关引导 / nativeFirst 引导 / 脚本刷新引导 / 源增换）；
