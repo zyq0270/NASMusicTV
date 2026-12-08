@@ -32,6 +32,8 @@ class SpectrumAnalyzerPcmTest {
         val a = SpectrumAnalyzer()
         val repo = SpectrumRepository()
         a.repository = repo
+        // 新契约：可视化打开才激活（与生产路径一致，v2.4x 门控）
+        a.setActive(true)
         return a to repo
     }
 
@@ -97,5 +99,22 @@ class SpectrumAnalyzerPcmTest {
         a.analyze(FloatArray(0), 0, RATE)
         a.analyze(FloatArray(1), 1, RATE)
         assertEquals(SpectrumContract.BAR_COUNT, repo.frame.spectrum.size)
+    }
+
+    @Test
+    fun `inactive pcm channel drops frames until activated`() {
+        val a = SpectrumAnalyzer()
+        val repo = SpectrumRepository()
+        a.repository = repo
+
+        // 未激活：PCM 帧全部丢弃，仓库保持初始零帧
+        a.analyze(magnitudes(264f), BINS, RATE)
+        assertEquals(0L, repo.frameSeq)
+        assertTrue(repo.frame.spectrum.all { it == 0f })
+
+        // 激活后同一批帧正常分析
+        a.setActive(true)
+        a.analyze(magnitudes(264f), BINS, RATE)
+        assertTrue(repo.frame.spectrum[LOW_BAR] > 0.95f)
     }
 }

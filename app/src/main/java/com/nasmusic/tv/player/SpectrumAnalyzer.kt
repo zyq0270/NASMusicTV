@@ -58,6 +58,10 @@ class SpectrumAnalyzer {
     @Volatile
     var isPlaying: Boolean = false
 
+    /** 可视化激活状态——PCM 采集与 FFT 是否真正运行。未开可视化时省 CPU/GC。 */
+    @Volatile
+    private var active = false
+
     // ── 预分配缓冲（零分配）─────────────────────────────────────
     private var barBuf = FloatArray(SpectrumContract.BAR_COUNT)
     private var displayBuf = FloatArray(SpectrumContract.BAR_COUNT)
@@ -115,8 +119,25 @@ class SpectrumAnalyzer {
         }
         resetTracking()
         channel.setOnMagnitudes { mag, bins, rate -> analyze(mag, bins, rate) }
-        channel.activate()
-        android.util.Log.i(TAG_LOG, "Started: PCM spectrum channel (bars=$BAR_COUNT)")
+        // 激活由 setActive() 门控——未开可视化时 PCM 采集与 FFT 不运行
+        android.util.Log.i(TAG_LOG, "start: callback registered (activation gated by setActive)")
+    }
+
+    /**
+     * 设置可视化激活状态。
+     *
+     * 门控信号来自 [com.nasmusic.tv.ui.viewmodel.VisualizerViewModel] 的进入/退出可视化。
+     * 未开可视化时 PCM 采集与 FFT 完全不运行，省 CPU/GC。
+     */
+    @Synchronized
+    fun setActive(on: Boolean) {
+        if (on == active) return
+        active = on
+        if (on) {
+            pcmFallback?.activate()
+        } else {
+            pcmFallback?.deactivate()
+        }
     }
 
     /**
@@ -144,6 +165,7 @@ class SpectrumAnalyzer {
      */
     @Synchronized
     fun release() {
+        active = false
         pcmFallback?.deactivate()
         barBuf.fill(0f)
         displayBuf.fill(0f)
@@ -172,6 +194,7 @@ class SpectrumAnalyzer {
     @Synchronized
     internal fun analyze(magnitudes: FloatArray, numBins: Int, samplingRate: Int) {
         if (numBins < 2) return
+        if (!active) return
 
         // 1) 帧统计（跳过直流分量）
         var frameMax = 0f

@@ -30118,10 +30118,30 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 ### 10.447 代码审阅修复：灯塔音频调制接线 / 资源释放 / 沉浸页焦点（v2.39.43 - 2026-12-07）
 
-本轮依据 `docs/code-review-2026-12-06.html` 的审阅结论修复，仅处理与既有定稿无冲突的部分；头像链路（§10.439～§10.445）与短曲重解析维持定稿不动。
+本轮依据 `docs/archive/code-review-2026-12-06.html` 的审阅结论修复，仅处理与既有定稿无冲突的部分；头像链路（§10.439～§10.445）与短曲重解析维持定稿不动。
 
 - **灯塔音频调制**：方案 §8.2 定义的 8 条调制此前只有亮度与雾浓度两条接到画面，本轮把浪高、白浪、云量、雨强、相机微震、太阳仰角六条全部接上；相机微震统一作用于相机位置与视图矩阵，避免光束方向错位。新增门禁断言 8 条字段全部在场景侧被消费。
 - **灯塔着色器生成物**：生成脚本此前与提交产物不一致（顶点着色器缺矩阵声明、多注入未使用的法线、噪声声明位置不对），重跑会让海面与灯塔编译失败。已修生成器使其输出与提交件逐字节一致，并新增对账门禁。
 - **灯塔资源释放**：渲染器补齐 `onExit()`，切主题 / 离台时经 GL 线程释放纹理与缓冲；用上下文代次校验避免误删重建后的新句柄。
 - **竖屏沉浸播放页**：进入沉浸态后封面成为唯一可聚焦节点并主动请求焦点，退出时焦点归还播放/暂停按钮，恢复遥控器方向键操作。
 - **文档**：归档方案状态修正、技术总览章节编号去重、CHANGELOG 文案对齐、私人歌单文件仅本机排除。
+
+### 10.448 电视端卡顿根因定位与两项优化（v2.39.44 - 2026-12-08）
+
+**背景**：所有者反馈电视上操作响应很慢。adb 诊断（创维 9R54_G8S，Android 5.1.1，进程 pid 5665）：CPU 356%（GCDaemon 305%、OkHttp DefaultDispatch ×3~6 各约 250%、主线程 241%）、Dalvik 堆 181MB 全满 free=0、每轮 GC 释放 160~190 万对象、Choreographer 跳 4432 帧、主线程单个按键 16.25s、`WaitForGcToComplete blocked 601~806ms`。logcat 证实 PCM 频谱通道（`PcmTapProcessor` 8000Hz 采集 + FFT）在未开可视化时持续运行，是常驻放大器。
+
+**修复 1：PCM 频谱通道门控（未开可视化不采样）**
+
+- `SpectrumAnalyzer` 新增 `@Synchronized setActive(on)`：`on` 时 `activate()` PCM 通道、`off` 时 `deactivate()`；`analyze()` 未激活即早退。`start()` 不再无条件激活，只注册回调。
+- 调用链：`VisualizerViewModel.enterVisualizer()/exitVisualizer()` → `PlayerManager.setSpectrumActive()` → `PlayerEqualizer`（`spectrumWanted` 在 `initSpectrumAnalyzer` 时恢复，切歌重建播放器不丢激活态）→ `SpectrumAnalyzer.setActive()`。
+- 唯一消费方是全屏可视化舞台（NowPlaying 48dp 小条已移除），门控无副作用。
+
+**修复 2：Jellyfin 列表载荷削减**
+
+- 核实结论（lib-1，源码级）：`Fields=` 是**替换**语义（默认返回零个 optional 字段），MediaStreams / People 本就不在载荷里，无需排除；真正默认返回且 `parseSongUnsafe` 不读的是 **UserData**（Played/Likes/Rating 等，逐条体积大）与 ImageTags 字典里的非 Primary tag。
+- 12 处歌曲列表 `/Items` URL（getSongs / getSongsByIds / getArtistSongs×2 / getSongsByGenre / getSongsByYearRange / getFavorites / getRandomSongs / 搜索×3）统一追加 companion 常量 `SONGS_DTO_TRIM = "enableUserData=false&imageTypeLimit=1&enableImageTypes=Primary&"`。专辑 / 艺术家端点不动。
+
+**验证**
+
+- 单测 3774 例全绿：9 例 SpectrumAnalyzer 契约测试按新门控更新（helper 走 `setActive(true)` 生产路径），新增两条门控测试（inactive analyzer / inactive pcm channel drops frames，仓库保持初始零帧、激活后恢复）。
+- `assembleRelease`（`-Plofi.city=true`，v2.39.44 / versionCode 229）成功；`adb install -r` 到电视（192.168.0.114:5555）Success，未启动应用。

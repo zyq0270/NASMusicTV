@@ -512,10 +512,12 @@ class VisualizerViewModel(
 
     fun enterVisualizer() {
         _showVisualizer.value = true
+        playerManager.setSpectrumActive(true)
     }
 
     fun exitVisualizer() {
         _showVisualizer.value = false
+        playerManager.setSpectrumActive(false)
     }
 
     /** 当前实际生效的主题名（供 Toast 显示）——用户选中哪个就恒定显示哪个 */

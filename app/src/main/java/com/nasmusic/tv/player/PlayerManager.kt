@@ -2053,6 +2053,11 @@ class PlayerManager(private val applicationContext: Context) {
     fun initEqualizer(): Boolean = playerEqualizer.initEqualizer(player)
 
     /**
+     * 设置频谱分析通道是否激活（门控信号来自 VisualizerViewModel 的进入/退出可视化）。
+     */
+    fun setSpectrumActive(active: Boolean) { playerEqualizer.setSpectrumActive(active) }
+
+    /**
      * 设置指定频段的增益值
      * @param bandIndex 频段索引 (0-based)
      * @param gainDb 增益值 (dB, 通常 -15 到 +15)

@@ -288,6 +288,7 @@ class JellyfinAdapter : BackendAdapter {
                     "Recursive=true&" +
                     "fields=$fields&" +
                     "UserId=$userId&" +
+                    "$SONGS_DTO_TRIM" +
                     "SortBy=ParentIndexNumber,IndexNumber,SortName&" +
                     "SortOrder=Ascending&" +
                     "StartIndex=0&Limit=500"
@@ -393,11 +394,13 @@ class JellyfinAdapter : BackendAdapter {
                             "Artists=${java.net.URLEncoder.encode(name, "UTF-8")}&" +
                             "IncludeItemTypes=Audio&Recursive=true&fields=$fields&UserId=$userId&" +
                             "SortBy=SortName&SortOrder=Ascending&" +
+                            "$SONGS_DTO_TRIM" +
                             "StartIndex=$startIndex&Limit=$pageSize"
                 } else {
                     "$baseUrl/Items?" +
                             "ArtistIds=$artistId&IncludeItemTypes=Audio&Recursive=true&" +
                             "fields=$fields&UserId=$userId&SortBy=SortName&SortOrder=Ascending&" +
+                            "$SONGS_DTO_TRIM" +
                             "StartIndex=$startIndex&Limit=$pageSize"
                 }
 
@@ -439,6 +442,7 @@ class JellyfinAdapter : BackendAdapter {
                     "Recursive=true&" +
                     "fields=$fields&" +
                     "UserId=$userId&" +
+                    "$SONGS_DTO_TRIM" +
                     "SortBy=SortName&SortOrder=Ascending&" +
                     "StartIndex=$offset&Limit=$limit"
 
@@ -480,6 +484,7 @@ class JellyfinAdapter : BackendAdapter {
                     "Recursive=true&" +
                     "fields=$fields&" +
                     "UserId=$userId&" +
+                    "$SONGS_DTO_TRIM" +
                     "Ids=$idsParam&" +
                     "Limit=${ids.size}"
             val json = executeJsonRequest(url) ?: return@withContext emptyList()
@@ -542,6 +547,7 @@ class JellyfinAdapter : BackendAdapter {
                     "Recursive=true&" +
                     "fields=$fields&" +
                     "UserId=$userId&" +
+                    "$SONGS_DTO_TRIM" +
                     "StartIndex=0&Limit=200"
 
             val artistSearchUrl = "$baseUrl/Items?" +
@@ -550,6 +556,7 @@ class JellyfinAdapter : BackendAdapter {
                     "Recursive=true&" +
                     "fields=$fields&" +
                     "UserId=$userId&" +
+                    "$SONGS_DTO_TRIM" +
                     "StartIndex=0&Limit=200"
 
             // 并行发起两条查询
@@ -597,6 +604,7 @@ class JellyfinAdapter : BackendAdapter {
                     "Recursive=true&" +
                     "fields=$fields&" +
                     "UserId=$userId&" +
+                    "$SONGS_DTO_TRIM" +
                     "SortBy=DateCreated&SortOrder=Descending&" +
                     "StartIndex=0&Limit=100"
 
@@ -1079,6 +1087,7 @@ class JellyfinAdapter : BackendAdapter {
             while (maxPages-- > 0) {
                 val url = "$baseUrl/Items?Filters=IsFavorite&IncludeItemTypes=Audio&" +
                         "Recursive=true&fields=$fields&UserId=$userId&" +
+                        "$SONGS_DTO_TRIM" +
                         "StartIndex=$startIndex&Limit=$pageSize"
                 val json = executeJsonRequest(url) ?: break
                 val items = json.getAsJsonArray("Items") ?: break
@@ -1149,6 +1158,7 @@ class JellyfinAdapter : BackendAdapter {
             while (maxPages-- > 0) {
                 val url = "$baseUrl/Items?IncludeItemTypes=Audio&Recursive=true&" +
                         "fields=$fields&UserId=$userId&Genres=$encodedGenre&" +
+                        "$SONGS_DTO_TRIM" +
                         "StartIndex=$startIndex&Limit=$pageSize"
                 val json = executeJsonRequest(url) ?: break
                 val items = json.getAsJsonArray("Items") ?: break
@@ -1178,6 +1188,7 @@ class JellyfinAdapter : BackendAdapter {
             while (maxPages-- > 0) {
                 val url = "$baseUrl/Items?IncludeItemTypes=Audio&Recursive=true&" +
                         "fields=$fields&UserId=$userId&Years=$years&" +
+                        "$SONGS_DTO_TRIM" +
                         "StartIndex=$startIndex&Limit=$pageSize"
                 val json = executeJsonRequest(url) ?: break
                 val items = json.getAsJsonArray("Items") ?: break
@@ -1220,7 +1231,8 @@ class JellyfinAdapter : BackendAdapter {
         try {
             val fields = "PrimaryImageAspectRatio,SortName,ParentId,RunTimeTicks"
             val url = "$baseUrl/Items?IncludeItemTypes=Audio&Recursive=true&" +
-                    "fields=$fields&UserId=$userId&Limit=$limit&SortBy=Random"
+                    "fields=$fields&UserId=$userId&$SONGS_DTO_TRIM" +
+                    "Limit=$limit&SortBy=Random"
             val json = executeJsonRequest(url) ?: return@withContext emptyList<Song>()
             val items = json.getAsJsonArray("Items") ?: return@withContext emptyList<Song>()
             items.mapNotNull { jsonObjectToSong(it.asJsonObject, null) }
@@ -1584,5 +1596,16 @@ class JellyfinAdapter : BackendAdapter {
 
     companion object {
         private const val MAX_PAGES = 1000
+
+        /**
+         * 歌曲列表 /Items 请求的载荷削减参数（tv 慢机优化）：
+         *  - enableUserData=false：UserData（Played/Likes/Rating 等）默认逐条返回、体积大，
+         *    解析器（parseSongUnsafe）不读它 —— 剔除。
+         *  - imageTypeLimit=1 + enableImageTypes=Primary：条目 ImageTags 字典只留封面一项，
+         *    剔除 Backdrop 等无用 tag。
+         * ⚠️ Fields= 是替换语义（默认零 optional 字段），MediaStreams/P eople 本就不返回，
+         *    无需也不应再加 Fields 排除 —— 见 lib-1 核实结论。
+         */
+        private const val SONGS_DTO_TRIM = "enableUserData=false&imageTypeLimit=1&enableImageTypes=Primary&"
     }
 }

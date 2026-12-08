@@ -60,6 +60,8 @@ class SpectrumAnalyzerTest {
         val a = SpectrumAnalyzer()
         val repo = SpectrumRepository()
         a.repository = repo
+        // 新契约：可视化打开才激活（与生产路径一致，v2.4x 门控）
+        a.setActive(true)
         return a to repo
     }
 
@@ -205,10 +207,31 @@ class SpectrumAnalyzerTest {
         val a = SpectrumAnalyzer()
         val repo = SpectrumRepository()
         a.repository = repo
+        a.setActive(true)
         // 防御：上游可能给出比常规更大的 bin 数，不得越界崩溃
         val big = FloatArray(BINS + 8)
         for (bin in 2..4) big[bin] = HEAVY
         a.analyze(big, BINS + 8, RATE)
         assertTrue(repo.frame.spectrum[LOW_BAR] > 0f)
+    }
+
+    // ───────────────────────── 门控（未开可视化不采样）────────────────
+
+    @Test
+    fun `inactive analyzer drops frames without touching the repository`() {
+        val a = SpectrumAnalyzer()
+        val repo = SpectrumRepository()
+        a.repository = repo
+
+        // 未激活：analyze 早退，仓库保持初始零帧
+        a.analyze(magnitudes(HEAVY), BINS, RATE)
+        assertEquals(0L, repo.frameSeq)
+        assertEquals(SpectrumContract.BAR_COUNT, repo.frame.spectrum.size)
+        assertTrue(repo.frame.spectrum.all { it == 0f })
+
+        // 激活后恢复正常分析
+        a.setActive(true)
+        a.analyze(magnitudes(HEAVY), BINS, RATE)
+        assertTrue(repo.frame.spectrum[LOW_BAR] > 0.95f)
     }
 }

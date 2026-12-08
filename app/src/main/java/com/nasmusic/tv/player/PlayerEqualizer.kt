@@ -25,6 +25,9 @@ class PlayerEqualizer {
 
     private val spectrumAnalyzer = SpectrumAnalyzer()
 
+    /** 频谱是否应激活——门控信号来自 VisualizerViewModel 的进入/退出可视化。 */
+    private var spectrumWanted = false
+
     /**
      * 频谱数据仓库——全屏可视化舞台的数据源（[AudioFrame] 唯一写入方）。
      * 由外部（NasMusicApp）注入，保证与 UI 层共用同一实例。
@@ -99,6 +102,19 @@ class PlayerEqualizer {
      */
     fun initSpectrumAnalyzer() {
         spectrumAnalyzer.start()
+        // 播放/切歌重建播放器时恢复「可视化开着就该激活」的状态
+        setSpectrumActive(spectrumWanted)
+    }
+
+    /**
+     * 设置频谱分析通道是否激活。
+     *
+     * 门控信号来自 [com.nasmusic.tv.ui.viewmodel.VisualizerViewModel] 的进入/退出可视化。
+     * 未开可视化时 PCM 采集与 FFT 完全不运行，省 CPU/GC。
+     */
+    fun setSpectrumActive(active: Boolean) {
+        spectrumWanted = active
+        spectrumAnalyzer.setActive(active)
     }
 
     /**
