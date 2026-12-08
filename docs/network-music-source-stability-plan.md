@@ -1,6 +1,6 @@
 # 网络音乐源稳定性改进方案
 
-> 状态：方案待评审（2026-12-08 起草）
+> 状态：方案待评审（2026-12-08 起草；同日完成内置 LX 源清单替换——5 个旧 URL 全部失效，已按当日实测全部替换为新清单，见 §2）
 > 需求来源：所有者反馈「现在的 Meting 音乐源，搜索到很多都是试听版，需要增加更加稳定的音乐源，但不自建」
 
 ## 1. 问题定义
@@ -26,7 +26,22 @@
 | 洛雪（LX）取链增强层 | `backend/network/lx/`（18 文件：QuickJS 脚本宿主 + L1/L2/L3 验证 + 健康注册表） | **取链层**防御：Meting 解析**之前**先问脚本拿完整版直链，命中即返回；全档失败逐字符退回原 302 链路 |
 | 短曲重解析 + 跨源替换 | `backend/network/FullSongResolver.kt`、`NetworkMusicManager.isStillTrial`、`RejectedPlayUrlStore`、`ShortTrackPolicy` | 播放中实测时长 ≤60s 判试听版 → 丢弃该链接指纹 → 换候选 / 跨源重解 |
 
-**关键事实：出厂默认已内置 5 个实测能播的 LX 源**（`LxSourceEntry.DEFAULT`）：墨澜、**星海**、1010、星澜、HYW。星海是上一轮反馈中被问及的那个源——它已经在 App 里，角色是「取链增强」而非搜索源。
+**关键事实：出厂默认内置 5 个 LX 取链源**（`LxSourceEntry.DEFAULT`）。2026-12-08 实测上一批 URL **全部失效**（墨澜 / 星澜 / HYW 脚本文件改名或删除 ⇒ 旧 URL 一律 404；星海脚本虽在但后端已死——`yy.zddyr.top` 被注册局封禁、`zrcdy.dpdns.org` 回 410/429；仅 1010 存活），已按当日实测**全部替换**为新清单：
+
+| 槽位 | 名称 | 新 URL（2026-12-08 大陆网络实测 200） |
+|---|---|---|
+| 1 | 墨澜 Molan | ghproxy.net 镜像 → `shiliu6924/lx-music-source` 的 `墨澜2.4.0.js`（原 2.3.4 URL 已 404） |
+| 2 | 星海 XingHai | `yy.kxwa.top/lx/xinghai-music-sourcev3.2.23.js`（官方新域名 v3.2.23，旧后端全断） |
+| 3 | 1010 音源 | ghproxy.net 镜像 → `Lingeng27/lx-music-1010-source` 的 `1010.js`（唯一原样存活的源，换镜像） |
+| 4 | 星澜 StellarWave | ghproxy.net 镜像 → `pdone/lx-music-source` 的 `xinglan/latest.js`（固定文件名，上游升级免改清单） |
+| 5 | HYW 公益版 | ghproxy.net 镜像 → `pdone/lx-music-source` 的 `hyw/latest.js`（固定文件名，同上） |
+
+星海是上一轮反馈中被问及的那个源——它仍在 App 里，角色是「取链增强」而非搜索源，但必须升级到 v3.2.23（新域名 + 服务端签名 token，旧脚本自签 token 会 403）。
+
+⚠️ 替换的边界与代价：
+
+- **`withNewDefaults` 迁移是「只增不删」**（`LxSourceEntry.kt:79-83`）——老用户 DataStore 里仍保留旧的 5 条失效记录，新 5 条会补进列表；失效的旧源**不会自动移除**（本仓库无删除脚本入口，⛔ 不要为「清掉失效源」新增删除入口——那是产品决策，见 §7）。用户可在设置页自行停用；
+- 4 个源走第三方镜像 ghproxy.net、1 个走自建域名——两者均非长期稳定保障（§7 风险）。
 
 **因此本需求的第一诊断项不是「加源」，而是「LX 通道为什么没拦住试听版」**，可能成因：
 
@@ -62,7 +77,7 @@
 
 ### 3.3 社区共识
 
-单点必死，存活模式 = **多后端聚合 + 自动回退**（星澜 100+ 后端、lx 源每平台 15~20 后端）。社区状态板：`pdone/lx-music-source`（每日探测）、`blog.2t5.me` 实例清单。
+单点必死，存活模式 = **多后端聚合 + 自动回退**（星澜 100+ 后端、lx 源每平台 15~20 后端）。社区状态板：`pdone/lx-music-source`（每日探测，`health-status` 分支 `health-state.json`，2026-12-05 仍更新）。⚠️ `blog.2t5.me` 实例清单**已无法解析（ENOTFOUND，2026-12-08 实测）**，不再作为复核来源。
 
 ## 4. 方案设计
 
@@ -124,9 +139,10 @@
 - **许可澄清**：GD API 的 CC BY-NC 4.0 约束作用于**服务与数据使用**——App 是调用方、不分发其代码，与 App 的 GPL v3 许可不构成冲突，README/文档署名即可；
 - **资源成本**：LX 层每个启用脚本常驻一个 QuickJS runtime（单 runtime < 15 MB，`LxHostPool` 注释自述）+ 独占线程，启用源数上升直接推高常驻内存与线程数——路径 A 若诊断为「需更多 LX 源」，在 API 22 老电视（所有者兼容基线）上需设**启用源数上限或按设备内存分级**的策略；路径 C 多源并发取链的内存 / 线程成本同样需评估；
 - **用户配置扰动**：路径 B/C 均涉及老用户已写入 DataStore 的端点 / 源列表，需数据迁移与兼容（沿用 `LxSourceEntry.parseList` 迁移模式，只增不删），迁移结果纳入验收；
-- **维护成本**：LX 脚本正文随上游变动、GD API 公益维护无 SLA——端点清单**每季度复核**（社区清单：`blog.2t5.me`、`pdone/lx-music-source` 每日探测分支），复核结果随版本发布同步到预设清单；
+- **维护成本**：LX 脚本正文随上游变动、GD API 公益维护无 SLA——端点清单**每季度复核**（复核来源：`pdone/lx-music-source` 每日探测分支，`blog.2t5.me` 已失效不再使用），复核结果随版本发布同步到预设清单；
+- **镜像与自建域名的寿命**：本次内置清单 4/5 走第三方镜像 ghproxy.net（可能失效 / 限流 / 政策变动）、1/5 走自建域名 `yy.kxwa.top`（星海旧域名 `yy.zddyr.top` 就是被注册局封禁的先例）。**两者都不构成长期稳定保障**——内置清单是「当前实测可用」的快照，失效即触发下次替换（老用户侧的旧失效源不自动删除，见 §2 替换边界）；
 - 公共端点随时死亡——本方案的核心不是「找到稳定源」而是「让任何单点死亡都不致命」。
 
 ---
 
-*调研证据来源：github.com/xizeyoupan/Meting-API（归档通告）、github.com/metowolf/MetingJS/issues/106、blog.2t5.me 实例清单、music-api.gdstudio.xyz 官方文档、api.tunefree.fun 文档、github.com/pdone/lx-music-source。2026-12-08 由 @librarian 实测调研。*
+*调研证据来源：github.com/xizeyoupan/Meting-API（归档通告）、github.com/metowolf/MetingJS/issues/106、music-api.gdstudio.xyz 官方文档、api.tunefree.fun 文档、github.com/pdone/lx-music-source（每日探测）、内置源清单替换 URL 于 2026-12-08 由 @librarian 实测 + 本机大陆网络复验。*

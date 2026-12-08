@@ -99,11 +99,18 @@ internal data class LxSourceEntry(
         }
 
         /**
-         * 出厂内置清单 = 方案 §2.2 里 **L3 实测能播的全部 5 个源**
-         * （墨澜 / 星海 / 1010 / 星澜 / HYW）。
+         * 出厂内置清单 = 5 个 LX 取链源（2026-12-08 实测替换）。
          *
-         * ⛔ **不要把其余 7 个也塞进来**：它们已实测失效（长青、幻音「能加载、能返回 URL，
-         * 但地址是死的」最典型，§2.2），列出来只会让用户在设置页看到一排永远红的源。
+         * 2026-12-08 实测结论：上一批 URL 全部失效——墨澜 / 星澜 / HYW 的脚本文件被改名或删除
+         * （旧 URL 一律 404），星海脚本虽在但后端已死（yy.zddyr.top 被注册局封禁、
+         * zrcdy.dpdns.org 返回 410/429），仅 1010 存活。本清单按当日实测全部更换：
+         *
+         * - 墨澜 / 1010 / 星澜 / HYW 走 **ghproxy.net 镜像**：脚本本体托管在 GitHub raw
+         *   （大陆直连 raw.githubusercontent.com 不稳，镜像在大陆网络实测 200）；
+         * - 星海换到官方新域名 yy.kxwa.top（v3.2.23，旧后端已死）；
+         * - 星澜 / HYW 用 pdone 仓库的 `latest.js` 固定路径——上游脚本升级不需要改本清单。
+         *
+         * ⛔ **不要把其余失效源也塞进来**：列出来只会让用户在设置页看到一排永远红的源。
          * 想装的自定义源走「从 URL 导入」。
          *
          * ⚠️ **只登记 URL，不内置正文**（§9.4：脚本不随 APK 分发）。`installedAt = 0` ⇒
@@ -116,23 +123,23 @@ internal data class LxSourceEntry(
         val DEFAULT: List<LxSourceEntry> = listOf(
             entry(
                 name = "墨澜 Molan",
-                url = "https://raw.githubusercontent.com/shiliu6924/lx-music-source/main/墨澜2.3.4.js",
+                url = "https://ghproxy.net/https://raw.githubusercontent.com/shiliu6924/lx-music-source/main/墨澜2.4.0.js",
             ),
             entry(
                 name = "星海 XingHai",
-                url = "https://zrcdy.dpdns.org/lx/xinghai-music-sourcev2.3.15.js",
+                url = "https://yy.kxwa.top/lx/xinghai-music-sourcev3.2.23.js",
             ),
             entry(
                 name = "1010 音源",
-                url = "https://raw.githubusercontent.com/Lingeng27/lx-music-1010-source/main/1010.js",
+                url = "https://ghproxy.net/https://raw.githubusercontent.com/Lingeng27/lx-music-1010-source/main/1010.js",
             ),
             entry(
                 name = "星澜 StellarWave",
-                url = "https://raw.githubusercontent.com/shiliu6924/lx-music-source/main/星澜4.0.0.js",
+                url = "https://ghproxy.net/https://raw.githubusercontent.com/pdone/lx-music-source/main/xinglan/latest.js",
             ),
             entry(
                 name = "HYW 公益版",
-                url = "https://raw.githubusercontent.com/shiliu6924/lx-music-source/main/HYW1.2.0.js",
+                url = "https://ghproxy.net/https://raw.githubusercontent.com/pdone/lx-music-source/main/hyw/latest.js",
             ),
         )
 
