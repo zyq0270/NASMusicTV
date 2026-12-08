@@ -30,10 +30,10 @@ import org.json.JSONObject
  * 0c. 以上均无 → coverUrl = null，交给本解析器
  *
  * **解析链**（本解析器）：
- * 1. **NAS 后端直取艺人头像** —— [portraitLookup]，Jellyfin `/Items/{id}/Images` 的
+ * 1. 网易云音乐 API — 按 artist 搜歌手头像（华语歌手覆盖率最高；用户指定顺序第 1 位）
+ * 2. **NAS 后端直取艺人头像** —— [portraitLookup]，Jellyfin `/Items/{id}/Images` 的
  *    Primary、Subsonic/Navidrome 的 `getArtistInfo2.largeImageUrl` / `artistImageUrl`。
  *    只在后端已连接时可用；未连接或取不到则自动落到下一级。
- * 2. 网易云音乐 API — 按 artist 搜歌手头像（华语歌手覆盖率最高）
  * 3. 酷狗音乐 API — 按 artist 搜歌手头像
  * 4. iTunes — 按 artist 搜艺术家图片（欧美歌手命中率高）
  * 5. 该艺术家名下第一首有封面的歌曲封面（预构建索引 O(1) 查找）—— 兜底
@@ -99,11 +99,11 @@ class ArtistCoverResolver(
     suspend fun resolveArtistCover(name: String, artistId: String = ""): ResolvedArtistCover? =
         withContext(Dispatchers.IO) {
             if (name.isBlank()) return@withContext null
-            resolveBackendPortrait(artistId, name)?.let {
-                return@withContext ResolvedArtistCover(it, ArtistCoverTier.BACKEND)
-            }
             resolveNeteaseArtistCover(name)?.let {
                 return@withContext ResolvedArtistCover(it, ArtistCoverTier.NETEASE)
+            }
+            resolveBackendPortrait(artistId, name)?.let {
+                return@withContext ResolvedArtistCover(it, ArtistCoverTier.BACKEND)
             }
             resolveKugouArtistCover(name)?.let {
                 return@withContext ResolvedArtistCover(it, ArtistCoverTier.KUGOU)
@@ -137,7 +137,7 @@ class ArtistCoverResolver(
     /**
      * 批量解析艺术家封面，对缺少封面的艺术家按优先级链尝试解析。
      *
-     * 优先级链：网易云音乐 → 酷狗音乐 → iTunes → 该艺术家歌曲封面 → 首字母占位（UI 层）。
+     * 优先级链：网易云音乐 → NAS 后端直取 → 酷狗音乐 → iTunes → 该艺术家歌曲封面 → 首字母占位（UI 层）。
      *
      * @param artists 当前艺术家列表
      * @param allSongs 全量歌曲列表（NAS + 本地 + 百度），用于 P4 歌曲封面兜底
@@ -181,26 +181,26 @@ class ArtistCoverResolver(
                         delay((index % MAX_CONCURRENT) * 150L)
                         val artistName = artist.name.trim()
 
-                        // P0 后端直取 → P1 网易云 → P2 酷狗 → P3 iTunes：单源连续
+                        // P0 网易云 → P0.5 NAS 后端直取 → P1 酷狗 → P2 iTunes：单源连续
                         // SOURCE_FAIL_LIMIT 次无命中则本轮熔断（不再对被限流的源连坐轰炸）
                         var resolvedUrl: String? = null
                         var resolvedTier: ArtistCoverTier = ArtistCoverTier.SONG_COVER
-                        if (portraitFails.get() < SOURCE_FAIL_LIMIT) {
-                            resolvedUrl = resolveBackendPortrait(artist.id, artistName)
-                            if (resolvedUrl == null) {
-                                portraitFails.incrementAndGet()
-                            } else {
-                                portraitFails.set(0)
-                                resolvedTier = ArtistCoverTier.BACKEND
-                            }
-                        }
-                        if (resolvedUrl == null && enableOnlineSources && neteaseFails.get() < SOURCE_FAIL_LIMIT) {
+                        if (enableOnlineSources && neteaseFails.get() < SOURCE_FAIL_LIMIT) {
                             resolvedUrl = resolveNeteaseArtistCover(artistName)
                             if (resolvedUrl == null) {
                                 neteaseFails.incrementAndGet()
                             } else {
                                 neteaseFails.set(0)
                                 resolvedTier = ArtistCoverTier.NETEASE
+                            }
+                        }
+                        if (resolvedUrl == null && portraitFails.get() < SOURCE_FAIL_LIMIT) {
+                            resolvedUrl = resolveBackendPortrait(artist.id, artistName)
+                            if (resolvedUrl == null) {
+                                portraitFails.incrementAndGet()
+                            } else {
+                                portraitFails.set(0)
+                                resolvedTier = ArtistCoverTier.BACKEND
                             }
                         }
                         if (resolvedUrl == null && enableOnlineSources && kugouFails.get() < SOURCE_FAIL_LIMIT) {

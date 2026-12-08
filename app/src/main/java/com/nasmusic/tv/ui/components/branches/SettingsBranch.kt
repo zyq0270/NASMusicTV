@@ -38,12 +38,223 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 /**
+ * v2.39.44：NAS 曲库缓存状态收集（重建进度 + 概况）。
+ *
+ * ⚠️ 抽成独立 composable 的原因：`SettingsBranch` 主函数体已逼近 JVM 方法 64KB 上限
+ * （MethodTooLargeException），两行 collectAsState 的字节码把它推过线 ⇒ 必须下沉。
+ */
+@Composable
+internal fun rememberNasCacheState(
+    viewModel: MainViewModel,
+): Pair<com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState, com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo> {
+    val rebuild by viewModel.nasCacheRebuild.collectAsState(
+        initial = com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle
+    )
+    val info by viewModel.nasCacheInfo.collectAsState(
+        initial = com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo(0L, 0, 0)
+    )
+    return rebuild to info
+}
+
+/**
+ * v2.39.45：洛雪子块状态收集（从 SettingsBranchContent 下沉，MethodTooLarge 根治）。
+ * 引擎可用性 / 脚本视图 / 验证态全部在本函数内收集。
+ */
+@Composable
+internal fun rememberLxSubBlockState(
+    viewModel: MainViewModel,
+    settings: com.nasmusic.tv.data.model.AppSettings,
+    networkPlatformKey: String,
+): LxSubBlockState {
+    val lxScriptViews by viewModel.lxScriptViews.collectAsState()
+    val lxEngineAvailable by viewModel.lxEngineAvailable.collectAsState()
+    val lxEngineUnavailableReason by viewModel.lxEngineUnavailableReason.collectAsState()
+    val lxVerifyAll by viewModel.lxVerifyAll.collectAsState()
+    return remember(
+        lxScriptViews, lxEngineAvailable, lxEngineUnavailableReason, lxVerifyAll,
+        settings.metingEnabled, settings.lxEnabled,
+        networkPlatformKey, settings.metingApiBaseUrl,
+    ) {
+        val now = System.currentTimeMillis()
+        LxSubBlockState(
+            engineAvailable = lxEngineAvailable,
+            engineReason = lxEngineUnavailableReason,
+            metingEnabled = settings.metingEnabled,
+            lxEnabled = settings.lxEnabled,
+            scripts = lxScriptViews,
+            verifyAll = lxVerifyAll,
+            platformHint = lxPlatformHintOf(lxScriptViews, networkPlatformKey, now),
+            neteaseOnlyEndpoint = com.nasmusic.tv.backend.network.MetingApiService
+                .isNeteaseOnlyEndpoint(settings.metingApiBaseUrl),
+            now = now,
+        )
+    }
+}
+
+/**
+ * v2.39.45：模型下载态收集（从 SettingsBranchContent 下沉，MethodTooLarge 根治）。
+ * 含「进入设置页刷新模型状态」副作用（LaunchedEffect）。
+ */
+@Composable
+internal fun rememberModelDownloadState(
+    viewModel: MainViewModel,
+): ModelDownloadState {
+    val settingsSection by viewModel.navVM.settingsSection.collectAsState(initial = null)
+    val karaokeSectionOpen = settingsSection == SettingsSection.LYRICS_KARAOKE
+    val modelDownloading: Flow<Boolean> = remember(karaokeSectionOpen) {
+        if (karaokeSectionOpen) viewModel.downloadVM.modelDownloading else flowOf(false)
+    }
+    val modelDownloadProgressFlow: Flow<Float> = remember(karaokeSectionOpen) {
+        if (karaokeSectionOpen) viewModel.downloadVM.modelDownloadProgress else flowOf(0f)
+    }
+    val modelDownloadedMBFlow: Flow<Long> = remember(karaokeSectionOpen) {
+        if (karaokeSectionOpen) viewModel.downloadVM.modelDownloadedMB else flowOf(0L)
+    }
+    val modelTotalMBFlow: Flow<Long> = remember(karaokeSectionOpen) {
+        if (karaokeSectionOpen) viewModel.downloadVM.modelTotalMB else flowOf(0L)
+    }
+    val modelDownloadingVal by modelDownloading.collectAsState(initial = false)
+    val modelDownloadProgress by modelDownloadProgressFlow.collectAsState(initial = 0f)
+    val modelDownloadedMB by modelDownloadedMBFlow.collectAsState(initial = 0L)
+    val modelTotalMB by modelTotalMBFlow.collectAsState(initial = 0L)
+    val modelSizeMB by viewModel.downloadVM.modelSizeMB.collectAsState()
+    val modelDownloadError by viewModel.downloadVM.modelDownloadError.collectAsState()
+    val modelPath by viewModel.downloadVM.modelPath.collectAsState()
+    val modelDownloaded by viewModel.downloadVM.modelDownloaded.collectAsState()
+    // 进入设置页时刷新模型状态（检查文件是否已下载）和下载统计
+    LaunchedEffect(Unit) {
+        viewModel.downloadVM.refreshModelStatus()
+        viewModel.downloadVM.refreshDownloadStats()
+    }
+    return ModelDownloadState(
+        settingsSection = settingsSection,
+        modelDownloaded = modelDownloaded,
+        modelDownloadingVal = modelDownloadingVal,
+        modelDownloadProgress = modelDownloadProgress,
+        modelDownloadedMB = modelDownloadedMB,
+        modelTotalMB = modelTotalMB,
+        modelSizeMB = modelSizeMB,
+        modelDownloadError = modelDownloadError,
+        modelPath = modelPath,
+    )
+}
+
+/** 模型下载态快照（settingsSection 供分区门控，其余供歌词/K 歌分区与参数构造）。 */
+internal data class ModelDownloadState(
+    val settingsSection: com.nasmusic.tv.ui.screens.settings.SettingsSection?,
+    val modelDownloaded: Boolean,
+    val modelDownloadingVal: Boolean,
+    val modelDownloadProgress: Float,
+    val modelDownloadedMB: Long,
+    val modelTotalMB: Long,
+    val modelSizeMB: Double,
+    val modelDownloadError: String?,
+    val modelPath: String?,
+)
+
+/**
+ * v2.39.45：照片墙运行态 + 动作构造（从 SettingsBranchContent 下沉，MethodTooLarge 根治）。
+ * 权限/目录拒绝/各来源计数/扫描标志/人脸态全部在本函数内收集。
+ */
+@Composable
+internal fun rememberPhotoWallState(
+    viewModel: MainViewModel,
+    coroutineScope: kotlinx.coroutines.CoroutineScope,
+): Pair<PhotoWallRuntimeState, PhotoWallSettingsActions> {
+    val photoWallPermissionState by viewModel.visualizerVM.photoPermissionState.collectAsState()
+    val photoWallDirectoryReject by viewModel.visualizerVM.photoDirectoryReject.collectAsState()
+    val photoWallPerSource by viewModel.visualizerVM.photoWall.perSourceCount.collectAsState()
+    val photoWallMerged by viewModel.visualizerVM.photoWall.mergedCount.collectAsState()
+    val photoWallStatuses by viewModel.visualizerVM.photoWall.statuses.collectAsState()
+    val photoWallScanning by viewModel.visualizerVM.photoWall.scanning.collectAsState()
+    val photoWallDisplay by viewModel.visualizerVM.photoWall.displayCount.collectAsState()
+    val photoWallFaceScan by viewModel.visualizerVM.faceScanState.collectAsState()
+    val faceScanSupported by viewModel.visualizerVM.faceScanSupported.collectAsState()
+    val runtime = PhotoWallRuntimeState(
+        permissionState = photoWallPermissionState,
+        directoryReject = photoWallDirectoryReject,
+        galleryCount = photoWallPerSource[PhotoSourceKind.GALLERY] ?: 0,
+        externalCount = photoWallPerSource[PhotoSourceKind.EXTERNAL] ?: 0,
+        jellyfinCount = photoWallPerSource[PhotoSourceKind.JELLYFIN] ?: 0,
+        jellyfinStatus = photoWallStatuses[PhotoSourceKind.JELLYFIN],
+        scanning = photoWallScanning,
+        mergedCount = photoWallMerged,
+        displayCount = photoWallDisplay,
+        faceScanDone = photoWallFaceScan.done,
+        faceScanTotal = photoWallFaceScan.total,
+        faceScanPhase = photoWallFaceScan.phase,
+        faceScanSupported = faceScanSupported,
+    )
+    val actions = PhotoWallSettingsActions(
+        onToggleGallery = { v -> viewModel.visualizerVM.setGallerySourceEnabled(v) },
+        onReselectPhotos = { viewModel.visualizerVM.requestGalleryPermission() },
+        onPickDirectory = { viewModel.visualizerVM.requestPhotoDirectoryPick() },
+        onRescan = { viewModel.visualizerVM.photoWall.rescan() },
+        onToggleExternal = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setExternalEnabled(v) } },
+        onToggleJellyfin = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setJellyfinEnabled(v) } },
+        onToggleSourceBalance = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setSourceBalance(v) } },
+        onToggleCommonDirsOnly = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setCommonDirsOnly(v) } },
+        onToggleFacesOnly = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setFacesOnly(v) } },
+        onStartFaceScan = { viewModel.visualizerVM.startFaceScan() },
+        onStopFaceScan = { viewModel.visualizerVM.stopFaceScan() },
+        onClearFaceScan = { viewModel.visualizerVM.clearFaceScan() },
+        onToggleRandomTransition = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setRandomTransition(v) } },
+        onChangeFixedTransition = { id -> coroutineScope.launch { viewModel.prefs.photoWall.setFixedTransition(id) } },
+        onChangeTransitionMs = { ms -> coroutineScope.launch { viewModel.prefs.photoWall.setTransitionMs(ms) } },
+        onChangeHoldMs = { ms -> coroutineScope.launch { viewModel.prefs.photoWall.setHoldMs(ms) } },
+        onChangeScaleMode = { mode -> coroutineScope.launch { viewModel.prefs.photoWall.setScaleMode(mode) } },
+        onToggleKenBurns = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setKenBurns(v) } },
+        onToggleAudioReactive = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setAudioReactive(v) } },
+        onTogglePulseZoom = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setPulseZoom(v) } },
+        onToggleBreathe = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setBreathe(v) } }
+    )
+    return runtime to actions
+}
+
+/**
  * Settings 分支提取自 AppRoot（Method too large 根治：分支下沉 branches/）。
  * 分支体逐行搬迁，外层共享状态经参数注入。
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun SettingsBranch(
+    viewModel: MainViewModel,
+    settings: com.nasmusic.tv.data.model.AppSettings,
+    isLoading: Boolean,
+    isConnected: Boolean,
+    serverDisplayName: String,
+    serverConfig: ServerConfig,
+    coverFilterEnabled: Boolean,
+    coverFilterBlurRadius: Float,
+    coverFilterDarkOverlay: Float,
+    context: android.content.Context,
+    coroutineScope: kotlinx.coroutines.CoroutineScope,
+    onConnect: (ServerConfig) -> Unit,
+) {
+    SettingsBranchContent(
+        viewModel = viewModel,
+        settings = settings,
+        isLoading = isLoading,
+        isConnected = isConnected,
+        serverDisplayName = serverDisplayName,
+        serverConfig = serverConfig,
+        coverFilterEnabled = coverFilterEnabled,
+        coverFilterBlurRadius = coverFilterBlurRadius,
+        coverFilterDarkOverlay = coverFilterDarkOverlay,
+        context = context,
+        coroutineScope = coroutineScope,
+        onConnect = onConnect,
+    )
+}
+
+/**
+ * v2.39.45：SettingsBranch 的函数体下沉（MethodTooLarge 根治：主函数贴 JVM 64KB
+ * 上限 ⇒ 整体搬进本 composable，SettingsBranch 只留薄包装）。
+ * 参数与状态所有权逐字保留 —— 纯机械搬迁。
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+internal fun SettingsBranchContent(
     viewModel: MainViewModel,
     settings: com.nasmusic.tv.data.model.AppSettings,
     isLoading: Boolean,
@@ -166,41 +377,18 @@ internal fun SettingsBranch(
                     // v2.39.8：卡④ Meting 行的「当前平台」（与搜索结果页同一份 StateFlow）
                     val networkPlatformKey by viewModel.searchNetworkPlatform.collectAsState()
                     // v2.39.8：洛雪子块（方案 §7.1）—— 会话态在 MainViewModel，这里只做投影 + 接线
-                    val lxScriptViews by viewModel.lxScriptViews.collectAsState()
-                    val lxEngineAvailable by viewModel.lxEngineAvailable.collectAsState()
-                    val lxEngineUnavailableReason by viewModel.lxEngineUnavailableReason.collectAsState()
-                    val lxVerifyAll by viewModel.lxVerifyAll.collectAsState()
-                    val lxSubBlockState = remember(
-                        lxScriptViews, lxEngineAvailable, lxEngineUnavailableReason, lxVerifyAll,
-                        settings.metingEnabled, settings.lxEnabled,
-                        networkPlatformKey, settings.metingApiBaseUrl,
-                    ) {
-                        val now = System.currentTimeMillis()
-                        LxSubBlockState(
-                            engineAvailable = lxEngineAvailable,
-                            engineReason = lxEngineUnavailableReason,
-                            metingEnabled = settings.metingEnabled,
-                            lxEnabled = settings.lxEnabled,
-                            scripts = lxScriptViews,
-                            verifyAll = lxVerifyAll,
-                            platformHint = lxPlatformHintOf(lxScriptViews, networkPlatformKey, now),
-                            neteaseOnlyEndpoint = com.nasmusic.tv.backend.network.MetingApiService
-                                .isNeteaseOnlyEndpoint(settings.metingApiBaseUrl),
-                            now = now,
-                        )
-                    }
-                    val lxSubBlockActions = remember(viewModel) {
-                        LxSubBlockActions(
-                            onToggleEnabled = viewModel::setLxEnabled,
-                            onToggleScript = { id, enabled -> viewModel.setLxScriptEnabled(id, enabled) },
-                            onVerify = { id -> viewModel.verifyLxScript(id) },
-                            onVerifyAll = viewModel::verifyAllLxScripts,
-                            onStop = viewModel::stopLxVerify,
-                            onRefreshAll = viewModel::refreshLxScripts,
-                            onImportUrl = viewModel::importLxSource,
-                            // onImport（打开输入框）由 SettingsScreen 覆盖 —— 对话框宿主在那边
-                        )
-                    }
+                    // v2.39.45：洛雪子块收集下沉（MethodTooLarge 根治）
+                    val lxSubBlockState = rememberLxSubBlockState(viewModel, settings, networkPlatformKey)
+                    val lxSubBlockActions = LxSubBlockActions(
+                        onToggleEnabled = viewModel::setLxEnabled,
+                        onToggleScript = { id, enabled -> viewModel.setLxScriptEnabled(id, enabled) },
+                        onVerify = { id -> viewModel.verifyLxScript(id) },
+                        onVerifyAll = viewModel::verifyAllLxScripts,
+                        onStop = viewModel::stopLxVerify,
+                        onRefreshAll = viewModel::refreshLxScripts,
+                        onImportUrl = viewModel::importLxSource,
+                        // onImport（打开输入框）由 SettingsScreen 覆盖 —— 对话框宿主在那边
+                    )
                     val separationMode by viewModel.vocalVM.separationMode.collectAsState()
                     // K 歌页面默认模式（true=进入K歌默认伴唱，false=默认原唱）
                     val karaokeDefaultVocalRemoval by
@@ -213,40 +401,11 @@ internal fun SettingsBranch(
                     //
                     // M39：这条从下面提前到这里，是因为紧接着的下载进度要按「当前分区」决定是否订阅。
                     val settingsSection by viewModel.navVM.settingsSection.collectAsState(initial = null)
-                    val modelDownloaded by viewModel.downloadVM.modelDownloaded.collectAsState()
                     // === F2-2b 睡眠定时器（常驻按钮状态，本页内收集） ===
                     val sleepTimerSt by viewModel.playerVM.sleepTimerState.collectAsState()
-                    // M39：下载进度是本分支**唯一的高频流**（下载器每写一个分块就发一次），
-                    // 而它只被「歌词 / K 歌」分区消费 —— 现在只在那一栏打开时才真正订阅。
-                    // 原先无条件收集 ⇒ 下载期间每秒数次驱动整棵设置页重组；本分支顶层一共 ~50 个
-                    // StateFlow，但其余全是低频（用户操作 / 一次性事实），逐个下沉到分区子 composable
-                    // 的改动量与回归面远大于收益，故只把高频这一组拆掉（下沉口径见 F-2 / M7）。
-                    val karaokeSectionOpen = settingsSection == SettingsSection.LYRICS_KARAOKE
-                    val modelDownloading: Flow<Boolean> = remember(karaokeSectionOpen) {
-                        if (karaokeSectionOpen) viewModel.downloadVM.modelDownloading else flowOf(false)
-                    }
-                    val modelDownloadProgressFlow: Flow<Float> = remember(karaokeSectionOpen) {
-                        if (karaokeSectionOpen) viewModel.downloadVM.modelDownloadProgress else flowOf(0f)
-                    }
-                    val modelDownloadedMBFlow: Flow<Long> = remember(karaokeSectionOpen) {
-                        if (karaokeSectionOpen) viewModel.downloadVM.modelDownloadedMB else flowOf(0L)
-                    }
-                    val modelTotalMBFlow: Flow<Long> = remember(karaokeSectionOpen) {
-                        if (karaokeSectionOpen) viewModel.downloadVM.modelTotalMB else flowOf(0L)
-                    }
-                    val modelDownloadingVal by modelDownloading.collectAsState(initial = false)
-                    val modelDownloadProgress by modelDownloadProgressFlow.collectAsState(initial = 0f)
-                    val modelDownloadedMB by modelDownloadedMBFlow.collectAsState(initial = 0L)
-                    val modelTotalMB by modelTotalMBFlow.collectAsState(initial = 0L)
-                    val modelSizeMB by viewModel.downloadVM.modelSizeMB.collectAsState()
-                    val modelDownloadError by viewModel.downloadVM.modelDownloadError.collectAsState()
-                    val modelPath by viewModel.downloadVM.modelPath.collectAsState()
+                    // v2.39.45：模型下载态（含分区门控的下载流订阅 + 进页刷新副作用）下沉
+                    val modelState = rememberModelDownloadState(viewModel)
                     val hqErrorDetail by viewModel.vocalVM.hqErrorDetail.collectAsState()
-                    // 进入设置页时刷新模型状态（检查文件是否已下载）和下载统计
-                    LaunchedEffect(Unit) {
-                        viewModel.downloadVM.refreshModelStatus()
-                        viewModel.downloadVM.refreshDownloadStats()
-                    }
                     // 歌单导入：最近导入记录 + 导入结果消息
                     val playlistImportHistory by viewModel.playlistImportVM.importHistory.collectAsState(initial = emptyList())
                     val playlistImportMessage by viewModel.playlistImportVM.importMessage.collectAsState(initial = null)
@@ -258,30 +417,8 @@ internal fun SettingsBranch(
                     val screenOrientation by viewModel.prefs.display.screenOrientation.collectAsState(initial = "auto")
                     // v2.39.7 焦点高亮开关（初值必须与偏好默认值一致：true，否则进页瞬间会闪一下）
                     val focusHighlightEnabled by viewModel.prefs.display.focusHighlightEnabled.collectAsState(initial = true)
-                    // 阶段 9（§9）：照片墙的运行时状态 —— 权限三态 + 目录拒绝原因。
-                    // ⚠️ 都来自 visualizerVM 的 StateFlow，**不从 AppSettings 读**：
-                    //    权限状态官方禁止落盘（§9.4），目录拒绝是瞬时事实。
-                    val photoWallPermissionState by viewModel.visualizerVM.photoPermissionState.collectAsState()
-                    val photoWallDirectoryReject by viewModel.visualizerVM.photoDirectoryReject.collectAsState()
-                    // 阶段 10（§14.2.5）：各来源照片数 / 合计 —— 由 `PhotoWallController` 的
-                    // 聚合结果派生。⚠️ 同样是**运行时事实**（不落盘、不进备份），
-                    // 所以走 `PhotoWallRuntimeState` 而不是 `AppSettings`。
-                    val photoWallPerSource by viewModel.visualizerVM.photoWall.perSourceCount.collectAsState()
-                    val photoWallMerged by viewModel.visualizerVM.photoWall.mergedCount.collectAsState()
-                    // 2026-11-12 电视实测新增：NAS 来源的**状态**（为什么扫不到照片）
-                    // ⚠️ 同样是运行时事实（不落盘、不进备份）⇒ 走 `PhotoWallRuntimeState`。
-                    val photoWallStatuses by viewModel.visualizerVM.photoWall.statuses.collectAsState()
-                    // 2026-11-12：「正在扫描」标志
-                    // ⛔ NAS 来源走相册级回退时要连发几百个请求（实测 414 个容器，电视上约 30～60 s）
-                    //    ⇒ 没有这个标志，用户看到的是「照片数一直是 0」⇒ 判定为「点了没反应」。
-                    val photoWallScanning by viewModel.visualizerVM.photoWall.scanning.collectAsState()
-                    // 阶段 11 追加：人脸过滤后的**实际展示**张数（与 mergedCount 口径不同，见 §10.183）
-                    val photoWallDisplay by viewModel.visualizerVM.photoWall.displayCount.collectAsState()
-                    // 阶段 11（§10）：人脸扫描进度 / 可用性 —— 同样是运行时事实。
-                    // ⚠️ `faceScanState` 是 getter（内部 `by lazy`）⇒ 只有进设置页才建
-                    //    `FaceScanManager`（开 photo_face.db / 读 assets），平时零成本。
-                    val photoWallFaceScan by viewModel.visualizerVM.faceScanState.collectAsState()
-                    val faceScanSupported by viewModel.visualizerVM.faceScanSupported.collectAsState()
+                    // v2.39.45：照片墙运行态 + 动作构造下沉（MethodTooLarge 根治）
+                    val (photoWallRuntime, photoWallActions) = rememberPhotoWallState(viewModel, coroutineScope)
                     // T8b：剩余空间（CACHE「占用与存储」首行）
                     val storageAvailableBytes by viewModel.storageAvailableBytes.collectAsState()
                     val cacheLimits by viewModel.cacheLimits.collectAsState()
@@ -292,6 +429,8 @@ internal fun SettingsBranch(
                     // v2.39.4：运行日志快照（LOGS 分区；进页/刷新时由 VM 读 LogStore）
                     val logs by viewModel.logs.collectAsState()
                     val logsMinLevel by viewModel.logsMinLevel.collectAsState()
+                    // v2.39.44：NAS 曲库缓存（重建进度 + 概况）—— 抽到 helper 防主函数超 64KB
+                    val (nasCacheRebuild, nasCacheInfo) = rememberNasCacheState(viewModel)
 SettingsScreenGeneral(
                         params =
 SettingsScreenParams(
@@ -316,6 +455,10 @@ SettingsScreenParams(
                         onClearSeparationArtifacts = { viewModel.clearSeparationArtifacts() },
                         onClearCoverUrlCache = { viewModel.clearCoverUrlCache() },
                         onClearExtractedCoverCache = { viewModel.clearExtractedCoverCache() },
+                        nasCacheRebuild = nasCacheRebuild,
+                        nasCacheInfo = nasCacheInfo,
+                        onRebuildNasCache = { viewModel.rebuildNasCache() },
+                        onClearNasCache = { viewModel.clearNasCache() },
                         storageAvailableBytes = storageAvailableBytes,
                         cacheLimits = cacheLimits,
                         offlinePolicy = offlinePolicy,
@@ -459,14 +602,14 @@ SettingsScreenParams(
                         onChangeSeparationMode = { viewModel.vocalVM.setSeparationMode(it) },
                         karaokeDefaultVocalRemoval = karaokeDefaultVocalRemoval,
                         onChangeKaraokeDefaultVocalRemoval = { viewModel.vocalVM.setKaraokeDefaultVocalRemoval(it) },
-                        modelDownloaded = modelDownloaded,
-                        modelDownloading = modelDownloadingVal,
-                        modelDownloadProgress = modelDownloadProgress,
-                        modelDownloadedMB = modelDownloadedMB,
-                        modelTotalMB = modelTotalMB,
-                        modelSizeMB = modelSizeMB,
-                        modelDownloadError = modelDownloadError,
-                        modelPath = modelPath,
+                        modelDownloaded = modelState.modelDownloaded,
+                        modelDownloading = modelState.modelDownloadingVal,
+                        modelDownloadProgress = modelState.modelDownloadProgress,
+                        modelDownloadedMB = modelState.modelDownloadedMB,
+                        modelTotalMB = modelState.modelTotalMB,
+                        modelSizeMB = modelState.modelSizeMB,
+                        modelDownloadError = modelState.modelDownloadError,
+                        modelPath = modelState.modelPath ?: "",
                         hqErrorDetail = hqErrorDetail,
                         onDownloadModel = { viewModel.downloadVM.downloadModel() },
                         onDeleteModel = { viewModel.deleteModel() },
@@ -500,44 +643,8 @@ SettingsScreenParams(
                         onExportToDevice = { viewModel.showExportDeviceDialog() },
                         onCancelExport = { viewModel.cancelExport() },
                         onResetExportState = { viewModel.resetExportState() },
-                        photoWallRuntime = PhotoWallRuntimeState(
-                            permissionState = photoWallPermissionState,
-                            directoryReject = photoWallDirectoryReject,
-                            galleryCount = photoWallPerSource[PhotoSourceKind.GALLERY] ?: 0,
-                            externalCount = photoWallPerSource[PhotoSourceKind.EXTERNAL] ?: 0,
-                            jellyfinCount = photoWallPerSource[PhotoSourceKind.JELLYFIN] ?: 0,
-                            jellyfinStatus = photoWallStatuses[PhotoSourceKind.JELLYFIN],
-                            scanning = photoWallScanning,
-                            mergedCount = photoWallMerged,
-                            displayCount = photoWallDisplay,
-                            faceScanDone = photoWallFaceScan.done,
-                            faceScanTotal = photoWallFaceScan.total,
-                            faceScanPhase = photoWallFaceScan.phase,
-                            faceScanSupported = faceScanSupported,
-                        ),
-                        photoWallActions = PhotoWallSettingsActions(
-                            onToggleGallery = { v -> viewModel.visualizerVM.setGallerySourceEnabled(v) },
-                            onReselectPhotos = { viewModel.visualizerVM.requestGalleryPermission() },
-                            onPickDirectory = { viewModel.visualizerVM.requestPhotoDirectoryPick() },
-                            onRescan = { viewModel.visualizerVM.photoWall.rescan() },
-                            onToggleExternal = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setExternalEnabled(v) } },
-                            onToggleJellyfin = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setJellyfinEnabled(v) } },
-                            onToggleSourceBalance = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setSourceBalance(v) } },
-                            onToggleCommonDirsOnly = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setCommonDirsOnly(v) } },
-                            onToggleFacesOnly = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setFacesOnly(v) } },
-                            onStartFaceScan = { viewModel.visualizerVM.startFaceScan() },
-                            onStopFaceScan = { viewModel.visualizerVM.stopFaceScan() },
-                            onClearFaceScan = { viewModel.visualizerVM.clearFaceScan() },
-                            onToggleRandomTransition = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setRandomTransition(v) } },
-                            onChangeFixedTransition = { id -> coroutineScope.launch { viewModel.prefs.photoWall.setFixedTransition(id) } },
-                            onChangeTransitionMs = { ms -> coroutineScope.launch { viewModel.prefs.photoWall.setTransitionMs(ms) } },
-                            onChangeHoldMs = { ms -> coroutineScope.launch { viewModel.prefs.photoWall.setHoldMs(ms) } },
-                            onChangeScaleMode = { mode -> coroutineScope.launch { viewModel.prefs.photoWall.setScaleMode(mode) } },
-                            onToggleKenBurns = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setKenBurns(v) } },
-                            onToggleAudioReactive = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setAudioReactive(v) } },
-                            onTogglePulseZoom = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setPulseZoom(v) } },
-                            onToggleBreathe = { v -> coroutineScope.launch { viewModel.prefs.photoWall.setBreathe(v) } }
-                        ),
+                        photoWallRuntime = photoWallRuntime,
+                        photoWallActions = photoWallActions,
                         localMusicLibraryCount = localMusicSongs.size,
                         onSetLocalMusicEnabled = { v -> viewModel.setLocalMusicEnabled(v) },
                         onRescanLocalMusic = { viewModel.refreshLocalMusic() },
@@ -547,78 +654,137 @@ SettingsScreenParams(
                         logsMinLevel = logsMinLevel,
                         onSelectLogsMinLevel = { viewModel.setLogsMinLevel(it) },
                     )
-                    )
-                    // 扫码传输备份弹窗
-                    if (showBackupTransferDialog) {
-                        BackupTransferDialog(
-                            onRestore = { json -> viewModel.backupVM.restoreBackupFromJsonBlocking(json) },
-                            onBackupChanged = { viewModel.backupVM.refreshBackupFiles() },
-                            importedBackups = importedBackups,
-                            onDismiss = { showBackupTransferDialog = false }
-                        )
+                )
+                // v2.39.45：对话框块下沉到 SettingsBranchDialogs（MethodTooLarge 根治：
+                // 本函数贴 JVM 64KB 上限，对话框块含最重的 lambda，必须移出主函数）
+                SettingsBranchDialogs(
+                    viewModel = viewModel,
+                    playlistSyncVM = playlistSyncVM,
+                    playlistSyncState = playlistSyncState,
+                    localPlaylists = localPlaylists,
+                    playlistSyncMode = playlistSyncMode,
+                    onModeChange = { playlistSyncMode = it },
+                    showBackupTransferDialog = showBackupTransferDialog,
+                    showPlaylistImportDialog = showPlaylistImportDialog,
+                    showModelTransferDialog = showModelTransferDialog,
+                    onDismissBackupTransfer = { showBackupTransferDialog = false },
+                    onDismissModelTransfer = { showModelTransferDialog = false },
+                    onDismissPlaylistImport = { showPlaylistImportDialog = false },
+                    modelPath = modelState.modelPath ?: "",
+                    modelSizeMB = modelState.modelSizeMB,
+                    importedBackups = importedBackups,
+                    pendingPlaylistExport = pendingPlaylistExport,
+                    onConsumePendingExport = { pendingPlaylistExport = null },
+                    onSetPendingExport = { pendingPlaylistExport = it },
+                    exportJsonLauncher = exportJsonLauncher,
+                    exportM3uLauncher = exportM3uLauncher,
+                    branchContext = branchContext,
+                )
+            }
+
+/**
+ * v2.39.45：设置页对话框块（从 [SettingsBranch] 下沉，MethodTooLarge 根治）。
+ *
+ * 状态所有权留在父 composable（`showXxxDialog` / `playlistSyncMode` / `pendingPlaylistExport`
+ * 都是父函数的 remember 状态），本函数只负责渲染 + 经回调改状态 —— 与参数注入的
+ * 分支下沉口径一致（§10.411 时代同型下沉）。
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+internal fun SettingsBranchDialogs(
+    viewModel: MainViewModel,
+    playlistSyncVM: PlaylistSyncViewModel,
+    playlistSyncState: com.nasmusic.tv.ui.viewmodel.PlaylistSyncUiState,
+    localPlaylists: List<com.nasmusic.tv.data.model.LocalPlaylist>,
+    playlistSyncMode: PlaylistSyncDialogMode?,
+    onModeChange: (PlaylistSyncDialogMode?) -> Unit,
+    showBackupTransferDialog: Boolean,
+    showPlaylistImportDialog: Boolean,
+    showModelTransferDialog: Boolean,
+    onDismissBackupTransfer: () -> Unit,
+    onDismissModelTransfer: () -> Unit,
+    onDismissPlaylistImport: () -> Unit,
+    modelPath: String?,
+    modelSizeMB: Double,
+    importedBackups: List<com.nasmusic.tv.data.model.ImportedBackupRecord>,
+    pendingPlaylistExport: Pair<com.nasmusic.tv.data.model.LocalPlaylist, PlaylistExportFormat>?,
+    onConsumePendingExport: () -> Unit,
+    onSetPendingExport: (Pair<com.nasmusic.tv.data.model.LocalPlaylist, PlaylistExportFormat>) -> Unit,
+    exportJsonLauncher: ManagedActivityResultLauncher<String, android.net.Uri?>,
+    exportM3uLauncher: ManagedActivityResultLauncher<String, android.net.Uri?>,
+    branchContext: android.content.Context,
+) {
+    // 扫码传输备份弹窗
+    if (showBackupTransferDialog) {
+        BackupTransferDialog(
+            onRestore = { json -> viewModel.backupVM.restoreBackupFromJsonBlocking(json) },
+            onBackupChanged = { viewModel.backupVM.refreshBackupFiles() },
+            importedBackups = importedBackups,
+            onDismiss = onDismissBackupTransfer
+        )
+    }
+    // 扫码传输模型弹窗
+    if (showModelTransferDialog) {
+        ModelTransferDialog(
+            modelPath = modelPath ?: "",
+            modelSizeMB = modelSizeMB,
+            onModelUploaded = { viewModel.downloadVM.refreshModelStatus() },
+            onDismiss = onDismissModelTransfer
+        )
+    }
+    // 歌单扫码上传导入弹窗（阶段5.5：TV 无 DocumentsUI，扫码是电视上的唯一入口；
+    // 本机有文件选择器的设备另走「从本地文件导入」，见 playlistFileLauncher）
+    if (showPlaylistImportDialog) {
+        PlaylistImportUploadDialog(
+            onFileReceived = { name, bytes ->
+                viewModel.playlistImportVM.importRemoteFileBlocking(name, bytes)
+            },
+            onDismiss = onDismissPlaylistImport
+        )
+    }
+    playlistSyncMode?.let { mode ->
+        PlaylistSyncDialog(
+            mode = mode,
+            state = playlistSyncState,
+            localPlaylists = localPlaylists,
+            onExport = { playlist, format ->
+                onSetPendingExport(playlist to format)
+                onModeChange(null)
+                val extension = if (format == PlaylistExportFormat.JSON) "json" else "m3u"
+                val documentName = safePlaylistDocumentName(playlist.name) + "." + extension
+                try {
+                    if (format == PlaylistExportFormat.JSON) {
+                        exportJsonLauncher.launch(documentName)
+                    } else {
+                        exportM3uLauncher.launch(documentName)
                     }
-                    // 扫码传输模型弹窗
-                    if (showModelTransferDialog) {
-                        ModelTransferDialog(
-                            modelPath = modelPath,
-                            modelSizeMB = modelSizeMB,
-                            onModelUploaded = { viewModel.downloadVM.refreshModelStatus() },
-                            onDismiss = { showModelTransferDialog = false }
-                        )
-                    }
-                    // 歌单扫码上传导入弹窗（阶段5.5：TV 无 DocumentsUI，扫码是电视上的唯一入口；
-                    // 本机有文件选择器的设备另走「从本地文件导入」，见 playlistFileLauncher）
-                    if (showPlaylistImportDialog) {
-                        PlaylistImportUploadDialog(
-                            onFileReceived = { name, bytes ->
-                                viewModel.playlistImportVM.importRemoteFileBlocking(name, bytes)
-                            },
-                            onDismiss = { showPlaylistImportDialog = false }
-                        )
-                    }
-                    playlistSyncMode?.let { mode ->
-                        PlaylistSyncDialog(
-                            mode = mode,
-                            state = playlistSyncState,
-                            localPlaylists = localPlaylists,
-                            onExport = { playlist, format ->
-                                pendingPlaylistExport = playlist to format
-                                playlistSyncMode = null
-                                val extension = if (format == PlaylistExportFormat.JSON) "json" else "m3u"
-                                val documentName = safePlaylistDocumentName(playlist.name) + "." + extension
-                                try {
-                                    if (format == PlaylistExportFormat.JSON) {
-                                        exportJsonLauncher.launch(documentName)
-                                    } else {
-                                        exportM3uLauncher.launch(documentName)
-                                    }
-                                } catch (e: ActivityNotFoundException) {
-                                    pendingPlaylistExport = null
-                                    AppLog.e("SettingsBranch", "CreateDocument unavailable", e)
-                                    Toast.makeText(
-                                        branchContext,
-                                        R.string.playlist_sync_selector_unavailable,
-                                        Toast.LENGTH_LONG,
-                                    ).show()
-                                }
-                            },
-                            onPull = { remote -> playlistSyncVM.pull(remote.id, remote.name) },
-                            onPush = { _, _ -> },
-                            onResume = { _, _ -> },
-                            onPrepareForPush = playlistSyncVM::prepareForPush,
-                            refForSong = playlistSyncVM::refForSong,
-                            onRefreshRemote = { playlistSyncVM.loadRemotePlaylists() },
-                            onDismiss = {
-                                if (!playlistSyncState.busy) {
-                                    playlistSyncMode = null
-                                    playlistSyncVM.consumeTerminalEvent()
-                                }
-                            },
-                        )
-                    }
-                    if (playlistSyncMode == null && playlistSyncState.busy) {
-                        PlaylistSyncProgressDialog(playlistSyncState)
-                    }
+                } catch (e: ActivityNotFoundException) {
+                    onConsumePendingExport()
+                    AppLog.e("SettingsBranch", "CreateDocument unavailable", e)
+                    Toast.makeText(
+                        branchContext,
+                        R.string.playlist_sync_selector_unavailable,
+                        Toast.LENGTH_LONG,
+                    ).show()
+                }
+            },
+            onPull = { remote -> playlistSyncVM.pull(remote.id, remote.name) },
+            onPush = { _, _ -> },
+            onResume = { _, _ -> },
+            onPrepareForPush = playlistSyncVM::prepareForPush,
+            refForSong = playlistSyncVM::refForSong,
+            onRefreshRemote = { playlistSyncVM.loadRemotePlaylists() },
+            onDismiss = {
+                if (!playlistSyncState.busy) {
+                    onModeChange(null)
+                    playlistSyncVM.consumeTerminalEvent()
+                }
+            },
+        )
+    }
+    if (playlistSyncMode == null && playlistSyncState.busy) {
+        PlaylistSyncProgressDialog(playlistSyncState)
+    }
 }
 
 /**

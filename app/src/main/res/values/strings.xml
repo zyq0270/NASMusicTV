@@ -484,6 +484,19 @@
     <string name="local_music_denied">未授予音乐权限，本地音乐源已关闭</string>
     <string name="local_music_revoked">音乐权限已被撤销，本地音乐源已关闭</string>
 
+    <!-- v2.39.44：NAS 曲库缓存（设置卡① 下方） -->
+    <string name="settings_nas_cache_group">NAS 曲库缓存</string>
+    <string name="settings_nas_cache_group_desc">歌曲与专辑列表的本地缓存；连接 NAS 后启动秒显，开关关闭时不用缓存数据但不清除</string>
+    <string name="settings_nas_cache_rebuild">重新缓存</string>
+    <string name="settings_nas_cache_rebuild_desc">全量重新拉取并写入本地缓存（连接 NAS 时可用）</string>
+    <string name="settings_nas_cache_clear">清除缓存</string>
+    <string name="settings_nas_cache_clear_desc">删除本地缓存；下次连接将重新全量拉取</string>
+    <string name="settings_nas_cache_empty_desc">暂无缓存 —— 连接 NAS 后首次加载会自动建立</string>
+    <string name="settings_nas_cache_info">已缓存 %1$d 首歌曲 / %2$d 张专辑%3$s</string>
+    <string name="settings_nas_cache_rebuilding">缓存重建中… %1$d%%（已加载 %2$d 首）</string>
+    <string name="settings_nas_cache_done">缓存完成：%1$d 首歌曲 / %2$d 张专辑</string>
+    <string name="settings_nas_cache_failed">缓存重建失败：%1$s</string>
+
     <string name="settings_download">下载</string>
     <string name="settings_download_basic">下载设置</string>
     <string name="settings_download_stats">下载统计</string>

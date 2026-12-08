@@ -345,6 +345,11 @@ class NasMusicApp : Application(), ImageLoaderFactory {
         com.nasmusic.tv.backend.photo.db.PhotoFaceDatabase.get(this)
     }
 
+    /** NAS 曲库列表缓存（歌曲 + 专辑，Room；读取受 NAS 源开关门控） */
+    val nasLibraryCache: com.nasmusic.tv.backend.nas.cache.NasLibraryCache by lazy {
+        com.nasmusic.tv.backend.nas.cache.NasLibraryCache(this)
+    }
+
     // ---- 百度网盘组件（懒构造，仅在用户开启百度源时实例化）----
     /** 百度专用 OkHttpClient（守护线程池 + 系统默认 TLS 校验；独立实例避免与全局播放 client 争抢连接池） */
     val baiduOkHttpClient: OkHttpClient by lazy { BaiduOAuthClient.buildClient() }

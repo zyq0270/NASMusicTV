@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -88,6 +89,12 @@ data class SourcesSettingsState(
     val musicSources: List<MusicSourceRow> = emptyList(),
     /** v2.39.8：Jamendo 独立卡（用户 2026-10-28：Jamendo 应独立） */
     val jamendoClientId: String = "",
+    /** v2.39.44：NAS 曲库缓存重建进度（设置卡① 下方缓存卡用） */
+    val nasCacheRebuild: com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState =
+        com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle,
+    /** v2.39.44：缓存概况（syncedAt=0 = 无缓存） */
+    val nasCacheInfo: com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo =
+        com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo(0L, 0, 0),
 )
 
 /**
@@ -113,6 +120,10 @@ data class SourcesActions(
     val onToggleSourceEnabled: (String, Boolean) -> Unit = { _, _ -> },
     /** 卡⑤ Jamendo：打开 Client ID 编辑框（对话框宿主在 `SettingsScreen`） */
     val onEditJamendoClientId: (() -> Unit)? = null,
+    /** v2.39.44：NAS 曲库缓存「重建」（VM 内受 NAS 源开关门控） */
+    val onRebuildNasCache: () -> Unit = {},
+    /** v2.39.44：NAS 曲库缓存「清除」 */
+    val onClearNasCache: () -> Unit = {},
 )
 
 /** 来源分区对话框触发回调（对话框宿主仍在 `SettingsScreen`，本任务只搬参数名） */
@@ -201,6 +212,90 @@ internal fun SourcesSettingsSection(
                     danger = true,
                 )
             }
+        }
+
+        // ── ①.5 NAS 曲库缓存（v2.39.44；读取受卡① 顶部 NAS 开关门控） ──
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_nas_cache_group),
+            description = stringResource(R.string.settings_nas_cache_group_desc),
+        ) {
+            val cacheState = state.nasCacheRebuild
+            val info = state.nasCacheInfo
+            val cacheTimeText = if (info.syncedAt > 0) {
+                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                    .format(java.util.Date(info.syncedAt))
+            } else ""
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                when (cacheState) {
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running -> {
+                        Text(
+                            text = stringResource(
+                                R.string.settings_nas_cache_rebuilding, cacheState.progress, cacheState.songsLoaded
+                            ),
+                            color = NasMusicColors.TextPrimary,
+                            fontSize = FontSize.body(),
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        // 自定义进度条（TV Material3 无 LinearProgressIndicator，沿用项目惯例）
+                        val progress = cacheState.progress / 100f
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(NasMusicColors.TextSecondary.copy(alpha = 0.3f))
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxHeight()
+                                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                                    .background(NasMusicColors.Primary)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Done -> {
+                        Text(
+                            text = stringResource(
+                                R.string.settings_nas_cache_done, cacheState.songCount, cacheState.albumCount
+                            ),
+                            color = NasMusicColors.Primary,
+                            fontSize = FontSize.body(),
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Failed -> {
+                        Text(
+                            text = stringResource(R.string.settings_nas_cache_failed, cacheState.message),
+                            color = NasMusicColors.Warning,
+                            fontSize = FontSize.body(),
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle -> {}
+                }
+                val summary = if (info.syncedAt > 0) {
+                    stringResource(
+                        R.string.settings_nas_cache_info, info.songCount, info.albumCount, cacheTimeText
+                    )
+                } else {
+                    stringResource(R.string.settings_nas_cache_empty_desc)
+                }
+                Text(summary, color = NasMusicColors.TextSecondary, fontSize = FontSize.small())
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingActionButton(
+                label = stringResource(R.string.settings_nas_cache_rebuild),
+                description = stringResource(R.string.settings_nas_cache_rebuild_desc),
+                onClick = actions.onRebuildNasCache,
+                // 重建进行中禁用（VM 内另有 Running 幂等守卫）
+                enabled = cacheState !is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            SettingActionButton(
+                label = stringResource(R.string.settings_nas_cache_clear),
+                description = stringResource(R.string.settings_nas_cache_clear_desc),
+                onClick = actions.onClearNasCache,
+                danger = true,
+                enabled = cacheState !is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running,
+            )
         }
 
         // ── ② 本地曲库 ──
