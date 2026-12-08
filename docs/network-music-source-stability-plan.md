@@ -10,17 +10,23 @@
 1. **试听版**：公共 Meting 实例以**匿名 token** 访问网易等平台，VIP 歌曲只返回 ~30 秒试听片段（2026 年多个独立来源交叉证实）；免费歌曲（`fee==0`）匿名访问可拿完整版。**只有带 cookie 注入的实例才稳定给 VIP 完整版**，而这类实例是个人服务、无 SLA。
 2. **不稳定**：公共端点生态 2026 年明显衰退——旗舰 Meting-API 仓库 2026-03 归档、默认实例 `api.i-meto.com` 2026-04 起 NXDOMAIN；2026-12-08 实测一半候选端点探测失败（域名迁移 / 证书过期 / 5xx）。**单点依赖任何公共端点都不可靠。**
 
+**试听版的漏出点要分层看待**，后续路径各管一层：
+
+- **搜索层**：搜索结果本身即试听版（结果列表展示的就是 30s 片段）——防御方是网易原生免鉴权优先搜索（§2 第四行）；
+- **取链层**：搜索结果正常但播放直链是 30s 片段——防御方是洛雪（LX）取链增强 + 短曲重解析（§2 第二、三行）。
+
 ## 2. 现状盘点（App 既有防线）
 
-改动前必须先知道 App 已经有什么——三层防线均已落地：
+改动前必须先知道 App 已经有什么——四层防线均已落地：
 
 | 层 | 位置 | 作用 |
 |---|---|---|
+| 网易原生免鉴权优先搜索 | `MetingApiService.searchNativeFirst`（`MetingApiService.kt:238`）+ `SearchAggregator.kt:275`（`nativeFirst=true`） | **搜索层**防御：统一搜索入口专属，网易已注入且平台为 netease 时先打免鉴权原生接口拿完整版，失败经 2.5s 子闸门降级到端点链；不影响天气电台 / 歌单补全等其他消费方 |
 | Meting 端点链 | `backend/network/MetingApiService.kt`（`searchViaEndpoints` / `buildEndpointFallbackOrder`） | 当前选中端点优先 + 预设端点 fallback 串行链 |
-| 洛雪（LX）取链增强层 | `backend/network/lx/`（18 文件：QuickJS 脚本宿主 + L1/L2/L3 验证 + 健康注册表） | Meting 解析**之前**先问脚本拿完整版直链，命中即返回；全档失败逐字符退回原 302 链路 |
+| 洛雪（LX）取链增强层 | `backend/network/lx/`（18 文件：QuickJS 脚本宿主 + L1/L2/L3 验证 + 健康注册表） | **取链层**防御：Meting 解析**之前**先问脚本拿完整版直链，命中即返回；全档失败逐字符退回原 302 链路 |
 | 短曲重解析 + 跨源替换 | `backend/network/FullSongResolver.kt`、`NetworkMusicManager.isStillTrial`、`RejectedPlayUrlStore`、`ShortTrackPolicy` | 播放中实测时长 ≤60s 判试听版 → 丢弃该链接指纹 → 换候选 / 跨源重解 |
 
-**关键事实：出厂默认已内置 5 个实测能播的 LX 源**（`LxSourceEntry.DEFAULT`）：墨澜、**星海**、1010、星澜、HYW。星海正是所有者上一轮问的那个源——它已经在 App 里，角色是「取链增强」而非搜索源。
+**关键事实：出厂默认已内置 5 个实测能播的 LX 源**（`LxSourceEntry.DEFAULT`）：墨澜、**星海**、1010、星澜、HYW。星海是上一轮反馈中被问及的那个源——它已经在 App 里，角色是「取链增强」而非搜索源。
 
 **因此本需求的第一诊断项不是「加源」，而是「LX 通道为什么没拦住试听版」**，可能成因：
 
@@ -37,9 +43,12 @@
 |---|---|
 | `api.qijieya.cn/meting/`（祈杰） | 支持 cookie 注入（VIP 完整版）；累计调用 8900 万次；正迁移 `musicapi.qijieya.cn`（迁移期 404/521） |
 | `meting.mikus.ink/api`（mikus） | cookie 注入、大陆部署；探测时 522（Cloudflare 超时，时好时坏） |
+| `meting.api.redcha.cn/api`（红茶） | 探测正常；⚠️ **已内置在代码预设端点中**（`MetingApiService.kt:184-188`） |
 | `met.liiiu.cn/api`（清羽） | 明示「暂时仅供个人使用」 |
 | `music.3e0.cn/`、`met.api.xiaoguan.fit/api`、`meting-api.saop.cc/api`、`api.injahow.cn/meting/` | 博客插件生产在用 |
 | `meting-api.9887665.xyz/api` | 社区对默认实例死掉后的临时替代 |
+
+> 预设端点现状：`PRESET_ENDPOINTS`（`MetingApiService.kt:184-188`）已有 3 个（mikus、redcha、qijieya）；其中 mikus / redcha 实测**只支持 netease**（`NETEASE_ONLY_ENDPOINTS`，`:197-200`），对 kg/tx 平台会回 400。
 
 ### 3.2 LX 生态 HTTP API（plain HTTP JSON，最有价值的并行源方向）
 
@@ -47,8 +56,9 @@
 |---|---|
 | GD Music API `music-api.gdstudio.xyz/api.php` | **调研当天验证存活**；搜索 + 取链 + 封面 + 歌词；HTTPS；限流 50 次/5 分钟；**CC BY-NC 4.0（仅非商业）** |
 | 聚合 API `api.music.lerd.dpdns.org/{source}` | POST `{musicInfo:{songmid}, type:quality}`；wy/tx/kw/kg/mg；被大量 lx 源内嵌为标准后端 |
-| HYWmusic `103.79.184.97/api/music/url` | 公益、活跃维护；**卡密嵌在脚本里**——⛔ 不接入（他人凭据） |
+| HYWmusic `103.79.184.97/api/music/url` | 公益、活跃维护；**卡密嵌在脚本里**——⛔ **新接入该 HTTP API** 不接入（他人凭据）。与出厂内置的 HYW LX 脚本（§2）关系：禁令针对的是**新接入 API**，内置脚本属既有社区脚本分发形态（§5 已裁定不改脚本分发），两者不构成同一合规判断 |
 | 念心 / 长青 SVIP 类 | 灰产资源站——⛔ 不接入 |
+| TuneFree `api.tunefree.fun` | 统一解析器、自动源切换（netease→kuwo→qq）；⚠️ 调研时发现**证书过期**，状态衰减中——暂列候选，不优先 |
 
 ### 3.3 社区共识
 
@@ -60,29 +70,38 @@
 
 ### 路径 A：诊断并修好 LX 通道（零/极小改动，优先做）
 
+**先量化，再定投入**：
+
+- **第一项（最高优先）**：验证 `searchNativeFirst` 网易原生路径的实际命中率与是否开启（`MetingApiService.kt:238`、`SearchAggregator.kt:275`）——它直接作用于**搜索层**，是最贴近用户反馈症状的既有防线；若已生效且有效，问题规模可能被高估，B/C 投入决策据此修正；
+- 统计一轮真实使用的**试听版率**（按搜索层 / 取链层分层，复用 `isStillTrial` 的判定能力加会话内统计或既有埋点），作为 B/C 投入的量化基线；
 - 确认 `lxEnabled` 开关状态与设置页入口是否可达；
 - 确认出厂 5 源脚本正文是否已下载、验证状态（设置页「验证」按钮，`LxProbeRunner`）；
 - 抓一轮真实试听版案例：logcat 过滤 `MetingDiag` / `LxEnhance`，确认试听版是在哪一层漏掉的（LX 未命中 → Meting 匿名 token → 试听）；
-- 结论决定后续投入：若 LX 通道修好后试听版已大幅减少，B/C 可缓。
+- 结论决定后续投入：搜索层与取链层**分别量化**后，若 LX 通道修好 + nativeFirst 生效后试听版已大幅减少，B/C 可缓。
 
 ### 路径 B：Meting 端点轮换（小改动）
 
-- `buildEndpointFallbackOrder` 的预设清单扩为 3~5 个公共实例，优先 cookie 注入型（mikus、qijieya），匿名型作备份；
-- 加**每端点失败计数 / 健康统计**（失败 N 次的端点临时降序），让轮换动态化；
-- ⚠️ 端点清单是用户可配置的（`getMetingApiBaseUrlSync`）——轮换只作用于「用户未自定义基址」时；
-- 验收：任一端点死亡时搜索/取链自动落到下一个，日志可见端点切换。
+- `buildEndpointFallbackOrder` 的预设清单**从现有 3 个扩至 5~6 个**（现有：mikus、redcha、qijieya，`MetingApiService.kt:184-188`），优先 cookie 注入型，匿名型作备份。mikus 探测时 522 属**瞬时状态**——cookie 注入型对 VIP 完整版的价值高于瞬时可用性，由本路径的健康统计机制处理其不稳定；
+- 加**每端点失败计数 / 健康统计**（失败 N 次的端点临时降序），实现对齐 `LxSourceRegistry` 的健康注册表模式，两通道健康语义统一；
+- ⚠️ 端点清单是用户可配置的（`getMetingApiBaseUrlSync`）——**用户自定义基址时也参与健康统计**，但不强制降级：用户显式选择的端点始终排第一，健康降序作用于其余候选（自定义端点不因健康降序被移出链，避免「用户选的端点被系统悄悄替换」的越权感）；
+- ⚠️ `NETEASE_ONLY_ENDPOINTS`（mikus / redcha 只支持 netease，`:197-200`）在轮换链中需按平台过滤——当前平台为 kg/tx 时跳过这些端点，避免无效请求拖慢取链；
+- 验收：任一端点死亡时搜索/取链自动落到下一个，日志可见端点切换；kg/tx 平台下不出现 netease-only 端点的无效尝试。
 
 ### 路径 C：接入 LX 生态 HTTP API 作并行源（中改动，收益最高）
 
-- 新增 `NetworkMusicService` 实现（GD API 优先：文档最全、当日验证存活、协议简单：搜索 + `type=url`）；
-- 跨平台分发的意义：kw/kg/mg 平台免费完整版远比网易匿名访问多——**这是实质提升完整版命中率的一层**；
-- 接入 `NetworkMusicManager` 多源路由与跨源替换既有链路（`FullSongResolver` 已支持多候选）；
+- 新增 **`NetworkMusicService` 接口的第二个实现**（接口已在 `backend/network/NetworkMusicService.kt` 存在并带默认实现——明确是「第二个实现」避免命名歧义；GD API 优先：文档最全、当日验证存活、协议简单：搜索 + `type=url`）；
+- 接入范围：**先只做搜索 + 取链**；封面 / 歌词是否纳入待定——若纳入需评估与 Coil / LyricsManager 的兼容，不纳入则沿用现有链路；
+- **链路交互**：多源取链的串行 / 并行策略与超时预算——现有 `RESOLVE_BUDGET_MS`（12s，`MetingApiService.kt:158`）为单曲总预算，新增源后需明确与既有 302 链路的执行顺序（建议：GD 源在 Meting 链**之前**试一次，命中即返回，不并行以避免时延叠加），`ReplacementBudget` 的预算分配口径（按源分配还是全局共享）在实现时定；
+- **限流**：GD API 限流 50 次/5 分钟——一次搜索可能触发多次取链，需做本地节流 + 命中限流（429）时降级回 Meting 链路，评估搜索频次与取链并发的影响；
+- 跨平台分发的意义：kw/kg/mg 平台免费完整版可能远比网易匿名访问多——**这是核心收益假设，待路径 A 诊断实测验证**；
+- 聚合 API 等其余候选（§3.2）：GD 先行，其余候选在路径 A 诊断结果出来后决定排期或明确排除；
 - ⚠️ GD API 为 CC BY-NC 4.0：App 保持个人非商业使用即可，README/文档注明来源；
-- ⛔ 不接入任何需要第三方卡密 / apikey 的端点（HYWmusic、chksz、念心、长青）——公开仓库掺入他人凭据有合规风险。
+- ⛔ 不接入任何需要第三方卡密 / apikey 的端点（HYWmusic、chksz、念心、长青）——公开仓库掺入他人凭据有合规风险；
+- 数据迁移：新增源对老用户设置的兼容——沿用 `LxSourceEntry.parseList` 的「只增不删」迁移模式，新源自动补进用户已有列表，迁移结果需验证（设置页可见新源、启停与验证状态正确）。
 
 ### 推荐组合
 
-**A → B → C 分阶段**，A 的诊断结果决定 B/C 的优先级。A 可能是「开关没开」级别的零成本修复。
+**A → B → C 分阶段**，A 的诊断结果（搜索层 / 取链层分别量化）决定 B/C 的优先级与投入规模。A 可能是「开关没开 / nativeFirst 未生效」级别的零成本修复。
 
 ## 5. 不做清单
 
@@ -93,17 +112,20 @@
 
 ## 6. 实施步骤与验收口径
 
-1. **A 诊断**（本轮即可做）：真机播放一首已知 VIP 试听案例 → logcat 过滤 `MetingDiag`、`LxEnhance`、`ShortTrack` → 定位漏层；
-2. **A 修复**：按诊断结果修（开关引导 / 脚本刷新引导 / 源增换）；
-3. **B 端点轮换**：扩充预设清单 + 健康统计；验收 = 单端点死亡不影响搜索与取链；
-4. **C 并行源**：GD API 接入 + 多源路由；验收 = 同一首歌 Meting 试听时 GD 命中完整版，或跨源替换自动完成；
-5. 每步实施完成后按仓库规范同步 `CHANGELOG.md` 与 `docs/technical-overview.md` §10（本方案为待评审计划，落地后才记变更史）。
+1. **A 诊断**（本轮即可做）：真机播放一首已知 VIP 试听案例 → logcat 过滤 `MetingDiag`、`LxEnhance`、`ShortTrack` → 定位漏层（搜索层 / 取链层）；同时确认 `searchNativeFirst` 命中率、统计试听版率基线；
+2. **A 修复**：按诊断结果修（开关引导 / nativeFirst 引导 / 脚本刷新引导 / 源增换）；
+3. **B 端点轮换**：扩充预设清单 + 健康统计（对齐 `LxSourceRegistry` 模式）+ 用户自定义基址的降级规则 + netease-only 平台过滤；验收 = 单端点死亡不影响搜索与取链，kg/tx 平台无无效尝试；
+4. **C 并行源**：GD API 第二个 `NetworkMusicService` 实现 + 多源路由 + 本地节流；验收 = 同一首歌 Meting 试听时 GD 命中完整版，或跨源替换自动完成；API 22 设备验证（纯 HTTP JSON 客户端，无新增 API 级别依赖，随老设备基线验证）；
+5. 每步实施完成后按仓库规范同步 `CHANGELOG.md` 与 `docs/technical-overview.md` §10（本方案为待评审计划，落地后才记变更史）。若本方案长期悬置未落地，按文档归档规则处置。
 
 ## 7. 风险与合规
 
 - 全部候选均为**逆向非官方接口**，违反平台 ToS；App 保持 GPL v3 / 个人非商业使用；
-- 公共端点随时死亡——本方案的核心不是「找到稳定源」而是「让任何单点死亡都不致命」；
-- 端点清单需每季度复核（社区清单：`blog.2t5.me`、`pdone/lx-music-source` 每日探测分支）。
+- **许可澄清**：GD API 的 CC BY-NC 4.0 约束作用于**服务与数据使用**——App 是调用方、不分发其代码，与 App 的 GPL v3 许可不构成冲突，README/文档署名即可；
+- **资源成本**：LX 层每个启用脚本常驻一个 QuickJS runtime（单 runtime < 15 MB，`LxHostPool` 注释自述）+ 独占线程，启用源数上升直接推高常驻内存与线程数——路径 A 若诊断为「需更多 LX 源」，在 API 22 老电视（所有者兼容基线）上需设**启用源数上限或按设备内存分级**的策略；路径 C 多源并发取链的内存 / 线程成本同样需评估；
+- **用户配置扰动**：路径 B/C 均涉及老用户已写入 DataStore 的端点 / 源列表，需数据迁移与兼容（沿用 `LxSourceEntry.parseList` 迁移模式，只增不删），迁移结果纳入验收；
+- **维护成本**：LX 脚本正文随上游变动、GD API 公益维护无 SLA——端点清单**每季度复核**（社区清单：`blog.2t5.me`、`pdone/lx-music-source` 每日探测分支），复核结果随版本发布同步到预设清单；
+- 公共端点随时死亡——本方案的核心不是「找到稳定源」而是「让任何单点死亡都不致命」。
 
 ---
 
