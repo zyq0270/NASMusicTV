@@ -108,7 +108,7 @@
 - 接入范围：**先只做搜索 + 取链**；封面 / 歌词是否纳入待定——若纳入需评估与 Coil / LyricsManager 的兼容，不纳入则沿用现有链路；
 - **设置开关**：设置页【网络音乐源】区块内、【Meting】开关**上方**新增【LX HTTP API】开关；与【Meting】开关**互相独立**——两个开关各自可独立取链、独立支撑网络音乐源的数据播放：仅开 Meting 时播放完全走 Meting 链路；仅开 LX HTTP API 时由所选端点独立取链；两者同时开启时 LX HTTP API 在前试、未命中回退 Meting；开关状态驱动 `NetworkMusicManager` 的注册 / 注销时机（对齐 `BaiduNetdiskService` 的现有模式）；
 - **端点列表**：通道内不设多开关，采用「**列表选默认端点 + 顺序回退**」（与 Meting 端点管理方式对称，避免用户误以为可并行启用）：内置候选端点（GD API 为默认）+ 用户可添加自定义端点 URL；用户**选择默认端点**，其余按健康统计排 fallback 顺序——用户选的始终排第一，健康降序作用于其余候选（对齐 §4 路径 B 的健康统计规则），端点列表显示验证 / 健康状态；
-- **链路交互**：多源取链的串行 / 并行策略与超时预算——现有 `RESOLVE_BUDGET_MS`（12s，`MetingApiService.kt:158`）为单曲总预算，需明确与既有 302 链路的执行顺序（**LX HTTP API 在 Meting 链之前试一次，命中即返回，不并行以避免时延叠加**）；新源试取链的超时口径（独立超时还是受 12s 总预算约束、`ReplacementBudget` 按源分配还是全局共享）、新源与 `searchNativeFirst` 的关系、以及在 `NetworkMusicManager.orderedServices()`（`FALLBACK_SOURCE_ORDER`）排序中的位置，均在实现时定；
+- **链路交互**：多源取链的串行 / 并行策略与超时预算——三开关全开时的取链优先级为 **① LX HTTP API → ② LX 脚本 → ③ Meting**：LX HTTP API 最轻量（纯 HTTP、无 QuickJS runtime、协议简单），先试、命中即返回；LX 脚本为主力聚合层（内嵌 100+ 后端、覆盖面广），次之；Meting 为兜底（匿名 token 可能只给试听），最后走；各层命中即返回、不并行以避免时延叠加。现有 `RESOLVE_BUDGET_MS`（12s，`MetingApiService.kt:158`）为单曲总预算，新源试取链的超时口径（独立超时还是受 12s 总预算约束、`ReplacementBudget` 按源分配还是全局共享）、新源与 `searchNativeFirst` 的关系、以及在 `NetworkMusicManager.orderedServices()`（`FALLBACK_SOURCE_ORDER`）排序中的位置，均在实现时定；
 - **限流**：GD API 限流 50 次/5 分钟——一次搜索可能触发多次取链，需做本地节流 + 命中限流（429）时降级回 Meting 链路，评估搜索频次与取链并发的影响；
 - 跨平台分发的意义：kw/kg/mg 平台免费完整版可能远比网易匿名访问多——**这是核心收益假设，待路径 A 诊断实测验证**；
 - 聚合 API 等其余候选（§3.2）：GD 先行，其余候选在路径 A 诊断结果出来后决定排期或明确排除；
