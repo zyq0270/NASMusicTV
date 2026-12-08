@@ -176,9 +176,4 @@ app/src/main/java/com/nasmusic/tv/visualizer/e51/scenes/*.bak
 # 本地记忆 / 会话工作笔记（agent 工作记忆，不入仓）
 memory/
 
-# Gradle 运行时转储（工具生成，不入仓）
-.gradle-runtime/
-# jadx 反编译工作目录（工具生成，不入仓）
-.jadx/
-
 
