@@ -875,14 +875,22 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         GLES30.glUniform1f(prog.loc("uBeamOuter"), BEAM_OUTER)
     }
 
-    /** 4×4 行主序矩阵 × 列向量（4 分量）。 */
-    private fun matMul(m: FloatArray, v: FloatArray): FloatArray =
-        floatArrayOf(
-            m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12] * v[3],
-            m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13] * v[3],
-            m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + m[14] * v[3],
-            m[3] * v[0] + m[7] * v[1] + m[11] * v[2] + m[15] * v[3],
+    /**
+     * 4×4 行主序矩阵 × 列向量（齐次坐标）。
+     *
+     * 防御：上游若给出 3 分量向量（缺 w），按 w=1 补全成齐次点——
+     * 否则 v[3] 越界会让 GL 渲染线程直接崩（灯塔曾因此整场消失，
+     * 崩溃栈 `length=3; index=3` 即此形态）。
+     */
+    private fun matMul(m: FloatArray, v: FloatArray): FloatArray {
+        val vx = FloatArray(4) { i -> if (i < v.size) v[i] else if (i == 3) 1f else 0f }
+        return floatArrayOf(
+            m[0] * vx[0] + m[4] * vx[1] + m[8] * vx[2] + m[12] * vx[3],
+            m[1] * vx[0] + m[5] * vx[1] + m[9] * vx[2] + m[13] * vx[3],
+            m[2] * vx[0] + m[6] * vx[1] + m[10] * vx[2] + m[14] * vx[3],
+            m[3] * vx[0] + m[7] * vx[1] + m[11] * vx[2] + m[15] * vx[3],
         )
+    }
 
     private fun uploadWaves(prog: Prog, p: LighthouseParams) {
         // 原型 vh/yh 表 + x0() 装配（§6.4 / P-12）：4 组 × 8 个 vec4，⛔ 不吃运行时参数

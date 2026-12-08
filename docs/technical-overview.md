@@ -30145,3 +30145,11 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 - 单测 3774 例全绿：9 例 SpectrumAnalyzer 契约测试按新门控更新（helper 走 `setActive(true)` 生产路径），新增两条门控测试（inactive analyzer / inactive pcm channel drops frames，仓库保持初始零帧、激活后恢复）。
 - `assembleRelease`（`-Plofi.city=true`，v2.39.44 / versionCode 229）成功；`adb install -r` 到电视（192.168.0.114:5555）Success，未启动应用。
+
+### 10.449 灯塔 GL 崩溃溯源与 matMul 防御（v2.39.44 同版本内第 1 轮修订 - 2026-12-08）
+
+**问题**：所有者反馈手机上连接 Jellyfin 后响应仍慢，且最后崩溃：`ArrayIndexOutOfBoundsException: length=3; index=3` @ `LighthouseGlScene.matMul(:548)` ← `uploadLamp(:532)` ← `passScene(:256)` ← `onDrawFrame(:164)`。两个疑点：① 未启动频谱效果为何会初始化灯塔；② 本仓库源码里 `matMul` 的两个入参（`perspectiveMatrix`/`cameraView` 返回 16 元素、`lampWorld` 为 4 分量）不可能触发该异常。
+
+**溯源结论（逐分支核对行号）**：崩溃栈 `uploadLamp :532` / `matMul :548` 与本仓库**所有**源码形态都对不上 —— main（:829/:879）、feat/e51-private（:750/:797，比 main 更旧，缺 v2.39.43 审阅修复）、三个 sync-conflict 分支（:750/:797）、覆盖层（无此文件）。且「未开可视化却初始化灯塔」在 main 与私有分支上均不成立（`VisualizerStage` 一直被 `if (showVisualizer)` 门控，AppRoot :461→:617→:726）。⇒ **手机上的包不是本树构建的**：仓库为 Syncthing 多机同步（工作树有 sync-conflict 残留），手机包大概率来自另一台机器的旧 checkout 或旧侧载 —— 这同时解释了「装了最新版还是慢」（该包可能早于 PCM 门控与 Jellyfin 载荷削减）。
+
+**修复（防御性，不依赖来源）**：`matMul` 加齐次补全 —— 上游给出 3 分量向量时按 w=1 补全成齐次点，任何来源的 vec3 输入都不再让 GL 渲染线程崩。`compileDebugKotlin` 通过；`assembleRelease`（同 versionCode 229，修复不升号）重出 APK 供手机覆盖安装。
