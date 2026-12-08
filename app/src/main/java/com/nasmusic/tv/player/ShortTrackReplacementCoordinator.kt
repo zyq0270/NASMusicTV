@@ -2,6 +2,7 @@ package com.nasmusic.tv.player
 
 import com.nasmusic.tv.NasMusicApp
 import com.nasmusic.tv.backend.download.NetworkPlaybackResolver
+import com.nasmusic.tv.backend.network.BaiduFilenameIdentity
 import com.nasmusic.tv.backend.network.FullSongResolver
 import com.nasmusic.tv.backend.network.NetworkMusicManager
 import com.nasmusic.tv.backend.network.ResolveResult
@@ -78,13 +79,16 @@ class ShortTrackReplacementCoordinator(
                 ?: ResolveResult.failure(quality)
         },
         // 扩展开关原样透传：同源层优先，同源没有才走多源层；两层各自按开关二选一
-        sameSource = { song, rejectedUrls, rejectedIds, extended ->
-            app.networkMusicManager.resolveSameSourceReplacementWithExclusions(song, rejectedUrls, rejectedIds, extended)
+        sameSource = { song, rejectedUrls, rejectedIds, extended, budget ->
+            app.networkMusicManager.resolveSameSourceReplacementWithExclusions(song, rejectedUrls, rejectedIds, extended, budget)
         },
-        crossSource = { song, rejectedUrls, rejectedIds, extended ->
-            app.networkMusicManager.resolveCrossSourceWithExclusions(song, rejectedUrls, rejectedIds, extended)
+        crossSource = { song, rejectedUrls, rejectedIds, extended, budget ->
+            app.networkMusicManager.resolveCrossSourceWithExclusions(song, rejectedUrls, rejectedIds, extended, budget)
         },
-        probeDuration = { s, u -> app.playerManager.probeDuration(s, u) }
+        // 本功能注入时把单次探测超时覆盖为 ≤3s（默认 5s 会吃满 20s 预算，P0-3 / P1-5）
+        probeDuration = { s, u ->
+            app.playerManager.probeDuration(s, u, BaiduFilenameIdentity.PROBE_TIMEOUT_MS)
+        }
     )
 
     /** UI 侧调用的 fire-and-forget 入口。 */
@@ -137,6 +141,9 @@ class ShortTrackReplacementCoordinator(
                         Outcome.Discarded
                     } else {
                         AppLog.e(TAG, "reload: 命中 strategy=${hit.strategy} mode=$mode title='${song.title}'")
+                        // Q3 会话别名绑定：替换产物的新逻辑键共享原曲会话，
+                        // 使黑名单/自动次数跨替换产物保持同一会话（⛔ 不按 id 记）
+                        rejectedStore.bindAlias(song, hit.song)
                         when (hit.strategy) {
                             FullSongResolver.Strategy.FORCE_REFRESH -> {
                                 app.playerManager.updateStreamUrl(index, hit.playUrl)

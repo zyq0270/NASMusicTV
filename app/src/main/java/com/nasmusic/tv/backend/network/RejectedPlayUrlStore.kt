@@ -99,6 +99,42 @@ class RejectedPlayUrlStore {
 
     fun clear() = synchronized(sessions) { sessions.clear() }
 
+    /**
+     * 会话**别名绑定**（短曲重解析 Q3）：把替换产物的逻辑键指向原曲会话。
+     *
+     * 为什么需要：`logicalKey = normalizeKey(title)|normalizeKey(artist)`，命中替换后队列项的
+     * title 变了（`周杰伦-晴天` → `晴天`）⇒ 手动重载时黑名单与自动次数按**新键**重新计数，
+     * 等于每次替换都开一个新会话（P1-3）。
+     *
+     * ⛔ 不按 `networkSource|networkId` 记（见类头注释）：替换后 id 必变，按 id 记与目的相反。
+     * 这里做的是「锚定首次触发身份 + 别名」：新键共享**同一个 Session 对象**，
+     * urls / ids / autoAttempts 全部沿用，`evict` / TTL 口径不变。
+     *
+     * 幂等；两键相同或原会话不存在时为空操作。
+     */
+    fun bindAlias(original: Song, replacement: Song) {
+        val from = logicalKey(original)
+        val to = logicalKey(replacement)
+        if (from == to) return
+        synchronized(sessions) {
+            val session = sessions[from] ?: return
+            val existing = sessions[to]
+            if (existing === session) return
+            if (existing != null) {
+                // 目标键已有独立会话：合并已拒集合与自动次数，取较大者，避免绕过上限
+                session.urls.addAll(existing.urls)
+                session.ids.addAll(existing.ids)
+                session.autoAttempts = maxOf(session.autoAttempts, existing.autoAttempts)
+                while (session.urls.size > MAX_URLS_PER_SESSION) {
+                    session.urls.remove(session.urls.first())
+                }
+            }
+            evictIfNeeded()
+            sessions[to] = session
+            session.touchedAt = System.currentTimeMillis()
+        }
+    }
+
     private companion object {
         const val MAX_SESSIONS = 64
         const val MAX_URLS_PER_SESSION = 8

@@ -297,6 +297,68 @@ class BaiduFileIndexCache(
             .map { it.toSong(coverUrl = it.coverUrl) }
     }
 
+    /**
+     * 短曲重解析专用：**本地索引 token-AND** 查询（零网络，评估文档 D3 / 订正 1、11、12）。
+     *
+     * 为什么不能复用 [search]：它是整串 `contains`，`entry.title="周杰伦-晴天"` 不含
+     * `"晴天 周杰伦"` ⇒ 多词变体召回**恒为 0**；而单词变体（`晴天`）又会命中整库，
+     * 「先 filter 后 take」会把真正的目标裁掉（[searchSongs] 的 limit 就在 filter 之后）。
+     *
+     * 本入口的差异：
+     * 1. 逐词判定，每词可落 title 或 artist 任一字段（与 [searchSongs] 的 pinyin 分支同口径）；
+     * 2. **先排序再截断**：目录名佐证 > 完整连字符文件名整串命中（两种顺序）> 其余；
+     * 3. 复用 [getOrBuildDirIndex] 的父目录口径，不新增扫描；
+     * 4. ⛔ 不触发任何远端 API，⛔ 不改 [search] / [searchSongs] 的既有语义。
+     *
+     * @param keyword 查询串（评分最高身份构造，见 [com.nasmusic.tv.backend.network.BaiduFilenameIdentity]）
+     * @param variants 参与排序佐证的文件名整串（如 `晴天-周杰伦` / `周杰伦-晴天`）
+     * @param dirHint 原曲父目录名，用于目录佐证排序
+     */
+    fun searchTokensForReplacement(
+        keyword: String,
+        variants: List<String> = emptyList(),
+        dirHint: String? = null,
+        limit: Int = com.nasmusic.tv.backend.network.BaiduFilenameIdentity.LOCAL_QUERY_LIMIT
+    ): List<Song> {
+        val index = load() ?: return emptyList()
+        val tokens = com.nasmusic.tv.util.SearchQuery.tokens(keyword)
+        if (tokens.isEmpty()) return emptyList()
+        val variantKeys = variants.map { it.lowercase().trim() }.filter { it.isNotEmpty() }
+        val dirKey = dirHint?.let { com.nasmusic.tv.util.ArtistSplitter.normalizeKey(it) }.orEmpty()
+        val seen = mutableSetOf<Long>()
+        val hits = index.entries.asSequence()
+            .filter { seen.add(it.fsId) }
+            .filter { it.category == BaiduNetdiskConfig.CATEGORY_AUDIO }
+            .filter { entry ->
+                // 逐词 AND：每个词都要命中 title 或 artist（跨字段允许）
+                tokens.all { token ->
+                    entry.title.lowercase().contains(token) ||
+                        (entry.artist?.lowercase()?.contains(token) == true)
+                }
+            }
+            .toList()
+        if (hits.isEmpty()) return emptyList()
+        // ⭐ 排序在截断之前：否则单词变体命中整库时目标会被 take 裁掉（订正 11）
+        // 目录佐证复用既有 dirIndex（parentDir → entries），不新增扫描（订正 12）
+        val dirHitIds: Set<Long> = if (dirKey.isEmpty()) emptySet() else {
+            getOrBuildDirIndex().entries
+                .filter { (dirPath, _) ->
+                    com.nasmusic.tv.util.ArtistSplitter.normalizeKey(dirPath.substringAfterLast('/')) == dirKey
+                }
+                .flatMap { (_, entries) -> entries.map { it.fsId } }
+                .toSet()
+        }
+        return hits.sortedByDescending { entry ->
+            val titleKey = entry.title.lowercase()
+            when {
+                entry.fsId in dirHitIds -> 3
+                variantKeys.any { titleKey.contains(it) } -> 2
+                else -> 1
+            }
+        }.let { if (limit > 0) it.take(limit) else it }
+            .map { it.toSong(coverUrl = it.coverUrl) }
+    }
+
     fun search(keyword: String, limit: Int = 0): List<Song> {
         val index = load() ?: return emptyList()
         val k = keyword.trim().lowercase()

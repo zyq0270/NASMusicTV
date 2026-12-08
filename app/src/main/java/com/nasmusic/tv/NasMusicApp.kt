@@ -703,7 +703,12 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
             shortTrackCoordinator.onShortTrackDetected(song, index, actualMs, token)
         }
         // 短曲重解析：各层候选逐条实测真实时长，仍是试听版的丢弃后继续下一个候选
-        networkMusicManager.streamDurationProbe = { s, u -> playerManager.probeDuration(s, u) }
+        // 单次超时覆盖为 ≤3s（默认 5s 会让 3 次探测就吃满 20s 预算，见 BaiduFilenameIdentity.PROBE_TIMEOUT_MS）
+        networkMusicManager.streamDurationProbe = { s, u ->
+            playerManager.probeDuration(
+                s, u, com.nasmusic.tv.backend.network.BaiduFilenameIdentity.PROBE_TIMEOUT_MS
+            )
+        }
         applicationScope.launch {
             appPreferences.appSettings
                 .map { it.autoReplaceShortTrack to it.extendedReloadScope }

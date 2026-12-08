@@ -28,6 +28,21 @@ object ExtendedCandidateMatcher {
         "清唱", "完整版", "加长版", "钢琴版", "吉他版", "粤语版", "国语版"
     )
 
+    /**
+     * 是否是白名单版本词（`live` / `钢琴版` / `伴奏` …）。
+     *
+     * 给文件名变体解析用：`晴天 钢琴版` 按空格切分时，「钢琴版」不是歌手，必须挡掉
+     * （短曲重解析扩展 P1-1）。入参需先归一化（[ArtistSplitter.normalizeKey]）。
+     *
+     * ⚠️ 与 [isVersionVariant] 的「后缀 contains」不同：这里判的是**整段是不是版本词**，
+     * 只认全等或「版本词 + 最多 2 字」（`live版` / `现场版`）。
+     * ⛔ 不能用裸 contains——那会把歌名 `Alive` 当成 `live` 版本词整段丢掉。
+     */
+    fun isVersionToken(normalized: String): Boolean =
+        normalized.isNotEmpty() && VERSION_TOKENS.any {
+            normalized == it || (normalized.length <= it.length + 2 && normalized.startsWith(it))
+        }
+
     fun isUnknownArtist(artist: String?): Boolean {
         val a = ArtistSplitter.normalizeKey(artist.orEmpty())
         return a in UNKNOWN_ARTISTS

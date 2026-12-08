@@ -48,6 +48,24 @@ class BaiduNetdiskService(
         searchInternal(keyword) { indexCache.search(keyword, limit) }
 
     /**
+     * 短曲重解析的**变体查询**入口（评估文档 D3 / P0-2）：本地 token-AND + 远端**每源至多 1 次**。
+     *
+     * 与 [search] 的区别只在本地那一半：走 [BaiduFileIndexCache.searchTokensForReplacement]
+     * （逐词 AND、排序后再截断），⛔ 不逐变体打远端——`searchInternal` 每次查询都并行打
+     * `searchAudio`，逐变体会把 1 次放大成 N 次，直接撞公共端点限流。
+     *
+     * @param variants 文件名整串（两种顺序），仅用于本地排序佐证，不参与远端调用次数
+     */
+    override suspend fun searchForReplacement(
+        keyword: String,
+        variants: List<String>,
+        dirHint: String?,
+        limit: Int
+    ): List<Song> = searchInternal(keyword) {
+        indexCache.searchTokensForReplacement(keyword, variants, dirHint, limit)
+    }
+
+    /**
      * 目录感知搜索（发现页专用）：目录名命中则列出该目录下全部歌曲。
      *
      * 实现 [NetworkMusicService.searchByDirectory] 契约——发现页按"标签/目录"浏览

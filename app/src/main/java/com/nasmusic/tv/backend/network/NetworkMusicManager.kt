@@ -9,6 +9,7 @@ import com.nasmusic.tv.util.rethrowIfCancellation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
 /** 纯预刷结果；失败时 [url] 可能仍保留未过期旧值，绝不表示已切换播放。 */
@@ -607,11 +608,15 @@ class NetworkMusicManager(
      * @param replacement 替代歌曲（来自其他网络源，带已解析的 playUrl）
      * @param playUrl 可直接播放的链接
      * @param sourceId 命中源 ID（用于日志/提示）
+     * @param matchedIdentity 命中的**变体身份**（网盘文件名解析扩展）。null = 走原曲身份判等，
+     *   行为与改造前一致；非 null 时 [FullSongResolver.strategyOf] 用它判等，
+     *   避免「变体命中同一首歌」被误标 EXTENDED、提示成「歌手或版本与原曲不同」（P0-1）。
      */
     data class CrossSourceResult(
         val replacement: Song,
         val playUrl: String,
-        val sourceId: String
+        val sourceId: String,
+        val matchedIdentity: BaiduFilenameIdentity.Identity? = null
     )
 
     /**
@@ -767,14 +772,27 @@ class NetworkMusicManager(
         rejectedUrls: Set<String>,
         rejectedIds: Set<String>,
         extended: Boolean,
-        includeOriginalSource: Boolean
+        includeOriginalSource: Boolean,
+        budget: ReplacementBudget? = null
     ): CrossSourceResult? {
         if (!song.isNetworkSong || song.title.isBlank()) return null
         val src = song.networkSource
         val quality = effectiveQuality(song)
-        val query = if (extended) song.title.trim()
-        else listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ").trim()
+
+        // 网盘文件名身份扩展（评估文档 D2）：只有「身份可疑」的百度歌曲才枚举变体，
+        // 其余一律走原路径，行为与现状完全一致（D1 隔离边界）。
+        val identities = if (BaiduFilenameIdentity.isSuspicious(song)) {
+            BaiduFilenameIdentity.identities(song.path)
+        } else emptyList()
+        // ⭐ 查询与判据解耦：**每源只发 1 次查询**（评分最高的身份），
+        // 候选侧再按身份优先级逐个核对。⛔ 不逐变体打远端（订正 2 / 4）。
+        val best = identities.firstOrNull()
+        val query = best?.query(extended)?.ifBlank { null }
+            ?: if (extended) song.title.trim()
+            else listOf(song.title, song.artist).filter { it.isNotBlank() }.joinToString(" ").trim()
         if (query.isEmpty()) return null
+        val variants = if (best == null) emptyList() else variantStrings(song.path)
+        val dirHint = song.path?.replace('\\', '/')?.substringBeforeLast('/', "")?.substringAfterLast('/')
         val targets = if (includeOriginalSource) {
             listOfNotNull(src?.let { services[it] })
         } else {
@@ -782,19 +800,29 @@ class NetworkMusicManager(
         }
         val tier = if (includeOriginalSource) "same" else "cross"
         for (svc in targets) {
+            if (budget?.expired() == true) {
+                AppLog.e(TAG, "$tier: 单次 resolve 预算用尽，停止尝试后续源")
+                break
+            }
             val candidates = try {
-                svc.search(query)
+                // 单源搜索超时 ≤3s：超时按该源无候选处理，保证整体预算闭合
+                withTimeoutOrNull(BaiduFilenameIdentity.SEARCH_TIMEOUT_MS) {
+                    if (best == null) svc.search(query)
+                    else svc.searchForReplacement(query, variants, dirHint)
+                } ?: run {
+                    AppLog.e(TAG, "$tier: 源 ${svc.sourceId} 搜索超时（${BaiduFilenameIdentity.SEARCH_TIMEOUT_MS}ms），按无候选处理")
+                    emptyList()
+                }
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
                 emptyList()
             }
             // 留痕用 e：release 下 d/i/w 会被 R8 折掉
-            AppLog.e(TAG, "$tier: 源 ${svc.sourceId} pool=${candidates.size} extended=$extended query='$query'")
+            AppLog.e(TAG, "$tier: 源 ${svc.sourceId} pool=${candidates.size} extended=$extended query='$query' identities=${identities.size}")
             val pool = candidates
                 .filter { c ->
                     c.id != song.id && c.id !in rejectedIds &&
-                        (if (extended) ExtendedCandidateMatcher.isAcceptable(c.title, c.artist, song.title, song.artist)
-                        else ExtendedCandidateMatcher.isSameNameSameArtist(c.title, c.artist, song.title, song.artist))
+                        candidateMatches(c, song, extended, identities)
                 }
                 .distinctBy { it.id }
                 .take(CandidatePicker.MAX_CANDIDATES)
@@ -812,13 +840,79 @@ class NetworkMusicManager(
                     null
                 }
                 if (url.isNullOrBlank() || PlayUrlFingerprint.isRejected(url, rejectedUrls)) continue
-                if (isStillTrial(candidate, url)) continue
-                AppLog.e(TAG, "$tier: 命中源 ${svc.sourceId} '${candidate.title}' / '${candidate.artist}' extended=$extended")
-                return CrossSourceResult(candidate.copy(streamUrl = url), url, svc.sourceId)
+                if (budget?.expired() == true) {
+                    AppLog.e(TAG, "$tier: 预算用尽，停止候选探测")
+                    break
+                }
+                if (isStillTrial(candidate, url, budget)) continue
+                val matched = identities.firstOrNull { id ->
+                    candidateMatchesIdentity(candidate, id, extended)
+                }
+                AppLog.e(TAG, "$tier: 命中源 ${svc.sourceId} '${candidate.title}' / '${candidate.artist}' extended=$extended identity='${matched?.title ?: song.title}'")
+                return CrossSourceResult(candidate.copy(streamUrl = url), url, svc.sourceId, matched)
             }
             AppLog.e(TAG, "$tier: 源 ${svc.sourceId} 的 ${pool.size} 个候选均不可播或仍是短曲")
         }
         return null
+    }
+
+    /**
+     * 原曲文件名的两种顺序整串（本地 token-AND 排序佐证用，评估文档订正 11）。
+     * 存库 title 保留连字符，整串子串可命中 ⇒ 比逐词命中更强的证据。
+     */
+    private fun variantStrings(path: String?): List<String> {
+        val segs = BaiduFilenameIdentity.segments(BaiduFilenameIdentity.baseName(path))
+        if (segs.size < 2) return emptyList()
+        val a = segs[0]
+        val b = segs.drop(1).joinToString(" ")
+        return listOf("$a-$b", "$b-$a").distinct()
+    }
+
+    /**
+     * 候选判据（查询与判据解耦的「判据」一半）。
+     *
+     * 无变体身份时**原样**走既有判据（行为零变化）；有变体身份时按身份优先级逐个核对：
+     * 1. 原样判等（候选 title/artist 已是干净元数据的情况）；
+     * 2. 候选侧「剥离并核对」——在**候选原始文件名的分隔段**上剥离，两种顺序都试（订正 5）。
+     * 任一身份命中即收。
+     */
+    private fun candidateMatches(
+        candidate: Song,
+        song: Song,
+        extended: Boolean,
+        identities: List<BaiduFilenameIdentity.Identity>
+    ): Boolean {
+        if (identities.isEmpty()) {
+            return if (extended) {
+                ExtendedCandidateMatcher.isAcceptable(candidate.title, candidate.artist, song.title, song.artist)
+            } else {
+                ExtendedCandidateMatcher.isSameNameSameArtist(candidate.title, candidate.artist, song.title, song.artist)
+            }
+        }
+        // 按身份优先级逐个核对，任一命中即收（candidateMatchesIdentity 内含剥离核对）
+        return identities.any { id -> candidateMatchesIdentity(candidate, id, extended) }
+    }
+
+    /**
+     * 单个身份与候选的判等（沿用既有精确/扩展两套口径，只是把「原曲身份」换成变体身份）。
+     *
+     * 候选标题本身也是脏文件名时（网盘候选同样由文件名解析而来，失败点 3），
+     * 再走一次「剥离并核对」：在**候选原始文件名的分隔段**上剥离，两种顺序都试（订正 5）。
+     * ⛔ 不无条件拆候选标题——`告白气球` 不会因为「拆出来像晴天」被收成晴天。
+     */
+    private fun candidateMatchesIdentity(
+        candidate: Song,
+        id: BaiduFilenameIdentity.Identity,
+        extended: Boolean
+    ): Boolean {
+        if (extended) {
+            if (ExtendedCandidateMatcher.isAcceptable(candidate.title, candidate.artist, id.title, id.artist)) return true
+        } else if (ExtendedCandidateMatcher.isSameNameSameArtist(candidate.title, candidate.artist, id.title, id.artist)) {
+            return true
+        }
+        return BaiduFilenameIdentity.stripMatch(
+            candidate.title, candidate.artist, candidate.path, listOf(id)
+        ) != null
     }
 
     /** 短曲重解析 S1：同源层（优先）。[extended] 关 = 只收同名同歌手；开 = 扩展收 live / 歌手「-」等。 */
@@ -826,9 +920,10 @@ class NetworkMusicManager(
         song: Song,
         rejectedUrls: Set<String>,
         rejectedIds: Set<String>,
-        extended: Boolean = false
+        extended: Boolean = false,
+        budget: ReplacementBudget? = null
     ): CrossSourceResult? =
-        resolveReplacementFromSources(song, rejectedUrls, rejectedIds, extended, includeOriginalSource = true)
+        resolveReplacementFromSources(song, rejectedUrls, rejectedIds, extended, includeOriginalSource = true, budget = budget)
 
     /**
      * 短曲重解析用的真实时长探测：由 NasMusicApp 注入 `PlayerManager.probeDuration`；
@@ -841,14 +936,24 @@ class NetworkMusicManager(
      * 网易云这类源每次返回的直链路径都带新的日期 / 签名段，URL 指纹每次不同，
      * 但内容仍是试听版——只按指纹去重会「换了个链接还是 30 秒」。
      */
-    private suspend fun isStillTrial(song: Song, url: String): Boolean {
+    private suspend fun isStillTrial(song: Song, url: String, budget: ReplacementBudget? = null): Boolean {
         val probe = streamDurationProbe ?: return false
+        // 会话内缓存：同一条链接 manager 层与 resolver 层原本各探一次（P0-3）
+        budget?.cachedDuration(url)?.let { cached ->
+            return cached > 0 && cached <= ShortTrackPolicy.SHORT_TRACK_THRESHOLD_MS
+        }
+        // 探测配额用尽 ⇒ 按「时长未知」放行，⛔ 不把候选判死（与探测失败 -1 同口径）
+        if (budget != null && !budget.canProbe(url)) {
+            AppLog.e(TAG, "探测配额用尽（${budget.probeCount()}），按时长未知放行 title='${song.title}'")
+            return false
+        }
         val durationMs = try {
             probe(song, url)
         } catch (e: Exception) {
             e.rethrowIfCancellation()
             -1L
         }
+        budget?.recordProbe(url, durationMs)
         val trial = durationMs > 0 && durationMs <= ShortTrackPolicy.SHORT_TRACK_THRESHOLD_MS
         if (trial) {
             AppLog.e(TAG, "候选实测 ${durationMs}ms 仍是短曲，跳过 title='${song.title}' artist='${song.artist}'")
@@ -861,9 +966,10 @@ class NetworkMusicManager(
         song: Song,
         rejectedUrls: Set<String>,
         rejectedIds: Set<String>,
-        extended: Boolean = false
+        extended: Boolean = false,
+        budget: ReplacementBudget? = null
     ): CrossSourceResult? =
-        resolveReplacementFromSources(song, rejectedUrls, rejectedIds, extended, includeOriginalSource = false)
+        resolveReplacementFromSources(song, rejectedUrls, rejectedIds, extended, includeOriginalSource = false, budget = budget)
 
     suspend fun resolveNetworkReplacementForLocalLoss(song: Song): CandidatePicker.Replacement? {
         if (song.title.isBlank()) return null

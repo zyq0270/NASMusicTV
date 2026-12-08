@@ -46,12 +46,12 @@ class FullSongResolverTest {
             if (forceUrl.isNullOrBlank()) ResolveResult.failure(QualityTiers.STANDARD)
             else ResolveResult(forceUrl, QualityTiers.STANDARD)
         },
-        sameSource = { _, _, _, extended ->
+        sameSource = { _, _, _, extended, _ ->
             trace.sameCalls++
             trace.sameFlags += extended
             sameHit(extended)
         },
-        crossSource = { _, _, _, extended ->
+        crossSource = { _, _, _, extended, _ ->
             trace.crossCalls++
             trace.crossFlags += extended
             crossUrl?.let { hit("ntwk_baidu_3", it, "baidu") }
@@ -149,8 +149,8 @@ class FullSongResolverTest {
         var probed = 0
         val r = FullSongResolver(
             forceRefresh = { _, _, _ -> ResolveResult(forcedUrl, QualityTiers.STANDARD) },
-            sameSource = { _, _, _, _ -> hit("ntwk_meting_2", sameUrl, "meting") },
-            crossSource = { _, _, _, _ -> null },
+            sameSource = { _, _, _, _, _ -> hit("ntwk_meting_2", sameUrl, "meting") },
+            crossSource = { _, _, _, _, _ -> null },
             probeDuration = { _, url ->
                 probed++
                 // 强刷拿到的仍是 30 秒试听版，同源候选才是完整版
@@ -166,8 +166,8 @@ class FullSongResolverTest {
     fun `探测不到时长按未知放行`() = runBlocking {
         val r = FullSongResolver(
             forceRefresh = { _, _, _ -> ResolveResult(forcedUrl, QualityTiers.STANDARD) },
-            sameSource = { _, _, _, _ -> null },
-            crossSource = { _, _, _, _ -> null },
+            sameSource = { _, _, _, _, _ -> null },
+            crossSource = { _, _, _, _, _ -> null },
             probeDuration = { _, _ -> -1L }
         ).resolve(song("1", forcedUrl), QualityTiers.STANDARD, session())
         assertEquals(FullSongResolver.Strategy.FORCE_REFRESH, r?.strategy)

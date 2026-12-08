@@ -36,6 +36,23 @@ interface NetworkMusicService {
     suspend fun searchNativeFirst(keyword: String, limit: Int = 30): List<Song> = search(keyword)
 
     /**
+     * 短曲重解析的变体查询入口（网盘文件名身份扩展）。
+     *
+     * 默认等价于 [search] ⇒ Meting / Jamendo 等源零改动（它们本来就没有本地索引）。
+     * 网盘源覆盖实现：本地走 token-AND（逐词、排序后再截断、零网络），
+     * 远端仍**每源至多 1 次**，⛔ 不逐变体放大调用。
+     *
+     * @param variants 原曲文件名的两种顺序整串，仅供本地排序佐证
+     * @param dirHint 原曲父目录名，供目录佐证排序
+     */
+    suspend fun searchForReplacement(
+        keyword: String,
+        variants: List<String> = emptyList(),
+        dirHint: String? = null,
+        limit: Int = 20
+    ): List<Song> = search(keyword, limit)
+
+    /**
      * 目录感知搜索（网盘等按目录组织文件的源专用）。
      *
      * 网盘常以"粤语 / 经典老歌 / 民谣"等标签作为目录名组织音乐。
