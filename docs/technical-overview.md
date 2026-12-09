@@ -30202,3 +30202,17 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **门禁**：新增 `MetingResolveEndpointHealthTest`（3 例，不打公网，首选端点 `/api` + fallback 端点 `/api-fallback` 均为同一台 MockWebServer 路径）——取链链全端点失败时两端点均记 `DEGRADED`；取链链命中端点后记 `markSuccess` 清 streak（HEALTHY）、未命中端点保持 `DEGRADED`；歌词链成功 / 失败均按同口径记入健康统计。
 
 **验证**：`testDebugUnitTest --no-daemon -Pkotlin.compiler.execution.strategy=in-process` 定向跑 `MetingEndpointHealthTest` / `MetingResolveEndpointHealthTest` / `MetingResolveTest` / `MetingProbeWiringTest` / `NeteasePrioritySearchTest` 全绿；`compileDebugKotlin` 通过。
+
+### 10.453 后台 CPU/耗电治理：封面解析统一单线程 worker + 全链路节流（v2.39.47 - 2026-12-09）
+
+**问题**（所有者报「后台异常占用 CPU 263.98 mAh」）：ADB 实测进程 409% CPU、40 秒窗口 269 万 minor faults —— 不是死循环，是**封面解析批次回调（每 5 个艺术家/专辑一次）直接触发 `updateMergedData()` 全量合并重建**（2029 艺人 + 5972 专辑 ≈ 8000 项 List 每 2~5 秒重建）→ 分配风暴（HeapTaskDaemon 66% CPU、ReferenceQueueD 59%、GC 41 次/窗口）。叠加：1299 个无封面艺术家的首刷解析以 5 并发 + 150ms 错峰连发（每 artist 最多 4 次 HTTP：网易云→NAS→酷狗→iTunes）。
+
+**修复四件套**：
+1. **合并防抖**：新增 `requestMergedDataUpdate()` —— 封面解析批次回调路径的 `updateMergedData()` 全部改走它（2 秒内多次回调合并为一次合并）；解析进度照旧实时写缓存，UI 刷新低频化。实测合并频率从每 2~5 秒一次降到跨 17 秒 3 次。
+2. **统一单线程 worker**：新增 `CoverResolveScope`（`Dispatchers.IO.limitedParallelism(1)`）—— 艺人/专辑封面解析器（无论本地/NAS/百度数据源触发的解析）全部串行走这同一个 worker，跨类型互斥；`MAX_CONCURRENT` 5 → 1。
+3. **逐条节流**：每个艺术家/专辑解析前等 2~5 秒随机（`2000 + Random.nextInt(3000)`）—— 解析是持续后台工作，从并发风暴降为低频持续。NAS 缓存重建、全量歌曲拉取、百度索引 listall 分页与 MV 目录扫描同样加分页间隔 2~5 秒。
+4. **磁盘缓存预载修复**：启动预载此前把持久缓存的 `artist:name:<名字>` 键条目全部装进 `id:name:<名字>` 内存槽（键映射 bug）⇒ 名字键条目永远查不到 ⇒ 每次启动全量重解析（「解析只做一次、之后读缓存」失效）。修复按 `name:` 前缀分流装载。
+
+**断点续传语义**（所有者确认）：解析器逐条落盘（每命中一个即写 `CoverUrlPersistentCache`）⇒ 中断时已命中的缓存、未完成的下次继续；失败条目不缓存且尝试计数器纯内存（下次启动归零重试）—— 瞬时网络失败自动重试。
+
+**实测验证**：治理后进程 CPU 409% → 54%（dumpsys 40 秒窗口），GC 41 次/窗口 → 1 次，76 线程全部睡眠态。OkHttp 连接线程无需额外等待（worker 节流已控制节奏，远程控制等交互请求与封面解析无共享锁/单队列，不受影响）。

@@ -306,9 +306,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         // 老的无分级条目（可能是旧兜底歌曲封面）另存一份，仅作首帧显示、不阻止重新解析。
         val m = java.util.concurrent.ConcurrentHashMap<String, ResolvedPortrait>()
         nasMusicApp.coverUrlPersistentCache.exportTrustedArtistPortraits().forEach { (id, url) ->
-            // 持久缓存仍按 id 存（后端稳定），载入时同时登记 id 与名字两种键，
-            // 让「只有名字」的详情页也能命中。
-            m[PORTRAIT_KEY_PREFIX + id] = ResolvedPortrait(url, ArtistCoverTier.BACKEND)
+            // v2.39.47 修复：持久键分两种 —— `artist:<后端id>` 与 `artist:name:<归一化名字>`
+            //（putArtistCover 的 cacheKey = artist.id.ifBlank { "name:..." }）。
+            // 老实现无差别加 "id:" 前缀 ⇒ name 键条目装进 "id:name:xxx" 永远查不到
+            // ⇒ 每次启动全量重解析（1299 艺术家风暴的根源之一）。
+            // 内存键约定（与 putPortrait 一致）：名字键 = 裸 normalizeKey；id 键 = "id:" + id。
+            if (id.startsWith("name:")) {
+                m[id.removePrefix("name:")] = ResolvedPortrait(url, ArtistCoverTier.BACKEND)
+            } else {
+                m[PORTRAIT_KEY_PREFIX + id] = ResolvedPortrait(url, ArtistCoverTier.BACKEND)
+            }
         }
         unratedArtistCovers = nasMusicApp.coverUrlPersistentCache.exportUnratedArtistCovers()
             .mapKeys { ArtistSplitter.normalizeKey(it.key) }
@@ -2437,6 +2444,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
                     songs += batch
                     offset += batch.size
                     if (batch.size < pageSize) break
+                    // v2.39.47（所有者指定）：分页之间等 2~5 秒 —— 重建是持续后台工作，
+                    // 连发分页 = NAS 服务器压力 + 本地 CPU/GC churn
+                    delay(2000L + kotlin.random.Random.nextInt(3000))
                     val progress = 40 + (offset * 60 / maxOf(1, totalCount)).coerceIn(0, 59)
                     _nasCacheRebuild.value = NasCacheRebuildState.Running(progress, songs.size)
                 }
@@ -2592,6 +2602,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
                     buildArtistMapsIncremental(batch)
                     offset += batch.size
                     if (batch.size < pageSize) break
+                    // v2.39.47（所有者指定）：分页之间等 2~5 秒 —— 全量后台拉取不再连发
+                    delay(2000L + kotlin.random.Random.nextInt(3000))
                 }
                 AppLog.d("NASMusic", "loadAllSongsBackground: done, ${_songsPaging.value.songs.size} songs")
                 // v2.39.44：全量拉取完成 ⇒ 写歌曲缓存（REPLACE 幂等）
@@ -3427,6 +3439,18 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
     /** C35：合并协程句柄，新的一轮会取消上一轮 */
     private var mergeJob: Job? = null
 
+    // [fix-v2.39.47] 防抖合并：封面解析批次回调（每 5 个艺术家/专辑一次）高频触发
+    // updateMergedData —— 8000 项全量合并每 2~5 秒一次 = 分配风暴（实测 GC 41 次/窗口、
+    // HeapTaskDaemon 66% CPU）。回调路径改走本入口：2 秒内多次回调合并为一次合并。
+    private var mergeDebounceJob: Job? = null
+    fun requestMergedDataUpdate() {
+        mergeDebounceJob?.cancel()
+        mergeDebounceJob = viewModelScope.launch {
+            delay(2000)
+            updateMergedData()
+        }
+    }
+
     private var coverResolveJob: kotlinx.coroutines.Job? = null
     private var artistCoverResolveJob: kotlinx.coroutines.Job? = null
 
@@ -3500,17 +3524,15 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                         added++
                     }
                 }
-                // 每批回调后立即刷新 UI（不必等全部专辑解析完）。
-                // 否则 1732 个专辑串行解析要几分钟，期间封面解析了但 UI 一直不刷新。
+                // 每批回调后刷新 UI（不必等全部专辑解析完）—— v2.39.47：走防抖入口，
+                // 高频批次回调不再每次全量合并（8000 项合并 × 每 2~5 秒 = 分配风暴）。
                 if (added > 0) {
-                    viewModelScope.launch(Dispatchers.Main) {
-                        updateMergedData()
-                    }
+                    requestMergedDataUpdate()
                 }
             }
-            // 全部解析完成后，若仍有新封面未刷新（理论上 onUpdated 已刷新），兜底刷新一次
+            // 全部解析完成后兜底刷新一次（v2.39.47：同样走防抖，此时已无后续回调）
             withContext(Dispatchers.Main) {
-                if (resolvedAlbumCovers.isNotEmpty()) updateMergedData()
+                if (resolvedAlbumCovers.isNotEmpty()) requestMergedDataUpdate()
             }
         }
     }
@@ -3580,10 +3602,9 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                         }
                         added++
                     }
-                    // 每批解析到新封面立即刷新 UI（不必等全部艺术家解析完）。
-                    // updateMergedData 内部已 launch(Dispatchers.Default)，此处直接调用即可。
+                    // 每批解析到新封面刷新 UI —— v2.39.47：走防抖入口（批次高频，合并低频化）
                     if (added > 0 && resolvedArtistCovers.size > before) {
-                        updateMergedData()
+                        requestMergedDataUpdate()
                     }
                 }
             }
@@ -3604,7 +3625,8 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                         }
                     }
                     if (added > 0) {
-                        updateMergedData()
+                        // v2.39.47：P4 兜底批次同样走防抖
+                        requestMergedDataUpdate()
                     }
                 }
             }

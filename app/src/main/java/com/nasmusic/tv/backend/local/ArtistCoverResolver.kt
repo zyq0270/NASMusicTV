@@ -72,7 +72,13 @@ class ArtistCoverResolver(
         /** iTunes Search API 端点 */
         private const val ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
         /** 并发解析上限（避免请求过猛） */
-        private const val MAX_CONCURRENT = 5
+        // v2.39.47（所有者指定）：CPU/耗电治理 —— 并发降为 1（串行），
+        // **每解析一个艺术家前等 2~5 秒**（原 5 并发 + 150ms 错峰 = 首刷风暴，
+        // 1299 艺术家 × 4 次 HTTP 连发 → GC churn + 238% CPU）。解析是持续工作，降到低频。
+        private const val MAX_CONCURRENT = 1
+
+        // v2.39.47：逐 artist 节流间隔的随机抖动上限（2s + [0, 3s) 随机）
+        private val ARTIST_THROTTLE_JITTER = kotlin.random.Random
 
     /** UI 批次回调大小（每解析满 N 个回调一次；与并发数解耦） */
     private const val CALLBACK_BATCH = 5
@@ -97,7 +103,7 @@ class ArtistCoverResolver(
 
     /** [resolveArtistCoverUrl] 的带等级版本：调用方据此判断能否写持久缓存。 */
     suspend fun resolveArtistCover(name: String, artistId: String = ""): ResolvedArtistCover? =
-        withContext(Dispatchers.IO) {
+        withContext(CoverResolveScope.dispatcher) {
             if (name.isBlank()) return@withContext null
             resolveNeteaseArtistCover(name)?.let {
                 return@withContext ResolvedArtistCover(it, ArtistCoverTier.NETEASE)
@@ -147,7 +153,7 @@ class ArtistCoverResolver(
         artists: List<Artist>,
         allSongs: List<Song>,
         onUpdated: (List<Artist>) -> Unit
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(CoverResolveScope.dispatcher) {
         // P2 修复（2026-09-22 审查）：原实现逐个艺术家串行发最多 3 个阻塞 HTTP 请求
         //（MAX_CONCURRENT=5 实为回调批次大小而非并发，命名误导）——大曲库首刷可达
         // 上千次串行第三方请求，分钟级且易触发限流。改为：
@@ -179,6 +185,8 @@ class ArtistCoverResolver(
                         // 起步节流：并发槽错峰发起（5 并发 × 150ms ≈ ≤27 req/min/源，
                         // iTunes 限流量级以内），避免开闸瞬间齐射
                         delay((index % MAX_CONCURRENT) * 150L)
+                        // v2.39.47：每个艺术家解析前等 2~5 秒（串行池下即逐 artist 间隔）
+                        delay(2000L + ARTIST_THROTTLE_JITTER.nextInt(3000))
                         val artistName = artist.name.trim()
 
                         // P0 网易云 → P0.5 NAS 后端直取 → P1 酷狗 → P2 iTunes：单源连续
@@ -268,7 +276,7 @@ class ArtistCoverResolver(
         artists: List<Artist>,
         allSongs: List<Song>,
         onUpdated: (List<Artist>) -> Unit
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(CoverResolveScope.dispatcher) {
         if (allSongs.isEmpty()) return@withContext
 
         val songCoverByArtist = buildSongCoverIndex(allSongs)

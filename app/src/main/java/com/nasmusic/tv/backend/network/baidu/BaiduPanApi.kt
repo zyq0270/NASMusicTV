@@ -10,6 +10,7 @@ import com.nasmusic.tv.R
 import com.nasmusic.tv.util.AppLog
 import com.nasmusic.tv.util.rethrowIfCancellation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -188,6 +189,9 @@ class BaiduPanApi(
             AppLog.d(TAG, "listAllAudioPaged: start=$start, got=${result.files.size}, total=${allFiles.size}, hasMore=${result.hasMore}")
 
             if (!result.hasMore) break
+            // v2.39.47（所有者指定）：分页之间等 2~5 秒 —— 索引重建是持续后台工作，
+            // 连发分页 = 百度 API 压力 + 本地 CPU churn（414 请求连发实测）
+            delay(2000L + kotlin.random.Random.nextInt(3000))
             // 修复（M-14b）：游标停滞保护——hasMore=true 但 cursor 未前进时终止，防止死循环
             if (result.cursor <= start) {
                 AppLog.w(TAG, "listAllAudioPaged: cursor stalled (start=$start → cursor=${result.cursor}), stop paging")

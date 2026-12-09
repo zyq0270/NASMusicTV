@@ -44,7 +44,12 @@ class AlbumCoverResolver(
         /** iTunes Search API 端点 */
         private const val ITUNES_SEARCH_URL = "https://itunes.apple.com/search"
         /** 并发解析上限（避免请求过猛） */
-        private const val MAX_CONCURRENT = 5
+        // v2.39.47（所有者指定）：CPU/耗电治理 —— 并发降为 1（串行），
+        // **每解析一个专辑前等 2~5 秒**（原 5 并发 + 150ms 错峰）。
+        private const val MAX_CONCURRENT = 1
+
+        // v2.39.47：逐 album 节流间隔的随机抖动上限（2s + [0, 3s) 随机）
+        private val ALBUM_THROTTLE_JITTER = kotlin.random.Random
     }
 
     /**
@@ -58,7 +63,7 @@ class AlbumCoverResolver(
         albums: List<Album>,
         allSongs: List<Song>,
         onUpdated: (List<Album>) -> Unit
-    ) = withContext(Dispatchers.IO) {
+    ) = withContext(CoverResolveScope.dispatcher) {
         // 按 albumName 建立歌曲索引（用于封面解析）
         val albumSongsMap = mutableMapOf<String, MutableList<Song>>()
         for (song in allSongs) {
@@ -108,7 +113,9 @@ class AlbumCoverResolver(
                 launch {
                     permits.withPermit {
                         // 错峰节流（对齐 ArtistCoverResolver：5 并发 × 150ms ≈ 27 req/min/源）
-                        delay((index % MAX_CONCURRENT) * 150L)
+                        // v2.39.47：串行池下逐 album 间隔由上面的 delay 保证；
+                        // 原来的并发错峰注释随 MAX_CONCURRENT=1 失效，删除避免误导
+                        delay(2000L + ALBUM_THROTTLE_JITTER.nextInt(3000))
                         val albumKey = album.name.lowercase().trim()
                         val songs = albumSongsMap[albumKey] ?: emptyList()
                         // 专辑内所有 baidu 歌的 fsId（用于索引缓存：同专辑歌曲共享封面 URL）

@@ -14,6 +14,7 @@ import com.nasmusic.tv.util.rethrowIfCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -546,6 +547,8 @@ class BaiduFileIndexCache(
                 mvQueue.addLast(mvDir)
                 mvVisited.add(mvDir)
                 while (mvQueue.isNotEmpty()) {
+                    // v2.39.47（所有者指定）：目录批次之间等 2~5 秒 —— MV 目录扫描不再连发
+                    delay(2000L + kotlin.random.Random.nextInt(3000))
                     val dir = mvQueue.removeFirst()
                     var start = 0
                     while (true) {
