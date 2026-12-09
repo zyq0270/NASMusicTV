@@ -18,6 +18,10 @@ import org.junit.Test
  * - NAS 后端级命中时**不再**请求网易云（省一次网络）
  * - 后端返回 null 时正确落到网易云
  * - 全链路失败时用歌曲封面兜底，并**标记为 SONG_COVER**（决定不落盘）
+ *
+ * ⚠️ resolveCovers 在真打网络/后端前有 2~5 秒节流，跑在 CoverResolveScope（真实 IO
+ * 线程池）上，runTest 虚拟时间盖不住 —— 构造 resolver 一律注入 throttleDelayMs = 0，
+ * 避免单测真睡。
  */
 class ArtistCoverResolverPriorityTest {
 
@@ -37,7 +41,8 @@ class ArtistCoverResolverPriorityTest {
         val resolver = ArtistCoverResolver(
             client = OkHttpClient(),
             enableOnlineSources = false,
-            portraitLookup = { _, _ -> "$base/portrait.jpg" }
+            portraitLookup = { _, _ -> "$base/portrait.jpg" },
+            throttleDelayMs = { 0L }
         )
 
         val artist = Artist(id = "nas-1", name = "周杰伦")
@@ -55,7 +60,8 @@ class ArtistCoverResolverPriorityTest {
         val resolver = ArtistCoverResolver(
             client = OkHttpClient(),
             enableOnlineSources = false,
-            portraitLookup = { _, _ -> null }
+            portraitLookup = { _, _ -> null },
+            throttleDelayMs = { 0L }
         )
         val artist = Artist(id = "nas-2", name = "不存在的歌手名zzz")
 
@@ -77,7 +83,8 @@ class ArtistCoverResolverPriorityTest {
         val resolver = ArtistCoverResolver(
             client = OkHttpClient(),
             enableOnlineSources = false,
-            portraitLookup = { _, _ -> error("backend down") }
+            portraitLookup = { _, _ -> error("backend down") },
+            throttleDelayMs = { 0L }
         )
         val artist = Artist(id = "nas-3", name = "另一个不存在的名字zzz")
 

@@ -318,7 +318,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
             }
         }
         unratedArtistCovers = nasMusicApp.coverUrlPersistentCache.exportUnratedArtistCovers()
-            .mapKeys { ArtistSplitter.normalizeKey(it.key) }
+            // 持久键有两种：裸 <id> 与 "name:<归一化名字>"。normalizeKey 只做 NFKC/小写，
+            // 既剥不掉 "name:" 前缀（读方只查裸名字键），也会把 GUID 小写成永不匹配的死键。
+            // 先归一化再剥前缀；裸 id 条目没有按 id 读方，原样保留（无害惰性条目）。
+            .mapKeys { ArtistSplitter.normalizeKey(it.key).removePrefix("name:") }
         m
     }
 
@@ -331,11 +334,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
     private data class ResolvedPortrait(val url: String, val tier: ArtistCoverTier)
 
     /** 按名字取已解析头像（列表页与详情页统一入口）。 */
-    private fun portraitFor(artistName: String): String? {
+    private fun portraitFor(artistName: String, artistId: String = ""): String? {
         val key = ArtistSplitter.normalizeKey(artistName)
         if (key.isBlank()) return null
         return resolvedArtistCovers[key]?.url
-            ?: resolvedArtistCovers[PORTRAIT_KEY_PREFIX + artistName]?.url
+            ?: resolvedArtistCovers[PORTRAIT_KEY_PREFIX + artistId]?.url
     }
 
     /** 写头像；[ArtistCoverTier.SONG_COVER] 不得覆盖已有的真头像。 */
@@ -3358,7 +3361,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
             // 保证「列表看到的头像 = 详情页看到的头像」。
             if (resolvedArtistCovers.isNotEmpty() || unratedArtistCovers.isNotEmpty()) {
                 mergedArtists = mergedArtists.map { artist ->
-                    val resolved = portraitFor(artist.name)
+                    val resolved = portraitFor(artist.name, artist.id)
                     val unrated = unratedArtistCovers[ArtistSplitter.normalizeKey(artist.name)]
                     // 顺序：已解析真头像 → 后端列表自带封面 → 无分级历史缓存。
                     // ⛔ 后端自带封面排在解析结果之后：解析器可能已把它升级成更合适的头像。
@@ -3444,10 +3447,16 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
     // HeapTaskDaemon 66% CPU）。回调路径改走本入口：2 秒内多次回调合并为一次合并。
     private var mergeDebounceJob: Job? = null
     fun requestMergedDataUpdate() {
-        mergeDebounceJob?.cancel()
-        mergeDebounceJob = viewModelScope.launch {
-            delay(2000)
-            updateMergedData()
+        // 本入口会从解析回调线程（CoverResolveScope worker）与 Main 两处调用，原先对
+        // mergeDebounceJob 的 check-then-act 是非 volatile 字段上的两线程竞态。改成全部
+        // 读写 Main-confined：cancel + 重排都在 Main immediate 队列内自然串行，
+        // 防抖 job 本身也从 Main 启动；delay 时长与合并调用保持不变。
+        viewModelScope.launch(Dispatchers.Main.immediate) {
+            mergeDebounceJob?.cancel()
+            mergeDebounceJob = launch {
+                delay(2000)
+                updateMergedData()
+            }
         }
     }
 
@@ -3593,8 +3602,16 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                         // ⛔ 只持久化真头像：兜底歌曲封面本地 O(1) 可重算，
                         // 落盘会让该艺术家永远停在最低一级（见 CoverUrlPersistentCache KDoc）
                         if (tier.isPortrait && url.startsWith("http")) {
-                            val cacheKey = artist.id.ifBlank { "name:${ArtistSplitter.normalizeKey(artist.name)}" }
+                            val nameKey = ArtistSplitter.normalizeKey(artist.name)
+                            val cacheKey = artist.id.ifBlank { "name:$nameKey" }
                             nasMusicApp.coverUrlPersistentCache.putArtistCover(cacheKey, url, tier)
+                            // 双键落盘：读方（启动预载 / sync / 短路）只查名字键，而启动预载把
+                            // "name:" 前缀条目映射为裸名字键 —— 只写 artist:<id> 会让 id 键艺术家
+                            // （NAS GUID / baidu_*）每次启动都重解析。两级传同一 tier，
+                            // 可信导出过滤器对两键的取舍保持一致。
+                            if (artist.id.isNotBlank() && nameKey.isNotBlank()) {
+                                nasMusicApp.coverUrlPersistentCache.putArtistCover("name:$nameKey", url, tier)
+                            }
                         }
                         // 已升级为真头像 ⇒ 从「待升级」集合移除，不再重复解析
                         if (tier.isPortrait) {
@@ -3729,6 +3746,12 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                     val cacheKey = artistId.ifBlank { "name:$key" }
                     nasMusicApp.coverUrlPersistentCache
                         .putArtistCover(cacheKey, resolved.url, resolved.tier)
+                    // 双键落盘（同批量链）：有后端 id 时再落一份名字键 —— 启动预载把它
+                    // 映射进读方实际查询的裸名字键槽位，下次启动直接短路、不再重解析。
+                    if (artistId.isNotBlank()) {
+                        nasMusicApp.coverUrlPersistentCache
+                            .putArtistCover("name:$key", resolved.url, resolved.tier)
+                    }
                 }
             } finally {
                 artistPortraitInFlight.remove(key)

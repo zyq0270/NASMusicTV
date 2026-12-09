@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.random.Random
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -61,7 +62,13 @@ class ArtistCoverResolver(
     /**
      * 后端直取艺人头像（artistId, artistName）→ URL；未注入 = 不启用这一级。
      */
-    private val portraitLookup: (suspend (artistId: String, artistName: String) -> String?)? = null
+    private val portraitLookup: (suspend (artistId: String, artistName: String) -> String?)? = null,
+    /**
+     * 逐 artist 节流间隔（ms）：只在本次**确要**对在线源/后端发请求前调用
+     * （被熔断跳过、将走本地 P4 兜底的条目不再白等）。缺省 2s + [0,3s) 随机；
+     * 单测注入 0 避免真睡（CoverResolveScope 是真实 IO 线程池，runTest 虚拟时间盖不住）。
+     */
+    private val throttleDelayMs: () -> Long = { Random.nextInt(2000, 5001).toLong() }
 ) {
     companion object {
         private const val TAG = "ArtistCoverResolver"
@@ -76,9 +83,6 @@ class ArtistCoverResolver(
         // **每解析一个艺术家前等 2~5 秒**（原 5 并发 + 150ms 错峰 = 首刷风暴，
         // 1299 艺术家 × 4 次 HTTP 连发 → GC churn + 238% CPU）。解析是持续工作，降到低频。
         private const val MAX_CONCURRENT = 1
-
-        // v2.39.47：逐 artist 节流间隔的随机抖动上限（2s + [0, 3s) 随机）
-        private val ARTIST_THROTTLE_JITTER = kotlin.random.Random
 
     /** UI 批次回调大小（每解析满 N 个回调一次；与并发数解耦） */
     private const val CALLBACK_BATCH = 5
@@ -179,15 +183,23 @@ class ArtistCoverResolver(
         val totalPending = pending.size
 
         coroutineScope {
-            for ((index, artist) in pending.withIndex()) {
+            for (artist in pending) {
                 launch {
                     permits.withPermit {
-                        // 起步节流：并发槽错峰发起（5 并发 × 150ms ≈ ≤27 req/min/源，
-                        // iTunes 限流量级以内），避免开闸瞬间齐射
-                        delay((index % MAX_CONCURRENT) * 150L)
-                        // v2.39.47：每个艺术家解析前等 2~5 秒（串行池下即逐 artist 间隔）
-                        delay(2000L + ARTIST_THROTTLE_JITTER.nextInt(3000))
                         val artistName = artist.name.trim()
+
+                        // 节流只在本次确要对在线源/后端发请求时才等：全部被熔断跳过
+                        // （将落到 P4 歌曲封面本地兜底）的条目不再空转等 2~5 秒。
+                        // 时长口径不变 —— 只是挪到「是否真打网络」判定之后（条件与下方各级一致）。
+                        val willHitNetwork =
+                            (enableOnlineSources && neteaseFails.get() < SOURCE_FAIL_LIMIT) ||
+                                portraitFails.get() < SOURCE_FAIL_LIMIT ||
+                                (enableOnlineSources && kugouFails.get() < SOURCE_FAIL_LIMIT) ||
+                                (enableOnlineSources && itunesFails.get() < SOURCE_FAIL_LIMIT)
+                        if (willHitNetwork) {
+                            // v2.39.47：每个艺术家解析前等 2~5 秒（串行池下即逐 artist 间隔）
+                            delay(throttleDelayMs())
+                        }
 
                         // P0 网易云 → P0.5 NAS 后端直取 → P1 酷狗 → P2 iTunes：单源连续
                         // SOURCE_FAIL_LIMIT 次无命中则本轮熔断（不再对被限流的源连坐轰炸）

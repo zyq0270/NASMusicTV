@@ -739,6 +739,8 @@ internal fun SettingsSectionRouter(
                 // v2.39.45：缓存管理页 —— NAS 缓存概况 + 百度索引数量（重建入口都在来源页）
                 nasCacheInfo = params.nasCacheInfo,
                 baiduIndexScanned = params.baiduIndexScanned,
+                baiduIndexScanning = params.baiduIndexScanning,
+                nasCacheRebuild = params.nasCacheRebuild,
                 onClearNasCache = params.onClearNasCache,
                 onClearBaiduIndexCache = params.onClearBaiduIndexCache,
             )
@@ -870,6 +872,8 @@ internal fun SettingsSectionRouter(
                 // v2.39.45：缓存管理页 —— NAS 缓存概况 + 百度索引数量（重建入口都在来源页）
                 nasCacheInfo = params.nasCacheInfo,
                 baiduIndexScanned = params.baiduIndexScanned,
+                baiduIndexScanning = params.baiduIndexScanning,
+                nasCacheRebuild = params.nasCacheRebuild,
                 onClearNasCache = params.onClearNasCache,
                 onClearBaiduIndexCache = params.onClearBaiduIndexCache,
             )
@@ -1001,6 +1005,8 @@ internal fun SettingsSectionRouter(
                 // v2.39.45：缓存管理页 —— NAS 缓存概况 + 百度索引数量（重建入口都在来源页）
                 nasCacheInfo = params.nasCacheInfo,
                 baiduIndexScanned = params.baiduIndexScanned,
+                baiduIndexScanning = params.baiduIndexScanning,
+                nasCacheRebuild = params.nasCacheRebuild,
                 onClearNasCache = params.onClearNasCache,
                 onClearBaiduIndexCache = params.onClearBaiduIndexCache,
             )
@@ -1071,6 +1077,8 @@ internal fun SettingsSectionRouter(
                 // v2.39.45：缓存管理页 —— NAS 缓存概况 + 百度索引数量（重建入口都在来源页）
                 nasCacheInfo = params.nasCacheInfo,
                 baiduIndexScanned = params.baiduIndexScanned,
+                baiduIndexScanning = params.baiduIndexScanning,
+                nasCacheRebuild = params.nasCacheRebuild,
                 onClearNasCache = params.onClearNasCache,
                 onClearBaiduIndexCache = params.onClearBaiduIndexCache,
             )
@@ -1815,6 +1823,11 @@ internal fun SettingsScreenDataTail(
         com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo(0L, 0, 0),
     /** v2.39.45：缓存管理页 —— 百度网盘索引已扫描数量（重建入口在来源页卡③） */
     baiduIndexScanned: Int = 0,
+    /** 缓存管理页 —— 百度索引扫描中，禁用「清除索引缓存」按钮 */
+    baiduIndexScanning: Boolean = false,
+    /** 缓存管理页 —— NAS 重建状态，Running 时禁用「清除缓存」按钮 */
+    nasCacheRebuild: com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState =
+        com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle,
     /** v2.39.45：缓存管理页动作（NAS 清除 + 百度索引清除） */
     onClearNasCache: () -> Unit = {},
     onClearBaiduIndexCache: () -> Unit = {},
@@ -1935,6 +1948,9 @@ internal fun SettingsScreenDataTail(
                     nasCacheInfo = nasCacheInfo,
                     // v2.39.45：百度网盘索引已扫描数量（重建入口在「音乐来源」页卡③）
                     baiduIndexScanned = baiduIndexScanned,
+                    // 扫描/重建进行中时禁用本页对应「清除」按钮（语义与来源页一致）
+                    baiduIndexScanning = baiduIndexScanning,
+                    nasCacheRebuild = nasCacheRebuild,
                 ),
                 actions = CacheSettingsActions(
                     onToggleCacheLyrics = onToggleCacheLyrics,

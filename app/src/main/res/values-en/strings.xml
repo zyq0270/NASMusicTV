@@ -483,6 +483,18 @@
     <string name="local_music_denied">Music permission not granted; local music source is off</string>
     <string name="local_music_revoked">Music permission revoked; local music source is off</string>
 
+    <string name="settings_nas_cache_group">NAS Library Cache</string>
+    <string name="settings_nas_cache_group_desc">Local cache of song and album lists; shows instantly on startup when connected to the NAS. Turning the toggle off stops using cached data but does not clear it</string>
+    <string name="settings_nas_cache_rebuild">Rebuild Cache</string>
+    <string name="settings_nas_cache_rebuild_desc">Fetch everything again and write it to the local cache (available when connected to the NAS)</string>
+    <string name="settings_nas_cache_clear">Clear Cache</string>
+    <string name="settings_nas_cache_clear_desc">Delete the local cache; the next connection fetches everything again</string>
+    <string name="settings_nas_cache_empty_desc">No cache yet — it is built automatically on first load after connecting to the NAS</string>
+    <string name="settings_nas_cache_info">%1$d songs / %2$d albums cached%3$s</string>
+    <string name="settings_nas_cache_rebuilding">Rebuilding cache… %1$d%% (%2$d songs loaded)</string>
+    <string name="settings_nas_cache_done">Cache complete: %1$d songs / %2$d albums</string>
+    <string name="settings_nas_cache_failed">Cache rebuild failed: %1$s</string>
+
     <string name="settings_download">Downloads</string>
     <string name="settings_download_basic">Download Settings</string>
     <string name="settings_download_stats">Download Statistics</string>
@@ -679,6 +691,9 @@
     <string name="settings_netdisk_index_scanning_progress">Indexing… %1$d songs found</string>
     <string name="settings_netdisk_index_rebuild">Rebuild Index</string>
     <string name="settings_netdisk_index_rebuild_desc">Rescan music root directory to rebuild song index</string>
+    <string name="settings_baidu_index_group">Baidu Netdisk Index</string>
+    <string name="settings_baidu_index_clear">Clear Index Cache</string>
+    <string name="settings_baidu_index_clear_desc">Delete the local index files; the next search rescans by directory</string>
     <string name="settings_netdisk_hint_dir">Enter netdisk directory path (starting with /)</string>
     <string name="netdisk_auth_copy">Copy</string>
     <string name="netdisk_auth_title">Baidu Netdisk Authorization</string>

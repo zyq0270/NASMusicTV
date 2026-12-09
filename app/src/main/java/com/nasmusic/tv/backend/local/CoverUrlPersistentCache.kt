@@ -20,7 +20,9 @@ import kotlinx.coroutines.launch
  * 封面 URL 持久缓存（跨会话复用专辑/艺术家封面，避免重复网络搜索）
  *
  * 存储 key -> coverUrl 映射，只存稳定 URL（iTunes/网易云/酷狗等 HTTP 封面，非动态 dlink/APIC）。
- * 专辑 key 格式 `album:{id}`，艺术家 key 格式 `artist:{id}`，id 跨会话稳定（后端 GUID / local_* / baidu_*）。
+ * 专辑 key 格式 `album:{id}`；艺术家 key 有两种 —— `artist:{id}` 与 `artist:name:<归一化名字>`
+ *（后者是有后端 id 的艺人**同时落的名字键**：读方只按名字查，见 MainViewModel 预载逻辑），
+ * id 跨会话稳定（后端 GUID / local_* / baidu_*）。
  *
  * - 写入时机：`MainViewModel.resolveAlbumCoversAsync` / `resolveArtistCoversAsync` 解析到稳定 HTTP 封面 URL 时
  * - 读取时机：App 启动 / updateMergedData 时预加载到内存 resolvedAlbumCovers/resolvedArtistCovers，
@@ -188,9 +190,10 @@ class CoverUrlPersistentCache(
     fun exportAll(): Map<String, String> = cache.toMap()
 
 /**
- * 导出**可信艺人头像**（`artist:{id}` → url，且 tier 为真头像）。
+ * 导出**可信艺人头像**（`artist:{id}` 或 `artist:name:<名字>` → url，且 tier 为真头像）。
  *
  * 启动时按「本地缓存第一优先级」直接复用；不含 `artistTier:` 自身条目。
+ * `name:` 前缀键原样带前缀导出，由调用方（MainViewModel 预载）归一为名字键。
  */
 fun exportTrustedArtistPortraits(): Map<String, String> =
     cache.entries

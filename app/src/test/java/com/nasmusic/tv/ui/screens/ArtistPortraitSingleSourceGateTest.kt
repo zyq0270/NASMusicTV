@@ -56,14 +56,16 @@ class ArtistPortraitSingleSourceGateTest {
         )
     }
 
-    /** ③ 列表页必须经 `portraitFor(name)` 从统一表取，不能再各自读 `resolvedArtistCovers[id]`。 */
+    /** ③ 列表页必须经 `portraitFor(name…)` 从统一表取，不能再各自读 `resolvedArtistCovers[id]`。
+     *  v2.39.46 起 portraitFor 增加可选 artistId 形参（回退命中 id 别名槽位），名字键仍是第一优先。 */
     @Test
     fun `列表页必须从统一表取名`() {
         val src = viewModelSource()
         assertTrue(
-            "updateMergedData 里的艺术家头像必须经 portraitFor(artist.name) 取 ——\n" +
-                "否则列表页与详情页又是两套数据源。",
-            src.contains("portraitFor(artist.name)"),
+            "updateMergedData 里的艺术家头像必须经 portraitFor(artist.name…) 取 ——\n" +
+                "否则列表页与详情页又是两套数据源。（允许带 artistId 实参命中 id 别名槽，\n" +
+                "但名字实参必须仍在第一位 —— 统一表的主键口径不变。）",
+            src.contains("portraitFor(artist.name"),
         )
     }
 
@@ -237,10 +239,10 @@ class ArtistPortraitSingleSourceGateTest {
     /** 负向自证：把统一取图改回按 id 直读，判据必须转负。 */
     @Test
     fun `负向自证 按 id 直读必须被检出`() {
-        val broken = viewModelSource().replace("portraitFor(artist.name)", "resolvedArtistCovers[artist.id]?.url")
+        val broken = viewModelSource().replace("portraitFor(artist.name", "resolvedArtistCovers[artist.id]?.url")
         assertTrue(
             "护栏失效：改回按 id 直读仍被判正",
-            !broken.contains("portraitFor(artist.name)"),
+            !broken.contains("portraitFor(artist.name"),
         )
     }
 }

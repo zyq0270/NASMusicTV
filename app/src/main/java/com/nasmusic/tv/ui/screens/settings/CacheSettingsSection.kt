@@ -1,14 +1,10 @@
 package com.nasmusic.tv.ui.screens.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -16,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -51,6 +46,11 @@ data class CacheSettingsState(
         com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo(0L, 0, 0),
     /** 百度网盘索引已扫描数量（卡⑤ 只读状态；重建入口在「音乐来源」页卡③） */
     val baiduIndexScanned: Int = 0,
+    /** 百度网盘索引扫描进行中（扫描期间禁用卡⑤「清除索引缓存」，防清除被重建覆盖回写） */
+    val baiduIndexScanning: Boolean = false,
+    /** NAS 曲库缓存重建状态（Running 期间禁用卡④「清除缓存」，语义与来源页卡① 一致） */
+    val nasCacheRebuild: com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState =
+        com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle,
 )
 
 /** 缓存分区动作 */
@@ -260,6 +260,8 @@ internal fun CacheSettingsSection(
                 label = stringResource(R.string.settings_nas_cache_clear),
                 description = stringResource(R.string.settings_nas_cache_clear_desc),
                 onClick = actions.onClearNasCache,
+                // 重建进行中禁用（语义与来源页卡① 的重建按钮一致；Running 时清除会被重建覆盖）
+                enabled = state.nasCacheRebuild !is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running,
                 danger = true,
             )
         }
@@ -279,6 +281,8 @@ internal fun CacheSettingsSection(
                 label = stringResource(R.string.settings_baidu_index_clear),
                 description = stringResource(R.string.settings_baidu_index_clear_desc),
                 onClick = actions.onClearBaiduIndexCache,
+                // 扫描进行中禁用（VM 侧另有幂等守卫；扫描中清索引会被进度回写复活）
+                enabled = !state.baiduIndexScanning,
                 danger = true,
             )
         }

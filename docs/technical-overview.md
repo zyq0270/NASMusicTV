@@ -30216,3 +30216,29 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **断点续传语义**（所有者确认）：解析器逐条落盘（每命中一个即写 `CoverUrlPersistentCache`）⇒ 中断时已命中的缓存、未完成的下次继续；失败条目不缓存且尝试计数器纯内存（下次启动归零重试）—— 瞬时网络失败自动重试。
 
 **实测验证**：治理后进程 CPU 409% → 54%（dumpsys 40 秒窗口），GC 41 次/窗口 → 1 次，76 线程全部睡眠态。OkHttp 连接线程无需额外等待（worker 节流已控制节奏，远程控制等交互请求与封面解析无共享锁/单队列，不受影响）。
+
+### 10.454 代码审阅修复：预载键双键补全 + 节流快路径 + 缓存清除守卫（2026-12-09，版本号不升）
+
+**审阅对象**（@oracle 深审最近三提交，9 条发现 = 1 MAJOR + 4 MINOR + 4 NIT，全部修复于本节）：
+- `498cd71`（CPU/耗电治理）：线程化本身稳（scope 生命周期 / 单线程约束 / 防抖尾边 / 无 ANR 路径均验证通过），但标题承诺的「缓存预载键修复」只修了一半（见 F1）；409%→54% 的机理成立（合并风暴塌缩，节流不是主因）。
+- `ab7ada6`（缓存入口去重）：重构完整性验证通过（来源页重建 / 缓存页清除 / 百度进度条全部在位、无静默丢失），2 条 MINOR 跟进（F4/F5）。
+- `c34707c`（merge github-old）：合并树与本地父 `8ae2491` **逐字节一致** ⇒ 纯历史嫁接零混入；旧线 3 项内容（README 链接 / v2.39.32-34 等价修复 / 版本号）均已被本地覆盖，「旧等价线」说法核实成立，无需修复。
+
+**F1（MAJOR）——预载键修复只修了一半，id 键艺术家跨会话免解析仍失效**：
+- 链路事实：写入侧 `putArtistCover(cacheKey,…)` 把带 id 的艺术家（NAS GUID / `baidu_*`，绝大多数）持久化在 `artist:<id>`（持久缓存文档化主键，`CoverUrlPersistentCache.kt` KDoc）；启动预载（`MainViewModel.kt` `:314-318`）把裸 id 条目装进 `id:<id>` 内存槽；而读取侧**全部走名字键**——跳过过滤器（`:3549` / `:3559` / `:3622`）、显示（`portraitFor` `:337`）、同步（`:3654`）、短路（`:3702`）；`:338` 的「id 槽回退」拼的是 `PORTRAIT_KEY_PREFIX + artistName`（名字 ≠ GUID）⇒ 永不命中 ⇒ id 键艺术家每次启动重进 pending 队列、全链路 HTTP 重跑——恰是上一提交声称修掉的「每次启动全量重解析」，被节流+防抖的改善数字掩盖。
+- 修法（**双键持久化**，读取侧零改动）：两个写点（批量 `:3604` / 单曲 `ensureArtistPortrait` `:3745`）在 id 非空时追加 `putArtistCover("name:" + ArtistSplitter.normalizeKey(artist.name), url, tier)`（同 tier）。已实测链路闭环：`putArtistCover("name:xxx")` 落盘为 `artist:name:xxx`（`artistTier:` 同形），`exportTrustedArtistPortraits()` 只剥 `artist:` 前缀、不过滤名字形条目 ⇒ 预载的 `name:` 分支装回裸名字键 ⇒ 跳过过滤器与显示路径全链路命中。`portraitFor` 增加可选 `artistId` 形参（名字键第一优先、id 槽仅回退），`updateMergedData` 调用点（`:3364`）传 `artist.id`。
+- 门禁联动（⛔ 两处必须一起改）：`ArtistPortraitSingleSourceGateTest` ③ 的字面量 `portraitFor(artist.name)` 放宽为前缀 `portraitFor(artist.name`（不变式不变：列表页仍必经 portraitFor 按名字从统一表取）；配对的负向自证⑩同步改前缀——否则 `replace` 落空、断言空转变绿（门禁退化成摆设）。专辑侧不受影响（`resolvedAlbumCovers` 在 merge 期按 id 消费，先于 pending 过滤器）。
+
+**F2（MINOR）——`mergeDebounceJob` 双线程 check-then-act**：`requestMergedDataUpdate()` 此前在 worker 线程（封面回调路径）与 Main（兜底路径）两处对普通字段 cancel+assign（非 volatile）⇒ 理论上两个防抖任务并存（各 2 秒后触发一次合并，被 `mergeJob` 吸收、无害但浪费且非确定）。收敛为 `viewModelScope.launch(Dispatchers.Main.immediate)` 内 cancel+relaunch，字段只在 Main 被触碰。
+
+**F3（MINOR）——节流先于缓存短路，免 HTTP 条目空等**：2~5 秒等待原对每条 pending 生效（位于 P0 索引缓存命中 / P4 本地查找 / 熔断跳过**之前**）⇒ 无需网络的热条目也串行空等（按当时 pending 规模估 5972 专辑 ≈ 3.3~8.3h、1299 艺术家 ≈ 43min~1.8h 才落最后一张；纯挂起、无 CPU 成本）。改为「**即将走网络才等**」：专辑侧 P0+P1（sidecar）双未命中才在 iTunes 步骤前等；艺术家侧 `willHitNetwork` 门控（与四源链条件同口径，全熔断条目直接落本地 P4 不等）。`ArtistCoverResolverPriorityTest` 注入 `throttleDelayMs = { 0L }` 验证不受影响。
+
+**F4（MINOR）——清除按钮无守卫，清除被重建静默覆写**：缓存管理页「清除索引缓存」恒可点——扫描进行中清除会被扫描完成时的 `save(index)` 整体写回（`_baiduIndexScanned` 归零后又被旧扫描回调继续累加）；NAS「清除缓存」在来源页重建进行中同样被 `saveSongs` 覆写（`ab7ada6` 删掉了旧 UI 的 `enabled = cacheState !is Running` 守卫，属**真实保护回退**而非外观问题）。修三层：① `CacheSettingsState` 收回 `baiduIndexScanning` + `nasCacheRebuild` 两字段，两按钮分别 `enabled` 禁用（视觉走 `SettingActionButton` 内建参数，与来源页同款）；② `clearBaiduIndexCache()` 增加 `_baiduIndexScanning` 防御早退（对齐 `rebuildBaiduIndex` 守卫风格）；③ 接线——首轮把两名字直接引用进 `SettingsScreenDataTail` 主体 ⇒ 作用域内不存在 ⇒ `compileDebugKotlin` 红（`SettingsScreen.kt` `Unresolved reference 'baiduIndexScanning'`）；补 `SettingsScreenDataTail` 两形参（带默认值、调用点不可破）+ 4 个调用点（DOWNLOAD/CACHE/DATA/LOGS）全部从 router 的 `params` 取值后修复，并全文件核对两名字全部出现点无其它悬空引用。
+
+**F5（MINOR）——values-en 缺 14 条**：`settings_baidu_index_*` 3 条（本提交新增）+ `settings_nas_cache_*` 11 条（**v2.39.45 起旧账**，values-en 原本一条都没有）全部补齐；格式化占位符（`%1$d`/`%2$d`/`%3$s`/`%%`）逐一对齐，插入锚点镜像 values/ 位置。无门禁强制双语（既有缺口），属一致性欠账清偿。
+
+**F6（MINOR，先于本提交存在但在被改块内）——unrated 映射键永不匹配**：`exportUnratedArtistCovers()` 键为裸 `<id>` 或 `name:<归一化名>`，预载侧 `normalizeKey` 只做 NFKC+小写 ⇒ `name:` 前缀残留、GUID 被小写湮灭 ⇒ 未评分头像的显示/升级路径整体死代码。改为 `normalizeKey(key).removePrefix("name:")`（读侧全部 4 处均为裸名字键，逐一核对；裸 id 条目无 id 读侧，保持惰性并加注释）。
+
+**F7/F8/F9（NIT）**：删两解析器残留的旧「5 并发 × 150ms 错峰」注释与 always-zero `delay((index % MAX_CONCURRENT) * 150L)`、注释与事实对齐；删 `*_THROTTLE_JITTER` 伪属性（`Random.Default` JVM 侧委托 ThreadLocalRandom，线程安全）直呼 `Random.nextInt`；`CacheSettingsSection` 清 5 个未用导入（F4 改后仍无需要的）；`ArtistCoverResolverPriorityTest` 3 处注入零延迟钩子——新构造参数 `throttleDelayMs`（默认真行为，`[2000,5000]` 区间不变），因解析器跑在 `CoverResolveScope`（IO 调度器）上，`delay` 不受 runTest 虚拟时间管辖，只能注入；全量跑省 6~15s。
+
+**验证**：`py -3 scripts/kotlin_comment_balance.py` 0 失衡；`compileDebugKotlin` 绿；全量 `testDebugUnitTest`（`--no-daemon` + Kotlin in-process）**3801 例 / 2 失败 / 1 跳过**——2 失败（`GiteePrimaryGateTest` / `PrivateOverlayDriftGateTest`）均为「找不到 Python」环境性抛出：本机 `python` 命令不可用（仅 `py -3` 启动器可用；`.bat` 垫片对 ProcessBuilder 无效），把真身 `pythoncore-3.14-64` 目录前置 PATH 后两类复跑 BUILD SUCCESSFUL ⇒ 与本次改动无关的既有环境项，非回归；1 跳过为 Robolectric NATIVE 既定跳过。定向 5 类（ArtistCoverResolverPriority / ArtistPortraitCache / CoverUrlPersistentCacheRace / ArtistPortraitSingleSourceGate / SettingsGroupCoverage）全绿。版本号不升（2026-12-06 口径：修复已有功能的问题不升号）。

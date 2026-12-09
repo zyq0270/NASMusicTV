@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -37,7 +38,13 @@ class AlbumCoverResolver(
     private val client: OkHttpClient,
     private val searchCover: suspend (title: String, artist: String) -> String? = { _, _ -> null },
     /** 百度网盘索引缓存（持久化稳定封面 URL 用），未注入时为 null */
-    private val baiduIndexCache: com.nasmusic.tv.backend.network.baidu.BaiduFileIndexCache? = null
+    private val baiduIndexCache: com.nasmusic.tv.backend.network.baidu.BaiduFileIndexCache? = null,
+    /**
+     * 逐 album 节流间隔（ms）：只在真正进入在线解析步骤（P2 起）前调用
+     * （索引缓存/侧车本地可解的条目直接短路、不等待）。缺省 2s + [0,3s) 随机；
+     * 单测注入 0 避免真睡。
+     */
+    private val throttleDelayMs: () -> Long = { Random.nextInt(2000, 5001).toLong() }
 ) {
     companion object {
         private const val TAG = "AlbumCoverResolver"
@@ -47,9 +54,6 @@ class AlbumCoverResolver(
         // v2.39.47（所有者指定）：CPU/耗电治理 —— 并发降为 1（串行），
         // **每解析一个专辑前等 2~5 秒**（原 5 并发 + 150ms 错峰）。
         private const val MAX_CONCURRENT = 1
-
-        // v2.39.47：逐 album 节流间隔的随机抖动上限（2s + [0, 3s) 随机）
-        private val ALBUM_THROTTLE_JITTER = kotlin.random.Random
     }
 
     /**
@@ -109,13 +113,9 @@ class AlbumCoverResolver(
         val pending = albums.filter { it.coverUrl == null }
         val totalPending = pending.size
         coroutineScope {
-            for ((index, album) in pending.withIndex()) {
+            for (album in pending) {
                 launch {
                     permits.withPermit {
-                        // 错峰节流（对齐 ArtistCoverResolver：5 并发 × 150ms ≈ 27 req/min/源）
-                        // v2.39.47：串行池下逐 album 间隔由上面的 delay 保证；
-                        // 原来的并发错峰注释随 MAX_CONCURRENT=1 失效，删除避免误导
-                        delay(2000L + ALBUM_THROTTLE_JITTER.nextInt(3000))
                         val albumKey = album.name.lowercase().trim()
                         val songs = albumSongsMap[albumKey] ?: emptyList()
                         // 专辑内所有 baidu 歌的 fsId（用于索引缓存：同专辑歌曲共享封面 URL）
@@ -135,6 +135,13 @@ class AlbumCoverResolver(
                         // P1: 侧车封面（同目录 cover 图，不取 APIC）
                         if (resolvedUrl == null && baiduCoverProvider != null) {
                             resolvedUrl = baiduCoverProvider.findSidecarCoverOnly(baiduSong?.path)
+                        }
+
+                        // 节流只在真正进入在线解析步骤（P2 起）前才等：索引缓存（P0）/
+                        // 侧车（P1）本地可解的条目直接短路，不再空转等 2~5 秒。
+                        if (resolvedUrl == null) {
+                            // v2.39.47：每个专辑解析前等 2~5 秒（串行池下即逐 album 间隔）
+                            delay(throttleDelayMs())
                         }
 
                         // P2: iTunes 在线搜索（专辑名+歌手）
