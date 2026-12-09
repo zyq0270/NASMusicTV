@@ -1,6 +1,10 @@
 package com.nasmusic.tv.backend.network
 
 import com.nasmusic.tv.data.model.Song
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -10,6 +14,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * 【LX HTTP API】后端门禁（方案 §4C）：
@@ -102,6 +107,97 @@ class GdMusicApiServiceTest {
         assertNull(svc.resolveLyrics(testSong()))
     }
 
+    // ── F4：并行 prefetch 下的共享可变状态 ──
+
+    /**
+     * 并行搜索时窗口配额不能被丢更新：200 个并发请求必须**恰好**放行 45 个。
+     *
+     * 无锁实现里 `ArrayDeque` 的「淘汰 → 判长 → 入队」是读-改-写竞态，计数会偏少
+     * ⇒ 实际发出去的请求突破上限（上游限流 50 就会开始 429）。
+     */
+    @Test
+    fun parallelSearchDoesNotLoseWindowQuota() = runBlocking {
+        val counter = AtomicInteger()
+        val countingClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                counter.incrementAndGet()
+                okhttp3.Response.Builder()
+                    .request(chain.request())
+                    .protocol(okhttp3.Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("test")
+                    .body(okhttp3.ResponseBody.create("application/json".toMediaType(), "[]"))
+                    .build()
+            }
+            .build()
+        val svc = GdMusicApiService(
+            platformProvider = { "netease" },
+            client = countingClient,
+            clock = { now },
+        )
+        coroutineScope {
+            (0 until 200).map { index ->
+                async(Dispatchers.IO) { svc.search("k$index", 1) }
+            }.awaitAll()
+        }
+        assertEquals("窗口上限 45 在并发下必须严格生效", 45, counter.get())
+    }
+
+    /**
+     * 同一首歌的并行取链只能发**一次**请求：去重判定与配额预留若不在同一次持锁内，
+     * 两个协程会同时读到「未取过链」而双双放行。
+     */
+    @Test
+    fun parallelResolveOfSameSongFetchesOnce() = runBlocking {
+        val counter = AtomicInteger()
+        val countingClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                counter.incrementAndGet()
+                okhttp3.Response.Builder()
+                    .request(chain.request())
+                    .protocol(okhttp3.Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("test")
+                    .body(okhttp3.ResponseBody.create("application/json".toMediaType(), "{\"url\":\"$SAFE_URL\"}"))
+                    .build()
+            }
+            .build()
+        val svc = GdMusicApiService(
+            platformProvider = { "netease" },
+            client = countingClient,
+            clock = { now },
+        )
+        val song = testSong()
+        coroutineScope {
+            (0 until 8).map { async(Dispatchers.IO) { svc.resolvePlayUrl(song) } }.awaitAll()
+        }
+        assertEquals("同曲并行取链必须只发 1 次", 1, counter.get())
+    }
+
+    // ── F6：播放直链地址守卫 ──
+
+    @Test
+    fun playUrlPointingToLoopbackIsRejected() = runBlocking {
+        responses.addLast(200 to "{\"url\":\"http://127.0.0.1:8080/a.mp3\"}")
+        assertNull("回环地址必须按解析失败处理", service().resolvePlayUrl(testSong()))
+    }
+
+    @Test
+    fun playUrlPointingToCloudMetadataIsRejected() = runBlocking {
+        responses.addLast(200 to "{\"url\":\"http://169.254.169.254/latest/meta-data/\"}")
+        assertNull("链路本地/云元数据必须拒绝", service().resolvePlayUrl(testSong()))
+    }
+
+    @Test
+    fun playUrlOnPrivateNasIsStillAllowed() = runBlocking {
+        // 用户在自家 NAS 上手搓的直链是正当媒体源 ⇒ 守卫必须放行 RFC1918
+        responses.addLast(200 to "{\"url\":\"http://192.168.1.10:4533/music/a.mp3\"}")
+        assertEquals(
+            "http://192.168.1.10:4533/music/a.mp3",
+            service().resolvePlayUrl(testSong()),
+        )
+    }
+
     private fun testSong(platform: String? = "netease") = Song(
         id = "ntwk_lx_http_123",
         title = "晴天",
@@ -115,5 +211,6 @@ class GdMusicApiServiceTest {
     private companion object {
         const val SEARCH_BODY = "[{\"id\":\"123\",\"name\":\"晴天\",\"artist\":[\"周杰伦\"],\"album\":\"叶惠美\",\"source\":\"netease\"}]"
         const val URL_BODY = "{\"url\":\"https://cdn.example.com/a.mp3\"}"
+        const val SAFE_URL = "https://cdn.example.com/a.mp3"
     }
 }

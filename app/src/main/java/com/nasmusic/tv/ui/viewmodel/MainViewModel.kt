@@ -131,6 +131,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -569,6 +571,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
      * 后台全量加载是否正在进行中
      */
     private val _isBackgroundLoadingAll = AtomicBoolean(false)
+
+    /**
+     * NAS 曲库缓存写入 / 全量拉取的串行锁（v2.39.47）。
+     *
+     * ⚠️ 三条路径都会动同一批东西（缓存表 + `_songs` / `_songsPaging` / `_albums`）：
+     * [rebuildNasCache]、[loadAllSongsBackground]、[clearNasCache]。
+     * 交错执行的后果是「清除」被在途重建再写回、或两条全量拉取各写一半 ⇒ 表里留下半截数据。
+     * 三处一律 [withLock]，不靠各自的 flag（`_isBackgroundLoadingAll` 只挡得住后台加载自己，
+     * `clearNasCache` 原来什么都不挡）。
+     */
+    private val nasCacheMutex = Mutex()
 
     // --- 随心听：随机歌曲 ---
     private val _randomSongs = MutableStateFlow<List<Song>>(emptyList())
@@ -2302,10 +2315,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
             val app = getApplication<NasMusicApp>()
             val adapter = backendRegistry.getAdapter()
             val serverKey = backendRegistry.getConfig()?.let { it.backendType + "|" + it.baseUrl }
-            // v2.39.44：NAS 曲库列表缓存（Room）—— 开关已开 + 缓存有效 ⇒ 秒显、跳过大拉取；
+            // v2.39.44：NAS 曲库列表缓存（Room）—— 开关已开 + 缓存有效 ⇒ 秒显（之后再后台复验）；
             // ⛔ 读取只在开关开时发生（关源在函数开头已短路）⇒ 缓存数据在开关关时既不读也不清。
-            val cachedSongs = serverKey?.let { app.nasLibraryCache.cachedSongs(it) }
-            val cachedAlbums = serverKey?.let { app.nasLibraryCache.cachedAlbums(it) }
+            //
+            // ⛔ v2.39.47 修复 B1：`cachedSongs()` / `cachedAlbums()` 在 miss 时返回 **emptyList() 而非 null**
+            //   ⇒ 原来的 `cachedSongs != null` **恒为真**（只要连了 NAS）⇒ 空缓存被当成「命中」
+            //   ⇒ 走「已全量加载完」分支（`hasMore = false` + 跳过 `loadAllSongsBackground()`）
+            //   ⇒ 歌曲/专辑列表**永久为空**，连分页也补不回来（`loadSongsNextPage` 见 `!hasMore` 直接 return）。
+            //   触发面不需要竞态：全新安装 / 换服务器 / 点「清除缓存」/ 重建中断，唯一逃生是「重建 + 重启」。
+            // ✅ 现改用 `cachedSongsOrNull` / `cachedAlbumsOrNull`（契约：miss ⇒ null），
+            //   并**再叠一层** `takeIf { isNotEmpty() }`：将来谁把契约改回空表，这里也不会把「0 首」当有效缓存。
+            val cachedSongs = serverKey
+                ?.let { app.nasLibraryCache.cachedSongsOrNull(it) }
+                ?.takeIf { it.isNotEmpty() }
+            val cachedAlbums = serverKey
+                ?.let { app.nasLibraryCache.cachedAlbumsOrNull(it) }
+                ?.takeIf { it.isNotEmpty() }
             if (adapter == null) {
                 // 无 NAS 连接 ⇒ serverKey 为 null ⇒ 缓存不可用；仍允许本地 + 百度数据展示
                 if (cachedSongs != null) {
@@ -2320,11 +2345,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
                 } else {
                     settleAlbumsIfNeverLoaded()
                 }
+                // M3：缓存概况从 DB 快照读（⛔ 不自造时间戳）
+                refreshNasCacheInfo(serverKey)
                 _isLibraryLoading.value = false
                 updateMergedData()
                 return@launch
             }
-            // 缓存命中 ⇒ 库存流秒显（专辑/歌曲都不再进 Loading 态等网络）；未命中 ⇒ 照旧
+            // 缓存命中 ⇒ 库存流秒显（专辑/歌曲都不再进 Loading 态等网络）；未命中 ⇒ 照旧走网络
             if (cachedSongs != null) {
                 _songs.value = UiState.Success(cachedSongs)
                 _songsPaging.value = SongsPagingState(songs = cachedSongs, totalCount = cachedSongs.size, hasMore = false)
@@ -2333,32 +2360,45 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
             if (cachedAlbums != null) {
                 _albums.value = UiState.Success(cachedAlbums)
             }
+            // M3（v2.39.47）：`_nasCacheInfo` 的语义是「缓存的描述」，不是「上次后台加载的时刻」。
+            // 原来唯一写入点在全量加载末尾且用 `System.currentTimeMillis()` ⇒ 命中缓存启动时它是
+            // (0,0,0)（管理卡报「暂无缓存」而缓存其实正在驱动界面），且时间永远显示「刚刚」。
+            // ✅ 现在一律从 `nasLibraryCache.snapshot(serverKey)` 回读真实写入时刻。
+            refreshNasCacheInfo(serverKey)
 
             // 专辑、流派、收藏并行异步加载——不互相阻塞，也不阻塞首页就绪状态
             // 大曲库（3万+首）下 getAlbums 可能需要数十秒，不应阻塞 _isLibraryLoading
             // ⚠️ _albumsRequesting 用同步置位（主线程派发前）⇒ 不与主线程上的
             //    ensureAlbumsLoaded 竞态；finally 复位以覆盖协程取消的情形。
-            // v2.39.44：缓存命中 ⇒ 跳过专辑网络拉取（库存流已秒显）
-            if (cachedAlbums == null) {
-                _albumsRequesting.set(true)
-                launch {
-                    try {
-                        AppLog.d("NASMusic", "loadLibrary: loading albums...")
-                        val loadedAlbums = adapter.getAlbums()
-                        _albums.value = UiState.Success(loadedAlbums)
-                        AppLog.d("NASMusic", "loadLibrary: ${loadedAlbums.size} albums loaded")
-                        serverKey?.let { app.nasLibraryCache.saveAlbums(it, loadedAlbums) }
-                        loadHomeDashboard()
-                    } catch (e: Exception) {
-                        e.rethrowIfCancellation()
-                        AppLog.e("NASMusic", "loadLibrary albums failed", e)
+            // ⛔ v2.39.47（M1）：**命中缓存也照旧拉一次网络**（原来命中就跳过 ⇒ NAS 上新增的专辑
+            //    永久不可见）。命中时列表已在屏上，这次拉取只做覆盖 + 写回缓存，不产生 Loading 态。
+            _albumsRequesting.set(true)
+            launch {
+                try {
+                    AppLog.d("NASMusic", "loadLibrary: loading albums...")
+                    val loadedAlbums = adapter.getAlbums()
+                    _albums.value = UiState.Success(loadedAlbums)
+                    AppLog.d("NASMusic", "loadLibrary: ${loadedAlbums.size} albums loaded")
+                    serverKey?.let { app.nasLibraryCache.saveAlbums(it, loadedAlbums) }
+                    // 写回后回读快照（⛔ 不要自己拼时间戳）
+                    refreshNasCacheInfo(serverKey)
+                    // 合并侧（含专辑封面 / 艺术家统计）以 `_albums` 为输入 ⇒ 换新后必须重算
+                    updateMergedData()
+                    loadHomeDashboard()
+                } catch (e: Exception) {
+                    e.rethrowIfCancellation()
+                    AppLog.e("NASMusic", "loadLibrary albums failed", e)
+                    if (cachedAlbums == null) {
                         _albums.value = UiState.Error(
                             message = getApplication<Application>().getString(R.string.load_albums_error, e.message?.take(50)),
                             retry = { loadLibrary() }
                         )
-                    } finally {
-                        _albumsRequesting.set(false)
+                    } else {
+                        // 缓存已在屏上 ⇒ 网络刷新失败不该把可用列表换成错误态，保留缓存 + 记日志
+                        AppLog.w("NASMusic", "loadLibrary albums refresh failed, keep cached albums")
                     }
+                } finally {
+                    _albumsRequesting.set(false)
                 }
             }
 
@@ -2368,12 +2408,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
             // 艺术家列表异步加载（不阻塞首页就绪）
             launch { loadArtists() }
 
-            // 后台逐步加载全量歌曲：每加载一页立即显示，继续加载直到全部完成
-            // v2.39.44：缓存命中 ⇒ 歌曲已全量在缓存里，跳过后台全量（防漂移用手动「重新缓存」）
+            // 后台逐步加载全量歌曲：每加载一页立即显示，继续加载直到全部完成。
+            // ⛔ v2.39.47（M1）：**命中缓存也要跑全量刷新** —— 原来「命中即跳过」是「写一次就再也不复验」，
+            //    结果是 NAS 上新加的歌永久不可见，而艺术家/流派/收藏仍走网络 ⇒ 界面出现
+            //    「新艺术家 + 冻住的歌单」。命中缓存时进入刷新模式：先攒齐再一次性替换（不让半截新列表
+            //    把缓存列表截短），完成后写回缓存。
             if (cachedSongs == null) {
                 _songsPaging.value = SongsPagingState()
-                loadAllSongsBackground()
             }
+            loadAllSongsBackground(refreshAfterCacheHit = cachedSongs != null)
 
             // 随心听随机歌曲异步加载（不阻塞首页就绪状态）
             launch { loadRandomSongs(adapter) }
@@ -2416,7 +2459,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
 
     fun rebuildNasCache() {
         if (!sourceVisibility.isVisible(MusicSourceType.NAS)) {
+            // v2.39.47：⛔ 原来只打一条日志就停在 Idle ⇒ 按钮看起来是坏的（点了没反应）。
+            // 改为进 Failed 并把原因显示在来源页卡片上。
             AppLog.d("NASMusic", "rebuildNasCache: NAS 已关闭，拒绝")
+            _nasCacheRebuild.value = NasCacheRebuildState.Failed("NAS 音乐来源已关闭，请先开启")
             return
         }
         if (_nasCacheRebuild.value is NasCacheRebuildState.Running) return
@@ -2432,34 +2478,58 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
                     _nasCacheRebuild.value = NasCacheRebuildState.Failed("无服务器配置")
                     return@launch
                 }
-            try {
-                // 专辑先行（进度 0–40%）
-                val albums = adapter.getAlbums()
-                serverKey?.let { app.nasLibraryCache.saveAlbums(it, albums) }
-                _nasCacheRebuild.value = NasCacheRebuildState.Running(40, albums.size)
-                // 歌曲分页（进度 40–100%）
-                val totalCount = adapter.getSongsTotalCount()
-                val songs = mutableListOf<Song>()
-                var offset = 0
-                while (true) {
-                    val batch = adapter.getSongs(pageSize, offset)
-                    if (batch.isEmpty()) break
-                    songs += batch
-                    offset += batch.size
-                    if (batch.size < pageSize) break
-                    // v2.39.47（所有者指定）：分页之间等 2~5 秒 —— 重建是持续后台工作，
-                    // 连发分页 = NAS 服务器压力 + 本地 CPU/GC churn
-                    delay(2000L + kotlin.random.Random.nextInt(3000))
-                    val progress = 40 + (offset * 60 / maxOf(1, totalCount)).coerceIn(0, 59)
-                    _nasCacheRebuild.value = NasCacheRebuildState.Running(progress, songs.size)
+            // ⛔ v2.39.47：与后台全量加载 / 清除缓存串行（三者写同一批表和同一批库存流）。
+            nasCacheMutex.withLock {
+                try {
+                    // 专辑先行（进度 0–40%）
+                    val albums = adapter.getAlbums()
+                    app.nasLibraryCache.saveAlbums(serverKey, albums)
+                    _nasCacheRebuild.value = NasCacheRebuildState.Running(40, albums.size)
+                    // 歌曲分页（进度 40–100%）
+                    val totalCount = adapter.getSongsTotalCount()
+                    val songs = mutableListOf<Song>()
+                    var offset = 0
+                    while (true) {
+                        val batch = adapter.getSongs(pageSize, offset)
+                        if (batch.isEmpty()) break
+                        songs += batch
+                        offset += batch.size
+                        if (batch.size < pageSize) break
+                        // v2.39.47（所有者指定）：分页之间等 2~5 秒 —— 重建是持续后台工作，
+                        // 连发分页 = NAS 服务器压力 + 本地 CPU/GC churn
+                        delay(2000L + kotlin.random.Random.nextInt(3000))
+                        val progress = 40 + (offset * 60 / maxOf(1, totalCount)).coerceIn(0, 59)
+                        _nasCacheRebuild.value = NasCacheRebuildState.Running(progress, songs.size)
+                    }
+                    // ⛔ 一首都没取到 ⇒ 不写缓存（否则「0 首」被固化成有效缓存，下次启动又是 B1）+
+                    // 明确报失败，别让 UI 显示「缓存完成 0 首」当成成功。
+                    if (songs.isEmpty()) {
+                        _nasCacheRebuild.value = NasCacheRebuildState.Failed("未取到任何歌曲，缓存未更新")
+                        AppLog.w("NASMusic", "rebuildNasCache: 0 songs, cache untouched")
+                        return@withLock
+                    }
+                    app.nasLibraryCache.saveSongs(serverKey, songs)
+                    // ⛔ v2.39.47（M2）：重建成功后必须同步内存侧 —— 原来只写 DB + emit Done，
+                    // 于是「来源页：缓存完成 5000 首 / 300 专辑」与「缓存管理页：暂无缓存」同时成立
+                    // （`_nasCacheInfo` 还停在 0/0/0），歌单也要重启才更新。
+                    _songs.value = UiState.Success(songs)
+                    _songsPaging.value = SongsPagingState(
+                        songs = songs,
+                        totalCount = maxOf(totalCount, songs.size),
+                        hasMore = false,
+                    )
+                    if (albums.isNotEmpty()) _albums.value = UiState.Success(albums)
+                    buildArtistMapsIncremental(songs)
+                    // M3：概况一律从 DB 快照回读（⛔ 不自造时间戳）
+                    refreshNasCacheInfo(serverKey)
+                    updateMergedData()
+                    _nasCacheRebuild.value = NasCacheRebuildState.Done(songs.size, albums.size)
+                    AppLog.d("NASMusic", "rebuildNasCache: done (${songs.size} songs / ${albums.size} albums)")
+                } catch (e: Exception) {
+                    e.rethrowIfCancellation()
+                    AppLog.e("NASMusic", "rebuildNasCache failed", e)
+                    _nasCacheRebuild.value = NasCacheRebuildState.Failed(e.message?.take(80) ?: "未知错误")
                 }
-                serverKey?.let { app.nasLibraryCache.saveSongs(it, songs) }
-                _nasCacheRebuild.value = NasCacheRebuildState.Done(songs.size, albums.size)
-                AppLog.d("NASMusic", "rebuildNasCache: done (${songs.size} songs / ${albums.size} albums)")
-            } catch (e: Exception) {
-                e.rethrowIfCancellation()
-                AppLog.e("NASMusic", "rebuildNasCache failed", e)
-                _nasCacheRebuild.value = NasCacheRebuildState.Failed(e.message?.take(80) ?: "未知错误")
             }
         }
     }
@@ -2467,9 +2537,32 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
     /** 手动「清除 NAS 曲库缓存」—— 只清缓存表，不动内存里的库存流。 */
     fun clearNasCache() {
         viewModelScope.launch {
-            getApplication<NasMusicApp>().nasLibraryCache.clearAll()
-            _nasCacheInfo.value = NasCacheInfo(0L, 0, 0)
-            AppLog.d("NASMusic", "clearNasCache: cache cleared")
+            // 与在途重建 / 后台全量加载串行：否则清完立刻被在途写入「复活」
+            nasCacheMutex.withLock {
+                getApplication<NasMusicApp>().nasLibraryCache.clearAll()
+                _nasCacheInfo.value = NasCacheInfo(0L, 0, 0)
+                // ⛔ v2.39.47：清完把重建结果复位 —— 原来清完来源页仍挂着「缓存完成：N 首 / M 专辑」
+                _nasCacheRebuild.value = NasCacheRebuildState.Idle
+                AppLog.d("NASMusic", "clearNasCache: cache cleared")
+            }
+        }
+    }
+
+    /**
+     * 从 DB 快照回填 [nasCacheInfo]（v2.39.47，M3）。
+     *
+     * ⛔ 不要自己拼 `System.currentTimeMillis()` —— `_nasCacheInfo` 描述的是**缓存的写入时刻**，
+     * 不是「本进程何时加载过」。真实时刻只有 [NasLibraryCache.snapshot] 知道。
+     * serverKey 为 null（未连接）⇒ 视为无缓存。
+     */
+    private suspend fun refreshNasCacheInfo(serverKey: String?) {
+        val snapshot = serverKey?.let {
+            getApplication<NasMusicApp>().nasLibraryCache.snapshot(it)
+        }
+        _nasCacheInfo.value = if (snapshot == null) {
+            NasCacheInfo(0L, 0, 0)
+        } else {
+            NasCacheInfo(snapshot.syncedAt, snapshot.songCount, snapshot.albumCount)
         }
     }
 
@@ -2567,8 +2660,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
      *
      * ⚠️ NAS 关 ⇒ **不发起全量拉取**（方案 §3.2.1 #8）。
      * 循环内**再判一次**：关源瞬间在途的批次要丢弃（方案 §5.7）。
+     *
+     * v2.39.47：
+     * - **M1 缓存刷新模式**（[refreshAfterCacheHit] = true）：列表已用缓存秒显，这里把新全量
+     *   先攒进独立缓冲（不逐页写屏 —— 半截新列表会把缓存列表截短），循环正常走完后
+     *   一次性替换 + 写回缓存；提前中断 ⇒ 屏上保留缓存列表，缓存与概况一律不动。
+     * - **M7 落盘门禁**：`completed` 只在「正常走完」时置位（最后一页不满页；或空页但 offset
+     *   已到服务器报的总数 —— 总数恰为整页倍数时最后一轮必得空页。totalCount 不可信（0）时
+     *   空页一律视为未完成，宁可不写缓存也不落截断表）。因关源 break / 服务器中途空页 /
+     *   异常提前退出 ⇒ 截断列表**不得** `saveSongs`。
+     * - **串行**：全程持有 [nasCacheMutex]，与 [rebuildNasCache] / [clearNasCache] 互斥
+     *   （三者写同一批缓存表与同一批库存流）。
      */
-    private fun loadAllSongsBackground() {
+    private fun loadAllSongsBackground(refreshAfterCacheHit: Boolean = false) {
         if (!sourceVisibility.isVisible(MusicSourceType.NAS)) {
             AppLog.d("NASMusic", "loadAllSongsBackground: NAS 已关闭，跳过全量拉取")
             return
@@ -2582,40 +2686,81 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
             val app = getApplication<NasMusicApp>()
             val serverKey = backendRegistry.getConfig()?.let { it.backendType + "|" + it.baseUrl }
             try {
-                var offset = 0
-                val totalCount = adapter.getSongsTotalCount()
-                while (true) {
-                    val batch = adapter.getSongs(pageSize, offset)
-                    if (batch.isEmpty()) break
-                    // ⚠️ §5.7：在途请求的结果要丢弃（关源瞬间发出的批次不能写回）
-                    if (!sourceVisibility.isVisible(MusicSourceType.NAS)) {
-                        AppLog.d("NASMusic", "loadAllSongsBackground: NAS 已关闭，丢弃在途批次")
-                        break
+                nasCacheMutex.withLock {
+                    // 刷新模式缓冲；null = 普通模式（逐页写屏，原行为）
+                    val refreshBuffer = if (refreshAfterCacheHit) mutableListOf<Song>() else null
+                    var offset = 0
+                    val totalCount = adapter.getSongsTotalCount()
+                    // M7：只有循环正常走完才写缓存
+                    var completed = false
+                    while (true) {
+                        val batch = adapter.getSongs(pageSize, offset)
+                        if (batch.isEmpty()) {
+                            // 空页：总数恰为整页倍数时的正常收尾（offset 已到总数）⇒ 完成；
+                            // 否则是服务器中途开始返回空（错误/截断）⇒ 视为未完成
+                            completed = totalCount > 0 && offset >= totalCount
+                            break
+                        }
+                        // ⚠️ §5.7：在途请求的结果要丢弃（关源瞬间发出的批次不能写回）
+                        if (!sourceVisibility.isVisible(MusicSourceType.NAS)) {
+                            AppLog.d("NASMusic", "loadAllSongsBackground: NAS 已关闭，丢弃在途批次")
+                            break
+                        }
+                        if (refreshBuffer != null) {
+                            refreshBuffer += batch
+                        } else {
+                            val current = _songsPaging.value
+                            val newState = SongsPagingState(
+                                songs = current.songs + batch,
+                                totalCount = maxOf(totalCount, offset + batch.size),
+                                isLoading = false,
+                                hasMore = batch.size == pageSize,
+                                currentPage = current.currentPage + 1
+                            )
+                            _songsPaging.value = newState
+                            _songs.value = UiState.Success(newState.songs)
+                            buildArtistMapsIncremental(batch)
+                        }
+                        offset += batch.size
+                        if (batch.size < pageSize) {
+                            completed = true
+                            break
+                        }
+                        // v2.39.47（所有者指定）：分页之间等 2~5 秒 —— 全量后台拉取不再连发
+                        delay(2000L + kotlin.random.Random.nextInt(3000))
                     }
-                    val current = _songsPaging.value
-                    val newState = SongsPagingState(
-                        songs = current.songs + batch,
-                        totalCount = maxOf(totalCount, offset + batch.size),
-                        isLoading = false,
-                        hasMore = batch.size == pageSize,
-                        currentPage = current.currentPage + 1
-                    )
-                    _songsPaging.value = newState
-                    _songs.value = UiState.Success(newState.songs)
-                    buildArtistMapsIncremental(batch)
-                    offset += batch.size
-                    if (batch.size < pageSize) break
-                    // v2.39.47（所有者指定）：分页之间等 2~5 秒 —— 全量后台拉取不再连发
-                    delay(2000L + kotlin.random.Random.nextInt(3000))
+                    if (!completed) {
+                        // M7：提前退出（关源 / 中途空页 / 异常已在外层 catch）⇒ 截断列表不落盘，
+                        // 刷新模式下屏上的缓存列表也原样保留
+                        AppLog.w(
+                            "NASMusic",
+                            "loadAllSongsBackground: interrupted at offset=$offset (total=$totalCount), cache NOT updated"
+                        )
+                        return@withLock
+                    }
+                    if (refreshBuffer != null) {
+                        // M1 刷新模式：攒齐 ⇒ 一次性替换。新列表比缓存短是服务器真实数据（有歌被删），
+                        // 不是截断 —— 走到这里说明循环正常走完。艺术家映射展示侧按歌曲 id 去重
+                        // （displayArtistSongsMap 的 distinctBy），整表重灌不会产生重复条目。
+                        _songsPaging.value = SongsPagingState(
+                            songs = refreshBuffer,
+                            totalCount = maxOf(totalCount, refreshBuffer.size),
+                            isLoading = false,
+                            hasMore = false,
+                        )
+                        _songs.value = UiState.Success(refreshBuffer)
+                        buildArtistMapsIncremental(refreshBuffer)
+                        // 合并侧（艺术家统计等）读 _songsPaging ⇒ 换新后必须重算
+                        updateMergedData()
+                        AppLog.d("NASMusic", "loadAllSongsBackground: refresh done, ${refreshBuffer.size} songs")
+                    } else {
+                        AppLog.d("NASMusic", "loadAllSongsBackground: done, ${_songsPaging.value.songs.size} songs")
+                    }
+                    // v2.39.44：全量拉取完成 ⇒ 写歌曲缓存（REPLACE 幂等）
+                    serverKey?.let { app.nasLibraryCache.saveSongs(it, _songsPaging.value.songs) }
+                    // M3：概况一律从 DB 快照回读（⛔ 不自造时间戳）
+                    refreshNasCacheInfo(serverKey)
                 }
-                AppLog.d("NASMusic", "loadAllSongsBackground: done, ${_songsPaging.value.songs.size} songs")
-                // v2.39.44：全量拉取完成 ⇒ 写歌曲缓存（REPLACE 幂等）
-                serverKey?.let { app.nasLibraryCache.saveSongs(it, _songsPaging.value.songs) }
-                _nasCacheInfo.value = NasCacheInfo(
-                    System.currentTimeMillis(),
-                    _songsPaging.value.songs.size,
-                    _albums.value.takeIf { it is UiState.Success }?.let { (it as UiState.Success).data.size } ?: 0,
-                )
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
                 AppLog.e("NASMusic", "loadAllSongsBackground failed", e)

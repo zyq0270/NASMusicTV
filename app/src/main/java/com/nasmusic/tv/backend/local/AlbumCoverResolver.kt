@@ -40,9 +40,10 @@ class AlbumCoverResolver(
     /** 百度网盘索引缓存（持久化稳定封面 URL 用），未注入时为 null */
     private val baiduIndexCache: com.nasmusic.tv.backend.network.baidu.BaiduFileIndexCache? = null,
     /**
-     * 逐 album 节流间隔（ms）：只在真正进入在线解析步骤（P2 起）前调用
-     * （索引缓存/侧车本地可解的条目直接短路、不等待）。缺省 2s + [0,3s) 随机；
-     * 单测注入 0 避免真睡。
+     * 逐 album 节流间隔（ms）：只在索引缓存（P0，纯本地）未命中、即将发出**第一个
+     * 网络请求**前调用一次。P1「侧车」也是百度网络调用（`listDir` / `fileMetas`）⇒
+     * 节流必须在 P1 之前，否则最密集的那一步不受限（原实现错放在 P1 之后）。
+     * 缺省 2s + [0,3s) 随机；单测注入 0 避免真睡。
      */
     private val throttleDelayMs: () -> Long = { Random.nextInt(2000, 5001).toLong() }
 ) {
@@ -132,16 +133,21 @@ class AlbumCoverResolver(
                             resolvedUrl = baiduIndexCache.getCoverUrl(baiduFsId)
                         }
 
-                        // P1: 侧车封面（同目录 cover 图，不取 APIC）
-                        if (resolvedUrl == null && baiduCoverProvider != null) {
-                            resolvedUrl = baiduCoverProvider.findSidecarCoverOnly(baiduSong?.path)
-                        }
-
-                        // 节流只在真正进入在线解析步骤（P2 起）前才等：索引缓存（P0）/
-                        // 侧车（P1）本地可解的条目直接短路，不再空转等 2~5 秒。
+                        // 节流：**P1 起就要等**，因为 P1「侧车」并不是本地读盘 ——
+                        // `BaiduCoverProvider.findSidecarCoverOnly` 内部是
+                        // `api.listDir` + `api.fileMetas` 两次**百度网络**请求。
+                        // 原实现把 delay 放在 P1 **之后** ⇒ 每个专辑都先连发一轮百度
+                        // 请求、再空等 2~5 秒，节流对最靠前也最密集的那一步完全无效。
+                        // 只有索引缓存（P0，纯本地查询）能短路跳过等待。
+                        // ⚠️ 判定口径不变：仍然只在「P0 未命中」时才等，命中/未命中判定不受影响。
                         if (resolvedUrl == null) {
                             // v2.39.47：每个专辑解析前等 2~5 秒（串行池下即逐 album 间隔）
                             delay(throttleDelayMs())
+                        }
+
+                        // P1: 侧车封面（同目录 cover 图，不取 APIC；⚠️ 内部是百度网络调用）
+                        if (resolvedUrl == null && baiduCoverProvider != null) {
+                            resolvedUrl = baiduCoverProvider.findSidecarCoverOnly(baiduSong?.path)
                         }
 
                         // P2: iTunes 在线搜索（专辑名+歌手）

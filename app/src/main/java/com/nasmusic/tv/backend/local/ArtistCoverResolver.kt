@@ -49,6 +49,8 @@ import org.json.JSONObject
  *
  * @param portraitLookup 后端直取艺人头像（artistId, artistName）→ URL；
  *        后端未连接或该艺人无头像时返回 null。默认 null = 不启用这一级。
+ * @param coverChainOverride 覆盖优先级链（单测注入用）；默认 null = 生产链
+ *        （网易云 → NAS 后端直取 → 酷狗 → iTunes），行为完全不变。
  */
 class ArtistCoverResolver(
     private val client: OkHttpClient,
@@ -68,7 +70,21 @@ class ArtistCoverResolver(
      * （被熔断跳过、将走本地 P4 兜底的条目不再白等）。缺省 2s + [0,3s) 随机；
      * 单测注入 0 避免真睡（CoverResolveScope 是真实 IO 线程池，runTest 虚拟时间盖不住）。
      */
-    private val throttleDelayMs: () -> Long = { Random.nextInt(2000, 5001).toLong() }
+    private val throttleDelayMs: () -> Long = { Random.nextInt(2000, 5001).toLong() },
+    /**
+     * 艺人头像优先级链覆盖（m8 可注入）：有序列表，元素逐个尝试，先返回非空 URL 的
+     * 元素胜出、其后元素**不再调用**（短路）。默认 `null` = 生产链
+     * （网易云 → NAS 后端直取 → 酷狗 → iTunes，见 [resolveArtistCover]），行为完全不变。
+     * ⚠️ Kotlin 构造参数默认值引用不到实例成员（生产链依赖 client / portraitLookup），
+     * 故以 null 作「用生产链」的缺省哨兵 —— 既有调用点零改动。
+     *
+     * 元素签名只带 artistName（网易云/酷狗/iTunes 都按名搜）⇒ 只作用于单曲解析
+     * [resolveArtistCover]；注入元素来源不明，命中一律按 [ArtistCoverTier.SONG_COVER] 档
+     * （isPortrait = false ⇒ 下游不会把它当真头像落盘）。
+     * ⛔ 批量 [resolveCovers] **不**消费本参数：它带逐源熔断计数与在线源开关门控，
+     * 抽成通用链会实质改变行为（保持内联实现）。
+     */
+    private val coverChainOverride: List<suspend (artistName: String) -> String?>? = null,
 ) {
     companion object {
         private const val TAG = "ArtistCoverResolver"
@@ -97,7 +113,7 @@ class ArtistCoverResolver(
      * 用于下载流程的 [com.nasmusic.tv.backend.download.CoverFileWriter.writeArtistCover]：
      * 在不调用批量 [resolveCovers] 的前提下获取单歌手的封面 URL。
      *
-     * 优先级链与 [resolveCovers] 一致：NAS 后端头像 → 网易云 → 酷狗 → iTunes
+     * 优先级链与 [resolveCovers] 一致：网易云 → NAS 后端头像 → 酷狗 → iTunes
      *（不含 P4 歌曲兜底，因为单曲流程下游会自己用 song.coverUrl 兜底）。
      *
      * @param artistId 后端 artist id；为空则跳过「NAS 后端直取」这一级
@@ -109,29 +125,69 @@ class ArtistCoverResolver(
     suspend fun resolveArtistCover(name: String, artistId: String = ""): ResolvedArtistCover? =
         withContext(CoverResolveScope.dispatcher) {
             if (name.isBlank()) return@withContext null
-            resolveNeteaseArtistCover(name)?.let {
-                return@withContext ResolvedArtistCover(it, ArtistCoverTier.NETEASE)
+            // m8：注入链（单测用）优先 —— 注入元素来源不明，命中一律按 SONG_COVER 档
+            //（isPortrait = false ⇒ 下游不会把注入源的结果当真头像落盘）。
+            coverChainOverride?.let { chain ->
+                return@withContext firstChainHit(name, chain) { ArtistCoverTier.SONG_COVER }
             }
-            resolveBackendPortrait(artistId, name)?.let {
-                return@withContext ResolvedArtistCover(it, ArtistCoverTier.BACKEND)
+            // 生产链：与 [resolveCovers] 的 P0→P0.5→P1→P2 同序（不含 P4 歌曲兜底）。
+            firstChainHit(name, productionCoverChain(artistId)) { index ->
+                when (index) {
+                    0 -> ArtistCoverTier.NETEASE
+                    1 -> ArtistCoverTier.BACKEND
+                    2 -> ArtistCoverTier.KUGOU
+                    else -> ArtistCoverTier.ITUNES
+                }
             }
-            resolveKugouArtistCover(name)?.let {
-                return@withContext ResolvedArtistCover(it, ArtistCoverTier.KUGOU)
-            }
-            resolveItunesArtistCover(name)?.let {
-                return@withContext ResolvedArtistCover(it, ArtistCoverTier.ITUNES)
-            }
-            null
         }
+
+    /**
+     * 生产优先级链（单曲路径）：网易云 → NAS 后端直取 → 酷狗 → iTunes。
+     *
+     * 与 [resolveCovers] 的 P0→P0.5→P1→P2 同序（顺序的唯一事实源就在这张表里）；
+     * 「NAS 后端直取」按调用点传入的 artistId 闭包（其余三级都按名搜，无需 id）。
+     */
+    private fun productionCoverChain(artistId: String): List<suspend (artistName: String) -> String?> =
+        listOf(
+            { artistName -> resolveNeteaseArtistCover(artistName) },
+            { artistName -> resolveBackendPortrait(artistId, artistName) },
+            { artistName -> resolveKugouArtistCover(artistName) },
+            { artistName -> resolveItunesArtistCover(artistName) }
+        )
+
+    /**
+     * 逐元素短路尝试链：先返回非空 URL 的元素胜出，其后元素**不再调用**。
+     *
+     * 异常一律吞掉（与生产各源「故障不阻断头像解析」口径一致）；
+     * 命中的等级由 [tierAt] 按元素下标给出（生产链下标 ↔ 等级一一对应）。
+     */
+    private suspend fun firstChainHit(
+        name: String,
+        chain: List<suspend (artistName: String) -> String?>,
+        tierAt: (Int) -> ArtistCoverTier
+    ): ResolvedArtistCover? {
+        for ((index, element) in chain.withIndex()) {
+            val url = try {
+                element(name)?.takeIf { it.isNotBlank() }
+            } catch (e: Exception) {
+                AppLog.w(TAG, "coverChain element #$index failed for '$name': ${e.message?.take(50)}")
+                null
+            }
+            if (url != null) {
+                return ResolvedArtistCover(url, tierAt(index))
+            }
+        }
+        return null
+    }
 
     /** 解析结果 + 来源等级（等级决定能否写持久缓存，见 [ArtistCoverTier.isPortrait]）。 */
     data class ResolvedArtistCover(val url: String, val tier: ArtistCoverTier)
 
     /**
-     * 第一级：NAS 后端直取艺人头像（用户指定顺序的第 1 位）。
+     * 第二级：NAS 后端直取艺人头像（排在网易云之后的第 2 位；生产链见 [productionCoverChain]）。
      *
      * 后端未连接 / [portraitLookup] 未注入 / 该艺人后端无头像时返回 null，
-     * 由调用方落到网易云。异常一律吞掉 —— 后端故障不该阻断头像解析。
+     * 由调用方落到下一级酷狗。异常一律吞掉 —— 后端故障不该阻断头像解析。
      */
     private suspend fun resolveBackendPortrait(artistId: String, artistName: String): String? {
         val lookup = portraitLookup ?: return null

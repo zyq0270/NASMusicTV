@@ -2456,7 +2456,12 @@ class AppPreferences internal constructor(private val context: Context) {
         val coverFilterBlurRadius: Double = 8.0,
         val coverFilterDarkOverlay: Double = 0.3,
         val musicSource: String = "",
-        val lyricsFontScale: Double = 1.0
+        val lyricsFontScale: Double = 1.0,
+        // F8：洛雪 HTTP 源开关（此前恢复方向漏写 keyLxHttpEnabled ⇒ 恢复后开关丢失）。
+        // ⚠️ 可空 + 默认 null：旧版备份没有该字段 ⇒ Gson 反序列化留 null ⇒ 恢复时
+        // **不动本机**（不失败、也不会把用户已打开的开关清回默认 false）；
+        // 新版备份始终携带真实值，原样恢复。
+        val lxHttpEnabled: Boolean? = null
     )
 
     /**
@@ -2498,7 +2503,10 @@ class AppPreferences internal constructor(private val context: Context) {
             coverFilterBlurRadius = ds[keyCoverFilterBlurRadius] ?: 8.0,
             coverFilterDarkOverlay = ds[keyCoverFilterDarkOverlay] ?: 0.3,
             musicSource = ds[keyMusicSource] ?: "",
-            lyricsFontScale = ds[keyLyricsFontScale] ?: 1.0
+            lyricsFontScale = ds[keyLyricsFontScale] ?: 1.0,
+            // F8：洛雪 HTTP 源开关（appSettings JSON 里虽带同名字段，
+            // 但顶层显式携带 + 恢复方向写回才是完整的往返链路）
+            lxHttpEnabled = ds[keyLxHttpEnabled]
         )
     }
 
@@ -2647,6 +2655,9 @@ class AppPreferences internal constructor(private val context: Context) {
                 finiteIn(data.coverFilterDarkOverlay, 0.0, 1.0, 0.3)
             if (data.musicSource.isNotBlank()) prefs[keyMusicSource] = data.musicSource
             prefs[keyLyricsFontScale] = finiteIn(data.lyricsFontScale, 0.7, 1.6, 1.0)
+            // F8：洛雪 HTTP 源开关。旧备份没有该字段（null）⇒ 不写键 ——
+            // 本机既有值不动（不清零用户已开启的开关），也不因缺键失败。
+            data.lxHttpEnabled?.let { prefs[keyLxHttpEnabled] = it }
         }
     }
 }

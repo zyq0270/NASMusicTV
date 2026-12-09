@@ -30242,3 +30242,46 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **F7/F8/F9（NIT）**：删两解析器残留的旧「5 并发 × 150ms 错峰」注释与 always-zero `delay((index % MAX_CONCURRENT) * 150L)`、注释与事实对齐；删 `*_THROTTLE_JITTER` 伪属性（`Random.Default` JVM 侧委托 ThreadLocalRandom，线程安全）直呼 `Random.nextInt`；`CacheSettingsSection` 清 5 个未用导入（F4 改后仍无需要的）；`ArtistCoverResolverPriorityTest` 3 处注入零延迟钩子——新构造参数 `throttleDelayMs`（默认真行为，`[2000,5000]` 区间不变），因解析器跑在 `CoverResolveScope`（IO 调度器）上，`delay` 不受 runTest 虚拟时间管辖，只能注入；全量跑省 6~15s。
 
 **验证**：`py -3 scripts/kotlin_comment_balance.py` 0 失衡；`compileDebugKotlin` 绿；全量 `testDebugUnitTest`（`--no-daemon` + Kotlin in-process）**3801 例 / 2 失败 / 1 跳过**——2 失败（`GiteePrimaryGateTest` / `PrivateOverlayDriftGateTest`）均为「找不到 Python」环境性抛出：本机 `python` 命令不可用（仅 `py -3` 启动器可用；`.bat` 垫片对 ProcessBuilder 无效），把真身 `pythoncore-3.14-64` 目录前置 PATH 后两类复跑 BUILD SUCCESSFUL ⇒ 与本次改动无关的既有环境项，非回归；1 跳过为 Robolectric NATIVE 既定跳过。定向 5 类（ArtistCoverResolverPriority / ArtistPortraitCache / CoverUrlPersistentCacheRace / ArtistPortraitSingleSourceGate / SettingsGroupCoverage）全绿。版本号不升（2026-12-06 口径：修复已有功能的问题不升号）。
+
+### 10.455 代码审阅二轮：NAS 缓存契约修复 + 网络源栈回退/优先级/错歌（2026-12-09，版本号不升）
+
+**审阅对象**（3 条 @oracle 并行车道复核 5 个提交；9fca6a5 车道判 needs-fix，1b16ee5 车道判 needs-fix BLOCKER×2）：
+- `d3ab750`（一轮修复落地）：F1-F9 全部 CONFIRMED-FIXED（双键链路端到端闭环、门禁仍非平凡）；新发现 N1（专辑侧车 P1 实为百度 `listDir`/`fileMetas` **网络**调用且不经节流）、N2（清缓存守卫不对称）、N3（未用 Dispatchers 导入）、N4（双键容量对折，良性）。
+- `62ccb9c`（端点健康）：记录点恰好一次/端点，ship-safe；残留 N5（`markFailure` 读-改-写非原子）、N6（协程取消被吞进健康统计 ⇒ 快速切歌可误标全端点 DISABLED）。
+- `9fca6a5`（v2.39.46 网络源栈）：F1（跨源回退恰在「源被关闭」时不可达）、F2（实际优先级与 CHANGELOG 相反 + 测试名断言自相矛盾）、F3（enhancer 对**所有**源生效 ⇒ Jamendo 小整数 trackId 被当网易云 songmid 静默错歌）、F4（`GdMusicApiService` 共享集合并行 prefetch 无同步）+ F5-F17 纯质量 MINOR/NIT。
+- `1b16ee5`（v2.39.45 NAS 缓存）：B1（**空缓存被消费为有效缓存**，网络加载被永久抑制）、B2（`saveSongs` 只 upsert 不清表）+ M1-M7。
+- `8ae2491`（缓存管理集中）：轻修 —— 把 M2/M3 的展示矛盾推到用户面前 + m10 死参数管道。
+
+**所有者裁决（2026-12-09）**：全部修复；F2 口径 = **LX 优先、改代码**（而非改 CHANGELOG 措辞）。
+
+**B1（BLOCKER）——空缓存 = 命中陷阱**：`cachedSongs/cachedAlbums` 对「无 meta / serverKey 不匹配 / 表空」一律返回 `emptyList()`，而 `loadLibrary` 用 `!= null` 判命中 ⇒ 配了 NAS 就恒走命中分支：`Success(emptyList())` + `hasMore=false`（分页两入口早退）+ `loadAllSongsBackground` 被跳过 + 专辑拉取被跳过 ⇒ 歌曲/专辑**永久为空**。触发面（无需竞态）：全新安装 / 换服务器 / 清除缓存 / 重建中断；唯一逃生「重建 + 重启」；所有者电视上有现成缓存所以被掩盖。修法（两层）：缓存层新增 `cachedSongsOrNull` / `cachedAlbumsOrNull`（miss ⇒ null，契约写进 KDoc；旧方法保留并加 ⛔ 警告「不得用返回值判命中」）+ VM 侧 `?.takeIf { it.isNotEmpty() }` 防御。事后审计：`hasMore = false` 全仓 4 处逐一核对，**不存在**第三条「缓存空但仍跳过加载」路径。
+
+**B2（BLOCKER）——`saveSongs` 只 upsert 不清表**：换服务器 = A 库 + B 库混合（meta 已指向 B ⇒ 读出 5100 首 chimera，全部按 B 解析必失败）；服务端删除的歌 = 永久僵尸行。修法：替换语义 —— 空入参**完整 no-op**（不 clear 不写 meta）；非空 ⇒ 单事务内 clear + upsert + meta，serverKey 变化时顺带清旧服务器的专辑行。配套 M5：`saveAlbums` 空判据移到 clear **之前**（适配器 HTTP/解析失败返回空表而非异常 ⇒ 原实现一次空响应毁掉好专辑缓存）。
+
+**M4/M6（事务 + 读侧不崩 + 映射下主线程）**：`saveSync`/`saveAlbums`/`saveSongs`/`clearAll` 各自单事务（room-ktx `withTransaction`，`room-ktx:2.7.1` 已在依赖）；读路径（meta/songs/albums）全部 try/catch → `AppLog.e` → 按 miss 处理（原读侧零防护 ⇒ 损坏 DB 在 `viewModelScope.launch` 里未捕获 = 启动崩溃循环且救命 UI 不可达；现退化为网络拉取）。实体→模型 `.map` 包 `Dispatchers.Default`（Room 只挪 SQL，continuation 回 Main，3~5 万行映射是启动瞬间主线程突发）。
+
+**M1/M7（后台复验 + 截断不落盘）**：命中缓存秒显后**无条件**后台全量刷新——新全量攒独立 `refreshBuffer`，循环走完一次性替换 `_songsPaging`/`_songs` + 艺术家映射重建（`displayArtistSongsMap` 有 `distinctBy { it.id }`，整表重灌无重复条目）；中断则屏上缓存原样保留。`loadAllSongsBackground` 加 `completed` 门禁：仅「最后一页不满页」或「空页但 offset 已到 totalCount（totalCount=0 时不信任空页）」置位；关源 break / 中途空页 / 异常一律不 `saveSongs`。新增三方 `Mutex`（重建 / 全量加载 / 清除缓存）串行化——原三者各管各的 flag，源开关触发的 `loadLibrary` 可与重建并发双全量拉取。
+
+**M2/M3（展示与真相对齐）**：重建成功同步 `_songs`/`_songsPaging`/`_albums`/`_nasCacheInfo`（原只写 DB + emit Done ⇒ 来源页「缓存完成 5000 首」与缓存页「暂无缓存」同屏矛盾，歌单要重启才更新）；`_nasCacheInfo` 一律从 `snapshot(serverKey)` 回读（原 init 0L + 每次启动盖 `currentTimeMillis` ⇒ 命中启动显示「无缓存」、缓存时间恒「刚刚」）。顺带：重建在源关时 emit `Failed`（原静默停 Idle，按钮看着是坏的）；清除后 `Done`/`Failed` 复位。
+
+**F1（关源回退不可达）**：home 源关闭时原在回退链之前 `return failure` ⇒ 关 LX 后其歌单所有歌永久不可播（即使 Meting 能解同一首）。改为继续进回退链：`svc` 可空化，该源的缓存读 / `deadProbeCache` 读 / forceRefresh 清理全部以 `svc != null` 门控（不削弱「关源不读该源缓存/数据」）；并修掉 `services[src] === svc` 在 `svc == null` 时恒真的老式（会把回退结果误写进关源的 key ⇒ 重开后 5 分钟内命中别人的旧直链）。`prefetchPlayUrl` 的 `SERVICE_UNAVAILABLE` 守卫**有意保留**（后台维护路径，非解析失败上报面）。
+
+**F2（LX 优先，所有者口径落地）**：`orderedServices()` 双源都注册时 **lx_http 恒排第一**（不论 `defaultSource`）——搜索优先级与 `providesCatalog`（目录/浏览源资格，UI 层据此只列 meting）**解耦**；目录路由（getPlaylist / findArtist / getArtistSongs 按 `defaultSource`）不受影响。自相矛盾的测试修到名实相符：原 `searchOrderPutsLxHttpBeforeMeting` 断言「meting 先搜、lx 不被搜」（与 CHANGELOG 及所有者口径相反）⇒ 改断言「双开 lx 先搜、meting 回退位」，类 KDoc 同步。
+
+**F3（enhancer 错歌）**：companion 新增 `PLATFORM_ID_SOURCES = {lx_http, meting}`（判据 = **源类型**的 id 命名空间——networkId 语义确为 Meting 平台原生 id（songmid/hash/copyrightId，见 `LxPlatformMap.MAP`）；Jamendo trackId / 网盘 fsId 是另一命名空间，不猜 id 位数）；manager 侧 enhancer 回退与 Meting 按 id 兜底都以此门控 ⇒ 外来歌根本到不了 Meting 服务，`MetingApiService` 内部 enhancer 天然只收到本源路由 + lx_http 回退路由（零越权修改）。副作用：baidu/jamendo 歌不再走 Meting 按 id 兜底——原行为本就是把外来 id 当 songmid 取另一首歌（同类错歌 bug），标题重搜兜底（按 title 匹配）保持不变。
+
+**F4/F6（GdMusicApiService）**：`requestTimes`(ArrayDeque) / `lastPlayAttempt`(LinkedHashMap) 的**全部**访问点入 `stateMutex`（不可重入纪律：`xxxLocked` 后缀约定；`circuitBreakUntil` 单字段 `@Volatile` 单次读写无 RMW，文档化取舍）；「读去重 → admit → 写去重」三段裸操作合并为单次 `withLock` 的 `beginResolveAttempt`（保留原顺序语义）；新增 `pruneLocked`（时效裁剪 + 512 硬上限，仅锁内调用）。`guardPlayUrl` 逐字照 `MetingApiService` 口径（`NetAddressGuard.rejectReasonForPlayback`：放行 RFC1918 NAS 直链，拦回环/链路本地/云元数据/组播/非 http(s)）——新源不再是不设防的播放 URL 生产者。
+
+**N1/N5/N6**：`AlbumCoverResolver` 的 P1 侧车（实为百度网络调用）移到节流延迟之后，全链路网络调用统一 2~5 秒节流；`markFailure` 改 `ConcurrentHashMap.merge` 单次原子（Kotlin 可空签名对齐：`(old ?: 0) + one`，返回值 `?: 0` 兜底永不触发）；`MetingApiService` 三处记录失败的 catch（searchWithEndpoint / 取链内层 / resolveLyrics）首句 `if (e is CancellationException) throw e`——取消不再计失败，快速切歌不再误标端点 DISABLED。
+
+**m7/m8/F8（头像链与备份）**：四处过期 KDoc（`ArtistCoverResolver` ×2、`NasMusicApp` resolver 字段、`Artist.kt` 的 `ArtistCoverTier`）统一为已上线顺序「网易云优先」（⛔ 代码顺序不动，只改注释；删掉与实现冲突的旧「所有者指定」标注）。优先级链抽为可注入：`coverChainOverride: List<suspend (String) -> String?>?`（**尾部默认参数**，既有调用点零改动；null = 生产链——构造默认值引用不到实例成员，null 哨兵是唯一可行形态）；注入命中一律按 `SONG_COVER` 档（`isPortrait=false` ⇒ 不会被当真头像落盘）。新增 `ArtistCoverChainInjectionTest` 6 例：注入链短路/回落 ×2 + 生产链 OkHttp 拦截器伪造 163 应答（零真实网络）单曲/批量 ×4——「网易云优先于 NAS」自此有覆盖（原 4 个优先级测试全带 `enableOnlineSources=false`，被改回去 CI 也是绿的）。备份导出/恢复补 `lxHttpEnabled`（`BackupData` 尾部可空字段；旧备份缺键 ⇒ null ⇒ 不写键 ⇒ 本机值不被清零）。
+
+**门禁与测试增量**：`ManagerCrossSourceFallbackTest`（改 1 断言 + 新增关源回退/关源缓存不读写/enhancer 按源门控正反 4 例）、`MetingCancellationHealthTest`（MockWebServer + 假探测注入，取消传播 + DEAD 负向自证）、`NasLibraryCacheTest`（+6：OrNull 三态/替换语义/空响应保留/serverKey 不匹配/换服务器清旧行）、`GdMusicApiServiceTest`（+5：并发配额恰 45/同曲去重恰 1 请求/守卫拒绝回环与云元数据/放行 RFC1918）、`ArtistCoverChainInjectionTest`（6）、`LxHttpBackupPrefsTest`（4：往返/显式 false/旧备份不清零/默认值）。
+
+**验证**：`py -3 scripts/kotlin_comment_balance.py` 0 失衡；`compileDebugKotlin` + `compileDebugUnitTestKotlin` 绿（中途修 2 处：`merge` 返回值按 Kotlin 可空签名对齐、新测试缺 `assertTrue` 导入引起的 `runBlocking` 类型推断级联）；全量 `testDebugUnitTest --rerun-tasks` **3828 例 / 2 失败 / 1 跳过** —— 2 失败 = `ArtistCoverChainInjectionTest` 漏 `@RunWith(RobolectricTestRunner::class)`（纯 JUnit 下 `org.json.JSONObject` 落 android.jar 桩件，所有读取返回 null ⇒ 网易云命中永远解析为空；同目录既有触 JSON 测试全部挂 Robolectric，照抄后定向复跑 6/6 绿；miss 用例不依赖 JSON 解析所以能过，恰好掩盖了问题），其余 3826 例全量绿；1 跳过 = Robolectric NATIVE 既定。环境插曲：首次全量跑 10 分钟被截断 ⇒ 残留 `R.jar` 文件锁令第二次跑 `processDebugResources` 秒败 ⇒ `gradlew --stop` 释放后重跑成功。版本号不升（2026-12-06 口径）。
+
+**遗留（记录在案，本轮刻意不做）**：
+- 缓存层 m1（entity 冗余唯一索引，每 upsert 多写一棵 B-tree）/ m9（补 `bitrate`/`discNumber` 列，否则缓存列表播放丢音质徽标）：都动 Room entity ⇒ 升 schema 版本 + `2.json` 导出，与契约修复分开做。
+- `saveSync` 双空时清表但保留旧 meta ⇒ 已有缓存时 `snapshot()` 返回陈旧非 null（现无生产调用方，仅测试使用；将来启用时先修）。
+- `LxPlayUrlEnhancer.tryResolve` 的 `catch (Throwable)` 吞取消、`MetingApiService.searchNativeFirst`/`getPlaylist` 两处 catch 吞取消但不记健康失败（无端点误禁用后果，属防御性加固）。
+- 9fca6a5 纯质量 MINOR：F5（品质上报）、F7（空结果当失败）、F11/F12/F15/F17；缓存 m2（无索引排序全表物化）/ m3（死 API 面）/ m10（设置页死参数管道）；`settings_nas_cache_info` 中英文拼接缺分隔符；`ArtistCoverResolverPriorityTest` 未覆盖批量路径熔断计数。

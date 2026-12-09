@@ -8,6 +8,7 @@ import com.nasmusic.tv.util.AppLog
 import com.nasmusic.tv.util.EncodingUtils
 import com.nasmusic.tv.util.NetAddressGuard
 import com.nasmusic.tv.util.readBodyLimited
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
@@ -370,6 +371,10 @@ class MetingApiService(
                 parseSongs(body)
             }
         } catch (e: Exception) {
+            // N6（code review 二轮）：取消是协作信号，不是端点失败。这个 catch 的返回值
+            // 会被调用方 `searchViaEndpoints` 记成 `markFailure`（连败 3 次 ⇒ 冷却 5 分钟），
+            // 吞掉取消会让快速切歌的取消把端点误标 DISABLED。
+            if (e is CancellationException) throw e
             AppLog.d(DIAG, "searchWithEndpoint error: ${e.javaClass.simpleName}: ${e.message}")
             emptyList()
         }
@@ -613,6 +618,9 @@ class MetingApiService(
                             }
                         }
                     } catch (e: Exception) {
+                        // N6（code review 二轮）：本 catch 的内容会汇入该端点的 `markFailure`
+                        // （档位链跑完未成功即记失败），取消不得记成端点失败。
+                        if (e is CancellationException) throw e
                         // 异常类型名是**唯一**能在 release 里区分"TLS 不信任 / DNS / 连接被拒 / 超时"的信息
                         misses += "$endpoint br=$br → ${e.javaClass.simpleName}: ${e.message?.take(80)}"
                         AppLog.d(TAG, "resolvePlayUrl: endpoint '$endpoint' br=$br failed: ${e.message}")
@@ -655,6 +663,9 @@ class MetingApiService(
                 }
                 AppLog.d(TAG, "resolveLyrics: empty from '$endpoint' for netId=$netId")
             } catch (e: Exception) {
+                // N6（code review 二轮）：catch 落穿后紧接的 `endpointHealth.markFailure`
+                // 会把取消记成端点失败（空正文才是合法的「本端点失败」口径），取消必须先抛出。
+                if (e is CancellationException) throw e
                 AppLog.d(TAG, "resolveLyrics: endpoint '$endpoint' failed: ${e.message}")
             }
             endpointHealth.markFailure(endpoint)

@@ -33,8 +33,12 @@ enum class PrefetchStatus {
  * 多源路由层：管理多个 [NetworkMusicService] 实现，按默认源路由请求。
  *
  * 设计要点：
- * - search 采用 fallback 策略：默认源失败时依次尝试其他源
- * - resolvePlayUrl/resolveLyrics/resolveCoverUrl 不 fallback，按 song.networkSource 精确路由
+ * - search 采用 fallback 策略：默认源失败时依次尝试其他源（双源都启用时 lx_http 恒先，
+ *   见 [orderedServices] —— 所有者 2026-12 裁决「双开优先 LX」，搜索优先级与
+ *   `providesCatalog` 解耦）
+ * - resolvePlayUrl/resolveLyrics/resolveCoverUrl 不 fallback，按 song.networkSource 精确路由；
+ *   取链失败时的跨源回退链（enhancer → Meting）只遍历**其余已启用**的兼容源，
+ *   home 源被关闭不会中止回退（code review 二轮 F1）
  * - 默认源可通过 [setDefaultSource] 动态切换，由设置页面驱动
  *
  * v2.2.0 适配：手动 DI（在 NasMusicApp.onCreate 初始化），不使用 getInstance()
@@ -78,12 +82,28 @@ class NetworkMusicManager(
          * ⚠️ 值必须与各服务的 `sourceId` 一致（`NetworkSongId.METING_SOURCE` /
          * `BaiduNetdiskService.sourceId` / `JamendoService.sourceId`）；
          * 未列出的新源排在最后并按 sourceId 字典序，保证顺序确定。
+         * ⚠️ F2（code review 二轮）：lx_http 与 meting 同时启用时的先后不在本表决定，
+         * 见 [orderedServices]（lx_http 恒先，与默认源无关）。
          */
         private val FALLBACK_SOURCE_ORDER = listOf(
             NetworkSongId.LX_HTTP_SOURCE,
             NetworkSongId.METING_SOURCE,
             "baidu",
             "jamendo"
+        )
+
+        /**
+         * F3（code review 二轮）：`networkId` 语义确为 **Meting 平台原生 id** 的源集合
+         * （网易云 songmid / 酷狗 hash / migu copyrightId ……，见 `LxPlatformMap.MAP`）。
+         *
+         * 只有这些源的 id 才允许交给洛雪 enhancer / Meting 按 id 兜底解析：
+         * Jamendo（trackId）/ 百度网盘（fsId）等整数 id 与平台 id 是两个命名空间，
+         * 混用会把别人的 id 当 songmid 取链，解析出**另一首歌**并缓存播放（静默错歌）。
+         * ⛔ 判据是**源类型**，不是 id 位数/形态猜测；新增平台 id 语义的源时在此登记。
+         */
+        private val PLATFORM_ID_SOURCES = setOf(
+            NetworkSongId.LX_HTTP_SOURCE,
+            NetworkSongId.METING_SOURCE,
         )
     }
 
@@ -313,11 +333,18 @@ class NetworkMusicManager(
             AppLog.e(TAG, "resolvePlayUrl: networkSource 为 null（song id=${song.id} title=${song.title}），无法路由")
             return ResolveResult.failure(quality)
         }
-        if (!services.containsKey(src)) {
-            AppLog.w(TAG, "resolvePlayUrl: 未注册源 source=$src（song id=${song.id}）；已注册源=${services.keys}")
-            return ResolveResult.failure(quality)
+        if (services.containsKey(src)) {
+            AppLog.d(TAG, "resolvePlayUrl: 路由到 source=$src (song id=${song.id} networkId=${song.networkId}) quality=$quality forceRefresh=$forceRefresh")
+        } else {
+            // F1（code review 二轮）：源被关闭 = 不作为**提供方**被请求，但⛔不能中止整条回退链——
+            // 关闭 lx_http 后其歌单的歌仍要能由 Meting 等其余已启用源兜底解析；
+            // 原实现在这里直接 return failure ⇒ 回退链不可达 ⇒ 该源所有歌永久不可播。
+            // 该源自身的缓存/负面判定照旧不读不写（关源不读该源数据，见 resolvePlayUrlInternal）。
+            AppLog.wThrottled(
+                TAG,
+                "resolvePlayUrl: 源已关闭 source=$src（song id=${song.id}），改走其余已启用源回退；已注册源=${services.keys}"
+            )
         }
-        AppLog.d(TAG, "resolvePlayUrl: 路由到 source=$src (song id=${song.id} networkId=${song.networkId}) quality=$quality forceRefresh=$forceRefresh")
 
         return resolvePlayUrlInternal(song, quality, forceRefresh, preserveOldUrl = false, rejectedUrls = rejectedUrls)
     }
@@ -380,32 +407,45 @@ class NetworkMusicManager(
         rejectedUrls: Set<String>,
     ): ResolveResult {
         val src = song.networkSource ?: return ResolveResult.failure(quality)
-        val svc = services[src] ?: return ResolveResult.failure(quality)
+        // F1（code review 二轮）：home 源可能已被用户关闭（不在 services 里）。
+        // 此时该源**不作为提供方被请求**，它的缓存与负面判定也**不读不写**
+        // （关源不读该源缓存/数据的既有门控；`unregisterService` 侧的清理保持不变），
+        // 但解析要继续走下方其余已启用源的回退链——只有所有已启用源都解不出才算失败。
+        val svc = services[src]
         val cacheKey = playUrlKey(song, quality)
-        val cached = playUrlCache[cacheKey]?.takeUnless { PlayUrlFingerprint.isRejected(it.url, rejectedUrls) }
         val now = nowMs()
         maintainPlayUrlCache(now)
+        val cached = svc?.let {
+            playUrlCache[cacheKey]?.takeUnless { c -> PlayUrlFingerprint.isRejected(c.url, rejectedUrls) }
+        }
 
-        if (!forceRefresh) {
-            if (cached != null && now - cached.timestamp < PLAY_URL_CACHE_TTL_MS) {
-                return ResolveResult(cached.url, cached.actualQuality)
+        if (svc != null) {
+            if (!forceRefresh) {
+                if (cached != null && now - cached.timestamp < PLAY_URL_CACHE_TTL_MS) {
+                    return ResolveResult(cached.url, cached.actualQuality)
+                }
+                if (deadProbeCache.containsKey(cacheKey)) {
+                    return ResolveResult.failure(quality, probedDead = true)
+                }
+            } else if (!preserveOldUrl) {
+                // 播放重试保持原语义：先删旧值与负面判定，确保完整重探。
+                playUrlCache.remove(cacheKey)
+                deadProbeCache.remove(cacheKey)
             }
-            if (deadProbeCache.containsKey(cacheKey)) {
-                return ResolveResult.failure(quality, probedDead = true)
-            }
-        } else if (!preserveOldUrl) {
-            // 播放重试保持原语义：先删旧值与负面判定，确保完整重探。
-            playUrlCache.remove(cacheKey)
-            deadProbeCache.remove(cacheKey)
         }
 
         return try {
-            var result = if (rejectedUrls.isEmpty()) svc.resolvePlayUrlDetailed(song, quality)
-                else svc.resolvePlayUrlDetailedWithExclusions(song, quality, rejectedUrls)
+            var result = svc?.let { s ->
+                if (rejectedUrls.isEmpty()) s.resolvePlayUrlDetailed(song, quality)
+                else s.resolvePlayUrlDetailedWithExclusions(song, quality, rejectedUrls)
+            } ?: ResolveResult.failure(quality)
             // 三轮订正：源服务失败后按 §4C 层界显式跨源 fallback：
             // ① 洛雪脚本 enhancer（只对该 Song 的平台快照有效）→ ② Meting 端点链。
             // ⛔ 仅当当前源不是 Meting 时才试 Meting，避免同源重复请求。
-            if (!result.isSuccess) {
+            // F3（code review 二轮）：两条回退都要求 home 源的 networkId 语义确为
+            // Meting 平台原生 id（[PLATFORM_ID_SOURCES]）——Jamendo trackId / 网盘 fsId
+            // 不是 songmid，喂给 enhancer / Meting 会取到**另一首歌**并缓存播放。
+            if (!result.isSuccess && src in PLATFORM_ID_SOURCES) {
                 val enhanced = enhancer?.tryResolve(song, quality)
                 if (enhanced?.url != null &&
                     !PlayUrlFingerprint.isRejected(enhanced.url, rejectedUrls)
@@ -414,7 +454,7 @@ class NetworkMusicManager(
                     result = enhanced
                 }
             }
-            if (!result.isSuccess && src != NetworkSongId.METING_SOURCE) {
+            if (!result.isSuccess && src in PLATFORM_ID_SOURCES && src != NetworkSongId.METING_SOURCE) {
                 val meting = services[NetworkSongId.METING_SOURCE]
                 if (meting != null) {
                     val fallback = if (rejectedUrls.isEmpty()) meting.resolvePlayUrlDetailed(song, quality)
@@ -428,13 +468,16 @@ class NetworkMusicManager(
                 }
             }
             val completedAt = nowMs()
-            val stillRegistered = services[src] === svc
+            // F1：home 源已关闭时不得把回退结果写进它的 key（重开后 5 分钟内会命中
+            // 别的源解析出的旧直链），负面判定同理不写；`null === null` 恒真，
+            // ⛔ 不能沿用 `services[src] === svc` 原式。
+            val homeStillAvailable = svc != null && services[src] === svc
             if (result.isSuccess) {
                 if (PlayUrlFingerprint.isRejected(result.url, rejectedUrls)) {
                     AppLog.d(TAG, "resolvePlayUrl: 已拒指纹，不写缓存 key=$cacheKey")
                     return ResolveResult.failure(quality, probedDead = false)
                 }
-                if (stillRegistered) {
+                if (homeStillAvailable) {
                     playUrlCache[cacheKey] = CachedPlayUrl(result.url!!, completedAt, result.actualQuality)
                     maintainPlayUrlCache(completedAt)
                     AppLog.d(TAG, "resolvePlayUrl: cached new url for key=$cacheKey actual=${result.actualQuality}")
@@ -444,7 +487,7 @@ class NetworkMusicManager(
                 return ResolveResult(cached.url, cached.actualQuality)
             } else {
                 playUrlCache.remove(cacheKey)
-                if (result.probedDead && stillRegistered) {
+                if (result.probedDead && homeStillAvailable) {
                     deadProbeCache[cacheKey] = completedAt
                     maintainPlayUrlCache(completedAt)
                 }
@@ -615,8 +658,15 @@ class NetworkMusicManager(
     }
 
     /**
-     * 构造按优先级排序的服务列表：**修复后的**默认源在前，其余按 [FALLBACK_SOURCE_ORDER]
-     * （Meting → 百度 → Jamendo）稳定排序，未列出的源按 sourceId 字典序排在最后。
+     * 构造按优先级排序的服务列表。
+     *
+     * F2（code review 二轮，所有者裁决「双源都开时 LX HTTP API 优先」）：
+     * **lx_http 与 meting 同时启用时 lx_http 恒第一**，与用户默认源无关——
+     * 「搜索优先级」与 `providesCatalog`（能否做目录/浏览源 ⇒ 能否当默认源）**解耦**：
+     * lx_http 无目录能力、永远当不了默认源，靠「默认源在前」排序会让 meting 恒先，
+     * 与「lx_http 先搜索/解析，零结果或失败再回退 Meting」的产品口径相反。
+     * 其余情况：修复后的默认源在前，再按 [FALLBACK_SOURCE_ORDER]（Meting → 百度 → Jamendo）
+     * 稳定排序，未列出的源按 sourceId 字典序排在最后。
      *
      * ⚠️ 必须用 [defaultSource] 而不是原始 `defaultSourceProvider()`：
      * 持久化值可能指向已关闭 / 已删除的源，用原值会让 `defSvc == null`，
@@ -627,12 +677,18 @@ class NetworkMusicManager(
         if (services.isEmpty()) return emptyList()
         val def = defaultSource
         val orderedKeys = ArrayList<String>(services.size)
-        orderedKeys.add(def)
+        // F2：双源都启用 ⇒ lx_http 先（不论用户默认源是不是 meting）。
+        if (services.containsKey(NetworkSongId.LX_HTTP_SOURCE) &&
+            services.containsKey(NetworkSongId.METING_SOURCE)
+        ) {
+            orderedKeys.add(NetworkSongId.LX_HTTP_SOURCE)
+        }
+        if (!orderedKeys.contains(def)) orderedKeys.add(def)
         FALLBACK_SOURCE_ORDER.forEach { key ->
-            if (key != def && services.containsKey(key)) orderedKeys.add(key)
+            if (!orderedKeys.contains(key) && services.containsKey(key)) orderedKeys.add(key)
         }
         services.keys
-            .filter { it != def && it !in FALLBACK_SOURCE_ORDER }
+            .filter { !orderedKeys.contains(it) }
             .sorted()
             .forEach { orderedKeys.add(it) }
         return orderedKeys.mapNotNull { services[it] }

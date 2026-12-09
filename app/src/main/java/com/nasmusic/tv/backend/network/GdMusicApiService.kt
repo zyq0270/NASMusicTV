@@ -5,7 +5,10 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.util.AppLog
+import com.nasmusic.tv.util.NetAddressGuard
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -53,6 +56,9 @@ class GdMusicApiService(
         private const val SONG_DEDUPE_MS = 30 * 1000L
         private const val CIRCUIT_BREAK_MS = 5 * 60 * 1000L
 
+        /** `lastPlayAttempt` 硬上限（去重窗口只有 30s，正常远达不到；只防「放过的歌无限累积」） */
+        private const val MAX_DEDUPE_ENTRIES = 512
+
         fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -60,11 +66,25 @@ class GdMusicApiService(
             .build()
     }
 
-    /** 滚动窗口内的请求时间戳 */
+    /**
+     * 本地状态锁：串行化 [requestTimes] / [lastPlayAttempt] 的**全部**读写。
+     *
+     * ⚠️ 为什么必须有：本服务会被**并行 prefetch** 同时调用（多个协程各解析一首），
+     * 上面两个容器都是非线程安全的 `ArrayDeque` / `LinkedHashMap`
+     * ⇒ 无锁时既会丢更新（窗口计数偏少 ⇒ 绕过限流），也会在并发迭代时抛
+     * `ConcurrentModificationException`。⛔ 不要用 `synchronized`：锁内要跨挂起点
+     * （`admitRequest` 是 suspend）且它是阻塞语义。⚠️ [Mutex] **不可重入**
+     * ⇒ 需要嵌套的场景一律走 `xxxLocked` 形式（调用方已持锁）。
+     */
+    private val stateMutex = Mutex()
+
+    /** 滚动窗口内的请求时间戳。⚠️ 该字段的所有访问点必须持 [stateMutex]（见 `admitRequestLocked`） */
     private val requestTimes = ArrayDeque<Long>()
-    /** 最近一次取链的「曲名+歌手」 → 时间 */
+
+    /** 最近一次取链的「曲名+歌手」 → 时间。⚠️ 该字段的所有访问点必须持 [stateMutex]（见 `beginResolveAttempt`） */
     private val lastPlayAttempt = LinkedHashMap<String, Long>()
-    /** 429 熔断到期时间（0 = 未熔断） */
+
+    /** 429 熔断到期时间（0 = 未熔断）。单字段单次读写，`@Volatile` 足够，不必进 [stateMutex] */
     @Volatile
     private var circuitBreakUntil = 0L
 
@@ -79,17 +99,15 @@ class GdMusicApiService(
 
     override suspend fun resolvePlayUrl(song: Song): String? = withContext(Dispatchers.IO) {
         val netId = song.networkId ?: return@withContext null
-        val dedupeKey = "${song.title}|${song.artist}"
-        val now = clock()
-        val last = lastPlayAttempt[dedupeKey]
-        if (last != null && now - last < SONG_DEDUPE_MS) return@withContext null
-        if (!admitRequest()) return@withContext null
-        lastPlayAttempt[dedupeKey] = now
+        // 去重判定 + 窗口配额预留必须**在同一次持锁**里完成：拆成两步时两个并行 prefetch
+        // 会同时读到「未取过链」而双双放行（丢更新），进而重复取链 / 突破 45 次上限。
+        if (!beginResolveAttempt("${song.title}|${song.artist}")) return@withContext null
 
         val platform = song.networkPlatform ?: platformProvider()
         val params = "types=url&source=${enc(platform)}&id=${enc(netId)}&quality=320"
         val body = get(params) ?: return@withContext null
-        parsePlayUrl(body)
+        val url = parsePlayUrl(body) ?: return@withContext null
+        guardPlayUrl(url)
     }
 
     // ── 接口义务：getPlaylist / resolveLyrics 无默认，显式返回空 ──
@@ -98,10 +116,41 @@ class GdMusicApiService(
 
     // ── 内部 ──
 
-    /** 全局节流 + 429 熔断，二者都是本地状态，不依赖外部探测 */
-    private fun admitRequest(): Boolean {
+    /**
+     * 搜索侧的配额判定：[admitRequestLocked] 的自持锁入口，同样受 [stateMutex] 保护。
+     */
+    private suspend fun admitRequest(): Boolean = stateMutex.withLock { admitRequestLocked(clock()) }
+
+    /**
+     * 「同曲 30s 去重」+「窗口配额预留」**原子完成**。
+     *
+     * 成功时已把本次尝试记入 [lastPlayAttempt] 并在 [requestTimes] 占位（与改造前同序：
+     * 去重在配额之前判定、配额失败**不**落去重时间戳）。
+     *
+     * @return true = 允许发请求；false = 去重命中或配额已满
+     */
+    private suspend fun beginResolveAttempt(dedupeKey: String): Boolean = stateMutex.withLock {
         val now = clock()
+        val last = lastPlayAttempt[dedupeKey]
+        if (last != null && now - last < SONG_DEDUPE_MS) return@withLock false
+        if (!admitRequestLocked(now)) return@withLock false
+        // 先 remove 再 put：LinkedHashMap 对**已存在**的 key 执行 put **不改变插入顺序**，
+        // 只有这样才能保证「插入顺序 == 最近一次取链时间顺序」⇒ [pruneLocked] 的年龄裁剪
+        // 才是从头开始的一段前缀。
+        lastPlayAttempt.remove(dedupeKey)
+        lastPlayAttempt[dedupeKey] = now
+        pruneLocked(now)
+        true
+    }
+
+    /**
+     * 全局节流 + 429 熔断，二者都是本地状态，不依赖外部探测。
+     *
+     * ⚠️ **调用方必须已持 [stateMutex]**（[Mutex] 不可重入）：它直接读写 [requestTimes]。
+     */
+    private fun admitRequestLocked(now: Long): Boolean {
         if (now < circuitBreakUntil) return false
+        // 滑动窗口淘汰也在锁内（原实现是裸 `while` + `removeFirst()`，并发下会与迭代打架）
         while (requestTimes.isNotEmpty() && now - requestTimes.first() >= WINDOW_MS) {
             requestTimes.removeFirst()
         }
@@ -111,6 +160,40 @@ class GdMusicApiService(
         }
         requestTimes.addLast(now)
         return true
+    }
+
+    /**
+     * [lastPlayAttempt] 的容量 / 时效裁剪（LRU 语义，淘汰顺序 = 插入顺序）。
+     *
+     * ⚠️ **调用方必须已持 [stateMutex]**。去重窗口只有 [SONG_DEDUPE_MS]，更早的条目已无意义；
+     * 无上限时这张表会被「每首放过的歌」无限撑大。
+     */
+    private fun pruneLocked(now: Long) {
+        val it = lastPlayAttempt.entries.iterator()
+        while (it.hasNext()) {
+            if (now - it.next().value >= SONG_DEDUPE_MS) it.remove() else break
+        }
+        while (lastPlayAttempt.size > MAX_DEDUPE_ENTRIES) {
+            val oldest = lastPlayAttempt.keys.firstOrNull() ?: break
+            lastPlayAttempt.remove(oldest)
+        }
+    }
+
+    /**
+     * F6：播放直链出站前的统一地址守卫（新源是唯一不走 [NetAddressGuard] 的 URL 生产者）。
+     *
+     * 端点被投毒即可把 `url` 指向 `127.0.0.1` / 链路本地（`169.254.169.254` 云元数据）/
+     * 组播 ⇒ 借 App 的网络身份做内网探测。命中即**按解析失败处理**（返回 null，上层回退），
+     * ⛔ 绝不静默把内网 URL 交给 ExoPlayer。
+     *
+     * ⚠️ 用 [NetAddressGuard.rejectReasonForPlayback]（与 `MetingApiService.guardPlayUrl` 同口径）：
+     * 它放行 RFC1918 私网 / `nas.local`（用户自己的 NAS 是正当媒体源），只拦回环 / 链路本地 /
+     * 云元数据 / 组播 / 非 http(s)；用严格版 `rejectReason` 会误杀 NAS 直链。
+     */
+    private fun guardPlayUrl(url: String): String? {
+        val reason = NetAddressGuard.rejectReasonForPlayback(url) ?: return url
+        AppLog.w(TAG, "resolvePlayUrl: 拒绝放行播放直链 ($reason)")
+        return null
     }
 
     private fun get(params: String): String? {

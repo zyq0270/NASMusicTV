@@ -3,7 +3,7 @@ package com.nasmusic.tv.data.model
 /**
  * 艺术家头像的来源等级 —— 决定这张图「是不是真的艺人头像」。
  *
- * 所有者 2026-12-03 指定的取图顺序：`BACKEND` → `NETEASE`（→ 酷狗 → iTunes）→ `SONG_COVER`。
+ * 已上线的取图顺序（网易云优先）：`NETEASE` → `BACKEND`（→ 酷狗 → iTunes）→ `SONG_COVER`。
  * 分级的意义在**持久化**上：只有真头像才值得写盘长期复用；
  * [SONG_COVER] 是歌曲/专辑封面冒充的兜底图，本地 O(1) 就能重算，
  * 一旦落盘反而会让艺术家永远停在最低一级、再也拿不到真头像。

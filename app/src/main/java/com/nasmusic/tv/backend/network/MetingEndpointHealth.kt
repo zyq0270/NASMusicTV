@@ -50,8 +50,10 @@ internal class MetingEndpointHealth(
     }
 
     fun markFailure(endpoint: String) {
-        val next = (streak[endpoint] ?: 0) + 1
-        streak[endpoint] = next
+        // ⚠️ 必须是**单次原子**更新：`streak[e] = (streak[e] ?: 0) + 1` 是「读 → 改 → 写」
+        // 三步，并行调用（取链 / 搜索链都在 IO 线程上跑）会丢更新 ⇒ streak 永远到不了阈值
+        // ⇒ 该降级的端点被无限重试。`ConcurrentHashMap.merge` 在桶锁内完成读改写。
+        val next = streak.merge(endpoint, 1) { old, one -> (old ?: 0) + one } ?: 0
         if (next >= FAIL_THRESHOLD) cooldownUntil[endpoint] = clock() + COOLDOWN_MS
     }
 
