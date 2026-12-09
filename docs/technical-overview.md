@@ -30164,7 +30164,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - **开关语义（所有者指定）**：读取受 NAS 源开关门控（`SourceVisibility.isVisible(NAS)`，与 `loadLibrary` 关源短路同一判据，含曲库搜索页开关）；开关关 ⇒ **不用**缓存数据（合并侧照旧过滤），但**不主动清空**缓存表。
 - 换服务器 / 换后端类型 ⇒ serverKey 不匹配 ⇒ 整表作废（读返回空），旧数据留着等下次缓存覆盖。
 
-**设置页缓存卡（卡① 下方）**：`SourcesSettingsSection` 新增「NAS 曲库缓存」卡 —— 缓存概况（歌曲/专辑数 + 缓存时间）、重建进度条（TV Material3 无 LinearProgressIndicator，自绘 Box 进度条沿用项目惯例）、「重新缓存」（全量重拉重写，VM 内受开关门控 + Running 幂等守卫）与「清除缓存」（只清表，不动内存库存流）两个按钮。状态经 `MainViewModel.nasCacheRebuild` / `nasCacheInfo` 流 → `SettingsScreenParams` → `SourcesSettingsState` 穿透。
+**设置页布局（v2.39.45 定稿，所有者指定）**：完整缓存管理集中到「缓存管理」页 `CacheSettingsSection` 新卡 —— **卡④「NAS 曲库缓存」**（概况 + 重建进度条 + 「重新缓存」/「清除缓存」）与 **卡⑤「百度网盘索引」**（索引状态 + APIC 封面提取进度 + 重建索引，自「音乐来源」页卡③ 整体迁入）。「音乐来源」页 `SourcesSettingsSection` 卡①（NAS 服务器）底部只留「重新缓存 + 进度条」（仿百度网盘形态，不新建块）；百度块的索引 UI 移除。状态经 `MainViewModel.nasCacheRebuild` / `nasCacheInfo` 流 → `SettingsScreenParams` → `SettingsScreenDataTail` → `CacheSettingsState` 穿透（来源页只留 `nasCacheRebuild` 重建进度进 `SourcesSettingsState`）。
 
 **头像链重排（所有者指定）**：`ArtistCoverResolver` 优先级链改为 **网易云 → NAS 后端直取 → 酷狗 → iTunes → 歌曲封面兜底**（原为 NAS 直取第一）。三处同步改：类 KDoc、单曲解析路径（`resolveArtistCover`）、批量解析主体（`resolveCovers` 的 per-artist 链）。既有优先级单测三例均 `enableOnlineSources = false`，backend 命中/落空/异常路径在新顺序下行为不变 ⇒ 无需改测试。
 

@@ -1,15 +1,27 @@
 package com.nasmusic.tv.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.data.cache.CacheEntry
 import com.nasmusic.tv.data.cache.CacheGroup
@@ -20,6 +32,8 @@ import com.nasmusic.tv.data.cache.CacheLimitsSnapshot
 import com.nasmusic.tv.data.cache.CacheSize
 import com.nasmusic.tv.data.model.AppSettings
 import com.nasmusic.tv.data.model.OfflinePolicy
+import com.nasmusic.tv.ui.theme.FontSize
+import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.delay
 
 /** 缓存分区状态 */
@@ -32,6 +46,26 @@ data class CacheSettingsState(
     val availableBytes: Long = 0L,
     val cacheLimits: CacheLimitsSnapshot = CacheLimits.current(),
     val offlinePolicy: OfflinePolicy = OfflinePolicy.OFF,
+    /**
+     * v2.39.45（用户指定）：NAS 曲库缓存 —— 完整管理（概况 / 重建 / 清除）从「音乐来源」页
+     * 迁入本页；来源页卡① 底部只留「重建 + 进度条」。
+     */
+    val nasCacheRebuild: com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState =
+        com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle,
+    /** NAS 缓存概况（syncedAt=0 = 无缓存） */
+    val nasCacheInfo: com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo =
+        com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo(0L, 0, 0),
+    /**
+     * v2.39.45（用户指定）：百度网盘索引缓存 —— 索引状态 + APIC 进度 + 重建索引
+     * 从「音乐来源」页卡③ 整体迁入本页（来源页不再保留该 UI）。
+     */
+    val baiduEnabled: Boolean = false,
+    val baiduLoggedIn: Boolean = false,
+    val baiduIndexScanned: Int = 0,
+    val baiduIndexScanning: Boolean = false,
+    val baiduApicExtracting: Boolean = false,
+    val baiduApicExtracted: Int = 0,
+    val baiduApicTotal: Int = 0,
 )
 
 /** 缓存分区动作 */
@@ -50,6 +84,12 @@ data class CacheSettingsActions(
     /** 返回 false 表示非法输入未落盘；调用方负责保持弹窗并显示范围错误。 */
     val onSetCacheLimit: (suspend (CacheLimitKind, Int) -> Boolean)? = null,
     val onSetOfflinePolicy: ((OfflinePolicy) -> Unit)? = null,
+    /** v2.39.45：NAS 曲库缓存「重建」（VM 内受 NAS 源开关门控） */
+    val onRebuildNasCache: () -> Unit = {},
+    /** v2.39.45：NAS 曲库缓存「清除」（只清表，不动内存库存流） */
+    val onClearNasCache: () -> Unit = {},
+    /** v2.39.45：百度网盘索引「重建」（迁自来源页卡③；enabled 判据由本页呈现） */
+    val onRebuildBaiduIndex: (() -> Unit)? = null,
 )
 
 /** 数量输入的纯校验：非整数/越界均失败，绝不 clamp 后悄悄保存。 */
@@ -212,6 +252,144 @@ internal fun CacheSettingsSection(
                     }
                 )
             }
+        }
+        // 卡④ NAS 曲库缓存（v2.39.45：用户指定迁入本页；读取受 NAS 源开关门控）
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_nas_cache_group),
+            description = stringResource(R.string.settings_nas_cache_group_desc),
+        ) {
+            val cacheState = state.nasCacheRebuild
+            val info = state.nasCacheInfo
+            val cacheTimeText = if (info.syncedAt > 0) {
+                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                    .format(java.util.Date(info.syncedAt))
+            } else ""
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                when (cacheState) {
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running -> {
+                        Text(
+                            text = stringResource(
+                                R.string.settings_nas_cache_rebuilding, cacheState.progress, cacheState.songsLoaded
+                            ),
+                            color = NasMusicColors.TextPrimary,
+                            fontSize = FontSize.body(),
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        // 自定义进度条（TV Material3 无 LinearProgressIndicator，沿用项目惯例）
+                        val progress = cacheState.progress / 100f
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(NasMusicColors.TextSecondary.copy(alpha = 0.3f))
+                        ) {
+                            Box(
+                                modifier = Modifier.fillMaxHeight()
+                                    .fillMaxWidth(progress.coerceIn(0f, 1f))
+                                    .background(NasMusicColors.Primary)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Done -> {
+                        Text(
+                            text = stringResource(
+                                R.string.settings_nas_cache_done, cacheState.songCount, cacheState.albumCount
+                            ),
+                            color = NasMusicColors.Primary,
+                            fontSize = FontSize.body(),
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Failed -> {
+                        Text(
+                            text = stringResource(R.string.settings_nas_cache_failed, cacheState.message),
+                            color = NasMusicColors.Warning,
+                            fontSize = FontSize.body(),
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+                    com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle -> {}
+                }
+                val summary = if (info.syncedAt > 0) {
+                    stringResource(
+                        R.string.settings_nas_cache_info, info.songCount, info.albumCount, cacheTimeText
+                    )
+                } else {
+                    stringResource(R.string.settings_nas_cache_empty_desc)
+                }
+                Text(summary, color = NasMusicColors.TextSecondary, fontSize = FontSize.small())
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingActionButton(
+                label = stringResource(R.string.settings_nas_cache_rebuild),
+                description = stringResource(R.string.settings_nas_cache_rebuild_desc),
+                onClick = actions.onRebuildNasCache,
+                // 重建进行中禁用（VM 内另有 Running 幂等守卫）
+                enabled = cacheState !is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            SettingActionButton(
+                label = stringResource(R.string.settings_nas_cache_clear),
+                description = stringResource(R.string.settings_nas_cache_clear_desc),
+                onClick = actions.onClearNasCache,
+                danger = true,
+                enabled = cacheState !is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running,
+            )
+        }
+        // 卡⑤ 百度网盘索引缓存（v2.39.45：用户指定迁入本页 —— 索引状态 + APIC 进度 + 重建）
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_baidu_index_group),
+            description = stringResource(R.string.settings_netdisk_index_desc, state.baiduIndexScanned),
+        ) {
+            Text(
+                text = if (state.baiduIndexScanning) stringResource(R.string.settings_netdisk_index_scanning_progress, state.baiduIndexScanned)
+                else stringResource(R.string.settings_netdisk_index_desc, state.baiduIndexScanned),
+                color = NasMusicColors.TextSecondary,
+                fontSize = FontSize.body(),
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+            )
+            // APIC 封面提取进度（扫描歌曲数量下方、重建按钮上方）
+            if (state.baiduApicExtracting || state.baiduApicTotal > 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = if (state.baiduApicExtracting) {
+                        stringResource(R.string.settings_baidu_apic_extracting, state.baiduApicExtracted, state.baiduApicTotal)
+                    } else {
+                        stringResource(R.string.settings_baidu_apic_done, state.baiduApicTotal)
+                    },
+                    color = if (state.baiduApicExtracting) NasMusicColors.Primary else NasMusicColors.TextSecondary,
+                    fontSize = FontSize.body(),
+                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                )
+                if (state.baiduApicExtracting && state.baiduApicTotal > 0) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 16.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(NasMusicColors.SurfaceVariant)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth((state.baiduApicExtracted.toFloat() / state.baiduApicTotal).coerceIn(0f, 1f))
+                                .height(4.dp)
+                                .background(NasMusicColors.Primary, RoundedCornerShape(2.dp))
+                        )
+                    }
+                }
+            }
+            SettingActionButton(
+                label = stringResource(R.string.settings_netdisk_index_rebuild),
+                description = when {
+                    !state.baiduEnabled -> stringResource(R.string.settings_netdisk_index_rebuild_need_enable)
+                    !state.baiduLoggedIn -> stringResource(R.string.settings_netdisk_index_rebuild_need_login)
+                    state.baiduIndexScanning -> stringResource(R.string.settings_netdisk_index_scanning_progress, state.baiduIndexScanned)
+                    else -> stringResource(R.string.settings_netdisk_index_rebuild_desc)
+                },
+                onClick = { if (!state.baiduIndexScanning) actions.onRebuildBaiduIndex?.invoke() },
+                enabled = state.baiduEnabled && state.baiduLoggedIn,
+            )
         }
     }
 }

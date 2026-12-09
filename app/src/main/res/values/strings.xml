@@ -696,6 +696,8 @@
     <string name="settings_netdisk_index_desc">已扫描 %1$d 首歌曲</string>
     <string name="settings_netdisk_index_scanning_progress">索引扫描中…已发现 %1$d 首</string>
     <string name="settings_netdisk_index_rebuild">重建索引</string>
+    <!-- v2.39.45：百度网盘索引缓存管理迁入「缓存管理」页的卡标题 -->
+    <string name="settings_baidu_index_group">百度网盘索引</string>
     <string name="settings_netdisk_index_rebuild_desc">重新扫描音乐根目录建立歌曲索引</string>
     <string name="settings_netdisk_hint_dir">请输入网盘目录路径（以 / 开头）</string>
     <string name="netdisk_auth_title">百度网盘授权</string>

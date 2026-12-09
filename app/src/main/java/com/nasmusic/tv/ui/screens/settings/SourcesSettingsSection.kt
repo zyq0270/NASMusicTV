@@ -75,11 +75,6 @@ data class SourcesSettingsState(
     val baiduConnectionState: NetworkMusicViewModel.BaiduConnectionState,
     val baiduMusicRootDirLocal: String,
     val baiduMvDirLocal: String?,
-    val baiduIndexScanned: Int,
-    val baiduIndexScanning: Boolean,
-    val baiduApicExtracting: Boolean,
-    val baiduApicExtracted: Int,
-    val baiduApicTotal: Int,
     /** 歌单/艺人数据源的 key（原「网络搜索默认源」） */
     val defaultNetworkSource: String,
     /**
@@ -89,12 +84,12 @@ data class SourcesSettingsState(
     val musicSources: List<MusicSourceRow> = emptyList(),
     /** v2.39.8：Jamendo 独立卡（用户 2026-10-28：Jamendo 应独立） */
     val jamendoClientId: String = "",
-    /** v2.39.44：NAS 曲库缓存重建进度（设置卡① 下方缓存卡用） */
+    /**
+     * v2.39.45：NAS 曲库缓存重建进度 —— 来源页卡① 底部只留「重建 + 进度条」（用户指定），
+     * 完整缓存管理（概况/清除）在「缓存管理」页。
+     */
     val nasCacheRebuild: com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState =
         com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle,
-    /** v2.39.44：缓存概况（syncedAt=0 = 无缓存） */
-    val nasCacheInfo: com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo =
-        com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo(0L, 0, 0),
 )
 
 /**
@@ -113,17 +108,14 @@ data class SourcesActions(
     val onToggleBaiduEnabled: ((Boolean) -> Unit)?,
     val onStartBaiduDeviceCode: (() -> Unit)?,
     val onLogoutBaidu: (() -> Unit)?,
-    val onRebuildBaiduIndex: (() -> Unit)?,
     /** 改歌单/艺人数据源（写 DataStore，见 `DefaultNetworkSourcePrefTest`） */
     val onChangeDefaultNetworkSource: (String) -> Unit = {},
     /** 卡④ / 卡① / 卡⑤：启停一个源（key = `AppPreferences.SOURCE_*`） */
     val onToggleSourceEnabled: (String, Boolean) -> Unit = { _, _ -> },
     /** 卡⑤ Jamendo：打开 Client ID 编辑框（对话框宿主在 `SettingsScreen`） */
     val onEditJamendoClientId: (() -> Unit)? = null,
-    /** v2.39.44：NAS 曲库缓存「重建」（VM 内受 NAS 源开关门控） */
+    /** v2.39.45：NAS 曲库缓存「重建」（VM 内受 NAS 源开关门控；完整管理在缓存页） */
     val onRebuildNasCache: () -> Unit = {},
-    /** v2.39.44：NAS 曲库缓存「清除」 */
-    val onClearNasCache: () -> Unit = {},
 )
 
 /** 来源分区对话框触发回调（对话框宿主仍在 `SettingsScreen`，本任务只搬参数名） */
@@ -212,89 +204,55 @@ internal fun SourcesSettingsSection(
                     danger = true,
                 )
             }
-        }
-
-        // ── ①.5 NAS 曲库缓存（v2.39.44；读取受卡① 顶部 NAS 开关门控） ──
-        SettingsGroupCard(
-            title = stringResource(R.string.settings_nas_cache_group),
-            description = stringResource(R.string.settings_nas_cache_group_desc),
-        ) {
-            val cacheState = state.nasCacheRebuild
-            val info = state.nasCacheInfo
-            val cacheTimeText = if (info.syncedAt > 0) {
-                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                    .format(java.util.Date(info.syncedAt))
-            } else ""
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                when (cacheState) {
-                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running -> {
-                        Text(
-                            text = stringResource(
-                                R.string.settings_nas_cache_rebuilding, cacheState.progress, cacheState.songsLoaded
-                            ),
-                            color = NasMusicColors.TextPrimary,
-                            fontSize = FontSize.body(),
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        // 自定义进度条（TV Material3 无 LinearProgressIndicator，沿用项目惯例）
-                        val progress = cacheState.progress / 100f
-                        Box(
-                            modifier = Modifier.fillMaxWidth().height(6.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(NasMusicColors.TextSecondary.copy(alpha = 0.3f))
-                        ) {
-                            Box(
-                                modifier = Modifier.fillMaxHeight()
-                                    .fillMaxWidth(progress.coerceIn(0f, 1f))
-                                    .background(NasMusicColors.Primary)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Done -> {
-                        Text(
-                            text = stringResource(
-                                R.string.settings_nas_cache_done, cacheState.songCount, cacheState.albumCount
-                            ),
-                            color = NasMusicColors.Primary,
-                            fontSize = FontSize.body(),
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Failed -> {
-                        Text(
-                            text = stringResource(R.string.settings_nas_cache_failed, cacheState.message),
-                            color = NasMusicColors.Warning,
-                            fontSize = FontSize.body(),
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    }
-                    com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle -> {}
-                }
-                val summary = if (info.syncedAt > 0) {
-                    stringResource(
-                        R.string.settings_nas_cache_info, info.songCount, info.albumCount, cacheTimeText
-                    )
-                } else {
-                    stringResource(R.string.settings_nas_cache_empty_desc)
-                }
-                Text(summary, color = NasMusicColors.TextSecondary, fontSize = FontSize.small())
-            }
+            // v2.39.45（用户指定）：缓存重建入口只留「重建 + 进度条」（仿百度网盘形态），
+            // 完整缓存管理（概况 / 清除）在「缓存管理」页
             Spacer(modifier = Modifier.height(8.dp))
+            val nasCacheState = state.nasCacheRebuild
+            Text(
+                text = when (nasCacheState) {
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running ->
+                        stringResource(R.string.settings_nas_cache_rebuilding, nasCacheState.progress, nasCacheState.songsLoaded)
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Done ->
+                        stringResource(R.string.settings_nas_cache_done, nasCacheState.songCount, nasCacheState.albumCount)
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Failed ->
+                        stringResource(R.string.settings_nas_cache_failed, nasCacheState.message)
+                    com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle ->
+                        stringResource(R.string.settings_nas_cache_empty_desc)
+                },
+                color = when (nasCacheState) {
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running -> NasMusicColors.TextPrimary
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Done -> NasMusicColors.Primary
+                    is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Failed -> NasMusicColors.Warning
+                    com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle -> NasMusicColors.TextSecondary
+                },
+                fontSize = FontSize.body(),
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+            )
+            if (nasCacheState is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running) {
+                // 自定义进度条（TV Material3 无 LinearProgressIndicator，沿用项目惯例）
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 16.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(NasMusicColors.SurfaceVariant)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(nasCacheState.progress / 100f)
+                            .height(4.dp)
+                            .background(NasMusicColors.Primary, RoundedCornerShape(2.dp))
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
             SettingActionButton(
                 label = stringResource(R.string.settings_nas_cache_rebuild),
                 description = stringResource(R.string.settings_nas_cache_rebuild_desc),
                 onClick = actions.onRebuildNasCache,
                 // 重建进行中禁用（VM 内另有 Running 幂等守卫）
-                enabled = cacheState !is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            SettingActionButton(
-                label = stringResource(R.string.settings_nas_cache_clear),
-                description = stringResource(R.string.settings_nas_cache_clear_desc),
-                onClick = actions.onClearNasCache,
-                danger = true,
-                enabled = cacheState !is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running,
+                enabled = nasCacheState !is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running,
             )
         }
 
@@ -427,57 +385,8 @@ internal fun SourcesSettingsSection(
                 trailing = Trail.Arrow,
             )
 
-            // ⑤ 索引状态 + [重建索引]（原卡④，合并进本卡：它本来就只针对百度网盘）
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = if (state.baiduIndexScanning) stringResource(R.string.settings_netdisk_index_scanning_progress, state.baiduIndexScanned)
-                else stringResource(R.string.settings_netdisk_index_desc, state.baiduIndexScanned),
-                color = NasMusicColors.TextSecondary,
-                fontSize = FontSize.body(),
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-            )
-            // APIC 封面提取进度（放在已扫描歌曲数量下方、重建索引按钮上方）
-            if (state.baiduApicExtracting || state.baiduApicTotal > 0) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = if (state.baiduApicExtracting) {
-                        stringResource(R.string.settings_baidu_apic_extracting, state.baiduApicExtracted, state.baiduApicTotal)
-                    } else {
-                        stringResource(R.string.settings_baidu_apic_done, state.baiduApicTotal)
-                    },
-                    color = if (state.baiduApicExtracting) NasMusicColors.Primary else NasMusicColors.TextSecondary,
-                    fontSize = FontSize.body(),
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
-                )
-                if (state.baiduApicExtracting && state.baiduApicTotal > 0) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 4.dp, end = 16.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(NasMusicColors.SurfaceVariant)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth((state.baiduApicExtracted.toFloat() / state.baiduApicTotal).coerceIn(0f, 1f))
-                                .height(4.dp)
-                                .background(NasMusicColors.Primary, RoundedCornerShape(2.dp))
-                        )
-                    }
-                }
-            }
-            SettingActionButton(
-                label = stringResource(R.string.settings_netdisk_index_rebuild),
-                description = when {
-                    !state.baiduEnabled -> stringResource(R.string.settings_netdisk_index_rebuild_need_enable)
-                    !state.baiduLoggedIn -> stringResource(R.string.settings_netdisk_index_rebuild_need_login)
-                    state.baiduIndexScanning -> stringResource(R.string.settings_netdisk_index_scanning_progress, state.baiduIndexScanned)
-                    else -> stringResource(R.string.settings_netdisk_index_rebuild_desc)
-                },
-                onClick = { if (!state.baiduIndexScanning) actions.onRebuildBaiduIndex?.invoke() },
-                enabled = state.baiduEnabled && state.baiduLoggedIn,
-            )
+            // v2.39.45（用户指定）：百度网盘索引缓存管理整体迁至「缓存管理」页，
+            // 本块不再保留重建索引 / APIC 进度 UI
         }
 
         // ── ④ 网络音乐源（Meting + 洛雪取链通道） ──
