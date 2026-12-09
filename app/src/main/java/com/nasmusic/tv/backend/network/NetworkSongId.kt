@@ -19,6 +19,13 @@ object NetworkSongId {
      */
     const val METING_SOURCE: String = "meting"
 
+    /**
+     * 【LX HTTP API】通道的 sourceId（`NetworkMusicService.sourceId` / `Song.networkSource` /
+     * `NetworkMusicManager.services` 注册键三处同一值）。⛔ 不与 `METING_SOURCE` 共用一个 key：
+     * `services` 是 `ConcurrentHashMap`，同 key 会互相覆盖。
+     */
+    const val LX_HTTP_SOURCE: String = "lx_http"
+
     /** 形如 `ntwk_meting_2652820720`；⛔ sourceId 只能是注册源 key，不能是平台名（红线 2） */
     fun forNetworkSong(sourceId: String, netId: String): String = "ntwk_${sourceId}_$netId"
 }

@@ -9,7 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
@@ -104,20 +109,62 @@ internal fun NetworkMusicSection(
                     fontSize = FontSize.body(),
                     modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
                 )
-                Text(
-                    text = stringResource(R.string.settings_meting_preset_endpoints),
-                    color = NasMusicColors.TextPrimary,
-                    fontSize = FontSize.button(),
-                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
-                )
+                // 方案 §4B 三轮订正：折叠区 —— 默认只显示当前选中端点 + 展开按钮；
+                // 展开后显示全部 5 个预设 + 健康徽标。⛔ 不用纵向滚动（遥控器交互不友好）。
+                var endpointsExpanded by remember { mutableStateOf(false) }
+                SettingsTile(
+                    onClick = { endpointsExpanded = !endpointsExpanded },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = SettingsTokens.rowHPadding, vertical = SettingsTokens.rowVPadding),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_meting_preset_endpoints),
+                            color = com.nasmusic.tv.ui.components.LocalFocusableContentColor.current,
+                            fontSize = FontSize.button()
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        Text(
+                            text = stringResource(
+                                if (endpointsExpanded) R.string.settings_meting_collapse
+                                else R.string.settings_meting_expand
+                            ),
+                            color = NasMusicColors.Primary,
+                            fontSize = FontSize.button()
+                        )
+                    }
+                }
                 val currentNormalized = state.metingApiBaseUrl.trim().trimEnd('/')
-                com.nasmusic.tv.backend.network.MetingApiService.PRESET_ENDPOINTS.forEach { (nameRes, url) ->
+                val allPresets = com.nasmusic.tv.backend.network.MetingApiService.PRESET_ENDPOINTS
+                val currentPreset = allPresets.firstOrNull { it.second.trimEnd('/') == currentNormalized }
+                // 运行时健康快照（内存态，设置页进入时读一次即可，非门禁项）
+                val appContext = LocalContext.current.applicationContext
+                val metingService = runCatching {
+                    (appContext as? com.nasmusic.tv.NasMusicApp)?.metingApiService
+                }.getOrNull()
+                val visiblePresets = if (endpointsExpanded) allPresets else listOfNotNull(currentPreset)
+                visiblePresets.forEach { (nameRes, url) ->
                     val selected = currentNormalized == url.trimEnd('/')
+                    val health = when (metingService?.endpointStatus(url)) {
+                        com.nasmusic.tv.backend.network.MetingEndpointHealth.Status.HEALTHY ->
+                            stringResource(R.string.meting_health_normal) to false
+                        com.nasmusic.tv.backend.network.MetingEndpointHealth.Status.DEGRADED ->
+                            stringResource(R.string.meting_health_degraded) to true
+                        com.nasmusic.tv.backend.network.MetingEndpointHealth.Status.COOLDOWN ->
+                            stringResource(R.string.meting_health_cooldown) to true
+                        null -> null to false
+                    }
                     PresetEndpointRow(
                         name = stringResource(nameRes),
                         url = url,
                         selected = selected,
-                        onClick = { actions.onChangeMetingApiBaseUrl(url) }
+                        onClick = { actions.onChangeMetingApiBaseUrl(url) },
+                        healthLabel = health.first,
+                        healthWarning = health.second,
                     )
                 }
                 // 自定义端点选项
@@ -383,7 +430,9 @@ private fun PresetEndpointRow(
     url: String,
     selected: Boolean,
     onClick: () -> Unit,
-    trailingLabel: String? = null
+    trailingLabel: String? = null,
+    healthLabel: String? = null,
+    healthWarning: Boolean = false,
 ) {
     SettingsTile(
         onClick = onClick,
@@ -409,6 +458,14 @@ private fun PresetEndpointRow(
                     color = com.nasmusic.tv.ui.components.LocalFocusableContentColor.current,
                     fontSize = FontSize.body(),
                     modifier = androidx.compose.ui.Modifier.padding(top = 2.dp)
+                )
+            }
+            if (healthLabel != null) {
+                Text(
+                    text = healthLabel,
+                    color = if (healthWarning) NasMusicColors.Warning else NasMusicColors.Success,
+                    fontSize = FontSize.small(),
+                    modifier = androidx.compose.ui.Modifier.padding(start = 8.dp)
                 )
             }
             if (selected && trailingLabel == null) {

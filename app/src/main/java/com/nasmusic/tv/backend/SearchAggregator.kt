@@ -85,6 +85,9 @@ enum class SearchType {
          * 启动时的值（这正是 `LocalMusicGateTest` 当初钉住的同一类缺陷）。
          */
         private val nasMusicEnabled: suspend () -> Boolean = { true },
+        /** 三轮订正：网络源过滤用的两个开关快照（实时读，语义同 SourceVisibility）。 */
+        private val metingEnabledSnapshot: () -> Boolean = { true },
+        private val lxHttpEnabledSnapshot: () -> Boolean = { false },
         /**
          * P1a（方案 §3.3 G2）：音乐源可见性判定器（唯一真相源，见 `backend/SourceVisibility.kt`）。
          *
@@ -277,7 +280,13 @@ enum class SearchType {
                             // 会 fallback 到百度 / Jamendo，而那些歌在各自独立分支里已经查过一次。
                             // 若原样收进 NETWORK_MUSIC，同一首歌会以「网络 / 百度」两个标签重复出现，
                             // 且同一关键词被请求两次（v2.39.26 审查：跨标签重复）。
-                            .filter { it.networkSource == NetworkSongId.METING_SOURCE }
+                            // 三轮订正：两个源级开关各自可独立支撑 NETWORK_MUSIC 分支，
+                            // 只收「已启用的网络源」的结果，仍排除百度 / Jamendo（它们各有独立分支）。
+                            .filter { song ->
+                                val source = song.networkSource
+                                source == NetworkSongId.METING_SOURCE && metingEnabledSnapshot() ||
+                                    source == NetworkSongId.LX_HTTP_SOURCE && lxHttpEnabledSnapshot()
+                            }
                             .filter { it.title.isNotBlank() }
                             .map { song ->
                                 RankedSong(song = song, source = MusicSourceType.NETWORK_MUSIC)

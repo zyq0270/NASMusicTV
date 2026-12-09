@@ -55,6 +55,12 @@ class NetworkMusicManager(
     private val songQualityOverrideProvider: ((String, String) -> Int?)? = null,
     /** 可注入时钟用于 TTL 与旧 URL 保留测试；生产默认墙钟。 */
     private val nowMs: () -> Long = System::currentTimeMillis,
+    /**
+     * 三轮订正：洛雪取链增强层（方案 §4C 回退链 ②）。
+     * 默认 null ⇒ 既有单测零改动；`NasMusicApp` 把同一个 `LxPlayUrlEnhancer`
+     * 同时注入本 manager 与 `MetingApiService`。
+     */
+    private val enhancer: com.nasmusic.tv.backend.network.lx.PlayUrlEnhancer? = null,
 ) {
 
     companion object {
@@ -73,7 +79,12 @@ class NetworkMusicManager(
          * `BaiduNetdiskService.sourceId` / `JamendoService.sourceId`）；
          * 未列出的新源排在最后并按 sourceId 字典序，保证顺序确定。
          */
-        private val FALLBACK_SOURCE_ORDER = listOf(NetworkSongId.METING_SOURCE, "baidu", "jamendo")
+        private val FALLBACK_SOURCE_ORDER = listOf(
+            NetworkSongId.LX_HTTP_SOURCE,
+            NetworkSongId.METING_SOURCE,
+            "baidu",
+            "jamendo"
+        )
     }
 
     /**
@@ -389,8 +400,33 @@ class NetworkMusicManager(
         }
 
         return try {
-            val result = if (rejectedUrls.isEmpty()) svc.resolvePlayUrlDetailed(song, quality)
+            var result = if (rejectedUrls.isEmpty()) svc.resolvePlayUrlDetailed(song, quality)
                 else svc.resolvePlayUrlDetailedWithExclusions(song, quality, rejectedUrls)
+            // 三轮订正：源服务失败后按 §4C 层界显式跨源 fallback：
+            // ① 洛雪脚本 enhancer（只对该 Song 的平台快照有效）→ ② Meting 端点链。
+            // ⛔ 仅当当前源不是 Meting 时才试 Meting，避免同源重复请求。
+            if (!result.isSuccess) {
+                val enhanced = enhancer?.tryResolve(song, quality)
+                if (enhanced?.url != null &&
+                    !PlayUrlFingerprint.isRejected(enhanced.url, rejectedUrls)
+                ) {
+                    AppLog.d(TAG, "resolvePlayUrl: LX enhancer 跨源命中 source=$src")
+                    result = enhanced
+                }
+            }
+            if (!result.isSuccess && src != NetworkSongId.METING_SOURCE) {
+                val meting = services[NetworkSongId.METING_SOURCE]
+                if (meting != null) {
+                    val fallback = if (rejectedUrls.isEmpty()) meting.resolvePlayUrlDetailed(song, quality)
+                        else meting.resolvePlayUrlDetailedWithExclusions(song, quality, rejectedUrls)
+                    if (fallback.isSuccess &&
+                        fallback.url?.let { !PlayUrlFingerprint.isRejected(it, rejectedUrls) } == true
+                    ) {
+                        AppLog.d(TAG, "resolvePlayUrl: Meting 跨源兜底命中 source=$src")
+                        result = fallback
+                    }
+                }
+            }
             val completedAt = nowMs()
             val stillRegistered = services[src] === svc
             if (result.isSuccess) {

@@ -388,6 +388,10 @@
     <string name="settings_group_nas_server_desc">Enter the server address and account on the connect page; this page only has the switch and disconnect</string>
     <string name="settings_group_local_music">Local Library</string>
     <string name="settings_group_netdisk_index">Index &amp; Covers</string>
+    <string name="meting_endpoint_xiaoguan">Xiaoguan API</string>
+    <string name="meting_endpoint_9887665">9887665 Community</string>
+    <string name="settings_source_lx_http">LX HTTP API</string>
+    <string name="settings_source_lx_http_status">GD Music API - independent resolver, can be enabled alongside Meting</string>
     <string name="settings_group_music_sources">Network Music Sources</string>
     <string name="settings_music_sources_desc">Sources used for search and playback. Disabled sources are skipped for search and resolving play URLs</string>
     <string name="settings_source_meting">Meting</string>
@@ -587,6 +591,11 @@
     <string name="settings_meting_preset_endpoints">Preset Endpoints</string>
     <string name="settings_meting_custom_endpoint">Custom Endpoint</string>
     <string name="settings_meting_custom_endpoint_desc">Use other public or self-hosted endpoint</string>
+    <string name="settings_meting_expand">Show all</string>
+    <string name="settings_meting_collapse">Show less</string>
+    <string name="meting_health_normal">Healthy</string>
+    <string name="meting_health_degraded">Degraded</string>
+    <string name="meting_health_cooldown">Cooling down</string>
     <string name="settings_mv_api_url">Video Endpoint</string>
     <string name="settings_mv_api_url_desc">API address for MTV music video search, can use self-hosted proxy or other endpoints</string>
     <string name="settings_mv_api_url_edit">Change Endpoint</string>

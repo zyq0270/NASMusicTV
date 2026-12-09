@@ -208,6 +208,8 @@ class AppPreferences internal constructor(private val context: Context) {
     @Volatile private var cachedDefaultNetworkSource: String = NetworkSongId.METING_SOURCE
     /** 网络源总开关镜像（§7.5；`isSourceEnabledSync` 读它） */
     @Volatile private var cachedMetingEnabled: Boolean = true
+    /** 【LX HTTP API】源开关镜像（三轮订正；与 Meting 各自独立，默认关） */
+    @Volatile private var cachedLxHttpEnabled: Boolean = false
     @Volatile private var cachedNasMusicEnabled: Boolean = true
     @Volatile private var cachedJamendoEnabled: Boolean = true
     /** 洛雪取链通道总开关（§8，默认关；阶段 3 才接 UI） */
@@ -286,6 +288,10 @@ class AppPreferences internal constructor(private val context: Context) {
         scope.launch {
             dataStore.data.map { it[keyMetingEnabled] ?: true }
                 .distinctUntilChanged().collect { cachedMetingEnabled = it }
+        }
+        scope.launch {
+            dataStore.data.map { it[keyLxHttpEnabled] ?: false }
+                .distinctUntilChanged().collect { cachedLxHttpEnabled = it }
         }
         scope.launch {
             dataStore.data.map { it[keyNasMusicEnabled] ?: true }
@@ -401,6 +407,7 @@ class AppPreferences internal constructor(private val context: Context) {
      * **升级后行为与旧版逐字节一致**（新增开关默认全开，洛雪是唯一例外）。
      */
     private val keyMetingEnabled = booleanPreferencesKey("settings_meting_enabled")
+    private val keyLxHttpEnabled = booleanPreferencesKey("settings_lx_http_enabled")
     /** NAS 音乐源开关（v2.39.8，默认 true ⇒ 升级后行为不变） */
     private val keyNasMusicEnabled = booleanPreferencesKey("settings_nas_music_enabled")
     private val keyJamendoEnabled = booleanPreferencesKey("settings_jamendo_enabled")
@@ -1006,6 +1013,7 @@ class AppPreferences internal constructor(private val context: Context) {
             metingEnabled = prefs[keyMetingEnabled] ?: true,
             nasMusicEnabled = prefs[keyNasMusicEnabled] ?: true,
             jamendoEnabled = prefs[keyJamendoEnabled] ?: true,
+            lxHttpEnabled = prefs[keyLxHttpEnabled] ?: false,
             lxEnabled = prefs[keyLxEnabled] ?: false,
             metingApiBaseUrl = endpointOrDefault(prefs[keyMetingApiBaseUrl], MetingApiService.DEFAULT_BASE_URL),
             mvApiBaseUrl = endpointOrDefault(prefs[keyMvApiBaseUrl], BilibiliMvService.DEFAULT_BASE_URL),
@@ -1134,6 +1142,9 @@ class AppPreferences internal constructor(private val context: Context) {
 
     /** 网络源总开关（方案 §7.5）。⛔ 只落盘；注册/注销由 `MainViewModel.setSourceEnabled` 负责。 */
     suspend fun setMetingEnabled(enabled: Boolean) = dataStore.edit { it[keyMetingEnabled] = enabled }
+
+    /** 【LX HTTP API】独立源开关（三轮订正） */
+    suspend fun setLxHttpEnabled(enabled: Boolean) = dataStore.edit { it[keyLxHttpEnabled] = enabled }
 
     /** NAS 音乐源开关（v2.39.8）。⛔ 只落盘；不清连接、不清凭据。 */
     suspend fun setNasMusicEnabled(enabled: Boolean) = dataStore.edit { it[keyNasMusicEnabled] = enabled }
@@ -1517,6 +1528,7 @@ class AppPreferences internal constructor(private val context: Context) {
      */
     fun isSourceEnabledSync(key: String): Boolean = when (key) {
         NetworkSongId.METING_SOURCE -> getMetingEnabledSync()
+        NetworkSongId.LX_HTTP_SOURCE -> getLxHttpEnabledSync()
         SOURCE_NAS -> getNasMusicEnabledSync()
         SOURCE_BAIDU -> getBaiduActiveSync()
         SOURCE_JAMENDO -> getJamendoEnabledSync()
@@ -1525,6 +1537,7 @@ class AppPreferences internal constructor(private val context: Context) {
     }
 
     fun getMetingEnabledSync(): Boolean = cachedMetingEnabled
+    fun getLxHttpEnabledSync(): Boolean = cachedLxHttpEnabled
     fun getNasMusicEnabledSync(): Boolean = cachedNasMusicEnabled
     fun getJamendoEnabledSync(): Boolean = cachedJamendoEnabled
     fun getLxEnabledSync(): Boolean = cachedLxEnabled

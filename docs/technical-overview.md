@@ -30169,3 +30169,21 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **头像链重排（所有者指定）**：`ArtistCoverResolver` 优先级链改为 **网易云 → NAS 后端直取 → 酷狗 → iTunes → 歌曲封面兜底**（原为 NAS 直取第一）。三处同步改：类 KDoc、单曲解析路径（`resolveArtistCover`）、批量解析主体（`resolveCovers` 的 per-artist 链）。既有优先级单测三例均 `enableOnlineSources = false`，backend 命中/落空/异常路径在新顺序下行为不变 ⇒ 无需改测试。
 
 **构建踩坑（记录备查）**：① Room KSP 要求实体与 DAO 分文件（同文件报 MissingType）；② 实体必须 `@PrimaryKey`；③ `SettingsBranch` 主函数贴 JVM 64KB 上限（MethodTooLargeException），两行状态收集 + 参数穿透把它推过线 ⇒ 状态收集抽 `rememberNasCacheState` 顶层辅助、参数穿透留在原位（字节码下沉）。④ `fillMaxHeight` 漏 import。
+
+### 10.451 网络音乐源稳定性：LX HTTP API 并行源 + Meteting 端点轮换（v2.39.46 - 2026-12-09）
+
+**背景**：所有者反馈「Meting 音乐源搜索到很多试听版，需要更稳定的音乐源但不自建」。方案 `docs/network-music-source-stability-plan.md` 三轮定稿后按 §6 实施。门禁口径：只管设计决策闭合与代码侧前置实现，外部网络可达性 / 可得率属运行期健康统计与上线后观察指标，不进门禁。
+
+**D 清死换活（C 开工前置）**：`LxSourceEntry.withNewDefaults` 由「只增不删」改为「清死 + 换活」——用历史退役 URL 集合（`RETIRED_BUILTIN_URLS` / `RETIRED_IDS`）识别旧内置源，只删这些、保留用户自定义源，再补齐当前默认清单。`LxSourceRetirementTest` 四例门禁。
+
+**C 并行源**：新增 `GdMusicApiService`（第 4 个 `NetworkMusicService`），`sourceId = NetworkSongId.LX_HTTP_SOURCE`（`"lx_http"`），只做搜索 + 取链，封面 / 歌词沿用默认空实现。5 分钟窗口 ≤45 次请求、同曲 30s 去重、429 熔断 5 分钟、2s 独立超时；搜索结果写 `Song.networkPlatform` 防收藏回放串台。
+- 身份改造：复用 `NETWORK_MUSIC`，`SourceVisibility` 可见性改 `metingEnabled() || lxHttpEnabled()`；`SearchAggregator` 网络分支只收已启用的 `METING_SOURCE` / `LX_HTTP_SOURCE`；不新增枚举与 UI 标签。
+- 跨源 fallback：`NetworkMusicManager` 构造加 `enhancer: PlayUrlEnhancer?`，resolve 失败后依次试 LX 脚本 enhancer → Meting；`FALLBACK_SOURCE_ORDER` 改为 `[lx_http, meting, baidu, jamendo]`，用户显式 `defaultSource` 仍第一（「LX HTTP API 在前试」= 默认源之后第一候选）。
+- 开关链路：`AppSettings.lxHttpEnabled` / DataStore + 同步镜像、`MainViewModel.setSourceEnabled` 注册 / 注销、`SettingsScreen` 音乐来源行、`NasMusicApp` 注入与注册。设置页开关在 Meting 上方，与 Meting 互相独立；洛雪脚本子块仍依附 Meting 开关。
+- 目录接口：`providesCatalog = false`，歌单 / 艺人页继续走 Meting，不进候选；新源不覆盖 `getPlaylist` / `findArtist` / `getArtistSongs`（显式返回空）。
+
+**B 端点轮换**：`MetingApiService.PRESET_ENDPOINTS` 3 → 5（qijieya 迁新域名 + 新增 xiaoguan / 9887665）；新增 `MetingEndpointHealth` 单级健康统计（连败 3 次冷却 5 分钟，对齐 `LxSourceRegistry` 平台级语义，不凭空加脚本级）。用户显式选中的端点恒第一，健康降序只作用于其余候选；`NETEASE_ONLY_ENDPOINTS` 在 kg/tx 平台过滤。设置页预设端点改折叠区 + 健康徽标（正常 / 降级 / 冷却），默认只显示当前端点 + 展开按钮，展开显示全部，不引入纵向滚动。
+
+**门禁**：`LxSourceRetirementTest`（4 例）、`GdMusicApiServiceTest`（6 例）、`ManagerCrossSourceFallbackTest`（3 例）、`MetingEndpointHealthTest`（4 例，含三态查询）；`testDebugUnitTest --no-daemon -Plofi.city=true` 全绿。
+
+**构建踩坑（记录备查）**：① `MediaType.parse` 在测试里触发 deprecation 报错 ⇒ 用 `"application/json".toMediaType()`；② `MetingApiService.endpointStatus` 返回 internal 枚举 ⇒ 方法须标 `internal`，否则 public 暴露 internal；③ Compose `runCatching` lambda 内不能调 composable（`LocalContext.current` 须提到 lambda 外）；④ Robolectric 下 `org.json.JSONArray` / `JSONObject` 的 `toString()` 返回 null ⇒ 测试用手工拼 JSON 字符串。

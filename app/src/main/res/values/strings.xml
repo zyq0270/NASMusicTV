@@ -393,6 +393,10 @@
     <string name="settings_group_nas_server_desc">服务器地址与账号在连接页填写，本页只做开关与断开</string>
     <string name="settings_group_local_music">本地曲库</string>
     <string name="settings_group_netdisk_index">索引与封面</string>
+    <string name="meting_endpoint_xiaoguan">小观 API</string>
+    <string name="meting_endpoint_9887665">9887665 社区</string>
+    <string name="settings_source_lx_http">LX HTTP API</string>
+    <string name="settings_source_lx_http_status">GD Music API · 独立取链，与 Meting 可同时开启</string>
     <string name="settings_group_music_sources">网络音乐源</string>
     <string name="settings_music_sources_desc">搜索与点播使用的音乐来源。关闭的源不参与搜索，也不再取链</string>
     <string name="settings_source_meting">Meting</string>
@@ -605,6 +609,11 @@
     <string name="settings_meting_preset_endpoints">预设端点</string>
     <string name="settings_meting_custom_endpoint">自定义端点</string>
     <string name="settings_meting_custom_endpoint_desc">使用其他公共端点或自建端点</string>
+    <string name="settings_meting_expand">展开全部</string>
+    <string name="settings_meting_collapse">收起</string>
+    <string name="meting_health_normal">正常</string>
+    <string name="meting_health_degraded">降级</string>
+    <string name="meting_health_cooldown">冷却中</string>
     <string name="settings_mv_api_url">视频端点</string>
     <string name="settings_mv_api_url_desc">MTV 音乐视频搜索所用 API 地址，可自建代理或替换为其他端点</string>
     <string name="settings_mv_api_url_edit">修改端点</string>

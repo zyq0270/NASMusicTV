@@ -1,0 +1,65 @@
+package com.nasmusic.tv.backend.network
+
+/**
+ * Meting 端点健康统计（方案 §4B）：**单级**（端点级），对齐 `LxSourceRegistry` 的平台级语义。
+ *
+ * - 连续 3 次失败 ⇒ 该端点降级 5 分钟，只影响这一个端点；
+ * - 成功清计数与降级；
+ * - 用户显式选择的端点不被移出链，只在**其余候选**里按健康度降序（`sortByHealth`）。
+ *
+ * ⛔ 不要为了「两级语义统一」给端点凭空加脚本级——Meting 没有脚本概念。
+ */
+internal class MetingEndpointHealth(
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    private val streak = HashMap<String, Int>()
+    private val cooldownUntil = HashMap<String, Long>()
+
+    /** 健康三态（设置页徽标，方案 §4B）：正常 / 连败降级 / 失败冷却。 */
+    enum class Status { HEALTHY, DEGRADED, COOLDOWN }
+
+    companion object {
+        const val FAIL_THRESHOLD = 3
+        const val COOLDOWN_MS = 5 * 60 * 1000L
+    }
+
+    /** 设置页徽标快照查询；冷却到期时顺手清理计数（与 isHealthy 一致），否则徽标会卡在 DEGRADED。 */
+    fun statusOf(endpoint: String): Status {
+        val until = cooldownUntil[endpoint]
+        if (until != null) {
+            if (clock() < until) return Status.COOLDOWN
+            cooldownUntil.remove(endpoint)
+            streak.remove(endpoint)
+            return Status.HEALTHY
+        }
+        return if ((streak[endpoint] ?: 0) > 0) Status.DEGRADED else Status.HEALTHY
+    }
+
+    fun isHealthy(endpoint: String): Boolean {
+        val until = cooldownUntil[endpoint] ?: return true
+        if (clock() < until) return false
+        cooldownUntil.remove(endpoint)
+        streak.remove(endpoint)
+        return true
+    }
+
+    fun markFailure(endpoint: String) {
+        val next = (streak[endpoint] ?: 0) + 1
+        streak[endpoint] = next
+        if (next >= FAIL_THRESHOLD) cooldownUntil[endpoint] = clock() + COOLDOWN_MS
+    }
+
+    fun markSuccess(endpoint: String) {
+        streak.remove(endpoint)
+        cooldownUntil.remove(endpoint)
+    }
+
+    /** 用户显式选中的 `current` 恒排第一；其余按健康度稳定排序（健康在前）。 */
+    fun sortByHealth(current: String, endpoints: List<String>): List<String> {
+        val stable = endpoints.distinct()
+        return buildList {
+            if (current in stable) add(current)
+            stable.filter { it != current }.sortedBy { !isHealthy(it) }.forEach { add(it) }
+        }
+    }
+}

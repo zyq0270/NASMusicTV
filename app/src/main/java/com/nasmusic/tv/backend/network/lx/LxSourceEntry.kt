@@ -67,19 +67,27 @@ internal data class LxSourceEntry(
         }
 
         /**
-         * 把**后加进 [DEFAULT] 的内置源**补进用户已有列表（v2.39.8）。
+         * 把**后加进 [DEFAULT] 的内置源**补进用户已有列表（v2.39.8），并**清死换活**（2026-12-08）。
          *
          * 为什么需要它：`parseList` 只在**从未写过** DataStore 时回退 [DEFAULT]。先装旧版的用户
          * 库里只有墨澜 + 星海，后来实测能播的 1010 / 星澜 / HYW 永远不会出现在设置页
          * —— 表现为「验证过的源没加进设置页」。
          *
-         * ⚠️ 按 id 去重、**只增不删**：本仓库没有「删除脚本」入口，所以补回来不会与用户的删除意图冲突；
-         * 用户的启停选择与验证结果都保留（只补缺失的 id）。
+         * ⚠️ 清死换活（所有者裁决）：`DEFAULT` 换清单后，**历史出厂清单里已被移除的条目自动剔除**，
+         * 否则老用户设置页会出现「旧 5 条 + 新 5 条 = 10 条」，其中旧 5 条永远验证失败。
+         * 判据是 `RETIRED_BUILTIN_URLS` 的 id 集合：只清**历史上由本仓库出厂过的 URL**，
+         * ⛔ 用户从 URL 导入的自定义源不在集合里，永不自动删除（用户自行管理）。
+         *
+         * 用户的启停选择与验证结果都保留（只补缺失的 id、只删已退役的内置 id）。
          */
-        private fun withNewDefaults(stored: List<LxSourceEntry>): List<LxSourceEntry> {
-            val known = stored.mapTo(HashSet()) { it.id }
+        internal fun withNewDefaults(stored: List<LxSourceEntry>): List<LxSourceEntry> {
+            val currentIds = DEFAULT.mapTo(HashSet()) { it.id }
+            // 清死：只删历史出厂 URL 中已被当前清单移除的条目；自定义源（不在退役集合）保留
+            val kept = stored.filter { it.id !in RETIRED_IDS || it.id in currentIds }
+            // 换活：补当前清单里缺失的 id
+            val known = kept.mapTo(HashSet()) { it.id }
             val missing = DEFAULT.filter { it.id !in known }
-            return if (missing.isEmpty()) stored else stored + missing
+            return if (missing.isEmpty()) kept else kept + missing
         }
 
         fun toListJson(entries: List<LxSourceEntry>): String =
@@ -120,6 +128,22 @@ internal data class LxSourceEntry(
          * ⚠️ 内存：每个启用的脚本常驻一个 QuickJS runtime（§9.3 单 runtime < 15 MB）。
          * 5 个全开在老电视上偏高，子块底部有「建议只留 1~2 个」的提示。
          */
+        /**
+         * 历史出厂 URL（已退役）——`idOf(url)` 派生 id，与当前 [DEFAULT] 逐条比对即可识别旧条目。
+         *
+         * ⚠️ 这里只放**本仓库真的出厂过的 URL**：⛔ 不要把用户自定义 URL 加进来，
+         * 否则清死换活会越权删除用户数据。每次换 [DEFAULT] 清单时，把被替换掉的老 URL 追加到这里。
+         */
+        private val RETIRED_BUILTIN_URLS: List<String> = listOf(
+            "https://raw.githubusercontent.com/shiliu6924/lx-music-source/main/墨澜2.3.4.js",
+            "https://zrcdy.dpdns.org/lx/xinghai-music-sourcev2.3.15.js",
+            "https://raw.githubusercontent.com/Lingeng27/lx-music-1010-source/main/1010.js",
+            "https://raw.githubusercontent.com/shiliu6924/lx-music-source/main/星澜4.0.0.js",
+            "https://raw.githubusercontent.com/shiliu6924/lx-music-source/main/HYW1.2.0.js",
+        )
+
+        private val RETIRED_IDS: Set<String> by lazy { RETIRED_BUILTIN_URLS.mapTo(HashSet()) { idOf(it) } }
+
         val DEFAULT: List<LxSourceEntry> = listOf(
             entry(
                 name = "墨澜 Molan",

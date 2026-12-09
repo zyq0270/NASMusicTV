@@ -184,7 +184,10 @@ class MetingApiService(
         val PRESET_ENDPOINTS: List<Pair<Int, String>> = listOf(
             R.string.meting_endpoint_mikus to "https://meting.mikus.ink/api",
             R.string.meting_endpoint_redcha to "https://meting.api.redcha.cn/api",
-            R.string.meting_endpoint_qijieya to "https://api.qijieya.cn/meting"
+            // 三轮订正：qijieya 迁到新域名（同一服务，不算新增）
+            R.string.meting_endpoint_qijieya to "https://musicapi.qijieya.cn/meting",
+            R.string.meting_endpoint_xiaoguan to "https://met.api.xiaoguan.fit/api",
+            R.string.meting_endpoint_9887665 to "https://meting-api.9887665.xyz/api"
         )
 
         /**
@@ -283,10 +286,13 @@ class MetingApiService(
             AppLog.d(DIAG, "search: trying endpoint[$index]='${endpoint.take(60)}'")
             val songs = searchWithEndpoint(keyword, endpoint)
             if (songs.isNotEmpty()) {
+                endpointHealth.markSuccess(endpoint)
                 AppLog.d(DIAG, "search: endpoint[$index] returned ${songs.size} songs, success")
                 AppLog.d(DIAG, "=== search end ===")
                 return@withContext songs
             }
+            // 三轮订正：连续 3 次失败 ⇒ 该端点冷却 5 分钟（只影响自己）
+            endpointHealth.markFailure(endpoint)
             AppLog.d(DIAG, "search: endpoint[$index] returned empty, trying next")
         }
 
@@ -307,17 +313,25 @@ class MetingApiService(
      * ⚠️ 预设端点来自构造参数 [presetEndpoints]（默认 [PRESET_ENDPOINTS]，线上等价），
      * 目的是让单测能注入 MockWebServer 或空列表、**不打真实公网**——见该参数 KDoc。
      */
+    /**
+     * 端点健康状态（方案 §4B）：单级 3 次失败 / 5 分钟冷却，
+     * 用户显式选中的端点恒第一，其余按健康度降序。
+     */
+    private val endpointHealth = MetingEndpointHealth()
+
+    /** 设置页健康徽标取快照（方案 §4B）：url 先归一化，与统计键一致。 */
+    internal fun endpointStatus(url: String): com.nasmusic.tv.backend.network.MetingEndpointHealth.Status =
+        endpointHealth.statusOf(url.trim().trimEnd('/'))
+
     private fun buildEndpointFallbackOrder(currentBase: String): List<String> {
         val normalized = currentBase.trim().trimEnd('/')
-        val result = mutableListOf(normalized)
-        // 添加其他预设端点（去重）
-        presetEndpoints.forEach { (_, url) ->
-            val presetNormalized = url.trim().trimEnd('/')
-            if (presetNormalized != normalized) {
-                result.add(presetNormalized)
-            }
+        val candidates = presetEndpoints.map { it.second.trim().trimEnd('/') }
+        // 三轮订正：kg/tx 平台跳过已知 netease-only 端点，避免无效请求
+        val server = serverProvider()
+        val platformAllowed = candidates.filter { url ->
+            !(server != DEFAULT_SERVER && isNeteaseOnlyEndpoint(url))
         }
-        return result
+        return endpointHealth.sortByHealth(normalized, listOf(normalized) + platformAllowed)
     }
 
     /**

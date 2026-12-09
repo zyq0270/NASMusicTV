@@ -13,7 +13,7 @@ import java.io.File
  *
  * | # | 钉住的东西 | 漏了会是什么症状 |
  * |---|---|---|
- * | G1 | `NasMusicApp` 构造期按 `bootSettings` 决定注册（meting / jamendo），且**不读**同步镜像 | 冷启动竞态下镜像还是默认值 ⇒ 关掉的源被注册回来 |
+ * | G1 | `NasMusicApp` 构造期按 `bootSettings` 决定注册（meting / lxHttp / jamendo），且**不读**同步镜像 | 冷启动竞态下镜像还是默认值 ⇒ 关掉的源被注册回来 |
  * | G2 | `repairDefaultNetworkSource`：无源时**先返回 null 再写盘**，有源时按优先级切 | 全关时把默认源写成空 / 写了一个不存在的源 |
  * | G3 | 卡⑤ 候选 = `musicSources.filter { enabled }`；全关时给红字引导 | 关掉的源还能被选成默认源；全关时显示空白 |
  * | G4 | 卡③ 的索引区块**不再挂外层 `if`** | 「百度网盘卡正常、索引区块凭空消失」 |
@@ -79,14 +79,26 @@ class NetworkSourceSwitchGateTest {
         val section = flatten(mainSource("ui/screens/settings/SourcesSettingsSection.kt"))
 
         // 破坏 1：meting 改为无条件注册（开关失效）
-        val unconditional = metingConditional.replace(app, "mapOf(NetworkSongId.METING_SOURCE to metingApiService)")
+        val unconditional = app.replace(
+            "if (bootSettings.metingEnabled) put(NetworkSongId.METING_SOURCE, metingApiService)",
+            "put(NetworkSongId.METING_SOURCE, metingApiService)"
+        )
         assertTrue("自证失效：破坏样本 1 没改动到文本（写法变了，请同步更新锚串）", unconditional != app)
         assertTrue("护栏失效：无条件注册仍被判正", registrationProblems(unconditional).isNotEmpty())
 
+        // 破坏 1b：LX HTTP API 改为无条件注册（独立开关失效）
+        val lxHttpUnconditional = app.replace(
+            "if (bootSettings.lxHttpEnabled) put(NetworkSongId.LX_HTTP_SOURCE, gdMusicApiService)",
+            "put(NetworkSongId.LX_HTTP_SOURCE, gdMusicApiService)"
+        )
+        assertTrue("自证失效：破坏样本 1b 没改动到文本", lxHttpUnconditional != app)
+        assertTrue("护栏失效：LX HTTP API 无条件注册仍被判正",
+            registrationProblems(lxHttpUnconditional).isNotEmpty())
+
         // 破坏 2：改用同步镜像决定注册（冷启动竞态）
         val mirrorDecided = app.replace(
-            "if (bootSettings.metingEnabled) {",
-            "if (appPreferences.getMetingEnabledSync()) {"
+            "if (bootSettings.metingEnabled) put(NetworkSongId.METING_SOURCE, metingApiService)",
+            "if (appPreferences.getMetingEnabledSync()) put(NetworkSongId.METING_SOURCE, metingApiService)"
         )
         assertTrue("自证失效：破坏样本 2 没改动到文本", mirrorDecided != app)
         assertTrue("护栏失效：用同步镜像决定注册仍被判正",
@@ -125,11 +137,18 @@ class NetworkSourceSwitchGateTest {
     // ─────────────────── 判据（纯函数，便于负向自证复用） ───────────────────
 
     /**
-     * meting 的条件注册形状：`if (bootSettings.metingEnabled) { mapOf(…) } else { emptyMap() }`。
-     * 大括号可选 —— `flatten` 之后写法差异只剩 `{ }`，不该让门因为多一对括号判负。
+     * meting 的条件注册形状（三轮订正：`buildMap { if (…) put(…) }`）：
+     * 由 `bootSettings.metingEnabled` 决定是否 put，未启用时不进 bootServices。
+     * ⛔ 旧写法 `mapOf(…) else emptyMap()` 已被 `buildMap + put` 取代（LX HTTP API 需并列注册），
+     *    判据随合法实现演进，但「开关决定注册」的事实源口径不变。
      */
     private val metingConditional = Regex(
-        """if \(bootSettings\.metingEnabled\)\s*\{?\s*mapOf\(NetworkSongId\.METING_SOURCE to metingApiService\)\s*\}?\s*else\s*\{?\s*emptyMap\(\)\s*\}?"""
+        """buildMap\s*\{[^}]*if \(bootSettings\.metingEnabled\)\s*put\(NetworkSongId\.METING_SOURCE, metingApiService\)"""
+    )
+
+    /** 【LX HTTP API】条件注册（三轮订正新增）：与 meting 各自独立，由 `lxHttpEnabled` 决定。 */
+    private val lxHttpConditional = Regex(
+        """if \(bootSettings\.lxHttpEnabled\)\s*put\(NetworkSongId\.LX_HTTP_SOURCE, gdMusicApiService\)"""
     )
 
     private val bootSnapshotRead = Regex(
@@ -139,7 +158,10 @@ class NetworkSourceSwitchGateTest {
     private fun registrationProblems(app: String): List<String> {
         val problems = mutableListOf<String>()
         if (!metingConditional.containsMatchIn(app)) {
-            problems += "meting 注册没有由 `bootSettings.metingEnabled` 决定（缺 if/else 条件注册）"
+            problems += "meting 注册没有由 `bootSettings.metingEnabled` 决定（buildMap 内缺 if/put 条件注册）"
+        }
+        if (!lxHttpConditional.containsMatchIn(app)) {
+            problems += "【LX HTTP API】注册没有由 `bootSettings.lxHttpEnabled` 决定（独立开关失效）"
         }
         // v2.39.23：三次独立 runBlocking 收敛为 readBootSnapshot() 合并读，事实源口径不变。
         // 允许 try/catch 兜底：只认「bootSettings 由 boot.settings 派生，且中间确有 DataStore 快照读取」，

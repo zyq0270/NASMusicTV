@@ -1414,6 +1414,14 @@ internal fun SettingsScreenNetworkTail(
                     // （BaiduNetdiskService / JamendoService 的 getPlaylist 直接返回空）。
                     providesCatalog = true,
                 ),
+                // 三轮订正：【LX HTTP API】独立源行（不提供目录能力 ⇒ providesCatalog=false）
+                MusicSourceRow(
+                    key = com.nasmusic.tv.backend.network.NetworkSongId.LX_HTTP_SOURCE,
+                    title = stringResource(R.string.settings_source_lx_http),
+                    status = stringResource(R.string.settings_source_lx_http_status),
+                    enabled = settings.lxHttpEnabled,
+                    providesCatalog = false,
+                ),
             )
             SourcesSettingsSection(
                 state = SourcesSettingsState(

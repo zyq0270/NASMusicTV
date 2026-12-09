@@ -145,6 +145,10 @@ class NasMusicApp : Application(), ImageLoaderFactory {
     lateinit var metingApiService: MetingApiService
         private set
 
+    /** 【LX HTTP API】第 4 个 NetworkMusicService（三轮订正；与 Meting 各自独立注册） */
+    lateinit var gdMusicApiService: com.nasmusic.tv.backend.network.GdMusicApiService
+        private set
+
     // ─────────────── 洛雪（LX）取链（方案 §5）───────────────
     // 四个组件都是 internal：类型本身不对外暴露，只有 MainViewModel（同模块）用得到。
     /** 脚本级 / 平台级健康状态（§5.5） */
@@ -248,6 +252,7 @@ class NasMusicApp : Application(), ImageLoaderFactory {
             localEnabled = { cachedLocalMusicEnabled },
             // Meting（网络音乐）源开关
             metingEnabled = { appPreferences.isSourceEnabledSync(NetworkSongId.METING_SOURCE) },
+            lxHttpEnabled = { appPreferences.isSourceEnabledSync(NetworkSongId.LX_HTTP_SOURCE) },
             // 百度网盘：启用 **且** 已登录（= CloudDriveConfig.isActive）
             baiduActive = { appPreferences.isSourceEnabledSync(AppPreferences.SOURCE_BAIDU) },
             // Jamendo 源开关（clientId 非空由 SourceVisibility 自己判）
@@ -652,6 +657,10 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
         if (bootSettings.lxEnabled) {
             applicationScope.launch { refreshLxRuntime() }
         }
+        // 三轮订正：【LX HTTP API】第 4 个 NetworkMusicService（GD API 为首个后端）
+        gdMusicApiService = com.nasmusic.tv.backend.network.GdMusicApiService(
+            platformProvider = { appPreferences.network.getMusicSourceSync() },
+        )
         metingApiService = MetingApiService(
             baseUrlProvider = { appPreferences.network.getMetingApiBaseUrlSync() },
             serverProvider = { appPreferences.network.getMusicSourceSync() },
@@ -668,13 +677,15 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
             enhancer = lxPlayUrlEnhancer,
         )
         // ⛔ 不要「先全注册再注销」：中间会有一瞬所有源都在（方案 §7.7 第 4 条）
-        val bootServices = if (bootSettings.metingEnabled) {
-            mapOf(NetworkSongId.METING_SOURCE to metingApiService)
-        } else {
-            emptyMap()
+        val bootServices = buildMap {
+            if (bootSettings.metingEnabled) put(NetworkSongId.METING_SOURCE, metingApiService)
+            // 三轮订正：LX HTTP API 与 Meting 各自独立注册
+            if (bootSettings.lxHttpEnabled) put(NetworkSongId.LX_HTTP_SOURCE, gdMusicApiService)
         }
         networkMusicManager = NetworkMusicManager(
             services = bootServices,
+            // 三轮订正：同一个 enhancer 同时注入 manager（跨源 fallback ②）与 MetingApiService（取链增强）
+            enhancer = lxPlayUrlEnhancer,
             defaultSourceProvider = { appPreferences.network.getDefaultNetworkSourceSync() },
             // v2.35.0 多码率：全局默认档位 + 单曲覆盖（两级模型，方案 §2.3）
             // ⛔ 2026-11-11 电视崩溃修正：本机放不了 FLAC ⇒ 无损档自动退到 320kbps（并一次性告知）
@@ -918,6 +929,9 @@ autoDownloadController = com.nasmusic.tv.backend.download.AutoDownloadController
             localMusicEnabled = { appPreferences.appSettings.first().localMusicEnabled },
             // v2.39.8：NAS 源开关同样实时读（不传构造期快照）
             nasMusicEnabled = { appPreferences.appSettings.first().nasMusicEnabled },
+            // 三轮订正：网络源过滤的两个开关快照（与 SourceVisibility 同一口径）
+            metingEnabledSnapshot = { appPreferences.isSourceEnabledSync(NetworkSongId.METING_SOURCE) },
+            lxHttpEnabledSnapshot = { appPreferences.isSourceEnabledSync(NetworkSongId.LX_HTTP_SOURCE) },
             // P1a（方案 §3.3 G2）：注入可见性判定器 —— 聚合器的百度 / Jamendo / 网络源分支
             // 改为显式判「用户开没开」（此前只看实例非空 ⇒ 关源后照样返回结果，§5.2）。
             sourceVisibility = sourceVisibility
