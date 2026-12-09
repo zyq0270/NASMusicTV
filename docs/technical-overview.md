@@ -30187,3 +30187,18 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **门禁**：`LxSourceRetirementTest`（4 例）、`GdMusicApiServiceTest`（6 例）、`ManagerCrossSourceFallbackTest`（3 例）、`MetingEndpointHealthTest`（4 例，含三态查询）；`testDebugUnitTest --no-daemon -Plofi.city=true` 全绿。
 
 **构建踩坑（记录备查）**：① `MediaType.parse` 在测试里触发 deprecation 报错 ⇒ 用 `"application/json".toMediaType()`；② `MetingApiService.endpointStatus` 返回 internal 枚举 ⇒ 方法须标 `internal`，否则 public 暴露 internal；③ Compose `runCatching` lambda 内不能调 composable（`LocalContext.current` 须提到 lambda 外）；④ Robolectric 下 `org.json.JSONArray` / `JSONObject` 的 `toString()` 返回 null ⇒ 测试用手工拼 JSON 字符串。
+
+### 10.452 Meting 端点健康统计接入取链链 + 线程安全（v2.39.46 同版本内收尾修复 - 2026-12-09）
+
+**问题**（@oracle 验证发现 2 项）：① `MetingApiService` 的 `endpointHealth.markSuccess/markFailure` 此前只在搜索链 `searchViaEndpoints` 调用，取链链（`resolvePlayUrlDetailed` 与 `resolveLyrics`）完全没有端点健康记录 ⇒ 端点健康统计只反映搜索链路的端点质量，播放 / 歌词链路的端点连败与成功无法被排序与徽标感知；② `MetingEndpointHealth` 内部的 `streak` / `cooldownUntil` 是普通 `HashMap`，而 `markFailure/markSuccess` 跑在 IO 线程（取链 / 搜索链），`statusOf/isHealthy` 同时被主线程（设置页徽标）与 IO 线程（`sortByHealth`）访问 ⇒ 存在跨线程数据竞争。
+
+**修复 1：取链链接入健康统计（与搜索链同口径，端点维度、每端点尝试完标记一次）**
+- `resolveDetailedInternal`：每个端点的档位链循环前置 `endpointSucceeded` 标志；任一档拿到直链并返回前记 `markSuccess(endpoint)` 并置标志；该端点整条档位链跑完（未返回）后记 `markFailure(endpoint)`。总预算耗尽触发的 `break@budgetLoop` 不算端点尝试完成，不记标记（避免因全局预算误伤端点健康）。
+- `resolveLyrics`：端点返回非空歌词、返回前记 `markSuccess(endpoint)`；每个端点迭代结束（空结果或异常）后记 `markFailure(endpoint)`。
+
+**修复 2：线程安全**
+- `MetingEndpointHealth` 的 `streak` / `cooldownUntil` 由 `HashMap` 改为 `ConcurrentHashMap`，对齐 `LxSourceRegistry` 的健康注册表模式；`get/put/remove` 语义不变，调用方无需改动。
+
+**门禁**：新增 `MetingResolveEndpointHealthTest`（3 例，不打公网，首选端点 `/api` + fallback 端点 `/api-fallback` 均为同一台 MockWebServer 路径）——取链链全端点失败时两端点均记 `DEGRADED`；取链链命中端点后记 `markSuccess` 清 streak（HEALTHY）、未命中端点保持 `DEGRADED`；歌词链成功 / 失败均按同口径记入健康统计。
+
+**验证**：`testDebugUnitTest --no-daemon -Pkotlin.compiler.execution.strategy=in-process` 定向跑 `MetingEndpointHealthTest` / `MetingResolveEndpointHealthTest` / `MetingResolveTest` / `MetingProbeWiringTest` / `NeteasePrioritySearchTest` 全绿；`compileDebugKotlin` 通过。

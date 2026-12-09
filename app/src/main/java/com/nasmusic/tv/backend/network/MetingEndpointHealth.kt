@@ -1,5 +1,7 @@
 package com.nasmusic.tv.backend.network
 
+import java.util.concurrent.ConcurrentHashMap
+
 /**
  * Meting 端点健康统计（方案 §4B）：**单级**（端点级），对齐 `LxSourceRegistry` 的平台级语义。
  *
@@ -8,12 +10,16 @@ package com.nasmusic.tv.backend.network
  * - 用户显式选择的端点不被移出链，只在**其余候选**里按健康度降序（`sortByHealth`）。
  *
  * ⛔ 不要为了「两级语义统一」给端点凭空加脚本级——Meting 没有脚本概念。
+ *
+ * ⛔ 线程安全：`markFailure/markSuccess` 在 IO 线程（取链 / 搜索链）调用，
+ * `statusOf/isHealthy` 在主线程（设置页徽标）与 IO 线程（`sortByHealth`）都会访问
+ * ⇒ 内部一律用 `ConcurrentHashMap`（与 `LxSourceRegistry` 一致），消除跨线程数据竞争。
  */
 internal class MetingEndpointHealth(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val streak = HashMap<String, Int>()
-    private val cooldownUntil = HashMap<String, Long>()
+    private val streak = ConcurrentHashMap<String, Int>()
+    private val cooldownUntil = ConcurrentHashMap<String, Long>()
 
     /** 健康三态（设置页徽标，方案 §4B）：正常 / 连败降级 / 失败冷却。 */
     enum class Status { HEALTHY, DEGRADED, COOLDOWN }

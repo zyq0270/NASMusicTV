@@ -20,6 +20,10 @@
 
 - 升级后自动把内置 LX 脚本源更新为当前有效清单，已失效的内置源不再出现；用户添加或导入的源不受影响。
 
+### Fixed
+
+- Meting 端点健康统计接入取链链：播放直链解析（`resolvePlayUrlDetailed`）与歌词获取（`resolveLyrics`）的端点尝试同样记录成功/失败，与搜索链口径一致；`MetingEndpointHealth` 内部改用 `ConcurrentHashMap` 消除跨线程数据竞争。
+
 ## [v2.39.45] - 2026-12-08
 
 > NAS 曲库启动秒显：歌曲/专辑列表本地缓存 + 设置页缓存管理；头像解析链调整。

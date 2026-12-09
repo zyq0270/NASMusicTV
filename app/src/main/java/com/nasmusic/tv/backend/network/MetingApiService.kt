@@ -565,6 +565,9 @@ class MetingApiService(
             val deadline = System.currentTimeMillis() + RESOLVE_BUDGET_MS
             fun remainingMs(): Long = deadline - System.currentTimeMillis()
             budgetLoop@ for (endpoint in endpoints) {
+                // 端点级健康统计（方案 §4B，与搜索链同口径）：该端点整条档位链跑完后，
+                // 成功（任一档拿到直链并返回）记一次成功；未成功记一次失败。
+                var endpointSucceeded = false
                 for (br in brChain) {
                     val remaining = remainingMs()
                     if (remaining < MIN_REQUEST_BUDGET_MS) {
@@ -600,6 +603,8 @@ class MetingApiService(
                                     }
                                 }
                                 AppLog.d(TAG, "resolvePlayUrl: resolved via '$endpoint' br=$br (actual=$actual) for netId=$netId")
+                                endpointHealth.markSuccess(endpoint)
+                                endpointSucceeded = true
                                 return@withContext guard(ResolveResult(fetched.url, actual))
                             }
                             is PlayUrlFetch.Miss -> {
@@ -613,6 +618,7 @@ class MetingApiService(
                         AppLog.d(TAG, "resolvePlayUrl: endpoint '$endpoint' br=$br failed: ${e.message}")
                     }
                 }
+                if (!endpointSucceeded) endpointHealth.markFailure(endpoint)
             }
             AppLog.e(
                 TAG,
@@ -642,6 +648,7 @@ class MetingApiService(
                     // G3-06：限量读取（歌词正文正常远小于 1 MB）
                     val text = response.body?.source()?.let { readBodyLimited(it, MAX_BODY_BYTES_LYRICS) }
                     if (!text.isNullOrBlank()) {
+                        endpointHealth.markSuccess(endpoint)
                         AppLog.d(TAG, "resolveLyrics: resolved via '$endpoint' for netId=$netId, len=${text.length}")
                         return@withContext text
                     }
@@ -650,6 +657,7 @@ class MetingApiService(
             } catch (e: Exception) {
                 AppLog.d(TAG, "resolveLyrics: endpoint '$endpoint' failed: ${e.message}")
             }
+            endpointHealth.markFailure(endpoint)
         }
         AppLog.w(TAG, "resolveLyrics: all endpoints failed for netId=$netId")
         null
