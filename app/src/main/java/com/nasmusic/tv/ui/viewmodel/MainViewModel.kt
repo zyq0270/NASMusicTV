@@ -2460,6 +2460,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         }
     }
 
+    /** 手动「清除百度网盘索引缓存」—— 删索引文件 + 失效内存缓存（重建入口在设置来源页）。 */
+    fun clearBaiduIndexCache() {
+        viewModelScope.launch { netVM.clearBaiduIndexCache() }
+    }
+
     /** 缓存重建进度（设置页进度条用）。 */
     sealed class NasCacheRebuildState {
         object Idle : NasCacheRebuildState()

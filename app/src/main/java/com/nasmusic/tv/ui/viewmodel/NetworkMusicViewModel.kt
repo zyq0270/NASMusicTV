@@ -824,6 +824,15 @@ class NetworkMusicViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** v2.39.45：清除百度网盘索引缓存 —— 删索引文件 + 失效内存缓存 + 状态归零（重建入口在设置来源页）。 */
+    fun clearBaiduIndexCache() {
+        baiduIndexCache.clear()
+        _baiduIndexScanned.value = 0
+        _baiduIndexLastSync.value = 0L
+        onMergedDataInvalidated?.invoke()
+        AppLog.i("NetworkMusicViewModel", "clearBaiduIndexCache: index cache cleared")
+    }
+
     fun rebuildBaiduIndex() {
         if (_baiduIndexScanning.value) return
         viewModelScope.launch {

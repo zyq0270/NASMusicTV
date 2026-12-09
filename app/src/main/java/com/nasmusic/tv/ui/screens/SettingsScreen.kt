@@ -146,6 +146,8 @@ internal data class SettingsScreenParams(
         com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo(0L, 0, 0),
     val onRebuildNasCache: () -> Unit = {},
     val onClearNasCache: () -> Unit = {},
+    /** v2.39.45：百度网盘索引缓存「清除」（删索引文件 + 失效内存缓存） */
+    val onClearBaiduIndexCache: () -> Unit = {},
     val storageAvailableBytes: Long = 0L,
     val cacheLimits: com.nasmusic.tv.data.cache.CacheLimitsSnapshot = com.nasmusic.tv.data.cache.CacheLimits.current(),
     val offlinePolicy: com.nasmusic.tv.data.model.OfflinePolicy = com.nasmusic.tv.data.model.OfflinePolicy.OFF,
@@ -734,19 +736,11 @@ internal fun SettingsSectionRouter(
                 onSelectLogsMinLevel = params.onSelectLogsMinLevel,
                 displaySection = displaySection,
                 sectionListState = sectionListState,
-                // v2.39.45：缓存管理页 —— NAS 曲库缓存 + 百度网盘索引缓存（自「音乐来源」页迁入）
-                nasCacheRebuild = params.nasCacheRebuild,
+                // v2.39.45：缓存管理页 —— NAS 缓存概况 + 百度索引数量（重建入口都在来源页）
                 nasCacheInfo = params.nasCacheInfo,
-                baiduEnabled = params.baiduEnabled,
-                baiduLoggedIn = params.baiduLoggedIn,
                 baiduIndexScanned = params.baiduIndexScanned,
-                baiduIndexScanning = params.baiduIndexScanning,
-                baiduApicExtracting = params.baiduApicExtracting,
-                baiduApicExtracted = params.baiduApicExtracted,
-                baiduApicTotal = params.baiduApicTotal,
-                onRebuildNasCache = params.onRebuildNasCache,
                 onClearNasCache = params.onClearNasCache,
-                onRebuildBaiduIndex = params.onRebuildBaiduIndex,
+                onClearBaiduIndexCache = params.onClearBaiduIndexCache,
             )
                 }
                 SettingsSection.ABOUT -> item {
@@ -873,19 +867,11 @@ internal fun SettingsSectionRouter(
                 onSelectLogsMinLevel = params.onSelectLogsMinLevel,
                 displaySection = displaySection,
                 sectionListState = sectionListState,
-                // v2.39.45：缓存管理页 —— NAS 曲库缓存 + 百度网盘索引缓存（自「音乐来源」页迁入）
-                nasCacheRebuild = params.nasCacheRebuild,
+                // v2.39.45：缓存管理页 —— NAS 缓存概况 + 百度索引数量（重建入口都在来源页）
                 nasCacheInfo = params.nasCacheInfo,
-                baiduEnabled = params.baiduEnabled,
-                baiduLoggedIn = params.baiduLoggedIn,
                 baiduIndexScanned = params.baiduIndexScanned,
-                baiduIndexScanning = params.baiduIndexScanning,
-                baiduApicExtracting = params.baiduApicExtracting,
-                baiduApicExtracted = params.baiduApicExtracted,
-                baiduApicTotal = params.baiduApicTotal,
-                onRebuildNasCache = params.onRebuildNasCache,
                 onClearNasCache = params.onClearNasCache,
-                onRebuildBaiduIndex = params.onRebuildBaiduIndex,
+                onClearBaiduIndexCache = params.onClearBaiduIndexCache,
             )
                 }
                 SettingsSection.NETWORK -> item {
@@ -1012,19 +998,11 @@ internal fun SettingsSectionRouter(
                 onSelectLogsMinLevel = params.onSelectLogsMinLevel,
                 displaySection = displaySection,
                 sectionListState = sectionListState,
-                // v2.39.45：缓存管理页 —— NAS 曲库缓存 + 百度网盘索引缓存（自「音乐来源」页迁入）
-                nasCacheRebuild = params.nasCacheRebuild,
+                // v2.39.45：缓存管理页 —— NAS 缓存概况 + 百度索引数量（重建入口都在来源页）
                 nasCacheInfo = params.nasCacheInfo,
-                baiduEnabled = params.baiduEnabled,
-                baiduLoggedIn = params.baiduLoggedIn,
                 baiduIndexScanned = params.baiduIndexScanned,
-                baiduIndexScanning = params.baiduIndexScanning,
-                baiduApicExtracting = params.baiduApicExtracting,
-                baiduApicExtracted = params.baiduApicExtracted,
-                baiduApicTotal = params.baiduApicTotal,
-                onRebuildNasCache = params.onRebuildNasCache,
                 onClearNasCache = params.onClearNasCache,
-                onRebuildBaiduIndex = params.onRebuildBaiduIndex,
+                onClearBaiduIndexCache = params.onClearBaiduIndexCache,
             )
                 }
                 SettingsSection.LOGS -> item {
@@ -1090,19 +1068,11 @@ internal fun SettingsSectionRouter(
                 onSelectLogsMinLevel = params.onSelectLogsMinLevel,
                 displaySection = displaySection,
                 sectionListState = sectionListState,
-                // v2.39.45：缓存管理页 —— NAS 曲库缓存 + 百度网盘索引缓存（自「音乐来源」页迁入）
-                nasCacheRebuild = params.nasCacheRebuild,
+                // v2.39.45：缓存管理页 —— NAS 缓存概况 + 百度索引数量（重建入口都在来源页）
                 nasCacheInfo = params.nasCacheInfo,
-                baiduEnabled = params.baiduEnabled,
-                baiduLoggedIn = params.baiduLoggedIn,
                 baiduIndexScanned = params.baiduIndexScanned,
-                baiduIndexScanning = params.baiduIndexScanning,
-                baiduApicExtracting = params.baiduApicExtracting,
-                baiduApicExtracted = params.baiduApicExtracted,
-                baiduApicTotal = params.baiduApicTotal,
-                onRebuildNasCache = params.onRebuildNasCache,
                 onClearNasCache = params.onClearNasCache,
-                onRebuildBaiduIndex = params.onRebuildBaiduIndex,
+                onClearBaiduIndexCache = params.onClearBaiduIndexCache,
             )
                 }
         }
@@ -1486,6 +1456,11 @@ internal fun SettingsScreenNetworkTail(
                     baiduConnectionState = baiduConnectionState,
                     baiduMusicRootDirLocal = baiduMusicRootLocal,
                     baiduMvDirLocal = baiduMvDirLocal,
+                    baiduIndexScanned = baiduIndexScanned,
+                    baiduIndexScanning = baiduIndexScanning,
+                    baiduApicExtracting = baiduApicExtracting,
+                    baiduApicExtracted = baiduApicExtracted,
+                    baiduApicTotal = baiduApicTotal,
                     defaultNetworkSource = settings.defaultNetworkSource,
                     musicSources = musicSources,
                     jamendoClientId = jamendoClientId,
@@ -1499,6 +1474,7 @@ internal fun SettingsScreenNetworkTail(
                     onToggleBaiduEnabled = onToggleBaiduEnabled,
                     onStartBaiduDeviceCode = onStartBaiduDeviceCode,
                     onLogoutBaidu = onLogoutBaidu,
+                    onRebuildBaiduIndex = onRebuildBaiduIndex,
                     onChangeDefaultNetworkSource = onChangeDefaultNetworkSource,
                     onToggleSourceEnabled = onToggleSourceEnabled,
                     // 卡⑤ Jamendo 的 Client ID 编辑：复用本页唯一的 endpointEditor 对话框宿主。
@@ -1834,23 +1810,14 @@ internal fun SettingsScreenDataTail(
     onClearLogs: () -> Unit = {},
     logsMinLevel: String = LogStore.LEVEL_DEBUG,
     onSelectLogsMinLevel: (String) -> Unit = {},
-    /** v2.39.45（用户指定）：缓存管理页 —— NAS 曲库缓存（重建进度 + 概况） */
-    nasCacheRebuild: com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState =
-        com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle,
+    /** v2.39.45（用户指定）：缓存管理页 —— NAS 曲库缓存概况（重建入口在来源页） */
     nasCacheInfo: com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo =
         com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheInfo(0L, 0, 0),
-    /** v2.39.45：缓存管理页 —— 百度网盘索引缓存状态（迁自来源页卡③） */
-    baiduEnabled: Boolean = false,
-    baiduLoggedIn: Boolean = false,
+    /** v2.39.45：缓存管理页 —— 百度网盘索引已扫描数量（重建入口在来源页卡③） */
     baiduIndexScanned: Int = 0,
-    baiduIndexScanning: Boolean = false,
-    baiduApicExtracting: Boolean = false,
-    baiduApicExtracted: Int = 0,
-    baiduApicTotal: Int = 0,
-    /** v2.39.45：缓存管理页动作（NAS 重建/清除 + 百度重建） */
-    onRebuildNasCache: () -> Unit = {},
+    /** v2.39.45：缓存管理页动作（NAS 清除 + 百度索引清除） */
     onClearNasCache: () -> Unit = {},
-    onRebuildBaiduIndex: (() -> Unit)? = null,
+    onClearBaiduIndexCache: () -> Unit = {},
     displaySection: SettingsSection,
     sectionListState: LazyListState,
 ) {
@@ -1964,17 +1931,10 @@ internal fun SettingsScreenDataTail(
                     availableBytes = storageAvailableBytes,
                     cacheLimits = cacheLimits,
                     offlinePolicy = offlinePolicy,
-                    // v2.39.45：NAS 曲库缓存（从「音乐来源」页迁入）
-                    nasCacheRebuild = nasCacheRebuild,
+                    // v2.39.45：NAS 曲库缓存概况（重建入口在「音乐来源」页）
                     nasCacheInfo = nasCacheInfo,
-                    // v2.39.45：百度网盘索引缓存（从「音乐来源」页迁入）
-                    baiduEnabled = baiduEnabled,
-                    baiduLoggedIn = baiduLoggedIn,
+                    // v2.39.45：百度网盘索引已扫描数量（重建入口在「音乐来源」页卡③）
                     baiduIndexScanned = baiduIndexScanned,
-                    baiduIndexScanning = baiduIndexScanning,
-                    baiduApicExtracting = baiduApicExtracting,
-                    baiduApicExtracted = baiduApicExtracted,
-                    baiduApicTotal = baiduApicTotal,
                 ),
                 actions = CacheSettingsActions(
                     onToggleCacheLyrics = onToggleCacheLyrics,
@@ -1987,10 +1947,9 @@ internal fun SettingsScreenDataTail(
                     onClearExtractedCoverCache = onClearExtractedCoverCache,
                     onSetCacheLimit = onSetCacheLimit,
                     onSetOfflinePolicy = onSetOfflinePolicy,
-                    // v2.39.45：NAS 缓存重建/清除 + 百度索引重建
-                    onRebuildNasCache = onRebuildNasCache,
+                    // v2.39.45：NAS 缓存清除 + 百度索引缓存清除
                     onClearNasCache = onClearNasCache,
-                    onRebuildBaiduIndex = onRebuildBaiduIndex,
+                    onClearBaiduIndexCache = onClearBaiduIndexCache,
                 )
             )
 

@@ -75,6 +75,11 @@ data class SourcesSettingsState(
     val baiduConnectionState: NetworkMusicViewModel.BaiduConnectionState,
     val baiduMusicRootDirLocal: String,
     val baiduMvDirLocal: String?,
+    val baiduIndexScanned: Int,
+    val baiduIndexScanning: Boolean,
+    val baiduApicExtracting: Boolean,
+    val baiduApicExtracted: Int,
+    val baiduApicTotal: Int,
     /** 歌单/艺人数据源的 key（原「网络搜索默认源」） */
     val defaultNetworkSource: String,
     /**
@@ -108,6 +113,7 @@ data class SourcesActions(
     val onToggleBaiduEnabled: ((Boolean) -> Unit)?,
     val onStartBaiduDeviceCode: (() -> Unit)?,
     val onLogoutBaidu: (() -> Unit)?,
+    val onRebuildBaiduIndex: (() -> Unit)?,
     /** 改歌单/艺人数据源（写 DataStore，见 `DefaultNetworkSourcePrefTest`） */
     val onChangeDefaultNetworkSource: (String) -> Unit = {},
     /** 卡④ / 卡① / 卡⑤：启停一个源（key = `AppPreferences.SOURCE_*`） */
@@ -385,8 +391,57 @@ internal fun SourcesSettingsSection(
                 trailing = Trail.Arrow,
             )
 
-            // v2.39.45（用户指定）：百度网盘索引缓存管理整体迁至「缓存管理」页，
-            // 本块不再保留重建索引 / APIC 进度 UI
+            // ⑤ 索引状态 + [重建索引]（原卡④，合并进本卡：它本来就只针对百度网盘）
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = if (state.baiduIndexScanning) stringResource(R.string.settings_netdisk_index_scanning_progress, state.baiduIndexScanned)
+                else stringResource(R.string.settings_netdisk_index_desc, state.baiduIndexScanned),
+                color = NasMusicColors.TextSecondary,
+                fontSize = FontSize.body(),
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+            )
+            // APIC 封面提取进度（放在已扫描歌曲数量下方、重建索引按钮上方）
+            if (state.baiduApicExtracting || state.baiduApicTotal > 0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = if (state.baiduApicExtracting) {
+                        stringResource(R.string.settings_baidu_apic_extracting, state.baiduApicExtracted, state.baiduApicTotal)
+                    } else {
+                        stringResource(R.string.settings_baidu_apic_done, state.baiduApicTotal)
+                    },
+                    color = if (state.baiduApicExtracting) NasMusicColors.Primary else NasMusicColors.TextSecondary,
+                    fontSize = FontSize.body(),
+                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                )
+                if (state.baiduApicExtracting && state.baiduApicTotal > 0) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 16.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(NasMusicColors.SurfaceVariant)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth((state.baiduApicExtracted.toFloat() / state.baiduApicTotal).coerceIn(0f, 1f))
+                                .height(4.dp)
+                                .background(NasMusicColors.Primary, RoundedCornerShape(2.dp))
+                        )
+                    }
+                }
+            }
+            SettingActionButton(
+                label = stringResource(R.string.settings_netdisk_index_rebuild),
+                description = when {
+                    !state.baiduEnabled -> stringResource(R.string.settings_netdisk_index_rebuild_need_enable)
+                    !state.baiduLoggedIn -> stringResource(R.string.settings_netdisk_index_rebuild_need_login)
+                    state.baiduIndexScanning -> stringResource(R.string.settings_netdisk_index_scanning_progress, state.baiduIndexScanned)
+                    else -> stringResource(R.string.settings_netdisk_index_rebuild_desc)
+                },
+                onClick = { if (!state.baiduIndexScanning) actions.onRebuildBaiduIndex?.invoke() },
+                enabled = state.baiduEnabled && state.baiduLoggedIn,
+            )
         }
 
         // ── ④ 网络音乐源（Meting + 洛雪取链通道） ──
