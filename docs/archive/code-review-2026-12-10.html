@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NASMusicTV 近期版本代码审阅（v2.39.45 → v2.39.47）</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --sub:#57606a; --line:#e3e6ea;
+    --crit:#8a1c12; --critbg:#fdecea; --high:#b54708; --highbg:#fff4e5;
+    --med:#4a5568; --medbg:#eef1f5; --low:#5b6572; --lowbg:#f5f6f8;
+    --ok:#116329; --okbg:#e6f4ea; --accent:#0b5cad; --code:#f2f4f7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.65 -apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:36px 24px 64px}
+  header h1{font-size:26px;margin:0 0 6px;letter-spacing:.2px}
+  header .meta{color:var(--sub);font-size:13.5px}
+  header .meta code{background:var(--code);padding:1px 5px;border-radius:4px}
+  .sum{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:22px 0 8px}
+  .sum div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .sum b{display:block;font-size:22px;line-height:1.2}
+  .sum span{color:var(--sub);font-size:12.5px}
+  .sum .crit b{color:var(--crit)} .sum .high b{color:var(--high)}
+  .sum .med b{color:var(--med)} .sum .low b{color:var(--low)} .sum .ok b{color:var(--ok)}
+  section{margin-top:34px}
+  h2{font-size:19px;margin:0 0 4px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+  h2 .cnt{font-size:13px;color:var(--sub);font-weight:400;margin-left:8px}
+  h3{font-size:15.5px;margin:0}
+  .lead{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:8px;padding:14px 18px;margin:18px 0}
+  .lead p{margin:6px 0}
+  .issue{background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:16px 18px;margin:14px 0}
+  .ih{display:flex;gap:10px;align-items:baseline}
+  .sev{flex:none;font-size:11.5px;font-weight:700;letter-spacing:.4px;
+    padding:2px 7px;border-radius:5px;transform:translateY(-1px)}
+  .sev.Critical{color:var(--crit);background:var(--critbg);border:1px solid #f0b8b0}
+  .sev.High{color:var(--high);background:var(--highbg);border:1px solid #f5c99a}
+  .sev.Medium{color:var(--med);background:var(--medbg);border:1px solid #d5dbe3}
+  .sev.Low{color:var(--low);background:var(--lowbg);border:1px solid #dfe3e8}
+  .vtag{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-left:auto;white-space:nowrap}
+  .loc{margin:6px 0 10px;font-size:12.5px;color:var(--sub);font-family:ui-monospace,Consolas,monospace}
+  .blk{margin:8px 0}
+  .blk b{font-size:12.5px;color:var(--sub);font-weight:600;letter-spacing:.3px}
+  .blk p{margin:3px 0 0}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:7px;
+    padding:10px 12px;overflow-x:auto;margin:6px 0 0;font-size:12.5px;line-height:1.55}
+  code{font-family:ui-monospace,Consolas,monospace;font-size:.94em}
+  p code,li code,td code{background:var(--code);padding:1px 4px;border-radius:4px}
+  table{width:100%;border-collapse:collapse;background:var(--card);
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:12px 0;font-size:13.5px}
+  th,td{padding:9px 11px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+  th{background:#f0f2f5;font-size:12.5px;color:var(--sub);font-weight:600;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td.file{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:var(--sub)}
+  .sevcell{white-space:nowrap}
+  .oklist{background:var(--okbg);border:1px solid #b7dfc3;border-radius:10px;padding:14px 20px}
+  .oklist li{margin:4px 0}
+  .note{color:var(--sub);font-size:13px}
+  .toc{position:sticky;top:0;z-index:5;background:rgba(246,247,249,.96);
+    border-bottom:1px solid var(--line);padding:8px 0;margin-bottom:8px;backdrop-filter:blur(6px)}
+  .toc a{color:var(--accent);font-size:12.5px;text-decoration:none;margin-right:12px;white-space:nowrap}
+  .toc a:hover{text-decoration:underline}
+  .filters{margin:14px 0}
+  .filters button{border:1px solid var(--line);background:var(--card);color:var(--ink);
+    font-size:12.5px;padding:5px 12px;border-radius:16px;margin-right:8px;cursor:pointer}
+  .filters button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:var(--sub);font-size:12.5px}
+  @media (max-width:760px){.sum{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>NASMusicTV 近期版本代码审阅</h1>
+  <div class="meta">
+    范围 <code>4deb245</code>..<code>b037029</code>（v2.39.45 → v2.39.47，含未升号的 b037029） ·
+    58 文件 / +5792 −400 · HEAD <code>b037029</code> · 审阅 2026-12-10 ·
+    方法：commit diff + 当前源码静态审阅 → 6 子系统并行深审 → 全部 High 与关键 Medium 独立复核，未执行 Gradle 编译 / 单测 / 真机运行
+  </div>
+</header>
+
+<div class="sum">
+  <div class="crit"><b>0</b><span>Critical 阻断</span></div>
+  <div class="high"><b>7</b><span>High 应修</span></div>
+  <div class="med"><b>14</b><span>Medium 建议</span></div>
+  <div class="low"><b>9</b><span>Low 清理</span></div>
+  <div class="ok"><b>6</b><span>子系统 / 复核轮</span></div>
+</div>
+
+<div class="toc">
+  <a href="#verdict">复核结论</a>
+  <a href="#priority">优先修复表</a>
+  <a href="#s1">主题A 缓存串库/并发</a>
+  <a href="#s2">主题B HTTP API 聚合</a>
+  <a href="#s3">主题C Meting 健康/回退</a>
+  <a href="#s4">主题D 封面/耗电治理</a>
+  <a href="#s5">主题E LX源/备份</a>
+  <a href="#s6">主题F 设置UI</a>
+  <a href="#strengths">做得好的地方</a>
+  <a href="#roadmap">修复路线图</a>
+</div>
+
+<div class="filters">
+  <button class="on" data-f="all">全部 30</button>
+  <button data-f="Critical">Critical 0</button>
+  <button data-f="High">High 7</button>
+  <button data-f="Medium">Medium 14</button>
+  <button data-f="Low">Low 9</button>
+</div>
+
+<div class="lead">
+  <p><b>总体判断</b>：三组版本没有发现会导致崩溃或数据永久损坏的 Critical 缺陷；设计主线是清楚的——NAS 列表加本地缓存实现秒显、网络音乐源扩展为多后端聚合、封面解析串行化以治理耗电。但 7 个 High 集中在两处：<b>NAS 缓存的服务器键域与并发路径</b>（换服务器时错配/串库、三条写路径有一条不受互斥锁保护、共享分页态落盘可能截断），以及<b>网络源新增链路的接线遗漏</b>（HTTP 后端集合每次调用都新建导致所有健康/节流状态失效、搜索页未注入新开关导致源被误判禁用、备份字段更名未兼容旧键）。</p>
+  <p><b>最值得先修的一条</b>：<code>HttpApiMusicService.backends()</code> 每次返回全新实例（H1）——它同时让节流、429 熔断、健康统计、cookie 预热四套状态在生产路径上全部失效，并把健康徽标永远钉在"正常"，还会放大另两条中等问题的严重度。改动量很小（一次 <code>lazy</code> 缓存），建议第一个动。</p>
+  <p><b>建议修复顺序</b>：① H1 后端实例缓存 → ② H2 重定向终址复检（SSRF）→ ③ H6 搜索页开关注入 + H7 备份字段兼容 → ④ 主题A 四条缓存并发/键域修复（需整体回归）→ ⑤ Medium/Low 随手清理。</p>
+</div>
+
+<section id="verdict">
+<h2>复核结论 <span class="cnt">首轮 32 → 终稿 30 · 独立复核全部 High + 关键 Medium</span></h2>
+<div class="lead">
+  <p>首轮 6 个子系统并行深审报出 32 条（High 11 / Medium 16 / Low 5）。随后对<b>全部 High 与关键 Medium</b>派独立复核员重读源码、grep 调用点后逐条判定 CONFIRMED / PARTIALLY CORRECT / REFUTED，并对账严重度：</p>
+  <ul>
+    <li><b>撤销 1 条</b>：<code>NasLibraryCache.saveSync</code> 空列表清两表（原 Medium）——复核确认生产零调用点，仅测试直接调用，属死代码误报。</li>
+    <li><b>合并 1 条</b>：MainViewModel 专辑写缓存无锁，封面组与缓存组重复报出，合并为同一条（A3）。</li>
+    <li><b>降级 6 条</b>：缓存"先写 albums"（同服务器不成立，条件写非必然）、Meting 冷却端点（仅排序仍遍历 → 但下游已限流）、专辑回调击穿（合并已防抖）、nasCacheRebuild 未传（VM 有 mutex 兜底，仅 UI 显示问题）、TuneHub 不支持平台记失败（因 H1 生产不可达）、cooldownUntil 刷新（有阈值判断）——由 High/Medium 下调。</li>
+    <li><b>维持 7 High</b>：全部复核 CONFIRMED，其中 1 条复核指出"修复机制已存在但未接入"（A1），1 条指出"行号漂移 +1"（A2）。</li>
+  </ul>
+  <p class="note">复核刻意排查了四类常见误报：死代码基线、忽略上层 catch、条件写必然、机制说反。本轮命中"死代码"1 例、"条件写必然"1 例、"忽略上层抑制"1 例（H1 掩盖了健康竞态）。终稿数字 = 7 High + 14 Medium + 9 Low = 30。</p>
+</div>
+</section>
+
+<section id="priority">
+<h2>优先修复表 <span class="cnt">全部 7 High + 3 条值得一并处理的 Medium</span></h2>
+<table>
+<thead><tr><th>级别</th><th>位置</th><th>问题 → 建议</th></tr></thead>
+<tbody>
+<tr data-sev="High"><td class="sevcell"><span class="sev High">High</span></td><td class="file">HttpApiMusicService.kt:30,108</td><td><code>backends()</code> 每次 new 四个后端 ⇒ 节流/熔断/健康/cookie 状态全失效、徽标恒"正常" → 改为构造后缓存的 <code>by lazy</code> 单例并在 NasMusicApp 注入。</td></tr>
+<tr data-sev="High"><td class="sevcell"><span class="sev High">High</span></td><td class="file">AggregatorFormBackend.kt:94,205-212</td><td>HEAD 跟随 302 后未复检终址，可被重定向到内网/元数据地址 ⇒ SSRF → 禁自动重定向，逐跳校验 <code>Location</code>，最终 URL 再过守卫。</td></tr>
+<tr data-sev="High"><td class="sevcell"><span class="sev High">High</span></td><td class="file">SearchViewModel.kt:77-84</td><td>未注入 <code>httpApiEnabled</code>，只开 HTTP API 时网络源被判禁用 ⇒ 搜索无结果 → 传入该开关并纳入 combine。</td></tr>
+<tr data-sev="High"><td class="sevcell"><span class="sev High">High</span></td><td class="file">AppPreferences.kt:2488,2687</td><td>备份字段 <code>lxHttpEnabled</code> → <code>httpApiEnabled</code> 未兼容旧键，恢复旧备份丢开关 → 恢复时二者取或。</td></tr>
+<tr data-sev="High"><td class="sevcell"><span class="sev High">High</span></td><td class="file">MainViewModel.kt:2316-2317</td><td>adapter 与 serverKey 分两次取锁，换服务器时错配串库 → 统一用 <code>BackendRegistry.getActiveConnection()</code> 原子快照。</td></tr>
+<tr data-sev="High"><td class="sevcell"><span class="sev High">High</span></td><td class="file">MainViewModel.kt:2376-2384</td><td>专辑刷新子协程写缓存未持 <code>nasCacheMutex</code>，可复活已清缓存/交错串库 → <code>withLock</code> 覆盖网络返回后的整段写入。</td></tr>
+<tr data-sev="High"><td class="sevcell"><span class="sev High">High</span></td><td class="file">MainViewModel.kt:2712-2760</td><td>普通模式从共享 <code>_songsPaging</code> 累加并落盘，外部 reset 致只存后半段 → 用局部 buffer 累加，结束一次性赋值+落盘。</td></tr>
+<tr data-sev="Medium"><td class="sevcell"><span class="sev Medium">Medium</span></td><td class="file">HttpApiThrottle.kt:141-156</td><td>markSuccess/markFailure 跨字段非原子，在途成功可清掉刚设的 429 冷却 → 单 Mutex 或单一状态对象。（修 H1 后才真正生效）</td></tr>
+<tr data-sev="Medium"><td class="sevcell"><span class="sev Medium">Medium</span></td><td class="file">JbsouBackend.kt:35-44</td><td><code>header()</code> 只取最后一个 Set-Cookie 且未 trim，mk_visit 非首段时预热失败 → 遍历 <code>headers()</code> 并 trim。</td></tr>
+<tr data-sev="Medium"><td class="sevcell"><span class="sev Medium">Medium</span></td><td class="file">NetworkMusicManager.kt:476-479</td><td>home 源返回被拒指纹 URL 时直接失败，绕过 enhancer/Meting 回退 → 先把被拒结果归一为 failure 再进回退链。</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ============ 主题 A ============ -->
+<section id="s1">
+<h2>主题 A · NAS 缓存键域与并发 <span class="cnt">v2.39.45/47 · 3 High / 1 Medium</span></h2>
+<p class="note">核心文件：<code>MainViewModel.kt</code>、<code>NasLibraryCache.kt</code>、<code>BackendRegistry.kt</code>。这组问题的共同根因是"换服务器/清缓存"这类状态切换与异步写库之间没有统一的快照或互斥。</p>
+
+<div class="issue" data-sev="High">
+  <div class="ih"><span class="sev High">High</span><h3>adapter 与 serverKey 分两次加锁读取，换服务器时错配</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">MainViewModel.kt:2316-2317, 2472/2476, 2682/2687 · 对照 BackendRegistry.kt:242/247/253</div>
+  <div class="blk"><b>证据</b><pre><code>// 分两次取：先取 adapter，再取 serverKey，两次之间可能发生换服务器
+val adapter = ...getNasAdapter()      // 锁 A
+val serverKey = ...serverKey()        // 锁 B —— 此刻 server 可能已切换
+cache.save(adapter, serverKey, data)  // A 服务器数据写入 B 的 key
+// BackendRegistry.kt:253 已有 getActiveConnection() 原子快照，全文件仅 :617 使用</code></pre></div>
+  <div class="blk"><b>影响</b><p>换服务器瞬间在途的歌曲/专辑拉取会把 A 服务器数据写到 B 的缓存键下，触发 <code>NasLibraryCache.kt:154</code> 换 key 清表，清掉 B 的真实缓存并串入 A 的数据。</p></div>
+  <div class="blk"><b>建议</b><p>统一改用 <code>BackendRegistry.getActiveConnection()</code> 一次取到一致的 adapter+server 快照；修复机制已存在，只是未接入这些路径。</p></div>
+</div>
+
+<div class="issue" data-sev="High">
+  <div class="ih"><span class="sev High">High</span><h3>专辑刷新子协程写缓存未持 nasCacheMutex</h3><span class="vtag">复核 CONFIRMED · 两组合并</span></div>
+  <div class="loc">MainViewModel.kt:2376-2384（写入点 2382） · 声明 :578-584 · 清除 :2541</div>
+  <div class="blk"><b>证据</b><pre><code>// :578-584 注释声明「重建/加载/清除三路径一律 withLock(nasCacheMutex)」
+launch {
+    val albums = getAlbumsFromNetwork()   // 网络返回（锁外）
+    cache.saveAlbums(albums, key)          // :2382 无锁写入
+}
+// :2541 clearNasCache 持锁，但挡不住这条无锁写路径</code></pre></div>
+  <div class="blk"><b>影响</b><p>清除缓存后，一条在途的专辑刷新可把旧数据写回"复活"缓存；或与重建交错写入导致两服务器数据串库。缓存组与封面组均报出此处，已合并。</p></div>
+  <div class="blk"><b>建议</b><p>网络返回后整段写入纳入 <code>nasCacheMutex.withLock</code>，或引入代际号（generation）丢弃过期结果。</p></div>
+</div>
+
+<div class="issue" data-sev="High">
+  <div class="ih"><span class="sev High">High</span><h3>普通模式从共享分页态累加并落盘，外部 reset 致缓存截断</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">MainViewModel.kt:2712-2720, 2760 · reset 点 :3409 / :2417 · refreshBuffer :2691</div>
+  <div class="blk"><b>证据</b><pre><code>// 每页读共享 _songsPaging.value 累加，结束时据此落盘
+val acc = _songsPaging.value + page     // :2712 共享态
+...
+cache.saveSongs(acc, key)               // :2760 用共享态落盘
+// 后台 refreshLibrary / loadLibrary 在锁外 reset _songsPaging（:3409/:2417）</code></pre></div>
+  <div class="blk"><b>影响</b><p>后台分页加载中若触发 library 重置，累加基线被清空，最终只把"后半段"写进缓存 ⇒ 缓存内容不完整。<code>refreshBuffer</code>（:2691）只保护命中缓存的分支，普通模式未覆盖。</p></div>
+  <div class="blk"><b>建议</b><p>仿 <code>refreshBuffer</code> 用局部列表累加，结束时一次性赋值共享态 + 落盘。</p></div>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>重建先写 albums，取歌失败时不写 songs 却报"缓存未更新"</h3><span class="vtag">复核 PARTIALLY · 降级</span></div>
+  <div class="loc">MainViewModel.kt:2485-2509（复核行号 +1） · NasLibraryCache.kt:154-163</div>
+  <div class="blk"><b>证据</b><pre><code>cache.saveAlbums(albums, newKey)         // :2486 先落专辑
+if (songs.isEmpty()) { show("缓存未更新"); return }  // :2506 空歌直接返回
+// NasLibraryCache 换 serverKey 会 clearSongs，meta songCount=0</code></pre></div>
+  <div class="blk"><b>影响</b><p>换服务器 + 取歌失败时，旧歌表已清、新专辑已落盘、meta 指向新服务器且 songCount=0。复核指出仅在<b>换服务器</b>时成立（同服不清表），条件写非必然，故由 High 降 Medium。</p></div>
+  <div class="blk"><b>建议</b><p>歌曲成功后一次性 <code>saveSync(songs, albums)</code>；失败则两边都不写，避免半成品状态。</p></div>
+</div>
+</section>
+
+<!-- ============ 主题 B ============ -->
+<section id="s2">
+<h2>主题 B · HTTP API 多后端聚合 <span class="cnt">v2.39.47 · 2 High / 3 Medium / 3 Low</span></h2>
+<p class="note">核心文件：<code>HttpApiMusicService.kt</code>、<code>AggregatorFormBackend.kt</code>、<code>TuneHubBackend.kt</code>、<code>HttpApiThrottle.kt</code>。这是本轮新增代码，问题密度最高。</p>
+
+<div class="issue" data-sev="High">
+  <div class="ih"><span class="sev High">High</span><h3>backends() 每次调用新建全部实例，四套共享状态全部失效</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">HttpApiMusicService.kt:30, 41-47, 92, 96, 108 · NasMusicApp.kt:662-665</div>
+  <div class="blk"><b>证据</b><pre><code>backends: () -&gt; List = { defaultBackends() }   // :30 lambda，每次调用 new 四个
+// :41-47 listOf(GdBackend(...), JbsouBackend(...), ...)
+// search/resolve 经 orderedBackends() → :108；defaultBackendName():92、healthStatus():96 也裸调
+// NasMusicApp.kt:662-665 只注入 platformProvider/defaultBackendProvider，未注入 backends</code></pre></div>
+  <div class="blk"><b>影响</b><p>每次搜索/取链都重置节流窗口、429 熔断、健康统计与 cookie 预热；后端永远"新"，健康徽标恒为 HEALTHY。它还掩盖了健康竞态问题（MED-1），修掉本条后那条才真正暴露。</p></div>
+  <div class="blk"><b>建议</b><p>改为 <code>private val backends by lazy { defaultBackends() }</code>，实例字段共享；设置页与生产取同一个集合。</p></div>
+</div>
+
+<div class="issue" data-sev="High">
+  <div class="ih"><span class="sev High">High</span><h3>HEAD 跟随 302 后未复检最终 URL，可被重定向绕过 SSRF 守卫</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">AggregatorFormBackend.kt:94, 205-212, 243 · pickDirectUrl :174-184</div>
+  <div class="blk"><b>证据</b><pre><code>defaultHttpClient():243 followRedirects(true)
+guardPlayUrl(original)                       // :94 只检原始 URL
+followToFinal():206-207 ...head().execute().use { response.request.url }  // 返回重定向终址，未复检
+pickDirectUrl 直接采用终址，交 ExoPlayer</code></pre></div>
+  <div class="blk"><b>影响</b><p>被投毒或失效的后端可 302 到 <code>127.0.0.1</code> / <code>169.254.169.254</code> 绕过内网守卫，终址交给播放器；HEAD 请求本身也成内网探测探针。</p></div>
+  <div class="blk"><b>建议</b><p>禁自动重定向，手动逐跳对 <code>Location</code> 调 <code>rejectReasonForPlayback</code>，最终 URL 再次校验通过才放行。</p></div>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>健康状态跨字段非原子，429 冷却可被在途成功解除</h3><span class="vtag">复核 CONFIRMED（代码层）</span></div>
+  <div class="loc">HttpApiThrottle.kt:141-156（原报 BackendHealth.kt 不存在，已更正）</div>
+  <div class="blk"><b>证据</b><pre><code>markSuccess():  streak.set(0); cooldownUntil = 0L
+markUnavailable(): streak.set(3); cooldownUntil = now+cooldown
+// streak 是 AtomicInteger，cooldownUntil 是 @Volatile，两字段无统一锁</code></pre></div>
+  <div class="blk"><b>影响</b><p>刚设的 429 冷却会被另一请求的 markSuccess 立即清掉。当前因 H1（实例不共享）在生产不可达，修 H1 后才会成为真实问题。</p></div>
+  <div class="blk"><b>建议</b><p>用单一 Mutex 或一个原子状态对象同时更新 streak 与 cooldownUntil。</p></div>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>Set-Cookie 只取最后一个同名头且未 trim，预热失败</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">JbsouBackend.kt:35-44</div>
+  <div class="blk"><b>证据</b><pre><code>it.header("Set-Cookie")   // :37 OkHttp 语义：只返回最后一个同名头
+split(";").firstOrNull { it.startsWith("mk_visit=") }  // :40 未 trim</code></pre></div>
+  <div class="blk"><b>影响</b><p>多个 Set-Cookie 头或 mk_visit 不在首段时取不到值，cookie 预热失败 ⇒ 后端持续 COOLDOWN。</p></div>
+  <div class="blk"><b>建议</b><p>遍历 <code>headers("Set-Cookie")</code> 并对每段 <code>trim()</code>，或用 <code>HttpCookie.parse</code>。</p></div>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>catch (Exception) 吞掉 CancellationException</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">AggregatorFormBackend.kt:75-79,95-99 · TuneHubBackend.kt:65-69,82-86 · HttpApiMusicService.kt:59-61,75-77</div>
+  <div class="blk"><b>证据</b><pre><code>catch (e: Exception) { ... emptyList() / null }   // 无 rethrowIfCancellation / isActive
+// NetworkMusicManager.kt:268 的外层 rethrow 被内层 catch 吞掉，不触发</code></pre></div>
+  <div class="blk"><b>影响</b><p>取消后仍继续遍历后端发请求，并把取消误记为健康失败，播放抢占失效。</p></div>
+  <div class="blk"><b>建议</b><p>catch 内先 <code>if (e is CancellationException) throw e</code>，再记失败。</p></div>
+</div>
+
+<div class="issue" data-sev="Low">
+  <div class="ih"><span class="sev Low">Low</span><h3>不支持平台仍 markFailure（复核降级）</h3><span class="vtag">PARTIALLY · 降 Low</span></div>
+  <div class="loc">TuneHubBackend.kt:58-64</div>
+  <p><code>when</code> 的 <code>else -&gt; emptyList()</code> 后仍 <code>markFailure</code>；但因 H1 实例每次新建、健康不跨调用累积，"3 次进冷却跳过 kuwo/qq"在生产不可达。修 H1 后需一并改为不支持平台提前 return、不计失败。</p>
+</div>
+
+<div class="issue" data-sev="Low">
+  <div class="ih"><span class="sev Low">Low</span><h3>非 2xx 响应被计两次失败</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">AggregatorFormBackend.kt:218-225,70-79 · TuneHubBackend.kt:247-255,57-69</div>
+  <p><code>executeText</code> 内已 <code>markFailure</code>，调用方 catch 再记一次 ⇒ 两次失败即逼近 3 次冷却阈值。建议由 <code>executeText</code> 统一记健康，调用方只处理空结果。</p>
+</div>
+
+<div class="issue" data-sev="Low">
+  <div class="ih"><span class="sev Low">Low</span><h3>解析/守卫失败 early return 未记失败</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">AggregatorFormBackend.kt:92-94 · TuneHubBackend.kt:79-81</div>
+  <p><code>pickDirectUrl(...) ?: return null</code> 与守卫失败分支不 <code>markFailure</code>，端点持续返回畸形 URL 时健康徽标仍显示正常。改为返回前记失败或抛异常。</p>
+</div>
+
+<div class="issue" data-sev="Low">
+  <div class="ih"><span class="sev Low">Low</span><h3>picUrl() 硬编码 source=netease</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">GdBackend.kt:123, 148-149</div>
+  <p>响应对象已有 <code>source</code> 字段（:128）却未传入，qq/kugou 结果的封面用 netease 平台 ID 拼 URL ⇒ 封面大量失效。传 <code>obj.str("source") ?: platform</code> 进 <code>picUrl</code>。</p>
+</div>
+</section>
+
+<!-- ============ 主题 C ============ -->
+<section id="s3">
+<h2>主题 C · Meting 端点健康与跨源回退 <span class="cnt">v2.39.46/47 · 1 High / 4 Medium / 2 Low</span></h2>
+<p class="note">核心文件：<code>MetingApiService.kt</code>、<code>MetingEndpointHealth.kt</code>、<code>NetworkMusicManager.kt</code>、<code>SearchViewModel.kt</code>。</p>
+
+<div class="issue" data-sev="High">
+  <div class="ih"><span class="sev High">High</span><h3>搜索页未注入 httpApiEnabled，只开 HTTP API 时网络源被判禁用</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">SearchViewModel.kt:77-84 · SourceVisibility.kt:57,75</div>
+  <div class="blk"><b>证据</b><pre><code>// SourceVisibility 生产判定：metingEnabled || httpApiEnabled
+metingEnabled = { s.metingEnabled }
+// SearchViewModel 未传 httpApiEnabled，缺省为 false → NETWORK_MUSIC 不可用</code></pre></div>
+  <div class="blk"><b>影响</b><p>只开新 HTTP API、关 Meting 时，搜索页 chip 熄灭、<code>availableSources</code> 不含网络源，HTTP API 的搜索结果永远搜不到——新源的搜索入口实际不可用。</p></div>
+  <div class="blk"><b>建议</b><p>传入 <code>httpApiEnabled = { s.httpApiEnabled }</code> 并纳入 combine 输入；与主题 E 的启动镜像播种（L3）一并处理。</p></div>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>冷却端点只被重排未被排除（复核降级）</h3><span class="vtag">CONFIRMED · 降 Medium</span></div>
+  <div class="loc">MetingApiService.kt:286-297,335 · MetingEndpointHealth.kt:70</div>
+  <p><code>sortByHealth</code> 仅排序，搜索链仍遍历全部端点，<code>isHealthy=false</code> 的端点每轮照打、白耗超时预算。复核考虑下游已有熔断限流，由 High 降 Medium。建议构造顺序时过滤非 current 的冷却端点，全冷却时至少保留 current。</p>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>home 源返回被拒指纹 URL 时直接失败，绕过回退链</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">NetworkMusicManager.kt:448-479（拒指纹检查 :476-479）</div>
+  <p>回退门控只看 <code>!result.isSuccess</code>（:448/:457），而拒指纹（试听版/live）检查在其后 ⇒ 命中拒指纹时结果仍算 success，不进 enhancer/Meting 跨源回退，用户拿到不可播链接。建议先把被拒结果归一为 failure 再进回退链。</p>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>歌词链无 isSuccessful / 内容形态校验</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">MetingApiService.kt:655-661</div>
+  <p>只看正文非空，404/错误 JSON 也 <code>markSuccess</code> 并当歌词返回。建议校验 <code>response.isSuccessful</code> 与 LRC 基本形态，否则走 <code>markFailure</code>。</p>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>合法空搜索结果被记失败</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">MetingApiService.kt:289-297</div>
+  <p>冷门词/纯封面搜索的合法空数组也 <code>markFailure</code>，3 次即冷却全部端点。建议仅异常/HTTP 错误/非法形态记失败，合法空数组不记。</p>
+</div>
+
+<div class="issue" data-sev="Low">
+  <div class="ih"><span class="sev Low">Low</span><h3>cooldownUntil 达阈值后被反复刷新（复核降级）</h3><span class="vtag">PARTIALLY · 降 Low</span></div>
+  <div class="loc">MetingEndpointHealth.kt:56-57, 69-70</div>
+  <p>复核确认有阈值判断，仅在达阈值后的失败才刷新，并非每次失败都刷；但用户选中端点恒第一仍可能导致冷却不断顺延。建议冷却期内不再刷新 <code>cooldownUntil</code>（仅在 <code>next == FAIL_THRESHOLD</code> 时设置）。</p>
+</div>
+
+<div class="issue" data-sev="Low">
+  <div class="ih"><span class="sev Low">Low</span><h3>enhancer 调用无取消保护（复核降级）</h3><span class="vtag">PARTIALLY · 降 Low</span></div>
+  <div class="loc">NetworkMusicManager.kt:449 · LxPlayUrlEnhancer.kt:68</div>
+  <p>调用处无 <code>rethrowIfCancellation</code>，enhancer 吞掉 <code>Throwable</code>；但复核未坐实"取消后继续打 Meting 并写缓存"（取链链 :548-551 有保护）。建议调用处显式重抛取消、enhancer 内先重抛 <code>CancellationException</code>。</p>
+</div>
+</section>
+
+<!-- ============ 主题 D ============ -->
+<section id="s4">
+<h2>主题 D · 封面解析与耗电治理 <span class="cnt">v2.39.47 · 2 Medium / 1 Low</span></h2>
+<p class="note">核心文件：<code>AlbumCoverResolver.kt</code>、<code>ArtistCoverResolver.kt</code>、<code>CoverResolveScope.kt</code>。本轮把并发常量从 5 降到 1 做串行化，但有两处回调批次复用了该常量。</p>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>专辑回调批次复用 MAX_CONCURRENT=1，退化为逐个回调（复核降级）</h3><span class="vtag">CONFIRMED · 降 Medium</span></div>
+  <div class="loc">AlbumCoverResolver.kt:57, 189-192 · 对照 ArtistCoverResolver.kt:104</div>
+  <div class="blk"><b>证据</b><pre><code>MAX_CONCURRENT = 1                          // :57
+if (processed % MAX_CONCURRENT == 0) onUpdated(...)  // :190 每解析 1 个回调 1 次
+// ArtistCoverResolver:104 已有独立 CALLBACK_BATCH = 5</code></pre></div>
+  <div class="blk"><b>影响</b><p>1732 个专辑 ⇒ 1732 次全表回调，每次触发整表遍历+写盘+防抖，O(N²) 分配风暴，与 CPU 治理目标相反。复核指出合并已防抖（<code>MainViewModel:3594</code>），故由 High 降 Medium。</p></div>
+  <div class="blk"><b>建议</b><p>新增独立 <code>CALLBACK_BATCH = 5</code>，回调条件改用该常量。</p></div>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>P4 兜底方法同样被 MAX_CONCURRENT=1 击穿</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">ArtistCoverResolver.kt:101, 368 · 独立批次常量 :104 仅 resolveCovers 使用</div>
+  <p>P4 兜底路径的 <code>processed % MAX_CONCURRENT == 0</code> 仍用 1，次数耗尽的艺术家逐个回调、逐个投递主线程防抖。修上一条的 <code>CALLBACK_BATCH</code> 时需覆盖此处，复核确认上一条的修复不自动覆盖本处。</p>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>单曲链完全无 2~5 秒节流</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">ArtistCoverResolver.kt:125-142, 257 · ArtistList.kt:164 · MainViewModel.kt:3836/3870</div>
+  <p>批量链在首次网络请求前有 <code>delay(throttleDelayMs())</code>（:257），但单曲链（<code>ensureArtistPortrait</code> 走的路径）无 delay。列表每张可见卡片的 <code>LaunchedEffect</code> 都发请求，在单线程 worker 上 0 间隔连发，与"逐条节流"意图相悖。复核指出可见性+去重使请求有界，维持 Medium。建议生产链首个网络请求前加 delay，注入链保持不延迟（相关单测注入 0）。</p>
+</div>
+
+<div class="issue" data-sev="Low">
+  <div class="ih"><span class="sev Low">Low</span><h3>nasCacheMutex 跨整个分页节流循环</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">MainViewModel.kt:2689-2730（每页 delay 2~5s）· clear :2541</div>
+  <p>锁包住整段 while 分页，3 万首/60 页约 3.5 分钟持锁，期间"清除/重建缓存"按钮排队无响应。建议仅写库段短持锁，或按页释放。</p>
+</div>
+</section>
+
+<!-- ============ 主题 E ============ -->
+<section id="s5">
+<h2>主题 E · LX 源清死换活与备份兼容 <span class="cnt">v2.39.46/47 · 1 High / 1 Medium / 1 Low</span></h2>
+<p class="note">核心文件：<code>AppPreferences.kt</code>、<code>LxSourceEntry.kt</code>、<code>NasMusicApp.kt</code>。</p>
+
+<div class="issue" data-sev="High">
+  <div class="ih"><span class="sev High">High</span><h3>备份字段更名未兼容旧 lxHttpEnabled，恢复旧备份丢开关</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">AppPreferences.kt:2488, 2534, 2687 · BackupGson.kt:52</div>
+  <div class="blk"><b>证据</b><pre><code>BackupData 只有 httpApiEnabled（:2488），无 lxHttpEnabled 别名
+导出：读新/旧 DataStore 键（:2534）
+恢复：只写 data.httpApiEnabled（:2687）——旧顶层字段 lxHttpEnabled 无映射</code></pre></div>
+  <div class="blk"><b>影响</b><p>v2.39.46 备份中的 <code>lxHttpEnabled=true</code> 被忽略，恢复后 HTTP API 开关保持旧值 ⇒ 新源静默关闭。属用户数据丢失类问题。</p></div>
+  <div class="blk"><b>建议</b><p>备份数据类增加 <code>lxHttpEnabled: Boolean?</code>，恢复时取 <code>httpApiEnabled ?: lxHttpEnabled</code> 写新键。</p></div>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>清死按 id 删除会误删用户重新导入的退役 URL</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">LxSourceEntry.kt:86, 137-145 · LxScriptRepo.kt:98-116</div>
+  <p><code>filter { it.id !in RETIRED_IDS || ... }</code> 不区分内置/用户来源；用户手动导入一个已退役旧 URL 后，下次 <code>snapshot</code>（LxScriptRepo 反复 <code>parseList</code>）即把它删掉，启停/验证状态也一起丢。建议给条目加"内置/用户"标记，只删内置的退役项。</p>
+</div>
+
+<div class="issue" data-sev="Low">
+  <div class="ih"><span class="sev Low">Low</span><h3>启动注册用快照、可见性用未播种的异步镜像（复核降级）</h3><span class="vtag">PARTIALLY · 降 Low</span></div>
+  <div class="loc">NasMusicApp.kt:254-255, 623, 683-685 · AppPreferences.kt:214, 292-299</div>
+  <p>注册读 <code>bootSettings.httpApiEnabled</code>（:685），可见性 lambda 读 <code>isSourceEnabledSync</code>（:255），镜像异步初始化且只播种 local（:623）⇒ 只开 HTTP API、关 Meting 时冷启动瞬间源已注册却被隐藏。复核确认是异步竞态、非必然隐藏，降 Low。建议从 <code>bootSettings</code> 一并播种 httpApi/meting 镜像。</p>
+</div>
+</section>
+
+<!-- ============ 主题 F ============ -->
+<section id="s6">
+<h2>主题 F · 设置 UI 状态接线 <span class="cnt">v2.39.47 · 1 Medium / 1 Low</span></h2>
+<p class="note">核心文件：<code>SettingsBranch.kt</code>、<code>NetworkMusicSection.kt</code>。</p>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>nasCacheRebuild 收集后未传入参数，进度与清除守卫失效</h3><span class="vtag">复核 PARTIALLY · 降 Medium</span></div>
+  <div class="loc">SettingsBranch.kt:433, 436-460 · SettingsScreen.kt:143-144, 667/743 · CacheSettingsSection.kt:264</div>
+  <div class="blk"><b>证据</b><pre><code>val (nasCacheRebuild, nasCacheInfo) = rememberNasCacheState(viewModel)  // :433
+SettingsScreenParams(
+    nasCacheInfo = nasCacheInfo,   // :458 只传了 info
+    // 全文件无 nasCacheRebuild =
+)
+// SettingsScreenParams 该字段默认 Idle，透传给两处 UI</code></pre></div>
+  <div class="blk"><b>影响</b><p>来源页重建进度/结果永远显示"暂无缓存"，缓存管理页"清除缓存"按钮在重建中不会置灰。复核确认 VM 侧有 mutex + DB 事务兜底数据正确性，故仅是显示与操作顺序问题，由 High 降 Medium。</p></div>
+  <div class="blk"><b>建议</b><p>构造 <code>SettingsScreenParams</code> 时补 <code>nasCacheRebuild = nasCacheRebuild</code>。</p></div>
+</div>
+
+<div class="issue" data-sev="Medium">
+  <div class="ih"><span class="sev Medium">Medium</span><h3>点击默认后端后选中态不刷新</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">NetworkMusicSection.kt:392-399, 443-446 · HttpApiMusicService.kt:92 · AppPreferences.kt:1564</div>
+  <p><code>selected = backend.name == service.defaultBackendName()</code> 读的是 <code>@Volatile</code> 缓存镜像而非 Compose State，<code>onClick</code> 只 <code>launch { setHttpApiDefaultBackend(name) }</code>，本 composable 无对应 <code>collectAsState</code> ⇒ 点击已落盘但 ✓ 标记与排序不立即变化，遥控器用户以为"没反应"。复核确认有 DataStore Flow 但未接入 Compose State。建议提升为 StateFlow 经参数传入，或点击后用本地 <code>mutableStateOf</code> 驱动。</p>
+</div>
+
+<div class="issue" data-sev="Low">
+  <div class="ih"><span class="sev Low">Low</span><h3>lxSubBlockActions 丢失 remember(viewModel)</h3><span class="vtag">复核 CONFIRMED</span></div>
+  <div class="loc">SettingsBranch.kt:382-391（改前 :276-287）</div>
+  <p>由 <code>remember(viewModel) { LxSubBlockActions(...) }</code> 改为裸构造，父组件每次重组都新建含新 lambda 的实例，<code>LxScriptsSubBlock</code> 无法按引用跳过。影响为重组粒度，建议恢复 <code>remember</code> 或下沉进 state。</p>
+</div>
+</section>
+
+<section id="strengths">
+<h2>跨子系统：做得好的地方 <span class="cnt">复核确认保持完整</span></h2>
+<div class="oklist">
+<ul>
+  <li><b>响应资源管理到位</b>：httpapi 包内所有 OkHttp 响应均经 <code>.use{}</code> 关闭，无连接泄漏。</li>
+  <li><b>节流与配额单 Mutex 原子完成</b>：<code>HttpApiThrottle</code> 的去重+并行配额在一个锁内完成，并有 45 次并行门禁测试。</li>
+  <li><b>URL 守卫口径统一</b>：相对路径统一 urljoin，放行私网 NAS、拒绝回环/168.254.169.254 元数据地址。</li>
+  <li><b>并发健康统计用 ConcurrentHashMap</b>：Meting 端点计数原子，跨线程无数据竞争。</li>
+  <li><b>取消在三条链显式重抛</b>：Meting 搜索/取链/歌词链均显式重抛 <code>CancellationException</code>。</li>
+  <li><b>缓存写入单事务 + OrNull 契约</b>：NAS 缓存所有写路径单事务，读侧异常不抛；空响应 no-op 置于 clear 之前。</li>
+  <li><b>封面链路串行化到位</b>：单线程 <code>CoverResolveScope</code> 全链 <code>withContext</code> 一致，防抖收敛到主线程消除了跨线程竞态，双键落盘/预载前缀分流与门禁一致。</li>
+  <li><b>中英字符串完全对齐</b>：两份 strings.xml 各 1725 条，0 缺失、0 占位符不一致。</li>
+  <li><b>版本号口径正确</b>：<code>versionCode 232 / versionName 2.39.47</code> 符合 185+47。</li>
+</ul>
+</div>
+</section>
+
+<section id="roadmap">
+<h2>修复路线图 <span class="cnt">按风险与改动量排序</span></h2>
+<table>
+<thead><tr><th>阶段</th><th>内容</th><th>说明</th></tr></thead>
+<tbody>
+<tr data-sev="High"><td><b>P0</b></td><td>H1 后端实例 lazy 缓存（一处改动）、H2 重定向终址复检</td><td>改动小、收益大；H1 还解除对 MED-1 的掩盖。建议同批修+回归。</td></tr>
+<tr data-sev="High"><td><b>P1</b></td><td>H6 搜索页注入 httpApiEnabled、H7 备份字段兼容旧键</td><td>均属"新增功能接线遗漏"，影响用户可见路径，改动局限。</td></tr>
+<tr data-sev="High"><td><b>P1</b></td><td>主题A 四条缓存键域/并发修复（A1 用原子快照、A3 加锁、A4 局部 buffer、A2 整体写）</td><td>需作为一组整体回归：换服务器、清缓存、后台分页三条路径交叉验证。</td></tr>
+<tr data-sev="Medium"><td><b>P2</b></td><td>MED-1 健康原子化、Jbsou cookie、CancellationException、拒指纹回退、歌词校验、空结果不记失败</td><td>网络源稳定性批量清理；H1 修复后优先做 MED-1。</td></tr>
+<tr data-sev="Medium"><td><b>P2</b></td><td>封面回调批次 CALLBACK_BATCH、单曲链节流、nasCacheRebuild 传参、后端选中态刷新</td><td>体感与耗电相关，配合 CPU 治理目标复测。</td></tr>
+<tr data-sev="Low"><td><b>P3</b></td><td>其余 Low：双记失败、picUrl source、清死误伤、remember 恢复、持锁范围收窄等</td><td>随手清理，可并入后续版本。</td></tr>
+</tbody>
+</table>
+<p class="note">按项目既定口径，修复已有功能的问题不升版本号，合入当前版本并更新 CHANGELOG / technical-overview；本轮为纯静态审阅，未修改任何源码、未编译、未提交。所有发现均基于当前工作树源码，未做真机/运行时验证。</p>
+</section>
+
+
+<section id="fixlog">
+<h2>修复实施记录 <span class="cnt">2026-12-10 · 30 条全部落地</span></h2>
+<div class="lead">
+  <p>本轮已按上述发现实施修复：<b>7 High + 14 Medium + 9 Low 全部处理</b>，其中 1 条（LxSourceEntry 用户原样重导入同一退役 URL）因条目无内置/用户标记、结构上无法区分，判据已收窄到「退役 id + URL 逐字相等 + 不在当前 DEFAULT」，残余边界记录在案。按项目口径，这些均为既有功能修复，<b>不升版本号</b>（保持 232 / 2.39.47）， CHANGELOG 并入 v2.39.47 段的「同版本内第 2 轮修订」，technical-overview 追加 §10.457。</p>
+  <p><b>实施后独立复核又抓出并修掉 4 处</b>：① <code>MetingApiService</code> 同作用域重复声明 <code>candidates</code>（必编译失败）；② 歌词 <code>String?</code> 未智能转换（必编译失败）；③ <code>HttpApiMusicService</code> 的 lazy 属性误放构造函数参数导致级联类型推断失败；④ 全局 <code>followRedirects(false)</code> 波及共用 client 的 POST 搜索（改回 true、仅 HEAD 独立关闭）+ <code>use{}</code> lambda 内 <code>return</code> 类型错配（重构为状态变量循环）。修复后 <code>git diff --check</code> 0 空白错误。</p>
+  <p class="note">说明：本报告正文记录的是审阅时点的发现与证据；上表 7/14/9 为复核终稿数字。修复细节与编译结果见 CHANGELOG v2.39.47 段、technical-overview §10.457 与当日工作日志。</p>
+</div>
+</section>
+
+<footer>
+  NASMusicTV 代码审阅 · 2026-12-10 · 范围 4deb245..b037029（v2.39.45 → v2.39.47）·
+  6 子系统并行深审 + 全部 High/关键 Medium 独立复核 · 终稿 High 7 / Medium 14 / Low 9 ·
+  只读审阅，未编译、未运行、未改码。
+</footer>
+
+</div>
+<script>
+(function(){
+  var btns = document.querySelectorAll('.filters button');
+  var items = document.querySelectorAll('[data-sev]');
+  btns.forEach(function(b){
+    b.addEventListener('click', function(){
+      btns.forEach(function(x){x.classList.remove('on')});
+      b.classList.add('on');
+      var f = b.getAttribute('data-f');
+      items.forEach(function(it){
+        it.style.display = (f === 'all' || it.getAttribute('data-sev') === f) ? '' : 'none';
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>
