@@ -379,16 +379,18 @@ internal fun SettingsBranchContent(
                     // v2.39.8：洛雪子块（方案 §7.1）—— 会话态在 MainViewModel，这里只做投影 + 接线
                     // v2.39.45：洛雪子块收集下沉（MethodTooLarge 根治）
                     val lxSubBlockState = rememberLxSubBlockState(viewModel, settings, networkPlatformKey)
-                    val lxSubBlockActions = LxSubBlockActions(
-                        onToggleEnabled = viewModel::setLxEnabled,
-                        onToggleScript = { id, enabled -> viewModel.setLxScriptEnabled(id, enabled) },
-                        onVerify = { id -> viewModel.verifyLxScript(id) },
-                        onVerifyAll = viewModel::verifyAllLxScripts,
-                        onStop = viewModel::stopLxVerify,
-                        onRefreshAll = viewModel::refreshLxScripts,
-                        onImportUrl = viewModel::importLxSource,
-                        // onImport（打开输入框）由 SettingsScreen 覆盖 —— 对话框宿主在那边
-                    )
+                    val lxSubBlockActions = remember(viewModel) {
+                        LxSubBlockActions(
+                            onToggleEnabled = viewModel::setLxEnabled,
+                            onToggleScript = { id, enabled -> viewModel.setLxScriptEnabled(id, enabled) },
+                            onVerify = { id -> viewModel.verifyLxScript(id) },
+                            onVerifyAll = viewModel::verifyAllLxScripts,
+                            onStop = viewModel::stopLxVerify,
+                            onRefreshAll = viewModel::refreshLxScripts,
+                            onImportUrl = viewModel::importLxSource,
+                            // onImport（打开输入框）由 SettingsScreen 覆盖 —— 对话框宿主在那边
+                        )
+                    }
                     val separationMode by viewModel.vocalVM.separationMode.collectAsState()
                     // K 歌页面默认模式（true=进入K歌默认伴唱，false=默认原唱）
                     val karaokeDefaultVocalRemoval by
@@ -455,6 +457,7 @@ SettingsScreenParams(
                         onClearSeparationArtifacts = { viewModel.clearSeparationArtifacts() },
                         onClearCoverUrlCache = { viewModel.clearCoverUrlCache() },
                         onClearExtractedCoverCache = { viewModel.clearExtractedCoverCache() },
+                        nasCacheRebuild = nasCacheRebuild,
                         nasCacheInfo = nasCacheInfo,
                         onRebuildNasCache = { viewModel.rebuildNasCache() },
                         onClearNasCache = { viewModel.clearNasCache() },

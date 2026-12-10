@@ -58,13 +58,14 @@ class TuneHubBackend(
                 val songs = when (platform) {
                     KuwoPlatform -> searchKuwo(keyword, limit)
                     QqPlatform -> searchQq(keyword, limit)
-                    else -> emptyList()
+                    // MED-4：不支持的平台直接跳过，不记失败（避免误降级健康徽标）
+                    else -> return@withContext emptyList()
                 }
                 if (songs.isNotEmpty()) health.markSuccess() else health.markFailure()
                 songs
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 AppLog.w(TAG, "$name search error: ${e.message}")
-                health.markFailure()
                 emptyList()
             }
         }
@@ -76,12 +77,21 @@ class TuneHubBackend(
         if (!throttle.beginResolve("${song.title}|${song.artist}")) return@withContext null
         try {
             val body = postParseForm(netId, platform) ?: return@withContext null
-            val direct = parsePlayUrl(body) ?: return@withContext null
-            val absolute = absoluteUrl(direct) ?: return@withContext null
-            guardPlayUrl(absolute)
+            val direct = parsePlayUrl(body) ?: run {
+                health.markFailure()
+                return@withContext null
+            }
+            val absolute = absoluteUrl(direct) ?: run {
+                health.markFailure()
+                return@withContext null
+            }
+            guardPlayUrl(absolute) ?: run {
+                health.markFailure()
+                return@withContext null
+            }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.w(TAG, "$name resolve error: ${e.message}")
-            health.markFailure()
             null
         }
     }
@@ -118,11 +128,13 @@ class TuneHubBackend(
                         networkPlatform = KuwoPlatform,
                     )
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     AppLog.d(TAG, "searchKuwo[$i] skip: ${e.message}")
                     null
                 }
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.w(TAG, "$name searchKuwo error: ${e.message}")
             emptyList()
         }
@@ -177,11 +189,13 @@ class TuneHubBackend(
                         networkPlatform = QqPlatform,
                     )
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     AppLog.d(TAG, "searchQq[$i] skip: ${e.message}")
                     null
                 }
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.w(TAG, "$name searchQq error: ${e.message}")
             emptyList()
         }
@@ -207,6 +221,7 @@ class TuneHubBackend(
             ?.asJsonObject
             ?.str("url")
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         AppLog.w(TAG, "$name parsePlayUrl error: ${e.message}")
         null
     }
@@ -215,6 +230,7 @@ class TuneHubBackend(
     private fun absoluteUrl(relative: String): String? = try {
         URL(URL(parseUrl), relative).toString()
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         AppLog.w(TAG, "$name urljoin failed: $relative")
         null
     }
@@ -259,6 +275,7 @@ class TuneHubBackend(
             }
         }
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         AppLog.w(TAG, "$name 请求失败：${e.message}")
         null
     }

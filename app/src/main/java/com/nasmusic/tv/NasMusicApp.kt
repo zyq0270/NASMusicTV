@@ -621,6 +621,13 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
         // 启动期**直接读 DataStore** 播种（同上，镜像此刻可能还是编译期默认值）。
         // ⚠️ 运行期的写入者是 MainViewModel 的本地开关观察者（单一写入者，见 cachedLocalMusicEnabled）。
         cachedLocalMusicEnabled = bootSettings.localMusicEnabled
+        // 主题 E / L3：网络源开关镜像播种（与上同因：SourceVisibility 的 lambda 同步读
+        // `isSourceEnabledSync`，而 collector 首轮发射可能晚于首帧可见性判定）。
+        // ⛔ 只写 AppPreferences 的两个 @Volatile 镜像，不碰 DataStore；仅此一处调用。
+        appPreferences.seedNetworkSwitchCache(
+            metingEnabled = bootSettings.metingEnabled,
+            httpApiEnabled = bootSettings.httpApiEnabled,
+        )
         // ─────────────── 洛雪（LX）取链（方案 §5）───────────────
         // 增强层**始终挂上**、靠「可用脚本列表为空」表达未启用：MetingApiService 只构造一次，
         // 运行时开关不可能重建它（§7.7 第 6 条：洛雪不是 service，切它不触发任何注销）。

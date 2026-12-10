@@ -100,6 +100,7 @@ class GdBackend(
             }
         }
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         AppLog.w(TAG, "请求失败：${e.message}")
         null
     }
@@ -120,7 +121,7 @@ class GdBackend(
                     title = title,
                     artist = artist,
                     album = obj.str("album").orEmpty(),
-                    coverUrl = obj.str("pic_id")?.let { picUrl(it) },
+                    coverUrl = obj.str("pic_id")?.let { picUrl(it, obj.str("source") ?: platform) },
                     isNetworkSong = true,
                     networkSource = NetworkSongId.HTTP_API_SOURCE,
                     networkId = id,
@@ -128,11 +129,13 @@ class GdBackend(
                     networkPlatform = obj.str("source") ?: platform,
                 )
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 AppLog.d(TAG, "parseSearch[$i] skip: ${e.message}")
                 null
             }
         }
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         AppLog.w(TAG, "parseSearch error: ${e.message}")
         emptyList()
     }
@@ -141,12 +144,14 @@ class GdBackend(
         val obj = gson.fromJson(body, JsonObject::class.java) ?: return null
         obj.str("url")?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         AppLog.w(TAG, "parsePlayUrl error: ${e.message}")
         null
     }
 
-    private fun picUrl(picId: String): String =
-        "https://music-api.gdstudio.xyz/api.php?types=pic&source=netease&id=${enc(picId)}"
+    /** LOW-3：封面 source 以响应 obj.source 为准（缺省回退到请求平台），不再硬编码 netease。 */
+    private fun picUrl(picId: String, source: String): String =
+        "https://music-api.gdstudio.xyz/api.php?types=pic&source=${enc(source)}&id=${enc(picId)}"
 
     private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
 

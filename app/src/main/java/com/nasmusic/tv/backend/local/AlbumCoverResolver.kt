@@ -55,6 +55,8 @@ class AlbumCoverResolver(
         // v2.39.47（所有者指定）：CPU/耗电治理 —— 并发降为 1（串行），
         // **每解析一个专辑前等 2~5 秒**（原 5 并发 + 150ms 错峰）。
         private const val MAX_CONCURRENT = 1
+        /** UI 批次回调大小（每解析满 N 个回调一次；与并发数解耦，与 ArtistCoverResolver 一致） */
+        private const val CALLBACK_BATCH = 5
     }
 
     /**
@@ -186,8 +188,8 @@ class AlbumCoverResolver(
                                         this[idx] = album.copy(coverUrl = resolvedUrl)
                                     }
                                     processed++
-                                    // 每 MAX_CONCURRENT 个回调一次，避免频繁更新 UI
-                                    if (processed % MAX_CONCURRENT == 0) {
+                                    // 每 CALLBACK_BATCH 个回调一次，避免频繁更新 UI（与并发数解耦）
+                                    if (processed % CALLBACK_BATCH == 0) {
                                         onUpdated(updatedAlbums)
                                     }
                                 }

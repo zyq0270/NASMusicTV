@@ -131,6 +131,12 @@ class ArtistCoverResolver(
                 return@withContext firstChainHit(name, chain) { ArtistCoverTier.SONG_COVER }
             }
             // 生产链：与 [resolveCovers] 的 P0→P0.5→P1→P2 同序（不含 P4 歌曲兜底）。
+            // 单曲链此前无节流，ArtistList 每张可见卡都会在串行 worker 上 0 间隔连发网络请求。
+            // 只在生产链（注入链已在上方提前返回、生产 enableOnlineSources 恒 true）首个网络解析前等一次；
+            // 测试走注入链或注入 throttleDelayMs = { 0L } 时不会真睡。
+            if (enableOnlineSources) {
+                delay(throttleDelayMs())
+            }
             firstChainHit(name, productionCoverChain(artistId)) { index ->
                 when (index) {
                     0 -> ArtistCoverTier.NETEASE
@@ -365,7 +371,7 @@ class ArtistCoverResolver(
                         this[idx] = artist.copy(coverUrl = resolvedUrl)
                     }
                     processed++
-                    if (processed % MAX_CONCURRENT == 0) {
+                    if (processed % CALLBACK_BATCH == 0) {
                         onUpdated(updatedArtists)
                     }
                 }

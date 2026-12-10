@@ -6,6 +6,7 @@ import com.nasmusic.tv.backend.network.ResolveResult
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.util.AppLog
 import com.nasmusic.tv.util.NetAddressGuard
+import kotlinx.coroutines.CancellationException
 
 /**
  * 洛雪增强层（方案 §5.4）。
@@ -67,6 +68,7 @@ internal class LxPlayUrlEnhancer(
             null
         } catch (t: Throwable) {
             AppLog.w(TAG, "enhance: 增强层异常，回退 Meting —— ${t.javaClass.simpleName}: ${t.message}")
+            if (t is CancellationException) throw t
             null
         }
     }

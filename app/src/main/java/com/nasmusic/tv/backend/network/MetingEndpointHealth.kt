@@ -53,8 +53,17 @@ internal class MetingEndpointHealth(
         // ⚠️ 必须是**单次原子**更新：`streak[e] = (streak[e] ?: 0) + 1` 是「读 → 改 → 写」
         // 三步，并行调用（取链 / 搜索链都在 IO 线程上跑）会丢更新 ⇒ streak 永远到不了阈值
         // ⇒ 该降级的端点被无限重试。`ConcurrentHashMap.merge` 在桶锁内完成读改写。
+        // 冷却已到期但还没人查过健康状态时先归零（current 端点不走 isHealthy），
+        // 否则陈旧 streak 会让之后的失败永远到不了阈值。
+        val until = cooldownUntil[endpoint]
+        if (until != null && clock() >= until) {
+            cooldownUntil.remove(endpoint)
+            streak.remove(endpoint)
+        }
         val next = streak.merge(endpoint, 1) { old, one -> (old ?: 0) + one } ?: 0
-        if (next >= FAIL_THRESHOLD) cooldownUntil[endpoint] = clock() + COOLDOWN_MS
+        // 仅在**跨越阈值**的那一刻起算冷却：冷却期内继续失败不刷新截止时间，
+        // 否则用户选中的端点每轮重试都会顺延 ⇒ 冷却永不到期。
+        if (next == FAIL_THRESHOLD) cooldownUntil[endpoint] = clock() + COOLDOWN_MS
     }
 
     fun markSuccess(endpoint: String) {

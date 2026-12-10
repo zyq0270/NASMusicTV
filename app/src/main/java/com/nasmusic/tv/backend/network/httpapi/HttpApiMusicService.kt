@@ -32,6 +32,9 @@ class HttpApiMusicService(
     private val defaultBackendProvider: () -> String = { GdBackend.NAME },
 ) : NetworkMusicService {
 
+    /** H1：实例缓存——默认 lambda 只构造一次，节流/熔断/健康/cookie 状态在 service 生命周期内共享。 */
+    private val backendInstances: List<HttpApiBackend> by lazy { backends() }
+
     override val sourceId: String = NetworkSongId.HTTP_API_SOURCE
 
     companion object {
@@ -57,6 +60,7 @@ class HttpApiMusicService(
                     return@withContext songs
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 AppLog.w(TAG, "backend ${backend.name} search failed: ${e.message}")
             }
         }
@@ -73,6 +77,7 @@ class HttpApiMusicService(
                     return@withContext url
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 AppLog.w(TAG, "backend ${backend.name} resolve failed: ${e.message}")
             }
         }
@@ -89,11 +94,11 @@ class HttpApiMusicService(
     fun backendCatalog(): List<HttpApiBackend> = orderedBackends()
 
     /** 当前默认后端名（设置页「✓」标记用）。 */
-    fun defaultBackendName(): String = resolveDefaultName(backends().map { it.name })
+    fun defaultBackendName(): String = resolveDefaultName(backendInstances.map { it.name })
 
     /** 指定后端的健康徽标快照（设置页用；未知名返回 null）。 */
     fun healthStatus(name: String): HttpApiBackend.Status? =
-        backends().firstOrNull { it.name == name }?.healthStatus()
+        backendInstances.firstOrNull { it.name == name }?.healthStatus()
 
     // ── 内部 ──
 
@@ -105,7 +110,7 @@ class HttpApiMusicService(
      * 这里是运行期第二道）。
      */
     private fun orderedBackends(): List<HttpApiBackend> {
-        val all = backends()
+        val all = backendInstances
         if (all.isEmpty()) return emptyList()
         val default = resolveDefaultName(all.map { it.name })
         return buildList {

@@ -78,6 +78,7 @@ class SearchViewModel(
             nasEnabled = { s.nasMusicEnabled },
             localEnabled = { s.localMusicEnabled },
             metingEnabled = { s.metingEnabled },
+            httpApiEnabled = { s.httpApiEnabled },
             baiduActive = { baiduCfg.isActive },
             jamendoEnabled = { s.jamendoEnabled },
             jamendoClientId = { jamendoClientId },

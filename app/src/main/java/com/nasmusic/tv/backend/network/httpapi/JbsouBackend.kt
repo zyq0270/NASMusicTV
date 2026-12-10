@@ -32,12 +32,19 @@ class JbsouBackend(
     override suspend fun warmUp(): Boolean {
         var cookie: String? = null
         repeat(WARM_UP_VISITS) {
-            val setCookie = client
+            // MED-2：同名 Set-Cookie 可能有多条，header() 只返回最后一条 ⇒ 必须遍历 headers()
+            val setCookies = client
                 .newCall(Request.Builder().url(baseUrl).get().build())
-                .execute().use { it.header("Set-Cookie") }
-            if (!setCookie.isNullOrBlank()) {
-                // Set-Cookie 形如 `mk_visit=xxxx; Expires=...; Path=/` ⇒ 只取 `mk_visit=…` 分句
-                setCookie.split(";").firstOrNull { it.startsWith("mk_visit=") }?.let { cookie = it }
+                .execute().use { it.headers("Set-Cookie") }
+            for (setCookie in setCookies) {
+                // Set-Cookie 形如 `mk_visit=xxxx; Expires=...; Path=/` ⇒ trim 后只取 `mk_visit=…` 分句
+                val found = setCookie.split(";")
+                    .map { it.trim() }
+                    .firstOrNull { it.startsWith("mk_visit=") }
+                if (!found.isNullOrBlank()) {
+                    cookie = found
+                    break
+                }
             }
         }
         if (cookie.isNullOrBlank()) return false

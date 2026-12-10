@@ -397,6 +397,7 @@ internal fun HttpApiBackendListBlock() {
     val scope = rememberCoroutineScope()
     val prefs = metingApp?.appPreferences
     var expanded by remember { mutableStateOf(false) }
+    var selectedName by remember { mutableStateOf(service.defaultBackendName()) }
 
     SettingsTile(
         onClick = { expanded = !expanded },
@@ -440,9 +441,10 @@ internal fun HttpApiBackendListBlock() {
             PresetEndpointRow(
                 name = backendDisplayName(backend.name),
                 url = backend.name,
-                selected = backend.name == service.defaultBackendName(),
+                selected = backend.name == selectedName,
                 onClick = {
                     val name = backend.name
+                    selectedName = name
                     prefs?.let { p -> scope.launch { p.setHttpApiDefaultBackend(name) } }
                 },
                 healthLabel = healthLabel,

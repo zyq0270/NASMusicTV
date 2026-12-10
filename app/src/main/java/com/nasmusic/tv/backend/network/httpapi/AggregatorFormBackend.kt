@@ -73,8 +73,8 @@ abstract class AggregatorFormBackend(
                 if (songs.isNotEmpty()) health.markSuccess() else health.markFailure()
                 songs
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 AppLog.w(TAG, "$name search error: ${e.message}")
-                health.markFailure()
                 emptyList()
             }
         }
@@ -89,12 +89,22 @@ abstract class AggregatorFormBackend(
         try {
             // 直链时效短 ⇒ 以播放时重新搜索解析为准（方案 §9.2）
             val body = postSearchForm(song.title, platform)
-            val direct = pickDirectUrl(body, netId) ?: return@withContext null
-            val absolute = absoluteUrl(direct) ?: return@withContext null
-            guardPlayUrl(absolute)?.let { followToFinal(it) }
+            val direct = pickDirectUrl(body, netId) ?: run {
+                health.markFailure()
+                return@withContext null
+            }
+            val absolute = absoluteUrl(direct) ?: run {
+                health.markFailure()
+                return@withContext null
+            }
+            val guarded = guardPlayUrl(absolute) ?: run {
+                health.markFailure()
+                return@withContext null
+            }
+            followToFinal(guarded)
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.w(TAG, "$name resolve error: ${e.message}")
-            health.markFailure()
             null
         }
     }
@@ -119,6 +129,7 @@ abstract class AggregatorFormBackend(
                 false
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.w(TAG, "$name warm up failed: ${e.message}")
             health.markUnavailable()
             false
@@ -161,11 +172,13 @@ abstract class AggregatorFormBackend(
                     networkPlatform = obj.str("source") ?: platform,
                 )
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 AppLog.d(TAG, "$name parseSearch[$i] skip: ${e.message}")
                 null
             }
         }
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         AppLog.w(TAG, "$name parseSearch error: ${e.message}")
         emptyList()
     }
@@ -179,6 +192,7 @@ abstract class AggregatorFormBackend(
         }.firstOrNull { (id, _) -> id == netId }?.second
             ?: root[0].asJsonObject.str("url")
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         AppLog.w(TAG, "$name pickDirectUrl error: ${e.message}")
         null
     }
@@ -187,6 +201,7 @@ abstract class AggregatorFormBackend(
     protected fun absoluteUrl(relative: String): String? = try {
         URL(URL(baseUrl), relative).toString()
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         AppLog.w(TAG, "$name urljoin failed: $relative")
         null
     }
@@ -201,14 +216,49 @@ abstract class AggregatorFormBackend(
         return null
     }
 
-    /** HEAD 跟随重定向拿最终绝对 URL（方案 §9.2）。 */
-    private fun followToFinal(url: String): String? = try {
-        client.newCall(Request.Builder().url(url).head().build()).execute().use { response ->
-            response.request.url.toString()
+    /**
+     * HEAD 手动跟随重定向拿最终绝对 URL（方案 §9.2 · H2 加固）。
+     *
+     * ⚠️ 不依赖 OkHttp 自动跟随：这里用 newBuilder().followRedirects(false) 独立关闭，
+     * 不改全局 client（其它后端 POST 仍依赖 302）。每一跳（含首跳与最终 URL）都过 [guardPlayUrl]；被投毒的
+     * Location 指向回环 / 链路本地 / 云元数据时立即返回 null，绝不把终址交给上层。
+     */
+    private fun followToFinal(url: String): String? {
+        val noRedirectClient = client.newBuilder().followRedirects(false).build()
+        var current = url
+        var remaining = MAX_REDIRECT_HOPS
+        var result: String? = null
+        var done = false
+        try {
+            while (!done) {
+                current = guardPlayUrl(current) ?: break
+                noRedirectClient.newCall(Request.Builder().url(current).head().build())
+                    .execute().use { response ->
+                        when (response.code) {
+                            in 300..399 -> {
+                                val location = response.header("Location")
+                                if (location == null || remaining <= 0) {
+                                    if (remaining <= 0) AppLog.w(TAG, "$name HEAD redirect 超过 $MAX_REDIRECT_HOPS 跳")
+                                    done = true
+                                } else {
+                                    remaining--
+                                    current = URL(URL(current), location).toString()
+                                }
+                            }
+                            in 200..299 -> {
+                                result = guardPlayUrl(response.request.url.toString())
+                                done = true
+                            }
+                            else -> done = true
+                        }
+                    }
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            AppLog.w(TAG, "$name HEAD follow failed: ${e.message}")
+            return null
         }
-    } catch (e: Exception) {
-        AppLog.w(TAG, "$name HEAD follow failed: ${e.message}")
-        null
+        return result
     }
 
     protected fun executeText(request: Request): String? = try {
@@ -229,6 +279,7 @@ abstract class AggregatorFormBackend(
             }
         }
     } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         AppLog.w(TAG, "$name 请求失败：${e.message}")
         null
     }
@@ -240,11 +291,16 @@ abstract class AggregatorFormBackend(
             .connectTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .callTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            // H2：全局 client 保持自动跟随（Jbsou/XiaoBai 共用，POST 搜索依赖 302）。
+            // 仅 followToFinal 用 newBuilder().followRedirects(false) 独立逐跳守卫。
             .followRedirects(true)
             .build()
 
         /** 单请求超时（方案 §4C 数值定稿：新层独立 2s） */
         private const val REQUEST_TIMEOUT_MS = 2_000L
+
+        /** H2：HEAD 手动重定向最大跳数（防环）。 */
+        private const val MAX_REDIRECT_HOPS = 5
 
         private fun JsonObject.str(key: String): String? =
             this.get(key)?.takeUnless { it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }

@@ -1560,6 +1560,20 @@ class AppPreferences internal constructor(private val context: Context) {
 
     fun getMetingEnabledSync(): Boolean = cachedMetingEnabled
     fun getHttpApiEnabledSync(): Boolean = cachedHttpApiEnabled
+
+    /**
+     * 主题 E / L3：启动期一次性播种网络源开关的同步镜像。
+     *
+     * 只写 Meting / HTTP API 两个开关的同步内存镜像（`@Volatile` 字段），
+     * ⛔ 不碰 DataStore、不触发任何写入；供 `NasMusicApp.onCreate` 在读到 boot 快照后
+     * 立即补齐 Flow collector 首轮发射前的窗口（`isSourceEnabledSync` 冷启动可见性）。
+     * 运行期这两个镜像的唯一写入者仍是 [startProviderMirrors] 里的常驻 collector，
+     * 本方法只在启动序列中调用一次，不参与运行期开关更新。
+     */
+    fun seedNetworkSwitchCache(metingEnabled: Boolean, httpApiEnabled: Boolean) {
+        cachedMetingEnabled = metingEnabled
+        cachedHttpApiEnabled = httpApiEnabled
+    }
     /** 【HTTP API】默认后端（方案 §9.3；同步读缓存镜像，写入走 [setHttpApiDefaultBackend]） */
     fun getHttpApiDefaultBackendSync(): String = cachedHttpApiDefaultBackend
     fun getNasMusicEnabledSync(): Boolean = cachedNasMusicEnabled
@@ -2486,6 +2500,9 @@ class AppPreferences internal constructor(private val context: Context) {
         // **不动本机**（不失败、也不会把用户已打开的开关清回默认 false）；
         // 新版备份始终携带真实值，原样恢复。
         val httpApiEnabled: Boolean? = null,
+        // 主题 E / H7：v2.39.46 及更早备份里的旧字段名，仅用于反序列化兼容；
+        // 新备份导出时保持 null（Gson 默认跳过 null，不会把旧键写出来）。
+        val lxHttpEnabled: Boolean? = null,
         // 【HTTP API】默认后端（方案 §9.3 阶段三；旧备份缺字段 ⇒ null ⇒ 不动本机）
         val httpApiDefaultBackend: String? = null
     )
@@ -2682,9 +2699,13 @@ class AppPreferences internal constructor(private val context: Context) {
                 finiteIn(data.coverFilterDarkOverlay, 0.0, 1.0, 0.3)
             if (data.musicSource.isNotBlank()) prefs[keyMusicSource] = data.musicSource
             prefs[keyLyricsFontScale] = finiteIn(data.lyricsFontScale, 0.7, 1.6, 1.0)
-            // F8：HTTP API 源开关（2026-12-09 更名）。旧备份没有该字段（null）⇒ 不写键 ——
-            // 本机既有值不动（不清零用户已开启的开关），也不因缺键失败。
-            data.httpApiEnabled?.let { prefs[keyHttpApiEnabled] = it }
+            // F8：HTTP API 源开关（2026-12-09 更名）。主题 E / H7：兼容 v2.39.46 旧备份的
+            // `lxHttpEnabled` —— 两个字段取或，任一为 true 即启用；两字段都缺的老备份
+            // 仍不写键（本机既有值不动，不清零用户已开启的开关）。
+            if (data.httpApiEnabled != null || data.lxHttpEnabled != null) {
+                val httpApiEnabled = data.httpApiEnabled == true || data.lxHttpEnabled == true
+                prefs[keyHttpApiEnabled] = httpApiEnabled
+            }
             // 【HTTP API】默认后端（方案 §9.3；旧备份缺字段 ⇒ 不动本机；非法值归一到 "gd"）
             data.httpApiDefaultBackend?.let { prefs[keyHttpApiDefaultBackend] = normalizeHttpApiBackend(it) }
         }

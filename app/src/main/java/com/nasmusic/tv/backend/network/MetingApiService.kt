@@ -269,6 +269,15 @@ class MetingApiService(
     }
 
     /**
+     * 单次端点搜索产出：[failed] 仅标记异常 / HTTP 非 2xx / 非法响应形态；
+     * 合法空数组（含 `[]` / `{"data":[]}`）是正常结论，[failed] 为 false。
+     */
+    private data class EndpointSearchOutcome(
+        val songs: List<Song>,
+        val failed: Boolean = false,
+    )
+
+    /**
      * Meting 端点串行链（C2：从 [search] **原样抽出**，回退顺序、解析、日志一字未改）。
      *
      * 抽出来不是为了复用代码，而是为了**复用"pic 可用"这一性质**：
@@ -285,16 +294,21 @@ class MetingApiService(
 
         for ((index, endpoint) in endpoints.withIndex()) {
             AppLog.d(DIAG, "search: trying endpoint[$index]='${endpoint.take(60)}'")
-            val songs = searchWithEndpoint(keyword, endpoint)
-            if (songs.isNotEmpty()) {
+            val outcome = searchWithEndpoint(keyword, endpoint)
+            if (outcome.songs.isNotEmpty()) {
                 endpointHealth.markSuccess(endpoint)
-                AppLog.d(DIAG, "search: endpoint[$index] returned ${songs.size} songs, success")
+                AppLog.d(DIAG, "search: endpoint[$index] returned ${outcome.songs.size} songs, success")
                 AppLog.d(DIAG, "=== search end ===")
-                return@withContext songs
+                return@withContext outcome.songs
             }
-            // 三轮订正：连续 3 次失败 ⇒ 该端点冷却 5 分钟（只影响自己）
-            endpointHealth.markFailure(endpoint)
-            AppLog.d(DIAG, "search: endpoint[$index] returned empty, trying next")
+            if (outcome.failed) {
+                // 异常 / HTTP 非 2xx / 非法响应形态才计入连败（连续 3 次 ⇒ 冷却 5 分钟）
+                endpointHealth.markFailure(endpoint)
+                AppLog.d(DIAG, "search: endpoint[$index] request failed, trying next")
+            } else {
+                // M7：合法空数组是正常结论，不记失败，避免冷门词把整条链打进冷却
+                AppLog.d(DIAG, "search: endpoint[$index] returned legit empty result, trying next (no failure)")
+            }
         }
 
         AppLog.wThrottled(DIAG, "search: all endpoints failed or empty")
@@ -332,7 +346,12 @@ class MetingApiService(
         val platformAllowed = candidates.filter { url ->
             !(server != DEFAULT_SERVER && isNeteaseOnlyEndpoint(url))
         }
-        return endpointHealth.sortByHealth(normalized, listOf(normalized) + platformAllowed)
+        // M1：冷却中的端点不参与本轮尝试；但用户选中的 current 恒保留（冷却也试），
+        // 保住「选中项第一」语义且至少尝试一个端点，其余候选按健康度过滤。
+        val orderedCandidates = (listOf(normalized) + platformAllowed).filter { url ->
+            url == normalized || endpointHealth.isHealthy(url)
+        }
+        return endpointHealth.sortByHealth(normalized, orderedCandidates)
     }
 
     /**
@@ -340,7 +359,7 @@ class MetingApiService(
      *
      * 供 search() 在多端点 fallback 流程中调用。
      */
-    private fun searchWithEndpoint(keyword: String, endpoint: String): List<Song> {
+    private fun searchWithEndpoint(keyword: String, endpoint: String): EndpointSearchOutcome {
         val server = serverProvider()
         return try {
             val url = "$endpoint?server=${enc(server)}&type=search&id=${URLEncoder.encode(keyword, "UTF-8")}"
@@ -356,19 +375,21 @@ class MetingApiService(
                 val source = response.body?.source()
                 if (source == null) {
                     AppLog.d(DIAG, "searchWithEndpoint: failed code=${response.code} bodyEmpty=true")
-                    return@use emptyList()
+                    return@use EndpointSearchOutcome(emptyList(), failed = true)
                 }
                 val body = readBodyLimited(source, MAX_BODY_BYTES_SEARCH)
                 if (body == null) {
                     AppLog.w(DIAG, "searchWithEndpoint: body 超过 ${MAX_BODY_BYTES_SEARCH / 1024 / 1024} MB 上限或读取失败，按失败返回")
-                    return@use emptyList()
+                    return@use EndpointSearchOutcome(emptyList(), failed = true)
                 }
                 AppLog.d(DIAG, "searchWithEndpoint: response code=${response.code} bodyLen=${body.length}")
                 if (!response.isSuccessful || body.isBlank()) {
                     AppLog.d(DIAG, "searchWithEndpoint: failed code=${response.code} bodyEmpty=${body.isBlank()}")
-                    return@use emptyList()
+                    return@use EndpointSearchOutcome(emptyList(), failed = true)
                 }
-                parseSongs(body)
+                // M7：响应形态区分「合法空数组」与「错误信封 / 非 JSON / 标量」
+                val validShape = MetingJsonShape.extract(gson, body).shape.startsWith("array@")
+                EndpointSearchOutcome(parseSongs(body), failed = !validShape)
             }
         } catch (e: Exception) {
             // N6（code review 二轮）：取消是协作信号，不是端点失败。这个 catch 的返回值
@@ -376,7 +397,7 @@ class MetingApiService(
             // 吞掉取消会让快速切歌的取消把端点误标 DISABLED。
             if (e is CancellationException) throw e
             AppLog.d(DIAG, "searchWithEndpoint error: ${e.javaClass.simpleName}: ${e.message}")
-            emptyList()
+            EndpointSearchOutcome(emptyList(), failed = true)
         }
     }
 
@@ -655,9 +676,10 @@ class MetingApiService(
                 client.newCall(request).execute().use { response ->
                     // G3-06：限量读取（歌词正文正常远小于 1 MB）
                     val text = response.body?.source()?.let { readBodyLimited(it, MAX_BODY_BYTES_LYRICS) }
-                    if (!text.isNullOrBlank()) {
+                    // M6：非 2xx / 空体 / JSON 错误信封都不是歌词，落穿到下方 markFailure。
+                    if (response.isSuccessful && looksLikeLrc(text)) {
                         endpointHealth.markSuccess(endpoint)
-                        AppLog.d(TAG, "resolveLyrics: resolved via '$endpoint' for netId=$netId, len=${text.length}")
+                        AppLog.d(TAG, "resolveLyrics: resolved via '$endpoint' for netId=$netId, len=${text?.length ?: 0}")
                         return@withContext text
                     }
                 }
@@ -672,6 +694,12 @@ class MetingApiService(
         }
         AppLog.w(TAG, "resolveLyrics: all endpoints failed for netId=$netId")
         null
+    }
+
+    /** M6：LRC 基本形态校验：非空且非 JSON 错误体；`[mm:ss.xx]` 时间戳是典型形态，裸文本亦兼容。 */
+    private fun looksLikeLrc(text: String?): Boolean {
+        if (text.isNullOrBlank()) return false
+        return !text.trimStart().startsWith("{")
     }
 
     /**

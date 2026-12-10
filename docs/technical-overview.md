@@ -30304,3 +30304,38 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **实施中修掉的三处缺陷**：① TuneHub QQ 搜索歌手提取用 `it[0].asString`——Gson `getAsString()` 在 JsonObject 元素上抛异常 ⇒ 整条歌曲被静默跳过，改 `it[0].asJsonObject.str("name")`；② 后端行未包 `if (expanded)` 与 Meting 折叠模式不一致；③ `AppPreferences.kt` 工作树结构性损坏（多出约 298 行无法解释的空白行）从 HEAD 干净重建后逐条重放更名/迁移改动。
 
 **门禁与验证**：`GdBackendTest` 10 / `HttpApiBackendTest` 8 / `HttpApiMusicServiceTest` 7 / `NetworkSourceSwitchGateTest` 5 / `ManagerCrossSourceFallbackTest` 7——**37 例全绿**；`compileDebugKotlin` exit 0；`kotlin_comment_balance.py` 0 失衡；`LxHttpBackupPrefsTest` 4 例中 3 例通过（第 4 例「旧备份缺键不清零」报 DataStore 同文件冲突——**未改动的参照类 `LocalMusicPrefsTest` 单独跑报完全相同的异常** ⇒ 本机环境问题，非本次代码缺陷，记录在案不追）。单测全部假 HTTP 响应 fixtures、不打真实公网（对齐 `MetingResolveTest` 口径）。版本号不升（所有者 2026-12-09 口径）。
+
+### 10.457 近期版本代码审阅 30 项修复（2026-12-10，同版本内第 2 轮修订，版本号不升）
+
+**背景**：对 v2.39.45→47（4deb245..b037029，58 文件 / +5792 −400）做 6 子系统并行审阅 + 全部 High/关键 Medium 独立复核，终稿 High 7 / Medium 14 / Low 9。本轮按结果实施 29 项（1 项结构边界降级保留），未升版本号（修复已有功能，owner 口径）。未改路由 / 持久化身份 / 来源三件套。
+
+**主题 A · NAS 缓存键域与并发（MainViewModel.kt）**
+- A1：`loadLibrary` / `rebuildNasCache` / `loadAllSongsBackground` 三处由 `getAdapter()`+`getConfig()` 分两次取，改一次性 `getActiveConnection()` 配对快照，消除换服务器瞬间的 adapter/serverKey 错配串库。
+- A2：`rebuildNasCache` 专辑拉取后只更进度、不写库；歌曲非空后经 `saveSync(serverKey, songs, albums)` 单事务整体写（0 首则两边都不写 + 失败提示），消除「新专辑 + 0 首歌 + meta 指向新服」半状态。
+- A3：`loadLibrary` 专辑子协程写库纳入 `nasCacheMutex.withLock`（网络请求仍在锁外），消除与清除 / 重建的交错串库。
+- A4：`loadAllSongsBackground` 普通模式用独立列表累加全部 batch 并据此落盘，屏显仍逐页更新，消除外部 reset 导致的「只存后半段」。
+- B5：新增 `nasCacheGeneration`（AtomicLong），clear / rebuild 开头递增、后台加载每页与最终写前比对，失配即丢弃，持锁范围收窄；消除 3.5 分钟长锁导致按钮无响应。
+
+**主题 B · HTTP API 多后端聚合（httpapi/ 6 文件 + NasMusicApp.kt）**
+- H1：`HttpApiMusicService.backends()` 的函数调用改为 `backendInstances` lazy 单例，测试注入点保留；四套状态（节流 / 429 熔断 / 健康 / cookie 预热）在生产路径真正跨请求累积，健康徽标不再恒「正常」。
+- H2：`AggregatorFormBackend.followToFinal` 改手动逐跳跟随（每跳 + 终址过 `guardPlayUrl`、5 跳上限、noRedirect client 独立关闭），防投毒后端 302 到回环 / 元数据地址绕过内网守卫；全局 client 保持自动跟随以免影响 Jbsou / XiaoBai 的 POST 搜索。
+- MED-1：`BackendHealth` 改单一 `AtomicReference<HealthState>` + CAS，消除「在途成功清掉 429 冷却」的跨字段竞态（签名 / 语义不变）。
+- MED-2 / MED-4 / LOW-1 / LOW-2 / LOW-3：Jbsou cookie 遍历 + trim；TuneHub 不支持平台提前返回不记失败；非 2xx / 畸形 URL / 守卫拒绝的健康记录去重与补齐；GdBackend 封面 URL 传 source。
+- MED-3：httpapi 包全部 `catch (Exception)` 前置 `CancellationException` 重抛，取消不再被误记失败或继续遍历后端。
+- L3：`AppPreferences.seedNetworkSwitchCache` 启动期一次性播种 Meting / HTTP API 开关镜像（只写 @Volatile，不写 DataStore），消除冷启动瞬间「源已注册但被隐藏」。
+
+**主题 C · Meting 健康与跨源回退（MetingApiService 等 5 文件）**
+- H6：`SearchViewModel` 传入 `httpApiEnabled`，只开 HTTP API 时网络源不再被判禁用。
+- M1：`buildEndpointFallbackOrder` 过滤非健康端点、current 恒保留（冷却至少试一个）。
+- M4：被拒指纹结果归一为 failure 后再进 enhancer→Meting 回退链，home 源试听版不再绕过失效回退。
+- M6 / M7：歌词增加 `isSuccessful` + LRC 形态校验，错误信封不记成功；合法空搜索结果不再 `markFailure`。
+- M3：冷却仅在失败次数跨阈值时起算并支持到期归零，避免选中端点被反复顺延。
+- M5：`NetworkMusicManager` 调用处与 `LxPlayUrlEnhancer` 内双重抛取消。
+
+**主题 D · 封面（2 文件）**：`MAX_CONCURRENT=1` 不回退；新增独立 `CALLBACK_BATCH=5`，专辑 / 艺术家 P4 兜底回调按批次触发，避免每解析一个就全表回调抵消 CPU 治理；ArtistCoverResolver 生产单曲链首个网络请求前加节流（注入链不延迟、测试不真睡）。
+
+**主题 E · LX 源与备份（AppPreferences / LxSourceEntry）**：备份数据类新增可空 `lxHttpEnabled`，恢复时与新字段取或，旧备份开关不丢；清死判据改「退役 id + URL 逐字相等 + 不在当前 DEFAULT」，缩小误删面（用户原样重导入同一退役 URL 仍会被删，结构上无法区分，记录在案）。
+
+**主题 F · 设置 UI（SettingsBranch / NetworkMusicSection）**：`SettingsScreenParams` 补传 `nasCacheRebuild`（进度与清除守卫恢复）；`lxSubBlockActions` 恢复 `remember(viewModel)`；后端列表用本地 `mutableStateOf` 驱动选中态，点击立即反馈、持久化仍走原路径。
+
+**复核与验证**：实施后 3 组独立复核发现并主代理修掉 2 处必编译失败（`candidates` 重复声明、`String?` 未智能转换）与 1 处运行期风险（全局 `followRedirects(false)` 波及共用 client，已恢复 true、仅 HEAD 独立关闭）；`git diff --check` 0 空白错误；版本号维持 `versionCode=232 / versionName=2.39.47`。审阅报告见 `docs/code-review-2026-12-10.html`。

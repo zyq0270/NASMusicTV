@@ -75,15 +75,21 @@ internal data class LxSourceEntry(
          *
          * ⚠️ 清死换活（所有者裁决）：`DEFAULT` 换清单后，**历史出厂清单里已被移除的条目自动剔除**，
          * 否则老用户设置页会出现「旧 5 条 + 新 5 条 = 10 条」，其中旧 5 条永远验证失败。
-         * 判据是 `RETIRED_BUILTIN_URLS` 的 id 集合：只清**历史上由本仓库出厂过的 URL**，
-         * ⛔ 用户从 URL 导入的自定义源不在集合里，永不自动删除（用户自行管理）。
+         * 判据是 `RETIRED_BUILTIN_URLS` 的 id 集合 **+ URL 逐字相等**（主题 E / L2）：
+         * id 由 URL 派生，单看 id 会把「哈希相同但 URL 已改写」的用户源也删掉；
+         * ⛔ 用户从 URL 导入的其它自定义源（URL 不同）永不自动删除（用户自行管理）。
+         * ⚠️ 残余边界：用户原样重导入退役 URL 时条目与出厂记录完全同构（无来源标记），
+         *    仍会被清掉；结构上无法区分，属已知可接受风险。
          *
          * 用户的启停选择与验证结果都保留（只补缺失的 id、只删已退役的内置 id）。
          */
         internal fun withNewDefaults(stored: List<LxSourceEntry>): List<LxSourceEntry> {
             val currentIds = DEFAULT.mapTo(HashSet()) { it.id }
-            // 清死：只删历史出厂 URL 中已被当前清单移除的条目；自定义源（不在退役集合）保留
-            val kept = stored.filter { it.id !in RETIRED_IDS || it.id in currentIds }
+            // 清死：只删「退役 id + URL 与历史出厂常量逐字相等 + 不在当前清单」的条目；
+            // 仅凭 id（URL 哈希）会误删用户导入的变体 URL，故加 URL 精确比对（主题 E / L2）
+            val kept = stored.filter {
+                it.id in currentIds || it.id !in RETIRED_IDS || it.url.trim() !in RETIRED_BUILTIN_URLS
+            }
             // 换活：补当前清单里缺失的 id
             val known = kept.mapTo(HashSet()) { it.id }
             val missing = DEFAULT.filter { it.id !in known }

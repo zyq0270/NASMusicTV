@@ -6,6 +6,7 @@ import com.nasmusic.tv.player.PlayUrlPrefetchScheduler
 import com.nasmusic.tv.util.AppLog
 import com.nasmusic.tv.util.ArtistSplitter
 import com.nasmusic.tv.util.rethrowIfCancellation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -439,6 +440,12 @@ class NetworkMusicManager(
                 if (rejectedUrls.isEmpty()) s.resolvePlayUrlDetailed(song, quality)
                 else s.resolvePlayUrlDetailedWithExclusions(song, quality, rejectedUrls)
             } ?: ResolveResult.failure(quality)
+            // M4：被拒指纹的 "success" 必须归一化为失败，才能进入下方 enhancer / Meting
+            // 跨源回退链；否则 home 源回一个已拒 URL 会被当成成功直接返回 / 写缓存。
+            if (result.isSuccess && PlayUrlFingerprint.isRejected(result.url, rejectedUrls)) {
+                AppLog.d(TAG, "resolvePlayUrl: home 源返回已拒指纹，归一化失败以进入跨源回退 key=$cacheKey")
+                result = ResolveResult.failure(quality, probedDead = false)
+            }
             // 三轮订正：源服务失败后按 §4C 层界显式跨源 fallback：
             // ① 洛雪脚本 enhancer（只对该 Song 的平台快照有效）→ ② Meting 端点链。
             // ⛔ 仅当当前源不是 Meting 时才试 Meting，避免同源重复请求。
@@ -446,7 +453,12 @@ class NetworkMusicManager(
             // Meting 平台原生 id（[PLATFORM_ID_SOURCES]）——Jamendo trackId / 网盘 fsId
             // 不是 songmid，喂给 enhancer / Meting 会取到**另一首歌**并缓存播放。
             if (!result.isSuccess && src in PLATFORM_ID_SOURCES) {
-                val enhanced = enhancer?.tryResolve(song, quality)
+                // M5：取消是协作信号，enhancer 内部吞 Throwable 也不能吞掉它。
+                val enhanced = try {
+                    enhancer?.tryResolve(song, quality)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                }
                 if (enhanced?.url != null &&
                     !PlayUrlFingerprint.isRejected(enhanced.url, rejectedUrls)
                 ) {

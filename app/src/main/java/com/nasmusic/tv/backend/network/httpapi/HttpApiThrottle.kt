@@ -129,9 +129,14 @@ internal class HttpApiThrottle(
 internal class BackendHealth(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val streak = java.util.concurrent.atomic.AtomicInteger()
-    @Volatile
-    private var cooldownUntil = 0L
+    /**
+     * MED-1：把「连败计数 + 冷却截止」合成单一不可变快照，一次 CAS 原子替换。
+     * 旧实现 streak(AtomicInteger) 与 cooldownUntil(@Volatile) 跨字段非原子，
+     * 并发下会被拆成半更新状态；公开方法签名与语义保持不变。
+     */
+    private data class HealthState(val streak: Int, val cooldownUntil: Long)
+
+    private val state = java.util.concurrent.atomic.AtomicReference(HealthState(0, 0L))
 
     companion object {
         const val FAIL_THRESHOLD = 3
@@ -139,35 +144,40 @@ internal class BackendHealth(
     }
 
     fun markSuccess() {
-        streak.set(0)
-        cooldownUntil = 0L
+        state.set(HealthState(0, 0L))
     }
 
     /** 普通失败（非 429）：连败计数；达到阈值进冷却。 */
     fun markFailure() {
-        val next = streak.incrementAndGet()
-        if (next >= FAIL_THRESHOLD) cooldownUntil = clock() + COOLDOWN_MS
+        while (true) {
+            val current = state.get()
+            val next = current.streak + 1
+            val until = if (next >= FAIL_THRESHOLD) clock() + COOLDOWN_MS else current.cooldownUntil
+            if (state.compareAndSet(current, HealthState(next, until))) return
+        }
     }
 
     /** 命中 429 / 预热失败等「明确不可用」：直接冷却，不经连败计数。 */
     fun markUnavailable() {
-        streak.set(FAIL_THRESHOLD)
-        cooldownUntil = clock() + COOLDOWN_MS
+        state.set(HealthState(FAIL_THRESHOLD, clock() + COOLDOWN_MS))
     }
 
     fun status(): HttpApiBackend.Status {
-        val until = cooldownUntil
-        if (until != 0L && clock() < until) return HttpApiBackend.Status.COOLDOWN
-        if (until != 0L) {
-            // 冷却到期：顺手清计数（与 MetingEndpointHealth.statusOf 同口径），
-            // 否则徽标会卡在降级态。
-            cooldownUntil = 0L
-            streak.set(0)
-        }
-        return when (streak.get()) {
-            0 -> HttpApiBackend.Status.HEALTHY
-            in 1 until FAIL_THRESHOLD -> HttpApiBackend.Status.DEGRADED
-            else -> HttpApiBackend.Status.COOLDOWN
+        while (true) {
+            val current = state.get()
+            val until = current.cooldownUntil
+            if (until != 0L && clock() < until) return HttpApiBackend.Status.COOLDOWN
+            if (until != 0L) {
+                // 冷却到期：顺手清计数（与 MetingEndpointHealth.statusOf 同口径），
+                // 否则徽标会卡在降级态。CAS 失败说明并发写入，重读最新快照再判。
+                if (!state.compareAndSet(current, HealthState(0, 0L))) continue
+                return HttpApiBackend.Status.HEALTHY
+            }
+            return when (current.streak) {
+                0 -> HttpApiBackend.Status.HEALTHY
+                in 1 until FAIL_THRESHOLD -> HttpApiBackend.Status.DEGRADED
+                else -> HttpApiBackend.Status.COOLDOWN
+            }
         }
     }
 }
