@@ -390,8 +390,14 @@
     <string name="settings_group_netdisk_index">Index &amp; Covers</string>
     <string name="meting_endpoint_xiaoguan">Xiaoguan API</string>
     <string name="meting_endpoint_9887665">9887665 Community</string>
-    <string name="settings_source_lx_http">LX HTTP API</string>
-    <string name="settings_source_lx_http_status">GD Music API - independent resolver, can be enabled alongside Meting</string>
+    <string name="settings_source_http_api">HTTP API</string>
+    <string name="settings_source_http_api_status">Multi-backend aggregator API - independent resolver, can be enabled alongside Meting</string>
+    <!-- Plan section 9.3 stage 3: HTTP API backend list -->
+    <string name="settings_http_api_backends">HTTP API backends</string>
+    <string name="settings_http_api_backend_gd">GD</string>
+    <string name="settings_http_api_backend_jbsou">Jianbing Sou</string>
+    <string name="settings_http_api_backend_xiaobai">Xiao Bai Music</string>
+    <string name="settings_http_api_backend_tunehub">TuneHub</string>
     <string name="settings_group_music_sources">Network Music Sources</string>
     <string name="settings_music_sources_desc">Sources used for search and playback. Disabled sources are skipped for search and resolving play URLs</string>
     <string name="settings_source_meting">Meting</string>

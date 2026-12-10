@@ -86,7 +86,7 @@ class NetworkMusicManager(
          * 见 [orderedServices]（lx_http 恒先，与默认源无关）。
          */
         private val FALLBACK_SOURCE_ORDER = listOf(
-            NetworkSongId.LX_HTTP_SOURCE,
+            NetworkSongId.HTTP_API_SOURCE,
             NetworkSongId.METING_SOURCE,
             "baidu",
             "jamendo"
@@ -102,7 +102,7 @@ class NetworkMusicManager(
          * ⛔ 判据是**源类型**，不是 id 位数/形态猜测；新增平台 id 语义的源时在此登记。
          */
         private val PLATFORM_ID_SOURCES = setOf(
-            NetworkSongId.LX_HTTP_SOURCE,
+            NetworkSongId.HTTP_API_SOURCE,
             NetworkSongId.METING_SOURCE,
         )
     }
@@ -678,10 +678,10 @@ class NetworkMusicManager(
         val def = defaultSource
         val orderedKeys = ArrayList<String>(services.size)
         // F2：双源都启用 ⇒ lx_http 先（不论用户默认源是不是 meting）。
-        if (services.containsKey(NetworkSongId.LX_HTTP_SOURCE) &&
+        if (services.containsKey(NetworkSongId.HTTP_API_SOURCE) &&
             services.containsKey(NetworkSongId.METING_SOURCE)
         ) {
-            orderedKeys.add(NetworkSongId.LX_HTTP_SOURCE)
+            orderedKeys.add(NetworkSongId.HTTP_API_SOURCE)
         }
         if (!orderedKeys.contains(def)) orderedKeys.add(def)
         FALLBACK_SOURCE_ORDER.forEach { key ->

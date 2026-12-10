@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -376,6 +378,88 @@ internal fun NetworkMusicSection(
             }
         }
     }
+}
+
+/**
+ * 【HTTP API】后端列表（方案 §9.3 阶段三）：折叠区 + 健康徽标，行 = 后端名 + 徽标，
+ * 点击选默认后端。⛔ 不用纵向滚动（遥控器交互不友好）—— 复用 Meting 端点
+ * 折叠区（`PresetEndpointRow`）的既有模式。
+ *
+ * ⚠️ 只在通道开关打开时渲染（调用方判据）；服务未注册（理论上不会发生）时整块跳过。
+ */
+@OptIn(androidx.tv.material3.ExperimentalTvMaterial3Api::class)
+@Composable
+internal fun HttpApiBackendListBlock() {
+    val appContext = LocalContext.current.applicationContext
+    val metingApp = appContext as? com.nasmusic.tv.NasMusicApp
+    val service = metingApp?.httpApiService
+    if (service == null) return
+    val scope = rememberCoroutineScope()
+    val prefs = metingApp?.appPreferences
+    var expanded by remember { mutableStateOf(false) }
+
+    SettingsTile(
+        onClick = { expanded = !expanded },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SettingsTokens.rowHPadding, vertical = SettingsTokens.rowVPadding),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.settings_http_api_backends),
+                color = com.nasmusic.tv.ui.components.LocalFocusableContentColor.current,
+                fontSize = FontSize.button()
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = stringResource(
+                    if (expanded) R.string.settings_meting_collapse
+                    else R.string.settings_meting_expand
+                ),
+                color = NasMusicColors.Primary,
+                fontSize = FontSize.button()
+            )
+        }
+    }
+
+    if (expanded) {
+        service.backendCatalog().forEach { backend ->
+            val health = service.healthStatus(backend.name)
+            val (healthLabel, healthWarning) = when (health) {
+                com.nasmusic.tv.backend.network.httpapi.HttpApiBackend.Status.HEALTHY ->
+                    stringResource(R.string.meting_health_normal) to false
+                com.nasmusic.tv.backend.network.httpapi.HttpApiBackend.Status.DEGRADED ->
+                    stringResource(R.string.meting_health_degraded) to true
+                com.nasmusic.tv.backend.network.httpapi.HttpApiBackend.Status.COOLDOWN ->
+                    stringResource(R.string.meting_health_cooldown) to true
+                null -> null to false
+            }
+            PresetEndpointRow(
+                name = backendDisplayName(backend.name),
+                url = backend.name,
+                selected = backend.name == service.defaultBackendName(),
+                onClick = {
+                    val name = backend.name
+                    prefs?.let { p -> scope.launch { p.setHttpApiDefaultBackend(name) } }
+                },
+                healthLabel = healthLabel,
+                healthWarning = healthWarning,
+            )
+        }
+    }
+}
+
+/** 后端显示名（GD / 煎饼搜 / 小白 / TuneHub；字符串资源双语）。 */
+@Composable
+private fun backendDisplayName(name: String): String = when (name) {
+    "gd" -> stringResource(R.string.settings_http_api_backend_gd)
+    "jbsou" -> stringResource(R.string.settings_http_api_backend_jbsou)
+    "xiaobai" -> stringResource(R.string.settings_http_api_backend_xiaobai)
+    "tunehub" -> stringResource(R.string.settings_http_api_backend_tunehub)
+    else -> name
 }
 
 /** 网络测试卡片（原 NETWORK 分支的网络测试瓦片，逻辑搬迁；T11 起走 SettingsTile） */

@@ -119,6 +119,8 @@ class AppPreferences internal constructor(private val context: Context) {
         const val SOURCE_JAMENDO = "jamendo"
         /** 洛雪取链通道：**不是 service**，是 Meting 的增强层（§7.5 / §8） */
         const val SOURCE_LX = "lx"
+        /** 【HTTP API】默认后端（方案 §9.3 阶段三；缺省 "gd" ⇒ 老用户零感知） */
+        const val DEFAULT_HTTP_API_BACKEND = "gd"
 
         /**
          * 「默认源」的偏好顺序：默认源被关掉时，按此顺序取第一个已注册的源顶替。
@@ -208,8 +210,10 @@ class AppPreferences internal constructor(private val context: Context) {
     @Volatile private var cachedDefaultNetworkSource: String = NetworkSongId.METING_SOURCE
     /** 网络源总开关镜像（§7.5；`isSourceEnabledSync` 读它） */
     @Volatile private var cachedMetingEnabled: Boolean = true
-    /** 【LX HTTP API】源开关镜像（三轮订正；与 Meting 各自独立，默认关） */
-    @Volatile private var cachedLxHttpEnabled: Boolean = false
+    /** 【HTTP API】源开关镜像（§4C；2026-12-09 更名，与 Meting 各自独立，默认关） */
+    @Volatile private var cachedHttpApiEnabled: Boolean = false
+    /** 【HTTP API】默认后端镜像（方案 §9.3 阶段三；缺省 "gd"） */
+    @Volatile private var cachedHttpApiDefaultBackend: String = DEFAULT_HTTP_API_BACKEND
     @Volatile private var cachedNasMusicEnabled: Boolean = true
     @Volatile private var cachedJamendoEnabled: Boolean = true
     /** 洛雪取链通道总开关（§8，默认关；阶段 3 才接 UI） */
@@ -290,8 +294,13 @@ class AppPreferences internal constructor(private val context: Context) {
                 .distinctUntilChanged().collect { cachedMetingEnabled = it }
         }
         scope.launch {
-            dataStore.data.map { it[keyLxHttpEnabled] ?: false }
-                .distinctUntilChanged().collect { cachedLxHttpEnabled = it }
+            // 【HTTP API】新键优先、旧键只读回退（方案 §9.7 迁移义务 2：老用户开关不丢）
+            dataStore.data.map { it[keyHttpApiEnabled] ?: it[keyLxHttpEnabled] ?: false }
+                .distinctUntilChanged().collect { cachedHttpApiEnabled = it }
+        }
+        scope.launch {
+            dataStore.data.map { it[keyHttpApiDefaultBackend] ?: DEFAULT_HTTP_API_BACKEND }
+                .distinctUntilChanged().collect { cachedHttpApiDefaultBackend = it }
         }
         scope.launch {
             dataStore.data.map { it[keyNasMusicEnabled] ?: true }
@@ -407,7 +416,15 @@ class AppPreferences internal constructor(private val context: Context) {
      * **升级后行为与旧版逐字节一致**（新增开关默认全开，洛雪是唯一例外）。
      */
     private val keyMetingEnabled = booleanPreferencesKey("settings_meting_enabled")
+    /**
+     * 【HTTP API】源开关（2026-12-09 由 settings_lx_http_enabled 更名，方案 §9.7）。
+     * 旧键 [keyLxHttpEnabled] 保留做迁移读取：新键缺失时回退旧键值，老用户开关状态不丢。
+     */
+    private val keyHttpApiEnabled = booleanPreferencesKey("settings_http_api_enabled")
+    /** 旧布尔键：只读迁移用（方案 §9.7 迁移义务 2），写入一律走 [keyHttpApiEnabled] */
     private val keyLxHttpEnabled = booleanPreferencesKey("settings_lx_http_enabled")
+    /** 【HTTP API】默认后端（方案 §9.3 阶段三；缺省 "gd"，老用户零感知） */
+    private val keyHttpApiDefaultBackend = stringPreferencesKey("http_api_default_backend")
     /** NAS 音乐源开关（v2.39.8，默认 true ⇒ 升级后行为不变） */
     private val keyNasMusicEnabled = booleanPreferencesKey("settings_nas_music_enabled")
     private val keyJamendoEnabled = booleanPreferencesKey("settings_jamendo_enabled")
@@ -1013,7 +1030,7 @@ class AppPreferences internal constructor(private val context: Context) {
             metingEnabled = prefs[keyMetingEnabled] ?: true,
             nasMusicEnabled = prefs[keyNasMusicEnabled] ?: true,
             jamendoEnabled = prefs[keyJamendoEnabled] ?: true,
-            lxHttpEnabled = prefs[keyLxHttpEnabled] ?: false,
+            httpApiEnabled = prefs[keyHttpApiEnabled] ?: prefs[keyLxHttpEnabled] ?: false,
             lxEnabled = prefs[keyLxEnabled] ?: false,
             metingApiBaseUrl = endpointOrDefault(prefs[keyMetingApiBaseUrl], MetingApiService.DEFAULT_BASE_URL),
             mvApiBaseUrl = endpointOrDefault(prefs[keyMvApiBaseUrl], BilibiliMvService.DEFAULT_BASE_URL),
@@ -1143,8 +1160,13 @@ class AppPreferences internal constructor(private val context: Context) {
     /** 网络源总开关（方案 §7.5）。⛔ 只落盘；注册/注销由 `MainViewModel.setSourceEnabled` 负责。 */
     suspend fun setMetingEnabled(enabled: Boolean) = dataStore.edit { it[keyMetingEnabled] = enabled }
 
-    /** 【LX HTTP API】独立源开关（三轮订正） */
-    suspend fun setLxHttpEnabled(enabled: Boolean) = dataStore.edit { it[keyLxHttpEnabled] = enabled }
+    /** 【HTTP API】独立源开关（方案 §4C / §9；2026-12-09 更名） */
+    suspend fun setHttpApiEnabled(enabled: Boolean) = dataStore.edit { it[keyHttpApiEnabled] = enabled }
+
+    /** 【HTTP API】默认后端（方案 §9.3 阶段三；非法值归一到 "gd"） */
+    suspend fun setHttpApiDefaultBackend(name: String) = dataStore.edit {
+        it[keyHttpApiDefaultBackend] = normalizeHttpApiBackend(name)
+    }
 
     /** NAS 音乐源开关（v2.39.8）。⛔ 只落盘；不清连接、不清凭据。 */
     suspend fun setNasMusicEnabled(enabled: Boolean) = dataStore.edit { it[keyNasMusicEnabled] = enabled }
@@ -1528,7 +1550,7 @@ class AppPreferences internal constructor(private val context: Context) {
      */
     fun isSourceEnabledSync(key: String): Boolean = when (key) {
         NetworkSongId.METING_SOURCE -> getMetingEnabledSync()
-        NetworkSongId.LX_HTTP_SOURCE -> getLxHttpEnabledSync()
+        NetworkSongId.HTTP_API_SOURCE -> getHttpApiEnabledSync()
         SOURCE_NAS -> getNasMusicEnabledSync()
         SOURCE_BAIDU -> getBaiduActiveSync()
         SOURCE_JAMENDO -> getJamendoEnabledSync()
@@ -1537,7 +1559,9 @@ class AppPreferences internal constructor(private val context: Context) {
     }
 
     fun getMetingEnabledSync(): Boolean = cachedMetingEnabled
-    fun getLxHttpEnabledSync(): Boolean = cachedLxHttpEnabled
+    fun getHttpApiEnabledSync(): Boolean = cachedHttpApiEnabled
+    /** 【HTTP API】默认后端（方案 §9.3；同步读缓存镜像，写入走 [setHttpApiDefaultBackend]） */
+    fun getHttpApiDefaultBackendSync(): String = cachedHttpApiDefaultBackend
     fun getNasMusicEnabledSync(): Boolean = cachedNasMusicEnabled
     fun getJamendoEnabledSync(): Boolean = cachedJamendoEnabled
     fun getLxEnabledSync(): Boolean = cachedLxEnabled
@@ -2457,11 +2481,13 @@ class AppPreferences internal constructor(private val context: Context) {
         val coverFilterDarkOverlay: Double = 0.3,
         val musicSource: String = "",
         val lyricsFontScale: Double = 1.0,
-        // F8：洛雪 HTTP 源开关（此前恢复方向漏写 keyLxHttpEnabled ⇒ 恢复后开关丢失）。
+        // F8：HTTP API 源开关（2026-12-09 由 lxHttpEnabled 更名，方案 §9.7）。
         // ⚠️ 可空 + 默认 null：旧版备份没有该字段 ⇒ Gson 反序列化留 null ⇒ 恢复时
         // **不动本机**（不失败、也不会把用户已打开的开关清回默认 false）；
         // 新版备份始终携带真实值，原样恢复。
-        val lxHttpEnabled: Boolean? = null
+        val httpApiEnabled: Boolean? = null,
+        // 【HTTP API】默认后端（方案 §9.3 阶段三；旧备份缺字段 ⇒ null ⇒ 不动本机）
+        val httpApiDefaultBackend: String? = null
     )
 
     /**
@@ -2504,9 +2530,10 @@ class AppPreferences internal constructor(private val context: Context) {
             coverFilterDarkOverlay = ds[keyCoverFilterDarkOverlay] ?: 0.3,
             musicSource = ds[keyMusicSource] ?: "",
             lyricsFontScale = ds[keyLyricsFontScale] ?: 1.0,
-            // F8：洛雪 HTTP 源开关（appSettings JSON 里虽带同名字段，
-            // 但顶层显式携带 + 恢复方向写回才是完整的往返链路）
-            lxHttpEnabled = ds[keyLxHttpEnabled]
+            // F8：HTTP API 源开关（2026-12-09 更名；新键优先、旧键兜底 ⇒ 旧备份也能带出开关状态）
+            httpApiEnabled = ds[keyHttpApiEnabled] ?: ds[keyLxHttpEnabled],
+            // 【HTTP API】默认后端（方案 §9.3 阶段三）
+            httpApiDefaultBackend = ds[keyHttpApiDefaultBackend]
         )
     }
 
@@ -2655,9 +2682,11 @@ class AppPreferences internal constructor(private val context: Context) {
                 finiteIn(data.coverFilterDarkOverlay, 0.0, 1.0, 0.3)
             if (data.musicSource.isNotBlank()) prefs[keyMusicSource] = data.musicSource
             prefs[keyLyricsFontScale] = finiteIn(data.lyricsFontScale, 0.7, 1.6, 1.0)
-            // F8：洛雪 HTTP 源开关。旧备份没有该字段（null）⇒ 不写键 ——
+            // F8：HTTP API 源开关（2026-12-09 更名）。旧备份没有该字段（null）⇒ 不写键 ——
             // 本机既有值不动（不清零用户已开启的开关），也不因缺键失败。
-            data.lxHttpEnabled?.let { prefs[keyLxHttpEnabled] = it }
+            data.httpApiEnabled?.let { prefs[keyHttpApiEnabled] = it }
+            // 【HTTP API】默认后端（方案 §9.3；旧备份缺字段 ⇒ 不动本机；非法值归一到 "gd"）
+            data.httpApiDefaultBackend?.let { prefs[keyHttpApiDefaultBackend] = normalizeHttpApiBackend(it) }
         }
     }
 }
@@ -2724,6 +2753,21 @@ private fun normalizeNetworkSourceKey(raw: String?): String {
         v.isEmpty() -> NetworkSongId.METING_SOURCE
         v.equals("METING", ignoreCase = true) -> NetworkSongId.METING_SOURCE
         else -> v
+    }
+}
+
+/**
+ * 【HTTP API】默认后端 key 归一化（方案 §9.3 阶段三 / §9.7 迁移义务 3）。
+ *
+ * 只认四个后端名（`gd` / `jbsou` / `xiaobai` / `tunehub`），其余一律回退 "gd"：
+ * 备份恢复 / 手工改配置都可能带进脏值，而默认后端写错 ⇒ 该后端不注册 ⇒
+ * 整条 HTTP API 链路静默降级 ⇒ 归一化是唯一安全方向。
+ */
+private fun normalizeHttpApiBackend(raw: String?): String {
+    val v = raw?.trim().orEmpty()
+    return when (v) {
+        "gd", "jbsou", "xiaobai", "tunehub" -> v
+        else -> AppPreferences.DEFAULT_HTTP_API_BACKEND
     }
 }
 

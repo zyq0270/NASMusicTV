@@ -87,7 +87,7 @@ enum class SearchType {
         private val nasMusicEnabled: suspend () -> Boolean = { true },
         /** 三轮订正：网络源过滤用的两个开关快照（实时读，语义同 SourceVisibility）。 */
         private val metingEnabledSnapshot: () -> Boolean = { true },
-        private val lxHttpEnabledSnapshot: () -> Boolean = { false },
+        private val httpApiEnabledSnapshot: () -> Boolean = { false },
         /**
          * P1a（方案 §3.3 G2）：音乐源可见性判定器（唯一真相源，见 `backend/SourceVisibility.kt`）。
          *
@@ -285,7 +285,7 @@ enum class SearchType {
                             .filter { song ->
                                 val source = song.networkSource
                                 source == NetworkSongId.METING_SOURCE && metingEnabledSnapshot() ||
-                                    source == NetworkSongId.LX_HTTP_SOURCE && lxHttpEnabledSnapshot()
+                                    source == NetworkSongId.HTTP_API_SOURCE && httpApiEnabledSnapshot()
                             }
                             .filter { it.title.isNotBlank() }
                             .map { song ->

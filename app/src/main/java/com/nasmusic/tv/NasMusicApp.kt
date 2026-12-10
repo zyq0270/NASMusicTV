@@ -145,8 +145,8 @@ class NasMusicApp : Application(), ImageLoaderFactory {
     lateinit var metingApiService: MetingApiService
         private set
 
-    /** 【LX HTTP API】第 4 个 NetworkMusicService（三轮订正；与 Meting 各自独立注册） */
-    lateinit var gdMusicApiService: com.nasmusic.tv.backend.network.GdMusicApiService
+    /** 【HTTP API】第 4 个 NetworkMusicService（三轮订正；与 Meting 各自独立注册；§9.1 多后端调度） */
+    lateinit var httpApiService: com.nasmusic.tv.backend.network.httpapi.HttpApiMusicService
         private set
 
     // ─────────────── 洛雪（LX）取链（方案 §5）───────────────
@@ -252,7 +252,7 @@ class NasMusicApp : Application(), ImageLoaderFactory {
             localEnabled = { cachedLocalMusicEnabled },
             // Meting（网络音乐）源开关
             metingEnabled = { appPreferences.isSourceEnabledSync(NetworkSongId.METING_SOURCE) },
-            lxHttpEnabled = { appPreferences.isSourceEnabledSync(NetworkSongId.LX_HTTP_SOURCE) },
+            httpApiEnabled = { appPreferences.isSourceEnabledSync(NetworkSongId.HTTP_API_SOURCE) },
             // 百度网盘：启用 **且** 已登录（= CloudDriveConfig.isActive）
             baiduActive = { appPreferences.isSourceEnabledSync(AppPreferences.SOURCE_BAIDU) },
             // Jamendo 源开关（clientId 非空由 SourceVisibility 自己判）
@@ -657,9 +657,11 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
         if (bootSettings.lxEnabled) {
             applicationScope.launch { refreshLxRuntime() }
         }
-        // 三轮订正：【LX HTTP API】第 4 个 NetworkMusicService（GD API 为首个后端）
-        gdMusicApiService = com.nasmusic.tv.backend.network.GdMusicApiService(
+        // 三轮订正：【HTTP API】第 4 个 NetworkMusicService（GD 为首个后端；§9.1 起服务内部
+        // 多后端串行回退：GD / 煎饼搜 / 小白 / TuneHub，默认后端 + 健康排序）
+        httpApiService = com.nasmusic.tv.backend.network.httpapi.HttpApiMusicService(
             platformProvider = { appPreferences.network.getMusicSourceSync() },
+            defaultBackendProvider = { appPreferences.getHttpApiDefaultBackendSync() },
         )
         metingApiService = MetingApiService(
             baseUrlProvider = { appPreferences.network.getMetingApiBaseUrlSync() },
@@ -679,8 +681,8 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
         // ⛔ 不要「先全注册再注销」：中间会有一瞬所有源都在（方案 §7.7 第 4 条）
         val bootServices = buildMap {
             if (bootSettings.metingEnabled) put(NetworkSongId.METING_SOURCE, metingApiService)
-            // 三轮订正：LX HTTP API 与 Meting 各自独立注册
-            if (bootSettings.lxHttpEnabled) put(NetworkSongId.LX_HTTP_SOURCE, gdMusicApiService)
+            // 三轮订正：【HTTP API】与 Meting 各自独立注册（2026-12-09 更名，方案 §9.7）
+            if (bootSettings.httpApiEnabled) put(NetworkSongId.HTTP_API_SOURCE, httpApiService)
         }
         networkMusicManager = NetworkMusicManager(
             services = bootServices,
@@ -931,7 +933,7 @@ autoDownloadController = com.nasmusic.tv.backend.download.AutoDownloadController
             nasMusicEnabled = { appPreferences.appSettings.first().nasMusicEnabled },
             // 三轮订正：网络源过滤的两个开关快照（与 SourceVisibility 同一口径）
             metingEnabledSnapshot = { appPreferences.isSourceEnabledSync(NetworkSongId.METING_SOURCE) },
-            lxHttpEnabledSnapshot = { appPreferences.isSourceEnabledSync(NetworkSongId.LX_HTTP_SOURCE) },
+            httpApiEnabledSnapshot = { appPreferences.isSourceEnabledSync(NetworkSongId.HTTP_API_SOURCE) },
             // P1a（方案 §3.3 G2）：注入可见性判定器 —— 聚合器的百度 / Jamendo / 网络源分支
             // 改为显式判「用户开没开」（此前只看实例非空 ⇒ 关源后照样返回结果，§5.2）。
             sourceVisibility = sourceVisibility

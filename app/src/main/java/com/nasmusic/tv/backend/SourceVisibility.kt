@@ -51,10 +51,10 @@ class SourceVisibility(
     /** Meting（网络音乐）总开关（`settings_meting_enabled`）。 */
     private val metingEnabled: () -> Boolean,
     /**
-     * 【LX HTTP API】源开关（`settings_lx_http_enabled`）。
+     * 【HTTP API】源开关（`settings_http_api_enabled`，2026-12-09 由 settings_lx_http_enabled 更名）。
      * 与 Meting 各自独立：任一开启 ⇒ NETWORK_MUSIC 分支可见。
      */
-    private val lxHttpEnabled: () -> Boolean = { false },
+    private val httpApiEnabled: () -> Boolean = { false },
     /** 百度网盘是否「启用 **且** 已登录」（= `CloudDriveConfig.isActive`，与 `registerService` 判据一致）。 */
     private val baiduActive: () -> Boolean,
     /** Jamendo 总开关（`settings_jamendo_enabled`）。 */
@@ -72,7 +72,7 @@ class SourceVisibility(
         MusicSourceType.NAS -> nasEnabled()
         MusicSourceType.LOCAL -> localEnabled()
         MusicSourceType.BAIDU_PAN -> baiduActive()
-        MusicSourceType.NETWORK_MUSIC -> metingEnabled() || lxHttpEnabled()
+        MusicSourceType.NETWORK_MUSIC -> metingEnabled() || httpApiEnabled()
         // Jamendo 的生效条件 = 开关 **且** clientId 非空（与 `registerService` 判据完全一致）
         MusicSourceType.JAMENDO -> jamendoEnabled() && jamendoClientId().isNotBlank()
         // 非曲库来源：不受音乐源开关影响（S4：电台 / 天气电台是独立功能；已下载 / 导入同理）

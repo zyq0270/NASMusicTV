@@ -1110,10 +1110,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
                     if (enabled) nasMusicApp.networkMusicManager.registerService(nasMusicApp.metingApiService)
                     else nasMusicApp.networkMusicManager.unregisterService(key)
                 }
-                // 三轮订正：【LX HTTP API】独立源开关 —— 注册/注销与 Meting 对称
-                NetworkSongId.LX_HTTP_SOURCE -> {
-                    prefs.setLxHttpEnabled(enabled)
-                    if (enabled) nasMusicApp.networkMusicManager.registerService(nasMusicApp.gdMusicApiService)
+                // 三轮订正：【HTTP API】独立源开关 —— 注册/注销与 Meting 对称
+                NetworkSongId.HTTP_API_SOURCE -> {
+                    prefs.setHttpApiEnabled(enabled)
+                    if (enabled) nasMusicApp.networkMusicManager.registerService(nasMusicApp.httpApiService)
                     else nasMusicApp.networkMusicManager.unregisterService(key)
                 }
                 // v2.39.8（用户 2026-10-28）：NAS 是**独立音乐源**，此前没有自己的开关。

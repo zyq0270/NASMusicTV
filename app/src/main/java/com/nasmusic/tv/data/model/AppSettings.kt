@@ -73,8 +73,8 @@ data class AppSettings(
      * ⚠️ **生效 = 本开关 且 Client ID 非空**（未配置 Client ID 时本来就不注册）。
      */
     val jamendoEnabled: Boolean = true,
-    /** 【LX HTTP API】独立源开关（三轮订正，默认关） */
-    val lxHttpEnabled: Boolean = false,
+    /** 【HTTP API】独立源开关（三轮订正，默认关；2026-12-09 更名，持久化键见 AppPreferences） */
+    val httpApiEnabled: Boolean = false,
     /**
      * 洛雪取链通道总开关（方案 §8，**默认 false**）。
      *

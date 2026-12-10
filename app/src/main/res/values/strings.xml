@@ -395,8 +395,14 @@
     <string name="settings_group_netdisk_index">索引与封面</string>
     <string name="meting_endpoint_xiaoguan">小观 API</string>
     <string name="meting_endpoint_9887665">9887665 社区</string>
-    <string name="settings_source_lx_http">LX HTTP API</string>
-    <string name="settings_source_lx_http_status">GD Music API · 独立取链，与 Meting 可同时开启</string>
+    <string name="settings_source_http_api">HTTP API</string>
+    <string name="settings_source_http_api_status">多后端聚合 API · 独立取链，与 Meting 可同时开启</string>
+    <!-- 方案 §9.3 阶段三：HTTP API 后端列表 -->
+    <string name="settings_http_api_backends">HTTP API 后端</string>
+    <string name="settings_http_api_backend_gd">GD</string>
+    <string name="settings_http_api_backend_jbsou">煎饼搜</string>
+    <string name="settings_http_api_backend_xiaobai">小白音乐</string>
+    <string name="settings_http_api_backend_tunehub">TuneHub</string>
     <string name="settings_group_music_sources">网络音乐源</string>
     <string name="settings_music_sources_desc">搜索与点播使用的音乐来源。关闭的源不参与搜索，也不再取链</string>
     <string name="settings_source_meting">Meting</string>

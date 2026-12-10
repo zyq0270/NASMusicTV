@@ -52,7 +52,7 @@ class ManagerCrossSourceFallbackTest {
 
     @Test
     fun enhancerResolvesWhenPrimaryFails() = runBlocking {
-        val primary = FakeService(NetworkSongId.LX_HTTP_SOURCE) // result 默认失败
+        val primary = FakeService(NetworkSongId.HTTP_API_SOURCE) // result 默认失败
         val enhancer = object : PlayUrlEnhancer {
             override suspend fun tryResolve(song: Song, quality: Int): ResolveResult =
                 ResolveResult("https://cdn.example.com/lx.mp3", quality)
@@ -69,7 +69,7 @@ class ManagerCrossSourceFallbackTest {
 
     @Test
     fun metingIsTriedAsLastResortForNonMetingSong() = runBlocking {
-        val primary = FakeService(NetworkSongId.LX_HTTP_SOURCE)
+        val primary = FakeService(NetworkSongId.HTTP_API_SOURCE)
         val meting = FakeService(NetworkSongId.METING_SOURCE).apply {
             result = ResolveResult("https://cdn.example.com/meting.mp3", 0)
         }
@@ -84,7 +84,7 @@ class ManagerCrossSourceFallbackTest {
 
     @Test
     fun searchOrderPutsLxHttpBeforeMeting() = runBlocking {
-        val lx = FakeService(NetworkSongId.LX_HTTP_SOURCE).apply { searchHit = song(NetworkSongId.LX_HTTP_SOURCE) }
+        val lx = FakeService(NetworkSongId.HTTP_API_SOURCE).apply { searchHit = song(NetworkSongId.HTTP_API_SOURCE) }
         val meting = FakeService(NetworkSongId.METING_SOURCE).apply { searchHit = song(NetworkSongId.METING_SOURCE) }
         val manager = NetworkMusicManager(
             services = mapOf(meting.sourceId to meting, lx.sourceId to lx),
@@ -110,7 +110,7 @@ class ManagerCrossSourceFallbackTest {
             services = mapOf(meting.sourceId to meting),
             defaultSourceProvider = { meting.sourceId },
         )
-        val result = manager.resolvePlayUrlDetailed(song(NetworkSongId.LX_HTTP_SOURCE), 0)
+        val result = manager.resolvePlayUrlDetailed(song(NetworkSongId.HTTP_API_SOURCE), 0)
         assertEquals("关掉的源不能中止整条回退链（原实现在 services 守卫处直接失败）", "https://cdn.example.com/meting.mp3", result.url)
         assertEquals(1, meting.calls)
     }
@@ -124,7 +124,7 @@ class ManagerCrossSourceFallbackTest {
             services = mapOf(meting.sourceId to meting),
             defaultSourceProvider = { meting.sourceId },
         )
-        val lxSong = song(NetworkSongId.LX_HTTP_SOURCE)
+        val lxSong = song(NetworkSongId.HTTP_API_SOURCE)
         assertEquals("https://cdn.example.com/meting.mp3", manager.resolvePlayUrlDetailed(lxSong, 0).url)
         // 关源后不写该源的 key（F1 语义边界：回退结果不得缓存到已关闭源名下，
         // 否则重开源后 5 分钟内命中的是别的源解析出的旧直链）⇒ 两次解析都真实走到 Meting。

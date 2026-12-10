@@ -30285,3 +30285,22 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - `saveSync` 双空时清表但保留旧 meta ⇒ 已有缓存时 `snapshot()` 返回陈旧非 null（现无生产调用方，仅测试使用；将来启用时先修）。
 - `LxPlayUrlEnhancer.tryResolve` 的 `catch (Throwable)` 吞取消、`MetingApiService.searchNativeFirst`/`getPlaylist` 两处 catch 吞取消但不记健康失败（无端点误禁用后果，属防御性加固）。
 - 9fca6a5 纯质量 MINOR：F5（品质上报）、F7（空结果当失败）、F11/F12/F15/F17；缓存 m2（无索引排序全表物化）/ m3（死 API 面）/ m10（设置页死参数管道）；`settings_nas_cache_info` 中英文拼接缺分隔符；`ArtistCoverResolverPriorityTest` 未覆盖批量路径熔断计数。
+
+### 10.456 HTTP API 通道多后端扩展 + 通道更名（2026-12-09，版本号不升）
+
+**更名（所有者裁决，方案 §9.7）**：【LX HTTP API】→【HTTP API】——本通道接入的聚合 API 与洛雪（QuickJS 脚本）架构无关，「LX」之名源自 §3.2 的分类习惯、对用户是误导。`NetworkSongId.LX_HTTP_SOURCE` → `HTTP_API_SOURCE`，**持久化值保留 `"lx_http"` 不改**（网络歌曲收藏 / 历史 / 队列全部存 DataStore JSON、仓库无 Room 表，改持久化值要在多处做读取归一化，风险高收益低 ⇒ 零数据迁移：只改符号名）；DataStore 键 `settings_lx_http_enabled` → `settings_http_api_enabled`（新键缺省读旧键值，老用户开关状态不丢）；UI 字符串（`settings_source_http_api[_status]`，中英两处）、设置页开关块、`SourceVisibility` / `SearchAggregator` / `AppSettings` / `AppPreferences` / `MainViewModel` 全链路同步更名；`FALLBACK_SOURCE_ORDER` 值不变（仍是 `"lx_http"`）。
+
+**多后端适配层**（新包 `backend/network/httpapi/`，8 文件）：
+- `HttpApiBackend` 接口（name / search / resolvePlayUrl / healthStatus，复用 `MetingEndpointHealth` 三级语义：连败 3 次 DEGRADED、冷却 5 分钟）；
+- `AggregatorFormBackend` 抽象基类——煎饼搜 / 小白共用：POST 根路径 form `input/filter/type/page`，响应 `{songid,name,url,cover,lrc}`，**直链相对路径必须 `urljoin` 成绝对 URL + HEAD 跟随重定向**才能交给 ExoPlayer；
+- `GdBackend`——从 `GdMusicApiService` 原样提取（45 次/5 分钟节流 + 429 熔断 5 分钟 + 30s 曲名去重 + 内网地址防护），**行为逐字符不变**；旧 `GdMusicApiService.kt` 删除；
+- `JbsouBackend`（煎饼搜：两次 GET 主页拿 `mk_visit` cookie，失败降级为该后端不可用而非整体崩溃）+ `XiaoBaiBackend`（header 差异）；
+- `TuneHubBackend`——kuwo 走 GET `search.kuwo.cn/r.s`（`MUSICRID` 剥 `MUSIC_` 前缀）、qq 走 POST `u.y.qq.com/cgi-bin/musicu.fcg`，取链 POST `tunehub.sayqz.com/api/v1/parse?`（响应 `data.data[0].url`）；**netease 分支不实现**（qijieya meting 套壳，Meting 已有，零增量）。
+
+**调度（`HttpApiMusicService`）**：默认后端（DataStore 键 `http_api_default_backend`，缺省 `"gd"`）**始终第一**，其余按健康统计降序串行回退——搜索与取链各自串行尝试、命中即返回、⛔ 不并行；各后端**独立节流 / 独立熔断**；搜索结果统一写 `Song.networkPlatform` 平台快照（enhancer 按平台取链、收藏回放不串台）；`NasMusicApp` 构造点（`:662`）与注册点（`:685`）不变——服务仍是单一身份 `"lx_http"` 一个。
+
+**设置页**：【HTTP API】开关下新增后端列表 UI——复用 Meting 端点折叠区 + 健康徽标模式（行 = 后端名 + 正常/降级/冷却徽标，点击选默认），⛔ 不用纵向滚动（遥控器交互）。
+
+**实施中修掉的三处缺陷**：① TuneHub QQ 搜索歌手提取用 `it[0].asString`——Gson `getAsString()` 在 JsonObject 元素上抛异常 ⇒ 整条歌曲被静默跳过，改 `it[0].asJsonObject.str("name")`；② 后端行未包 `if (expanded)` 与 Meting 折叠模式不一致；③ `AppPreferences.kt` 工作树结构性损坏（多出约 298 行无法解释的空白行）从 HEAD 干净重建后逐条重放更名/迁移改动。
+
+**门禁与验证**：`GdBackendTest` 10 / `HttpApiBackendTest` 8 / `HttpApiMusicServiceTest` 7 / `NetworkSourceSwitchGateTest` 5 / `ManagerCrossSourceFallbackTest` 7——**37 例全绿**；`compileDebugKotlin` exit 0；`kotlin_comment_balance.py` 0 失衡；`LxHttpBackupPrefsTest` 4 例中 3 例通过（第 4 例「旧备份缺键不清零」报 DataStore 同文件冲突——**未改动的参照类 `LocalMusicPrefsTest` 单独跑报完全相同的异常** ⇒ 本机环境问题，非本次代码缺陷，记录在案不追）。单测全部假 HTTP 响应 fixtures、不打真实公网（对齐 `MetingResolveTest` 口径）。版本号不升（所有者 2026-12-09 口径）。

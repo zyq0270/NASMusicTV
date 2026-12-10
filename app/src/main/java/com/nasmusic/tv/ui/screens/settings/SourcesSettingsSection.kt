@@ -466,6 +466,13 @@ internal fun SourcesSettingsSection(
                 if (row.key == com.nasmusic.tv.backend.network.NetworkSongId.METING_SOURCE) {
                     LxScriptsSubBlock(state = lxState, actions = lxActions)
                 }
+                // 方案 §9.3 阶段三：【HTTP API】开关下的后端列表（折叠区 + 健康徽标，
+                // 点击选默认；⛔ 不用纵向滚动）。开关关着时不渲染（通道未启用无配置意义）。
+                if (row.key == com.nasmusic.tv.backend.network.NetworkSongId.HTTP_API_SOURCE &&
+                    row.enabled
+                ) {
+                    HttpApiBackendListBlock()
+                }
             }
             // 固定灰字（§7.5）：关源后该源的收藏 / 歌单播不了，先讲清后果
             SettingsHint(stringResource(R.string.settings_source_off_playback_warn))
