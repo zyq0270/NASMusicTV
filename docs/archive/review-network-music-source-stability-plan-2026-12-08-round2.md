@@ -1,6 +1,6 @@
 # 网络音乐源稳定性改进方案 — 完整审阅（2026-12-08 第二轮）
 
-> 范围：`docs/network-music-source-stability-plan.md` 全文 §1–§7 + 文末证据来源；对照 main 工作树源码逐条核验。
+> 范围：`docs/archive/network-music-source-stability-plan.md` 全文 §1–§7 + 文末证据来源；对照 main 工作树源码逐条核验。（方案与本报告已于 2026-12-12 一并归档至 `docs/archive/`。）
 > 性质：**只审阅，未改方案**。上一轮 21 处 ⚠️ 订正已确认落位，本轮不重复列为缺陷；外部端点可用性沿用上一轮实测（5 条 LX URL 200 / GD `types=search` 503），本轮未重测。
 
 ## 结论

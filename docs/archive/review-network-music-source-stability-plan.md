@@ -2,6 +2,8 @@
 
 ### 用户原始 QUERY
 > 完整审阅："D:\hxzhang\MyGithubSoftware\NasAudio\NASMusicTV\docs\network-music-source-stability-plan.md"
+>
+> 注：该方案已于 2026-12-12 随本审阅件一并归档，现址 `docs/archive/network-music-source-stability-plan.md`（原话路径保留作历史保真）。
 
 ### 明确调整
 无
@@ -12,7 +14,7 @@
 - r3（must，content_quality）：核对文档内事实性断言（既有防线、默认清单状态、端点清单、API 限制）与实际代码/配置一致。
 - r4（must，content_quality）：评估方案逻辑自洽性（A/B/C 路径依赖、开关语义、迁移策略、验收口径可验证性）与内部矛盾。
 - r5（must，delivery）：输出结构化审阅意见，按严重度分级并给出可执行的修订建议；仅当用户要求时才改原文档（本轮为审阅，不擅自改写方案）。
-- r6（must，delivery）：用户 2026-12-08 追加「订正原方案」——将审阅确认的阻断/重要/建议项落回 `docs/network-music-source-stability-plan.md`，保留原方案的三条路径设计与分级，只修事实、接口义务、验收口径与引用。
+- r6（must，delivery）：用户 2026-12-08 追加「订正原方案」——将审阅确认的阻断/重要/建议项落回 `docs/archive/network-music-source-stability-plan.md`（当时在 `docs/` 根），保留原方案的三条路径设计与分级，只修事实、接口义务、验收口径与引用。
 - r7（must，delivery，用户 2026-12-08 20:05 追加约束）：**文档性工作不用改 `CHANGELOG.md` 与 `docs/technical-overview.md`**——内置 LX 源清单替换属资料更新，不记变更史；方案 §6 步骤 5 按此收口。
 
 ### 环境理解
@@ -108,5 +110,5 @@
 - 外部探测：GD API search 503 / url 200，属服务侧时效状态，不重复重试；已如实标注。
 
 ### 中间产物与文档
-- 订正后的方案：`docs/network-music-source-stability-plan.md`（原地修改，150 → 158 行，21 处 ⚠️ 订正）。改动分组：①迁移行为（§2 替换边界、§4C 数据迁移、§7 用户配置扰动/镜像寿命）；②GD 实测（§3.2 表、§4C 首条）；③接口义务（§4C 新增 getPlaylist/resolveLyrics 条）；④验收口径（§4A 平台分层、§4B 健康统计映射/UI/cookie、§4C 时延与节流、§6 步骤 4 两条新验收）；⑤变更史与引用（§6 步骤 5 补记提醒、§2「见 §7」→「见 §5」并在 §5 补手动删除入口决策、logcat tag 改 `ShortTrackReload`）；⑥来源行补复验结论。
+- 订正后的方案：`docs/archive/network-music-source-stability-plan.md`（2026-12-12 归档前原地修改，150 → 158 行，21 处 ⚠️ 订正）。改动分组：①迁移行为（§2 替换边界、§4C 数据迁移、§7 用户配置扰动/镜像寿命）；②GD 实测（§3.2 表、§4C 首条）；③接口义务（§4C 新增 getPlaylist/resolveLyrics 条）；④验收口径（§4A 平台分层、§4B 健康统计映射/UI/cookie、§4C 时延与节流、§6 步骤 4 两条新验收）；⑤变更史与引用（§6 步骤 5 补记提醒、§2「见 §7」→「见 §5」并在 §5 补手动删除入口决策、logcat tag 改 `ShortTrackReload`）；⑥来源行补复验结论。
 - 未动：路径 A/B/C 的设计与分级、§2 四层防线表、5 源清单表（其「第四行/第二、三行」自引仍有效）。

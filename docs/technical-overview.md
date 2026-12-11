@@ -30172,7 +30172,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 ### 10.451 网络音乐源稳定性：LX HTTP API 并行源 + Meteting 端点轮换（v2.39.46 - 2026-12-09）
 
-**背景**：所有者反馈「Meting 音乐源搜索到很多试听版，需要更稳定的音乐源但不自建」。方案 `docs/network-music-source-stability-plan.md` 三轮定稿后按 §6 实施。门禁口径：只管设计决策闭合与代码侧前置实现，外部网络可达性 / 可得率属运行期健康统计与上线后观察指标，不进门禁。
+**背景**：所有者反馈「Meting 音乐源搜索到很多试听版，需要更稳定的音乐源但不自建」。方案 `docs/archive/network-music-source-stability-plan.md` 三轮定稿后按 §6 实施（方案 2026-12-12 归档）。门禁口径：只管设计决策闭合与代码侧前置实现，外部网络可达性 / 可得率属运行期健康统计与上线后观察指标，不进门禁。
 
 **D 清死换活（C 开工前置）**：`LxSourceEntry.withNewDefaults` 由「只增不删」改为「清死 + 换活」——用历史退役 URL 集合（`RETIRED_BUILTIN_URLS` / `RETIRED_IDS`）识别旧内置源，只删这些、保留用户自定义源，再补齐当前默认清单。`LxSourceRetirementTest` 四例门禁。
 

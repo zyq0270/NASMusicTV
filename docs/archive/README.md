@@ -1071,6 +1071,28 @@
 
 **文档一致性**：本节与三份归档件同步覆盖到 `feat/e51-private`，`python scripts/check_doc_parity.py --check` 复核通过。
 
+## 第三十七轮（2026-12-12，5 份）—— 网络音乐源稳定性方案 + 两轮审阅 + E58 两项电视问题，全部闭环
+
+| 文档 | 判定依据 |
+|---|---|
+| `network-music-source-stability-plan.md` | ✅ **已实施**：§6 步骤 1–5、§9 四阶段（通道更名【HTTP API】+ 多后端 GD/煎饼搜/小白/TuneHub + 串行降级 + 设置页后端列表）全部落地。证据：`CHANGELOG.md` v2.39.47【HTTP API】条目、`technical-overview.md` §10.451 / §10.456；实现散见 `backend/network/httpapi/`（8 文件）、`NetworkSongId.HTTP_API_SOURCE`、`LxSourceEntry.RETIRED_BUILTIN_URLS`、`NetworkMusicSection.HttpApiBackendListBlock`。本轮复核 8 个门禁测试类 **63 例全绿**（`GdBackendTest` / `HttpApiBackendTest` / `HttpApiMusicServiceTest` / `LxSourceRetirementTest` / `NetworkSourceSwitchGateTest` / `SourceVisibilityTest` / `ManagerCrossSourceFallbackTest` / `RainSceneSwitchTest`） |
+| `review-network-music-source-stability-plan.md` | ✅ **审阅已闭环**：一轮结论按 r6 全部落回方案（21 处 ⚠️ 订正），文档性工作不计变更史（r7） |
+| `review-network-music-source-stability-plan-2026-12-08-round2.md` | ✅ **审阅已闭环**：R1 / R2 阻断项与 H1–H4、S1–S4 全部落位到方案 §4C / §6（该件 §五 第 5–6 条），§6 步骤随之重编号为 1–6 |
+| `e58-电视启动崩溃-排查记录.md` | ✅ **已闭环**：`MetingEndpointHealth.markFailure` 弃用 `ConcurrentHashMap.merge`（API 24 的 `BiFunction`）改 CAS 循环，并一次性启用 core library desugaring（`desugar_jdk_libs:2.1.5`）；新包装电视（`lastUpdateTime=13:33:08`）后**进程存活、crash buffer 本项目 0 条、无 `FATAL` / `NoClassDefFound`** |
+| `e58-电视灯光消失-排查记录.md` | ✅ **已闭环**：根因是稳态 `1.0 - mix` 把 bokeh 权重算成 0；改 `RainScene.fromWeight` / `toWeight`，新增 2 例回归断言；所有者 2026-12-12 确认「e58 电视灯光 没问题了」 |
+
+**归档时仍未关闭的决策项**：无。五份的验收项全部闭合。⚠️ 仅一项口径留痕：网络源方案的「可达率 / 试听版率」属运行期健康统计与上线后观察指标，按三轮定稿口径**不进验收门禁**，恢复推进时仍按该口径判定，不得事后追认为缺陷。
+
+**为什么归档**：方案已实施并发布、两轮审阅意见全部落回并落实、两项电视问题均经所有者实机确认；留 `docs/` 根会持续读作「在办」。
+
+**引用同步**：`docs/technical-overview.md`（§10.451 方案路径）、两份审阅件内指向方案的路径（`review-…-plan.md` 两处 + `review-…-round2.md` 首段）已改为 `docs/archive/` 路径；审阅件「用户原始 QUERY」里的绝对路径**原样保留**（历史保真）并加一行说明。`.workbuddy/memory/` 为历史日志，不改写。
+
+**为什么不做两分支同步**：本轮只在 `main` 归档。`feat/e51-private` 仍留这 5 份中的 3 份方案/审阅件（同 blob），且 `e58-电视灯光消失-排查记录.md` 在两分支**本就不同 blob**（`main` 844d70b4 / `priv` 143966b2）⇒ 未同步前 `python scripts/check_doc_parity.py --check` 会报差异。⚠️ 同步与否待所有者裁决（跨分支操作未在本轮授权范围内）。
+
+**变更史**：纯文档动作（实现早已登记于 v2.39.47），`CHANGELOG.md` 不新增条目。
+
+📌 `docs/` 根入库 Markdown 计数：本轮 −5，剩 6 份（`conventions-adaptive-ui.md`、`courtyard-scene-任务.md`、`e54-run-and-gun-survey.md`、`gitee-mirror-setup.md`、`technical-overview.md`、`visualizer-effects-list.md`）。
+
 ## 回滚
 
 归档为**纯移动**（`git mv`，历史保留），未删除任何内容。整体回滚：
