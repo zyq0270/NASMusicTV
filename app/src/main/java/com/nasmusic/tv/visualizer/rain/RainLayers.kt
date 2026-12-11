@@ -467,19 +467,32 @@ internal class RainLayers {
 
     fun renderView(canvas: Canvas, dt: Double, drops: RainDrops, indoor: Boolean) {
         if (!ready) return
-        val bgBmp = bg ?: return
-        val compBmp = fogComp ?: return
-        val beadBmp = beads ?: return
+        // ⚠️ 缺层时**降级绘制**而不是整帧 return：旧写法任一离屏层为 null 就整帧不画，
+        //    表现是「效果区全黑且不再恢复」。这里保证 bg 缺失时至少清一层底色、其余层单独可用。
+        val bgBmp = bg
+        val compBmp = fogComp
+        val beadBmp = beads
 
         // ① 主画布：bg（放大到像素）→ 雾合成（α .93）→ 水珠层（1:1）
         canvas.save()
         pOver.setXfermode(null)
         pOver.alpha = 255
-        drawFull(canvas, bgBmp, pxW.toFloat(), pxH.toFloat(), pOver)
-        pOver.alpha = (RainConst.FOG_COMP_ALPHA * 255).toInt()
-        drawFull(canvas, compBmp, pxW.toFloat(), pxH.toFloat(), pOver)
-        pOver.alpha = 255
-        drawFull(canvas, beadBmp, pxW.toFloat(), pxH.toFloat(), pOver)
+        if (bgBmp != null) {
+            drawFull(canvas, bgBmp, pxW.toFloat(), pxH.toFloat(), pOver)
+        } else {
+            fill.setXfermode(null)
+            fill.shader = null
+            fill.color = Color.BLACK
+            canvas.drawRect(0f, 0f, pxW.toFloat(), pxH.toFloat(), fill)
+        }
+        if (compBmp != null) {
+            pOver.alpha = (RainConst.FOG_COMP_ALPHA * 255).toInt()
+            drawFull(canvas, compBmp, pxW.toFloat(), pxH.toFloat(), pOver)
+            pOver.alpha = 255
+        }
+        if (beadBmp != null) {
+            drawFull(canvas, beadBmp, pxW.toFloat(), pxH.toFloat(), pOver)
+        }
 
         // ② 雨滴：折射椭圆（背景翻转缩小副本）+ 高光精灵
         canvas.scale(dpr.toFloat(), dpr.toFloat())

@@ -144,6 +144,13 @@ class RainOnGlassRenderer : RendererFx() {
         // 原型 `DPR = min(2, devicePixelRatio)`；Compose 的 density 就是设备像素比
         val dpr = min(quality.dprCap.toDouble(), density.toDouble())
         val sizeChanged = pxW != lastPxW || pxH != lastPxH || dpr != lastDpr
+        // ⚠️ 自愈：离屏层若被回收或重建中途失败，`LighthouseX` 之外的 `ready` 会停在 false，
+        //    而 `booted` 已为 true、尺寸又没变 ⇒ 下面的重建分支再也不进 ⇒ **效果区永久全黑**。
+        //    （真机反馈「播放一段时间后黑屏、界面正常」正是这个形态。）
+        if (booted && !layers.ready) {
+            booted = false
+            seeded = false
+        }
         if (!booted || curQuality !== quality || sizeChanged) {
             layers.resize(pxW, pxH, dpr, quality)
             // ⚠️ 原型 `resize()` 会按新画幅等比挪动所有雨滴（`d.x *= sx`）

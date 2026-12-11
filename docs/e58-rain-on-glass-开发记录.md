@@ -42,11 +42,28 @@
 - [x] 摸清既有接线点（工厂 / RenderContext / RendererFx / AppSettings / 门禁测试）
 - [x] P0–P6：常量 / PRNG / 物理 / 场景烘焙 / 离屏合成 / 渲染器 + 三档质量表（10 个源文件）
 - [x] 测试：golden 物理对拍、M1–M5 与 A-0 静音锚、档位常量自证、D3=B 场景切换
-- [x] 编译 + 单测 + 既有门禁回归（3862 例，仅 1 例已知红，见「未解决项」）
+- [x] 编译 + 单测 + 既有门禁回归（3862 例）/ 漂移门禁（sync 0 漂移后转绿）
+- [x] 升版本号 2.39.47 → 2.39.48（versionCode 232 → 233）
+- [x] CHANGELOG `[Unreleased]` → `[v2.39.48] - 2026-12-11`（Added / Changed）
+- [x] main 本地提交 `910f2e2`（仅本地，未 push）；私有分支提交 `ece8b59`
+- [x] release 编译：`NASMusicTV-release-v2-39-48.apk`（versionCode 233 / versionName 2.39.48）
+
+### 2026-12-11 10:34 真机反馈修复
+
+用户上报两现象：① 雨滴精灵四周有**黑色方块边**（未透明）；② 播放一段时间后**效果区全黑**（界面正常）。
+
+- **① 黑边**：`RainSprites.dropSprite` 的 ①②③ 原先用 `drawRect(full, paint)` 铺满 96×96，靠最后一步 `DST_IN` 圆形遮罩清圆外；
+  缩放（96 → 几像素）后抗锯齿边缘残留 ⇒ 圆外留一圈半透明黑。现改为 `drawCircle(r, r, r, paint)`
+  （与原型「先 `clip` 圆再画」等价），从源头限制在圆内，遮罩仅作兜底。
+- **② 全黑**：`RainLayers.ready` 若在重建中途失败会停在 `false`，而 `RainOnGlassRenderer` 的 `booted=true`
+  且尺寸未变 ⇒ 不再进 `resize` 分支 ⇒ **永久全黑、不自愈**。两条加固：
+  ① `drawContent` 里 `if (booted && !layers.ready) { booted=false; seeded=false }` 强制重建；
+  ② `RainLayers.renderView` 缺层时**降级绘制**（`bg` 缺失画黑底、`fogComp` / `beads` 单独可选），不再整帧 `return`。
+- 待真机复核（JVM 层只能验证编译与既有门禁，复现需电视）。
 
 ### 未解决项与下一步
 
-- （2026-12-11 处理中）r7 同步：覆盖层已带 E58 分支，`feat/e51-private` 尚未提交 ⇒ 正按“私有分支补同一文件 → 跑 `sync_private_overlay.py`”推进。
+- ✅（2026-12-11 已闭环）r7 同步：`feat/e51-private` 提交 `ece8b59`（E58 源码 + 工厂分支 + 枚举 + 中英显示名），`python scripts/sync_private_overlay.py --check` 报**漂移 0 处**，`PrivateOverlayDriftGateTest` 转绿。
 - **原唯一已知红**：`PrivateOverlayDriftGateTest > 覆盖层与隐藏分支源码不得漂移`。
   - 原因：本机私有覆盖层（`app/src/e51-overlay/`，gitignored）在 `main` 上被挂成额外源目录，
     编译的是覆盖层那份 `VisualizerRendererFactory.kt`。新增枚举后覆盖层若不补 `RAIN_ON_GLASS` 分支，
@@ -65,7 +82,15 @@
 - **既有门禁**：`VisualizerThemeTest` / `VisualizerThemeStringsGateTest` / `ParticleBudgetGateTest` /
   `StarrySkyTest` / `FxCoverageScanTest` / `EffectFurnitureGateTest` / `VisualizerStageThemeAgnosticGateTest` /
   `PhotoTransitionClipGateTest` 全绿。
-- **全量回归**：3862 例，1 失败（即上面的私有覆盖层漂移），1 skipped。
+- **全量回归**：3862 例，1 失败（私有覆盖层漂移，随后已闭环），1 skipped。
+- **提交**：`main 910f2e2`（28 files, +9007/-14）；`feat/e51-private ece8b59`（22 files, +3205/-11）。
+- **覆盖层同步**：`python scripts/sync_private_overlay.py --check` → 「漂移 0 处」；`PrivateOverlayDriftGateTest` BUILD SUCCESSFUL。
+- **release 产物**：`app/build/outputs/apk/release/NASMusicTV-release-v2-39-48.apk`；
+  首版 10:15 编译（58,882,865 B），**11:04 含上节两项修复重编**（58,882,802 B，同名覆盖）；
+  `output-metadata.json` 核对：`versionCode=233`、`versionName=2.39.48`、`package=com.nasmusic.tv`。
+- 备注：首次 `assembleRelease` 调用因 sandbox 协议中断（未产出）⇒ 先核对产物目录（仍只有 v2-39-47）
+  确认未生效后重跑，第二次 BUILD SUCCESSFUL。11:00 重构修复版时 `:app:packageRelease` 抛
+  `java.lang.OutOfMemoryError`（Gradle daemon 堆耗尽），`./gradlew --stop` 重启守护进程后重跑成功。
 
 ## 工具使用与问题反馈
 

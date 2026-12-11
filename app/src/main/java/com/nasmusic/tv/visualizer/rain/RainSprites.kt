@@ -119,7 +119,9 @@ internal object RainSprites {
             floatArrayOf(0f, 0.66f, 0.86f, 1f),
             Shader.TileMode.CLAMP,
         )
-        c.drawRect(full, paint)
+        // ⛔ 只画圆内：原型是 `clip` 圆后再 `drawRect`，这里用 `drawCircle` 等价且**不依赖遮罩**
+        //    （旧写法整矩形铺渐变、再靠 DST_IN 兜底，缩放后圆外会留一圈黑边）
+        c.drawCircle(r, r, r, paint)
 
         // ② 顶部压暗
         paint.shader = LinearGradient(
@@ -128,7 +130,7 @@ internal object RainSprites {
             floatArrayOf(0f, 0.45f),
             Shader.TileMode.CLAMP,
         )
-        c.drawRect(full, paint)
+        c.drawCircle(r, r, r, paint)
 
         // ③ 底部反光
         // ⚠️ Android 的 `RadialGradient` **没有带 Matrix 的重载**（只有 SweepGradient 有）⇒
@@ -140,7 +142,7 @@ internal object RainSprites {
             floatArrayOf(0f, 1f),
             Shader.TileMode.CLAMP,
         )
-        c.drawRect(full, paint)
+        c.drawCircle(r, r, r, paint)
 
         // 圆形遮罩（等价于原型的 `clip` 圆）：把 ①②③ 限制在圆内
         paint.shader = null
