@@ -9,7 +9,7 @@ import kotlin.math.abs
  * 门禁 **G-4**（方案 §10.2）：E58 物理与原型**逐值对拍**。
  *
  * golden 由 `scripts/e58_rain_golden.js` 用 `node` + `vm` **原文抽取**原型
- * `docs/Midnight Window — rain on glass.html` 第 120–840 行的 IIFE 生成
+ * `docs/archive/Midnight Window — rain on glass.html` 第 120–840 行的 IIFE 生成
  * （桩掉 canvas / audio / rAF；`Math.random` → mulberry32(0x4E3538)；noiseTile 走独立流）
  * ⇒ 落在 `app/src/test/resources/rain_golden.txt`。
  *

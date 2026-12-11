@@ -72,8 +72,8 @@ internal class RainLayers {
 
     // ── 位图与画布 ───────────────────────────────────────────────────
     var bg: Bitmap? = null; private var cBg: Canvas? = null
-    var baseCity: Bitmap? = null
-    var baseForest: Bitmap? = null
+    /** 每场景一张静态底图（索引 = 场景号；张数由 [RainScene.COUNT] 决定，加场景自动跟上）。 */
+    val bases: Array<Bitmap?> = arrayOfNulls(RainScene.COUNT)
     var tiny: Bitmap? = null; private var cTiny: Canvas? = null
     var fogBg: Bitmap? = null; private var cFogBg: Canvas? = null
     var fogMask: Bitmap? = null; private var cFogMask: Canvas? = null
@@ -160,9 +160,8 @@ internal class RainLayers {
         fogComp = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888).also { cFogComp = Canvas(it) }
         resizeBeads(quality)
 
-        // 静态底图：先 1/7 再放大（原型 `paintBase`）
-        baseCity = RainSprites.baseBitmap(RainScene.CITY, bw, bh)
-        baseForest = RainSprites.baseBitmap(RainScene.FOREST, bw, bh)
+        // 静态底图：先 1/7 再放大（原型 `paintBase`）；每场景一张
+        for (i in 0 until RainScene.COUNT) bases[i] = RainSprites.baseBitmap(i, bw, bh)
 
         // 精灵：一次烘完（原型 171-240 在模块加载期烘）
         if (sprBokeh.isEmpty()) {
@@ -251,13 +250,52 @@ internal class RainLayers {
         ready = false
     }
 
+    /**
+     * 换场景时把**跟场景绑定**的图层重置到「全新初始态」。
+     *
+     * 只重置画面状态，⛔ 不碰全局时钟与音频调制：
+     * 1. 雾遮罩整层回到 [RainConst.FOG_INIT_ALPHA]（与首次 `resize` 铺满的口径一致）；
+     * 2. 水珠层清空（旧场景的水珠不该留在新场景的玻璃上）；
+     * 3. 立即重合成 [fogComp]，否则第一帧仍是上一个场景的雾。
+     *
+     * ⚠️ 必须**在切换的那一帧调用一次**（渲染器按 `RainScene.epoch` 判断），
+     *    ⛔ 不能每帧调：整层 `CLEAR` + 重画会让雾永远回不到「被雨滴挖出洞」的状态。
+     */
+    fun resetForScene() {
+        val mask = fogMask ?: return
+        val bgFog = fogBg ?: return
+        val comp = fogComp ?: return
+        val cc = cFogMask ?: return
+        val compC = cFogComp ?: return
+
+        // ① 雾遮罩整层回雾
+        cc.drawColor(0, PorterDuff.Mode.CLEAR)
+        fill.shader = null
+        fill.setXfermode(null)
+        fill.alpha = 255
+        fill.color = Color.argb((RainConst.FOG_INIT_ALPHA * 255).toInt(), 0, 0, 0)
+        cc.drawRect(0f, 0f, fw.toFloat(), fh.toFloat(), fill)
+
+        // ② 水珠层清空
+        cBeads?.drawColor(0, PorterDuff.Mode.CLEAR)
+
+        // ③ 立即重合成，保证切换后的第一帧就是「满雾」
+        compC.drawColor(0, PorterDuff.Mode.CLEAR)
+        pOver.alpha = 255
+        pOver.setXfermode(null)
+        drawFull(compC, bgFog, fw.toFloat(), fh.toFloat(), pSrc)
+        drawFull(compC, mask, fw.toFloat(), fh.toFloat(), pDstIn)
+    }
+
     private fun releaseBitmaps() {
         for (b in listOfNotNull(
-            bg, baseCity, baseForest, tiny, fogBg, fogMask, fogComp, beads, boltGlow,
+            bg, tiny, fogBg, fogMask, fogComp, beads, boltGlow,
         )) {
             if (!b.isRecycled) b.recycle()
         }
-        bg = null; baseCity = null; baseForest = null; tiny = null
+        for (b in bases) if (b != null && !b.isRecycled) b.recycle()
+        bases.fill(null)
+        bg = null; tiny = null
         fogBg = null; fogMask = null; fogComp = null; beads = null; boltGlow = null
         cBg = null; cTiny = null; cFogBg = null; cFogMask = null; cFogComp = null; cBeads = null
         refractShader = null
@@ -350,20 +388,24 @@ internal class RainLayers {
         out: DoubleArray,
     ) {
         val c = cBg ?: return
-        val city = baseCity ?: return
-        val forest = baseForest ?: return
+        val fromBmp = bases[scene.from] ?: return
         pOver.alpha = 255
         pOver.setXfermode(null)
-        drawFull(c, city, bw.toFloat(), bh.toFloat(), pOver)
-        if (scene.mix > 0.001) {
+        drawFull(c, fromBmp, bw.toFloat(), bh.toFloat(), pOver)
+        // 交叉期才叠目标底图；稳态（from == to、mix = 1）只画一张，⛔ 不做无意义的整屏合成
+        val crossing = scene.from != scene.to && scene.mix > 0.001
+        if (crossing) {
+            val toBmp = bases[scene.to] ?: return
             pOver.alpha = (scene.mix * 255).toInt().coerceIn(0, 255)
-            drawFull(c, forest, bw.toFloat(), bh.toFloat(), pOver)
+            drawFull(c, toBmp, bw.toFloat(), bh.toFloat(), pOver)
             pOver.alpha = 255
         }
 
-        // bokeh：ADD 叠加（原型 `lighter`）
-        stepSet(c, scene, scene.city, 1.0 - scene.mix, dt, simT, gainFor, drift, rand, out)
-        stepSet(c, scene, scene.forest, scene.mix, dt, simT, gainFor, drift, rand, out)
+        // bokeh：ADD 叠加（原型 `lighter`）；交叉期按 (1-mix, mix) 分配权重
+        stepSet(c, scene, scene.bokehOf(scene.from), 1.0 - scene.mix, dt, simT, gainFor, drift, rand, out)
+        if (crossing) {
+            stepSet(c, scene, scene.bokehOf(scene.to), scene.mix, dt, simT, gainFor, drift, rand, out)
+        }
 
         // 闪电：竖向渐变整屏 + 斜照光晕（原型 484-493，仍在 `lighter` 下）
         if (flash > 0.01) {

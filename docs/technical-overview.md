@@ -30342,7 +30342,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 ### 10.458 E58「午夜窗雨」频谱效果（2026-12-10，落地源码与测试，未升版本号）
 
-视觉参照 `docs/Midnight Window — rain on glass.html`（原型是 2D canvas + 离屏合成，零 WebGL / 零第三方库）。
+视觉参照 `docs/archive/Midnight Window — rain on glass.html`（原型是 2D canvas + 离屏合成，零 WebGL / 零第三方库）。
 **技术路线 = 原生 Canvas 2D**：`DrawScope.nativeCanvas` + 5 类离屏 `Bitmap` 合成，混合语义与原型一一对应
 （`lighter → ADD`、`destination-out → DST_OUT`、`destination-in → DST_IN`、`copy → SRC`）。
 唯一「非逐行等价」处是雨滴折射：原型用 `createPattern(bg,'repeat')` + `DOMMatrix`，本仓等价为
@@ -30365,7 +30365,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 ### 10.458 E58「午夜窗雨」频谱效果（2026-12-10，落地源码与测试，未升版本号）
 
-视觉参照 `docs/Midnight Window — rain on glass.html`（原型是 2D canvas + 离屏合成，零 WebGL / 零第三方库）。
+视觉参照 `docs/archive/Midnight Window — rain on glass.html`（原型是 2D canvas + 离屏合成，零 WebGL / 零第三方库）。
 **技术路线 = 原生 Canvas 2D**：`DrawScope.nativeCanvas` + 5 类离屏 `Bitmap` 合成，混合语义与原型一一对应
 （`lighter → ADD`、`destination-out → DST_OUT`、`destination-in → DST_IN`、`copy → SRC`）。
 唯一「非逐行等价」处是雨滴折射：原型用 `createPattern(bg,'repeat')` + `DOMMatrix`，本仓等价为

@@ -35,6 +35,18 @@ internal class RainDrops {
     /** 活跃槽位的**原始顺序**列表（`drops[]` 的等价物）。 */
     val order = IntArray(cap)
 
+    /**
+     * 槽位 → 它在 [order] 中的下标；`-1` = 该槽不在活跃列表里。
+     *
+     * ⚠️ 加这条索引是为了**去重**：`wipe` / `runSweep` 在 `updateDrops` 末尾的 `compact()`
+     * **之后**才把雨滴标 `dead`（`RainPhysics.kt:272` / 334），该死槽仍留在 `order` 里；
+     * 下一帧 `addRain` → `spawn` 复用该槽时若无条件 `order[size++] = slot`，
+     * 同一槽会在 `order` 里出现**两次**，而 `compact()` 只筛 `dead`、不去重 ⇒ `size` 虚高，
+     * 最终写 `order[900]` 抛 `ArrayIndexOutOfBoundsException: length=900; index=900`
+     * （真机 2026-12-11：效果区播放一段时间后永久黑屏的实际根因）。
+     */
+    private val orderPos = IntArray(cap) { -1 }
+
     /** [order] 的有效长度。 */
     var size = 0
         private set
@@ -49,6 +61,7 @@ internal class RainDrops {
     fun reset() {
         java.util.Arrays.fill(dead, true)
         java.util.Arrays.fill(moving, false)
+        java.util.Arrays.fill(orderPos, -1)
         size = 0
     }
 
@@ -57,6 +70,12 @@ internal class RainDrops {
         var slot = -1
         for (i in 0 until cap) if (dead[i]) { slot = i; break }
         if (slot < 0) return -1
+        // ⚠️ 容量硬守卫（第二重保险）：`order` 容量 = `cap`，`size` 一旦到 `cap` 再写就是
+        //    真机那条 `length=900; index=900`。先压实一次，仍满就照原型「池满返回 null」。
+        if (size >= cap) {
+            compact()
+            if (size >= cap) return -1
+        }
         x[slot] = x0; y[slot] = y0; r[slot] = r0; vy[slot] = 0.0; t[slot] = 0.0
         // ⚠️ 三次随机的**调用顺序**照抄原型 323-324：seed → trail → stick。
         seed[slot] = rand.next() * 100.0
@@ -64,7 +83,13 @@ internal class RainDrops {
         dead[slot] = false
         trail[slot] = RainConst.TRAIL_BASE_ON_SPAWN + rand.next() * RainConst.TRAIL_RANGE_ON_SPAWN
         stick[slot] = rand.next()
-        order[size++] = slot
+        // ⚠️ 一个槽在 `order` 里**只能占一个位置**（见 [orderPos] 注释）：
+        //    已入列的槽（含被 sweep 标 dead、尚未 compact 的）就地复用，⛔ 不再追加。
+        if (orderPos[slot] < 0) {
+            order[size] = slot
+            orderPos[slot] = size
+            size++
+        }
         return slot
     }
 
@@ -73,7 +98,13 @@ internal class RainDrops {
         var w = 0
         for (i in 0 until size) {
             val s = order[i]
-            if (!dead[s]) order[w++] = s
+            if (!dead[s]) {
+                order[w] = s
+                orderPos[s] = w
+                w++
+            } else {
+                orderPos[s] = -1
+            }
         }
         size = w
     }

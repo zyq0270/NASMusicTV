@@ -29,14 +29,18 @@ internal class Bokeh(
 }
 
 /**
- * 两套场景（city / forest）的 bokeh 表与混合状态（原型 286-312、459-481、813）。
+ * 场景表（city / forest，可继续扩展）与交叉淡化状态（原型 286-312、459-481、813）。
  *
- * ## D3=B：场景随歌切换（方案 §四、§7.2）
- * `sceneTarget = hash(songId) and 1` —— **稳定哈希低位**，⛔ 不是「每切一首翻一次」的 toggle。
- * 理由：toggle 会让「A→B→A」的同歌回放得到不同场景，且从别的主题切回来时首帧场景不确定。
+ * ## 场景选择：**切歌必换**（所有者 2026-12-11 裁决，覆盖原型的哈希口径）
+ * 原型与方案 §四 的 D3=B 用 `hash(songId) and 1`（**稳定哈希低位**），副作用是任意两首歌
+ * 有 50% 概率落在同一场景 ⇒ 真机上「自动换歌后画面没变」。所有者要求改成
+ * **切歌就换一个场景、不用哈希**，并且以后还要继续加场景 ⇒ 这里改为**轮转**：
+ * `to = (当前视觉主导场景 + 1) % COUNT`（[COUNT] 是场景总数，加场景时同步登记）。
  *
- * ⚠️ `songId == null` / 空串时**保持上一次非 null 值**，⛔ 不回落 city ——
+ * ⚠️ `songId == null` / 空串时**保持当前场景**，⛔ 不回落 city ——
  * 否则停止播放的瞬间画面会突然换场景（方案 §六 A-0 的显式约束）。
+ *
+ * ⚠️「上次停留场景」是**跨实例**记忆（放在 companion）：退出效果再进不会换景。
  */
 internal class RainScene {
 
@@ -44,26 +48,65 @@ internal class RainScene {
     companion object {
         const val CITY = 0
         const val FOREST = 1
+
+        /**
+         * 场景总数。
+         *
+         * ⭐ **新增场景的登记点（三处必须同步）**：
+         * 1. 这里 `+1`；
+         * 2. [sets] 追加一组 bokeh 表，并由对应的 `buildXxx()` 填充；
+         * 3. [RainSprites.baseBitmap] 补该 `kind` 的底图画法。
+         *
+         * 轮转用 `% COUNT`，⛔ 不要写死 `and 1` / `% 2`。
+         */
+        const val COUNT = 2
+
+        /** 跨实例记忆的「上次停留场景」：退出效果再进保持同一场景。 */
+        private var lastIndex = CITY
     }
 
+    /** 每场景一组 bokeh（索引 = 场景号，新增场景往后追加）。 */
+    private val sets: Array<ArrayList<Bokeh>> = arrayOf(ArrayList(140), ArrayList(80))
+
     /** city 的 bokeh 表（原型 `buildCity()`，种子 1987）。 */
-    val city: ArrayList<Bokeh> = ArrayList(140)
+    val city: ArrayList<Bokeh> get() = sets[CITY]
 
     /** forest 的 bokeh 表（原型 `buildForest()`，种子 577）。 */
-    val forest: ArrayList<Bokeh> = ArrayList(80)
+    val forest: ArrayList<Bokeh> get() = sets[FOREST]
 
-    /** 当前混合值：0 = 纯 city，1 = 纯 forest（原型 `sceneMix`）。 */
-    var mix: Double = 0.0
+    /** 取第 [index] 个场景的 bokeh 表（渲染层按 [from] / [to] 取用）。 */
+    fun bokehOf(index: Int): ArrayList<Bokeh> = sets[index]
+
+    /** 过渡起点场景；`mix == 1` 时等于 [to]。 */
+    var from: Int = lastIndex
         private set
 
-    /** 目标场景（0 / 1）。 */
-    var target: Int = CITY
+    /** 目标场景。 */
+    var to: Int = lastIndex
+        private set
+
+    /** 过渡进度 0..1：0 = 纯 [from]，1 = 纯 [to]。 */
+    var mix: Double = 1.0
+        private set
+
+    /** 当前目标场景（旧名兼容 = [to]）。 */
+    val target: Int get() = to
+
+    /** 上一次见到的非空 `songId`（判断「换歌」用）。 */
+    private var lastSongId: String? = null
+
+    /**
+     * 切换世代号：**每次真正发生场景切换**就 +1。
+     *
+     * 渲染器据此做「一次性重置」（雾面 / 水珠层 / 雨滴池），⛔ 不用 `mix == 0.0` 之类的
+     * 每帧条件判断 —— 那样在过渡帧里会反复重置。
+     */
+    var epoch: Int = 0
         private set
 
     init {
         buildCity()
         buildForest()
-        mix = target.toDouble()
     }
 
     // ── 表构建（⛔ 逐行照抄原型，随机调用顺序是 golden 的一部分）──────────
@@ -205,29 +248,57 @@ internal class RainScene {
         addForest(l, r, 0.6, 0.15, 0.25, RainSprites.COL_TEAL, 0.05, 0.0, 0.0)
     }
 
-    // ── D3=B：songId → 场景 ─────────────────────────────────────────
+    // ── 场景选择：切歌必换（所有者 2026-12-11 裁决）────────────────────
 
     /**
-     * 按 [songId] 的**稳定哈希低位**确定场景；`null` / 空串 ⇒ **保持上一次非 null 值**。
+     * 换歌回调。**每换一首歌就前进一个场景**；`null` / 空串 ⇒ 保持当前场景。
      *
-     * 哈希形制照抄方案 §四：`(songId.fold(0) { h, c -> 31 * h + c.code } and 1)`。
-     * ⚠️ `Int` 溢出在这里是**特性**（Kotlin 与 JVM 的 wrap 语义确定），取的是低位。
+     * - 首次拿到 `songId`（刚进效果）⇒ 沿用跨实例记忆的场景，⛔ 不切换；
+     * - 同一 `songId` 重复调用 ⇒ 幂等（渲染器每帧都会调它）。
      */
     fun onSong(songId: String?) {
         if (songId.isNullOrEmpty()) return
-        var h = 0
-        for (ch in songId) h = 31 * h + ch.code
-        target = h and 1
+        if (songId == lastSongId) return
+        val first = lastSongId == null
+        lastSongId = songId
+        if (first) {
+            from = to
+            mix = 1.0
+            return
+        }
+        switchToNext()
     }
 
-    /** 直接对齐当前目标（`onEnter` 用：⛔ 不做 0 → target 的入场动画）。 */
+    /**
+     * 前进一个场景。
+     *
+     * ⚠️ 基准必须是 **`to`（目标序号）** 而不是「视觉主导场景」：连续快速切歌时
+     * `mix` 还没推进（仍为 0），若拿视觉主导（= `from`，即切换前的场景）当基准，
+     * 下一首会算出同一个 `to` ⇒ **切歌却不换场景**（2026-12-11 单测抓到）。
+     * 视觉主导只用来定过渡起点 [from]。
+     */
+    private fun switchToNext() {
+        from = if (mix >= 0.5) to else from
+        to = (to + 1) % COUNT
+        mix = 0.0
+        lastIndex = to
+        epoch++
+    }
+
+    /** 直接对齐当前目标（`onEnter` 用：⛔ 不做入场动画）。 */
     fun snapToTarget() {
-        mix = target.toDouble()
+        mix = 1.0
+        from = to
     }
 
-    /** 原型 `frame()` 的混合推进：`mix += (target - mix) · min(1, dt·1.6)`。 */
+    /** 交叉淡化推进（速率沿用原型 `sceneMix` 的 1.6/s，约 1.5 s 走完）。 */
     fun advance(dt: Double) {
-        mix += (target - mix) * min(1.0, dt * RainConst.SCENE_MIX_RATE)
+        if (mix >= 1.0) return
+        mix += (1.0 - mix) * min(1.0, dt * RainConst.SCENE_MIX_RATE)
+        if (mix > 0.999) {
+            mix = 1.0
+            from = to
+        }
     }
 
     // ── 逐帧状态（原型 467-481）──────────────────────────────────────
@@ -235,7 +306,7 @@ internal class RainScene {
     /**
      * 更新一颗 bokeh 的状态并给出本帧的 `(alpha, radiusPx)`。
      *
-     * @param weight `1 - sceneMix`（city）或 `sceneMix`（forest）；< 0.002 时调用方应跳过
+     * @param weight `1 - mix`（[from] 侧）或 `mix`（[to] 侧）；< 0.002 时调用方应跳过
      * @param bh 背景层高度（像素），半径按它缩放
      * @param gain M3 的亮度增益（静音 = 1.0，⛔ 不是 0）
      */

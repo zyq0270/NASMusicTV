@@ -340,6 +340,17 @@ android {
             if (providers.gradleProperty("e50.debugSuffix").orNull == "true") {
                 applicationIdSuffix = ".debug"
             }
+            // ⭐ **可选：debug 变体改用 release 签名**（默认关闭 ⇒ 行为与以往完全一致）。
+            //
+            // 用途：设备上已装 **release 签名**的同包名包时，要装一个仍 `isDebuggable`（可 attach、
+            // 堆栈带行号）的包**覆盖**上去，既不卸载、不丢 App 数据，也不会
+            // `INSTALL_FAILED_UPDATE_INCOMPATIBLE`。真机问题抓 logcat 时用。
+            //
+            // 用法：`./gradlew :app:assembleDebug "-Pdebug.releaseSigning=true"`
+            // ⛔ 该开关**不得**改成默认开启（会让所有 debug 包都污染 release 签名）。
+            if (providers.gradleProperty("debug.releaseSigning").orNull == "true") {
+                signingConfig = signingConfigs.findByName("release")
+            }
         }
     }
 

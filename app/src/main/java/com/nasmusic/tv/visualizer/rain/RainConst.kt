@@ -3,7 +3,7 @@ package com.nasmusic.tv.visualizer.rain
 /**
  * E58「午夜窗雨」的**唯一常量真源**（方案 §2 全部数字都在这里，⛔ 别处不写同义字面量）。
  *
- * 逐项出处：`docs/Midnight Window — rain on glass.html`（下称原型）的对应行号写在每条注释里。
+ * 逐项出处：`docs/archive/Midnight Window — rain on glass.html`（下称原型）的对应行号写在每条注释里。
  * 门禁 `RainQualityGateTest` 直接扫本文件，六个关键常量必须**以语句级字面量**存在：
  * `900 / 8.4 / 22 / 0.62 / 2 / 4`。
  */

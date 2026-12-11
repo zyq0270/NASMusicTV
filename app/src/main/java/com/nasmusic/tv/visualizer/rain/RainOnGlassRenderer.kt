@@ -1,5 +1,6 @@
 package com.nasmusic.tv.visualizer.rain
 
+import android.util.Log
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.nativeCanvas
 import com.nasmusic.tv.data.model.VisualizerTheme
@@ -13,7 +14,7 @@ import kotlin.math.min
 /**
  * E58「午夜窗雨 · rain on glass」渲染器（`VisualizerTheme.RAIN_ON_GLASS`，占位编号 `"58"`）。
  *
- * 原始视觉：`docs/Midnight Window — rain on glass.html`（来源
+ * 原始视觉：`docs/archive/Midnight Window — rain on glass.html`（来源
  * `miaai-lab.github.io/Claude-Opus-5.5-100-HTML-Files/041-rain-on-glass.html`，
  * 原作者 miaai-lab / Claude Opus 5.5 系列）。本实现是**算法重写**，不是 JS 源码搬运，
  * 逐公式出处写在 [RainConst] / [RainPhysics] / [RainScene] 的注释里。
@@ -79,6 +80,23 @@ class RainOnGlassRenderer : RendererFx() {
     private var lastPxH = 0
     private var lastDpr = 0.0
 
+    /**
+     * 物理 / 池异常只记一次日志（正常路径 ⛔ 不应触发）。
+     *
+     * ⚠️ 宿主 `VisualizerStage` 对单帧异常的处置是 `catch` + **跳过该帧**
+     * （日志 `renderer draw failed, skipped frame`）。若异常源于**已经坏掉的内部状态**，
+     * 之后每帧都会重复抛 ⇒ 效果区永久黑（2026-12-11 真机的
+     * `ArrayIndexOutOfBoundsException: length=900; index=900` 正是此类）。
+     */
+    private var physFaultLogged = false
+
+    /** 诊断（切歌取证用）：上一次已记录的 `songId` / 目标场景。 */
+    private var diagSongId: String? = null
+    private var diagTarget = -1
+
+    /** 上一次处理过的场景切换世代号（`RainScene.epoch`）：变了就做一次性重置。 */
+    private var lastSceneEpoch = 0
+
     /** 本帧的 `AudioFrame`（供 [gainFor] 读取空间桶亮度；帧末置空，⛔ 不跨帧持有）。 */
     private var frameForGain: AudioFrame? = null
 
@@ -117,6 +135,7 @@ class RainOnGlassRenderer : RendererFx() {
         lastPxH = 0
         lastDpr = 0.0
         frameForGain = null
+        lastSceneEpoch = 0
         physics.reset()
         // ⚠️ 顺序照抄原型：`nextBolt` 的随机在 `seed()` 之前（原型 449 vs 839）
         nextBolt = physics.initialNextBolt()
@@ -175,6 +194,23 @@ class RainOnGlassRenderer : RendererFx() {
 
         // ── D3=B：场景只由 songId 决定，⛔ 不受音频 / 静音影响 ──
         scene.onSong(ctx.songId)
+        // ── 场景切换：一次性重置「跟场景绑定」的画面状态 ──
+        //    雾面浓度、玻璃上的雨滴分布、水珠层都是上个场景的产物，不重置会在新场景里留残影。
+        //    ⚠️ 按 `epoch` 只做一次，⛔ 不能用每帧条件（过渡期会反复重置，雾永远回不到被挖洞的状态）。
+        if (scene.epoch != lastSceneEpoch) {
+            lastSceneEpoch = scene.epoch
+            layers.resetForScene()
+            physics.reset()
+        }
+        // ── 诊断（切歌取证）：只在 `songId` / 场景变化时打一行，逐帧零分配 ──
+        if (scene.to != diagTarget || ctx.songId != diagSongId) {
+            diagTarget = scene.to
+            diagSongId = ctx.songId
+            Log.i(
+                "RainOnGlass",
+                "scene: songId=$diagSongId from=${scene.from} to=${scene.to} mix=${scene.mix}"
+            )
+        }
         scene.advance(dt)
 
         // ── M1 / M5：雨强与水珠率（静音时回落到原型基线）──
@@ -190,8 +226,26 @@ class RainOnGlassRenderer : RendererFx() {
         // ── M2：节拍闪电（额外触发，⛔ 不替换定时闪电）──
         if (RainAudioMap.beatLightning(frame.beat, frame.bassRaw)) lightning()
 
-        physics.addRain(dt, sink)
-        physics.updateDrops(dt, sink)
+        // ⚠️ 防御性自愈：池 / 物理若因越界等异常坏掉，宿主只会「跳过该帧」，
+        //    画面停在上一帧且**不再恢复**（真机表现为效果区全黑）。这里兜住一次、
+        //    重置物理并在下一帧重新播种，保证任何单帧异常都不会打成永久黑。
+        //    ⛔ 正常路径不应走到 catch；触发即说明有 bug，日志只打一次。
+        try {
+            physics.addRain(dt, sink)
+            physics.updateDrops(dt, sink)
+        } catch (e: RuntimeException) {
+            if (!physFaultLogged) {
+                physFaultLogged = true
+                Log.w(
+                    "RainOnGlassRenderer",
+                    "physics fault, recovering: ${e.javaClass.simpleName}: ${e.message}",
+                    e
+                )
+            }
+            physics.reset()
+            seeded = false
+            return
+        }
 
         // ── 自动 sweep（原型 Wipe 按钮的 V1 替代，M4 缩短周期）──
         if (physics.isSweeping) {

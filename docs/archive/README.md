@@ -1055,6 +1055,22 @@
 > ⚠️ 未进 `CHANGELOG.md`：纯文档动作、未写一行实现代码，按本仓规矩不登记。
 > 📌 `docs/` 根入库 Markdown 计数：本轮 −2（两份 E58 文档出根），以各轮实测口径为准。
 
+## 第三十六轮（2026-12-11，3 份）—— E58「午夜窗雨」定稿，归档
+
+| 文档 | 判定依据 |
+|---|---|
+| `e58-rain-on-glass-开发记录.md` | ✅ **已定稿**：所有者 2026-12-11 11:51 真机复测通过，三项问题全部闭环 —— ① 雨滴外圈黑边（`drawRect` → `drawCircle`）；② 播放一段时间后效果区全黑（`ArrayIndexOutOfBoundsException: length=900; index=900`：雨滴池 `order` 同槽重复入列 ⇒ `orderPos` 去重 + `spawn` 容量守卫 + 渲染器异常自愈）；③ 切歌必换场景（所有者裁决覆盖原型哈希口径）+ 换场景时雾面 / 水珠层 / 雨滴池重置 |
+| `午夜窗雨频谱效果开发方案.md` | ✅ **已定稿**（v1.4，368 行）：三层结论中的「必须修」项已在实现期闭环。⚠️ **§四 D3=B「场景由 songId 稳定哈希决定」已被所有者 2026-12-11 裁决覆盖为「切歌必换」**，实现口径以归档记录与源码 KDoc 为准 |
+| `Midnight Window — rain on glass.html` | ✅ **已定稿**（原型，693,849 B / 5283 行，本体 1–843）：生产实现为 Kotlin Canvas 2D 重写，原型仅作历史对照 |
+
+**最终产物**：`NASMusicTV-release-v2-39-48.apk`（`versionCode 233` / `versionName 2.39.48`，58,884,015 B，2026-12-11 11:56）。三项修复均属同功能问题 ⇒ **版本号不升**（所有者 2026-12-06 口径）。
+
+**为什么归档**：功能已发布、问题已闭环、所有者已定稿；三份留在 `docs/` 根会持续读作「在办」。
+
+**引用同步**：`AppSettings.kt`、`visualizer/rain/{RainConst,RainOnGlassRenderer,RainRandom}.kt`、`RainPhysicsGoldenTest.kt`、`CHANGELOG.md`、`docs/technical-overview.md`（§10.458 两处）中 `docs/<文件名>` 引用已改为 `docs/archive/<文件名>`；方案文档「用户明确要求」的原话**原样保留**（历史保真）并加一行说明。
+
+**文档一致性**：本节与三份归档件同步覆盖到 `feat/e51-private`，`python scripts/check_doc_parity.py --check` 复核通过。
+
 ## 回滚
 
 归档为**纯移动**（`git mv`，历史保留），未删除任何内容。整体回滚：

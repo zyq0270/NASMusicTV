@@ -5,7 +5,7 @@ package com.nasmusic.tv.visualizer.rain
  *
  * ## ⛔ 为什么不能复用 [com.nasmusic.tv.visualizer.VisualizerRandom]
  * `VisualizerRandom` 是 LCG（`state * 1664525 + 1013904223`），与原型
- * `docs/Midnight Window — rain on glass.html:142-144` 的 mulberry32 **不同构**：
+ * `docs/archive/Midnight Window — rain on glass.html:142-144` 的 mulberry32 **不同构**：
  * 同一 seed 下两条序列从第一个数就分叉 ⇒ 雨滴半径 / 合并顺序 / 轨迹分裂点全部对不上
  * （方案 §10.2 G-4 的 golden 逐值对拍会整体失败）。
  *

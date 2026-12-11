@@ -613,7 +613,7 @@ enum class VisualizerTheme(
     /**
      * E58「午夜窗雨」：雾玻璃上的雨滴 + 窗外失焦的城市 / 森林光斑（夜雨）。
      *
-     * 视觉参照 `docs/Midnight Window — rain on glass.html`（原型为 2D canvas + 离屏合成，
+     * 视觉参照 `docs/archive/Midnight Window — rain on glass.html`（原型为 2D canvas + 离屏合成，
      * 无 WebGL / 第三方库）。本效果用原生 Canvas 2D 逐层重写：
      * 静态底图（1/7 降采样放大）+ bokeh 光斑（`ADD`）+ 雾面（`DST_OUT` 挖洞 / `DST_IN` 合成）
      * + 水珠层 + 雨滴折射（`BitmapShader` 翻转缩小副本）。
