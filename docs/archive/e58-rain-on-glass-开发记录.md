@@ -159,6 +159,10 @@ W VisualizerStage: java.lang.ArrayIndexOutOfBoundsException: length=900; index=9
   `PhotoTransitionClipGateTest` 全绿。
 - **全量回归**：3862 例，1 失败（私有覆盖层漂移，随后已闭环），1 skipped。
 - **提交**：`main 910f2e2`（28 files, +9007/-14）；`feat/e51-private ece8b59`（22 files, +3205/-11）。
+- **定稿提交（2026-12-11 11:58）**：`main 3778fdf`（三项真机问题闭环 + 场景口径变更 + 文档归档，
+  17 files / +568 −113）；`feat/e51-private adfa5bc`（docs 归档同步）；
+  `python scripts/check_doc_parity.py --check` → 白名单外**零差异**；
+  `rain.*` + 全部 `*GateTest` 复跑 → BUILD SUCCESSFUL（含 `DocParityGateTest`、`PrivateOverlayDriftGateTest`）。
 - **覆盖层同步**：`python scripts/sync_private_overlay.py --check` → 「漂移 0 处」；`PrivateOverlayDriftGateTest` BUILD SUCCESSFUL。
 - **release 产物**：`app/build/outputs/apk/release/NASMusicTV-release-v2-39-48.apk`；
   首版 10:15（58,882,865 B）→ 11:04 含黑边/全黑修复重编（58,882,802 B）→
