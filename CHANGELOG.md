@@ -28,6 +28,7 @@
 - **「午夜窗雨」播放一段时间后效果区全黑**：离屏层若被回收或重建中途失败，`ready` 会永久停在 false，而尺寸未变时重建分支不再进入，导致每帧直接返回、画面再也恢复不了。加自愈判断（`booted && !layers.ready` 时回到未启动态重建）；绘制侧由「任一离屏层为空就整帧不画」改为缺层降级绘制（缺底图铺黑底、雾合成 / 水珠层各自可缺省），不再因单层缺失拖死整帧。
 - **「午夜窗雨」切歌不换场景**：原按歌曲 id 哈希低位选场景（原型口径），任意两首歌有 50% 概率落在同一场景，真机上看起来像「换歌没反应」。改为**切歌必换**：每次换歌前进一个场景（`% 场景总数` 轮换），场景表改为数组并预留扩展点，以后加场景只需登记三处。
 - **「午夜窗雨」换场景后雾面残留**：切换时把雾遮罩整层回到初始满雾、水珠层清空并立即重合成，同时清空雨滴池——旧场景的雾浓度与玻璃上的雨滴不再带进新场景；全局时钟与音频调制不受影响。
+- **电视（Android 5.1 / API 22）启动即崩**：`MetingEndpointHealth.markFailure` 用 `ConcurrentHashMap.merge(k, v, BiFunction)`，而 `java.util.function.BiFunction` 是 **API 24** 才有的类（本项目 `minSdk 22`、未开 core library desugaring）⇒ D8 生成的 lambda 脱糖类在电视上初始化即失败（`art: Rejecting re-init on previously-failed class`），随后每次访问抛 `NoClassDefFoundError`。改用 API 1 的 `putIfAbsent` / `replace(K,V,V)` CAS 循环，语义等价且仍原子。
 - 以上为同一功能的问题修复，**版本号不升**（合入 v2.39.48）。
 
 ## [v2.39.47] - 2026-12-09

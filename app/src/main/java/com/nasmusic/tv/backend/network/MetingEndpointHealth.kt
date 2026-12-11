@@ -52,7 +52,16 @@ internal class MetingEndpointHealth(
     fun markFailure(endpoint: String) {
         // ⚠️ 必须是**单次原子**更新：`streak[e] = (streak[e] ?: 0) + 1` 是「读 → 改 → 写」
         // 三步，并行调用（取链 / 搜索链都在 IO 线程上跑）会丢更新 ⇒ streak 永远到不了阈值
-        // ⇒ 该降级的端点被无限重试。`ConcurrentHashMap.merge` 在桶锁内完成读改写。
+        // ⇒ 该降级的端点被无限重试。这里用 `putIfAbsent` / `replace` 的 CAS 循环保证原子。
+        //
+        // ⛔ **不能用 `ConcurrentHashMap.merge(k, 1, BiFunction)`**：它的 lambda 参数类型是
+        //    `java.util.function.BiFunction`，那是 **API 24** 才有的类；本项目 `minSdk = 22`
+        //    且未开 core library desugaring ⇒ 在 API 22/23 设备（电视创维 5.1）上，
+        //    D8 为该 lambda 生成的 `MetingEndpointHealth$$ExternalSyntheticLambda2`
+        //    **初始化即失败**，ART 记 `Rejecting re-init on previously-failed class`，
+        //    之后每次访问都抛 `NoClassDefFoundError`（2026-12-11 电视启动崩溃根因）。
+        //    `putIfAbsent` / `replace(K,V,V)` 是 API 1 就有的 `ConcurrentMap` 方法，无 Java 8 类型。
+        //
         // 冷却已到期但还没人查过健康状态时先归零（current 端点不走 isHealthy），
         // 否则陈旧 streak 会让之后的失败永远到不了阈值。
         val until = cooldownUntil[endpoint]
@@ -60,7 +69,19 @@ internal class MetingEndpointHealth(
             cooldownUntil.remove(endpoint)
             streak.remove(endpoint)
         }
-        val next = streak.merge(endpoint, 1) { old, one -> (old ?: 0) + one } ?: 0
+        var next: Int
+        while (true) {
+            val old = streak[endpoint]
+            if (old == null) {
+                if (streak.putIfAbsent(endpoint, 1) == null) {
+                    next = 1
+                    break
+                }
+            } else {
+                next = old + 1
+                if (streak.replace(endpoint, old, next)) break
+            }
+        }
         // 仅在**跨越阈值**的那一刻起算冷却：冷却期内继续失败不刷新截止时间，
         // 否则用户选中的端点每轮重试都会顺延 ⇒ 冷却永不到期。
         if (next == FAIL_THRESHOLD) cooldownUntil[endpoint] = clock() + COOLDOWN_MS
