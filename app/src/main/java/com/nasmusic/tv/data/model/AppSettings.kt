@@ -167,10 +167,10 @@ data class AppSettings(
 )
 
 /**
- * 可视化效果主题（27 套手动效果，无自动导演档）。
+ * 可视化效果主题（32 套手动效果，无自动导演档）。
  *
- * ⚠️ 计数口径：[VisualizerTheme.entries] 恒在册（27 项，与 lofi.city / highway.enabled
- * 两个编译期开关无关）；两个开关都关着时**可选**的是 25 套（`selectable()` 的过滤结果）。
+ * ⚠️ 计数口径：[VisualizerTheme.entries] 恒在册（32 项，与 lofi.city / highway.enabled
+ * 两个编译期开关无关）；三个开关都关着时**可选**的是 29 套（`selectable()` 的过滤结果）。
  *
  * ⚠️ 其中 [LOFI_CITY] 受编译期开关 `BuildConfig.LOFI_CITY_ENABLED` 控制，
  * **枚举项恒在册**（`entries.size` 与本机/CI 无关），只有 [selectable] 出的列表会过滤它。
@@ -609,6 +609,31 @@ enum class VisualizerTheme(
      * 本标注对撞 ⇒ 必须同步改成 true。
      */
     LIGHTHOUSE(R.string.visualizer_theme_lighthouse, "灯塔", Tier.ULTRA, "57", needsParticleBudget = false),
+
+    /**
+     * E58「午夜窗雨」：雾玻璃上的雨滴 + 窗外失焦的城市 / 森林光斑（夜雨）。
+     *
+     * 视觉参照 `docs/Midnight Window — rain on glass.html`（原型为 2D canvas + 离屏合成，
+     * 无 WebGL / 第三方库）。本效果用原生 Canvas 2D 逐层重写：
+     * 静态底图（1/7 降采样放大）+ bokeh 光斑（`ADD`）+ 雾面（`DST_OUT` 挖洞 / `DST_IN` 合成）
+     * + 水珠层 + 雨滴折射（`BitmapShader` 翻转缩小副本）。
+     *
+     * 频谱映射（M1–M5，全在 `RainAudioMap` 的纯函数里）：
+     * 段落能量 → 雨强；`beat && bassRaw > 0.35` → 额外闪电；频谱空间桶 → 光斑亮度；
+     * `pulse` → 自动擦玻璃周期；`treble` → 水珠率。**静音时全部回到原型基线**（雨强 0.55、
+     * 亮度 1.0、无音频闪电 / 加速），场景由 `songId` 的稳定哈希决定且不受音频影响。
+     *
+     * ## 归 [Tier.ADV] + `needsParticleBudget = false`
+     * 900 滴是**常量对象池**，渲染器⛔ 不读 `ctx.quality.maxParticles`；开销来自 5 类离屏位图的
+     * 像素量，由自有 `RainQuality`（三档 DPR / 池上限 / sweep 周期）承担 ⇒ 三档画质全部可选。
+     * ⚠️ 若日后改成「用 `maxParticles` 控雨滴数」，`ParticleBudgetGateTest` 的源码扫描会与本标注
+     * 对撞 ⇒ 必须同步改 `true`（该测试的扫描根是 `renderers` / `photo`，本效果在独立包 `rain/`
+     * 不在扫描范围，标注仍按事实写 `false`）。
+     *
+     * ⚠️ 与 E52/E55/E57 不同：本效果**不是 View 型**，没有编译期开关（D1=A），
+     * 公开包默认带它。
+     */
+    RAIN_ON_GLASS(R.string.visualizer_theme_rain_on_glass, "午夜窗雨", Tier.ADV, "58", needsParticleBudget = false),
     ;
 
     /** 效果分级：决定画质档位可用性 */

@@ -30339,3 +30339,49 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **主题 F · 设置 UI（SettingsBranch / NetworkMusicSection）**：`SettingsScreenParams` 补传 `nasCacheRebuild`（进度与清除守卫恢复）；`lxSubBlockActions` 恢复 `remember(viewModel)`；后端列表用本地 `mutableStateOf` 驱动选中态，点击立即反馈、持久化仍走原路径。
 
 **复核与验证**：实施后 3 组独立复核发现并主代理修掉 2 处必编译失败（`candidates` 重复声明、`String?` 未智能转换）与 1 处运行期风险（全局 `followRedirects(false)` 波及共用 client，已恢复 true、仅 HEAD 独立关闭）；`git diff --check` 0 空白错误；版本号维持 `versionCode=232 / versionName=2.39.47`。审阅报告见 `docs/code-review-2026-12-10.html`。
+
+### 10.458 E58「午夜窗雨」频谱效果（2026-12-10，落地源码与测试，未升版本号）
+
+视觉参照 `docs/Midnight Window — rain on glass.html`（原型是 2D canvas + 离屏合成，零 WebGL / 零第三方库）。
+**技术路线 = 原生 Canvas 2D**：`DrawScope.nativeCanvas` + 5 类离屏 `Bitmap` 合成，混合语义与原型一一对应
+（`lighter → ADD`、`destination-out → DST_OUT`、`destination-in → DST_IN`、`copy → SRC`）。
+唯一「非逐行等价」处是雨滴折射：原型用 `createPattern(bg,'repeat')` + `DOMMatrix`，本仓等价为
+`BitmapShader` + 负缩放 `Matrix`（⛔ 不用单色椭圆顶替，否则「雨珠里的倒像」丢失）。
+
+- 落点：`visualizer/rain/`（10 个源文件，与 `lighthouse/` 同构）；`VisualizerTheme.RAIN_ON_GLASS`
+  （`ordinalLabel="58"`，`Tier.ADV`，`needsParticleBudget=false`）。枚举项数门禁 31 → 32
+  （`VisualizerThemeTest` 四处硬计数 + `StarrySkyTest` ⑥）；`selectable` 基线 28 → 29 / 27 → 28。
+- 频谱：原型本身没有音频（Sound 按钮是浏览器 WebAudio 合成雨声，与正在播放的音乐冲突 ⇒ 不移植）⇒
+  新增调制层 M1–M5：段落能量 → 雨强；`beat && bassRaw > 0.35` → 额外闪电；频谱空间桶 → 光斑亮度；
+  `pulse` → 自动擦玻璃周期；`treble` → 水珠率。**静音时全部回落原型基线**（雨强 0.55 / 亮度 1.0 /
+  无音频闪电与加速），场景由 `songId` 稳定哈希决定且**不受音频影响**。
+- 决策：D1=A（无编译期开关）/ D2=A（不做遥控器交互）/ D3=B（随歌切 city/forest）/ D4=A（不做手机端擦拭）；
+  自动 sweep 替代原型 Wipe 按钮；不移植 WebAudio 与 HTML/CSS 家具层。
+- 验证：`scripts/e58_rain_golden.js` 用 `node` + `vm` **原文抽取**原型 IIFE（120–840 行）生成 golden
+  （桩 canvas/audio/rAF；`Math.random` → mulberry32），物理逐值 1e-6 对拍；新增 4 个测试类 20 例
+  （golden / M1–M5 与 A-0 静音锚 / 档位常量自证 / D3=B 场景切换）；全量回归 3862 例仅
+  `PrivateOverlayDriftGateTest` 一例红 —— 覆盖层为让本地构建编得过而补了新枚举的 `when` 分支，
+  与私有分支 `feat/e51-private` 产生漂移，需在该分支补同样两行后跑 `scripts/sync_private_overlay.py`。
+
+### 10.458 E58「午夜窗雨」频谱效果（2026-12-10，落地源码与测试，未升版本号）
+
+视觉参照 `docs/Midnight Window — rain on glass.html`（原型是 2D canvas + 离屏合成，零 WebGL / 零第三方库）。
+**技术路线 = 原生 Canvas 2D**：`DrawScope.nativeCanvas` + 5 类离屏 `Bitmap` 合成，混合语义与原型一一对应
+（`lighter → ADD`、`destination-out → DST_OUT`、`destination-in → DST_IN`、`copy → SRC`）。
+唯一「非逐行等价」处是雨滴折射：原型用 `createPattern(bg,'repeat')` + `DOMMatrix`，本仓等价为
+`BitmapShader` + 负缩放 `Matrix`（⛔ 不用单色椭圆顶替，否则「雨珠里的倒像」丢失）。
+
+- 落点：`visualizer/rain/`（10 个源文件，与 `lighthouse/` 同构）；`VisualizerTheme.RAIN_ON_GLASS`
+  （`ordinalLabel="58"`，`Tier.ADV`，`needsParticleBudget=false`）。枚举项数门禁 31 → 32
+  （`VisualizerThemeTest` 四处硬计数 + `StarrySkyTest` ⑥）；`selectable` 基线 28 → 29 / 27 → 28。
+- 频谱：原型本身没有音频（Sound 按钮是浏览器 WebAudio 合成雨声，与正在播放的音乐冲突 ⇒ 不移植）⇒
+  新增调制层 M1–M5：段落能量 → 雨强；`beat && bassRaw > 0.35` → 额外闪电；频谱空间桶 → 光斑亮度；
+  `pulse` → 自动擦玻璃周期；`treble` → 水珠率。**静音时全部回落原型基线**（雨强 0.55 / 亮度 1.0 /
+  无音频闪电与加速），场景由 `songId` 稳定哈希决定且**不受音频影响**。
+- 决策：D1=A（无编译期开关）/ D2=A（不做遥控器交互）/ D3=B（随歌切 city/forest）/ D4=A（不做手机端擦拭）；
+  自动 sweep 替代原型 Wipe 按钮；不移植 WebAudio 与 HTML/CSS 家具层。
+- 验证：`scripts/e58_rain_golden.js` 用 `node` + `vm` **原文抽取**原型 IIFE（120–840 行）生成 golden
+  （桩 canvas/audio/rAF；`Math.random` → mulberry32），物理逐值 1e-6 对拍；新增 4 个测试类 20 例
+  （golden / M1–M5 与 A-0 静音锚 / 档位常量自证 / D3=B 场景切换）；全量回归 3862 例仅
+  `PrivateOverlayDriftGateTest` 一例红 —— 覆盖层为让本地构建编得过而补了新枚举的 `when` 分支，
+  与私有分支 `feat/e51-private` 产生漂移，需在该分支补同样两行后跑 `scripts/sync_private_overlay.py`。
