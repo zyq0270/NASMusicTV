@@ -401,10 +401,13 @@ internal class RainLayers {
             pOver.alpha = 255
         }
 
-        // bokeh：ADD 叠加（原型 `lighter`）；交叉期按 (1-mix, mix) 分配权重
-        stepSet(c, scene, scene.bokehOf(scene.from), 1.0 - scene.mix, dt, simT, gainFor, drift, rand, out)
+        // bokeh：ADD 叠加（原型 `lighter`）。权重走 `RainScene.fromWeight / toWeight`：
+        // ⚠️ 稳态（from == to）**必须**给 1.0 —— 若直接用 `1 - mix`，mix 收敛到 1 后权重变 0，
+        //    而 to 组又因 `crossing == false` 被跳过 ⇒ 灯光整层消失；且 `stepSet` 的
+        //    `weight < 0.002` 早退会让该组 `lvl` / 闪烁状态也停止推进。
+        stepSet(c, scene, scene.bokehOf(scene.from), scene.fromWeight, dt, simT, gainFor, drift, rand, out)
         if (crossing) {
-            stepSet(c, scene, scene.bokehOf(scene.to), scene.mix, dt, simT, gainFor, drift, rand, out)
+            stepSet(c, scene, scene.bokehOf(scene.to), scene.toWeight, dt, simT, gainFor, drift, rand, out)
         }
 
         // 闪电：竖向渐变整屏 + 斜照光晕（原型 484-493，仍在 `lighter` 下）

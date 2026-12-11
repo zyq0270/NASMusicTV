@@ -92,6 +92,18 @@ internal class RainScene {
     /** 当前目标场景（旧名兼容 = [to]）。 */
     val target: Int get() = to
 
+    /**
+     * [from] 侧 bokeh（灯光）权重。
+     *
+     * ⚠️ 稳态（`from == to`，即过渡已收敛）**必须**是 1.0：`advance()` 收敛时会置 `from = to`，
+     *    若此时仍按 `1 - mix` 算（= 0），而 [to] 组又因「非交叉期」被跳过 ⇒ **灯光整层消失**
+     *    （2026-12-11 电视实测：「刚切换有灯光，过几秒灯没了」）。
+     */
+    val fromWeight: Double get() = if (from == to) 1.0 else 1.0 - mix
+
+    /** [to] 侧 bokeh 权重：稳态为 0（⛔ 不与 [from] 组重复画同一张表），交叉期为 [mix]。 */
+    val toWeight: Double get() = if (from == to) 0.0 else mix
+
     /** 上一次见到的非空 `songId`（判断「换歌」用）。 */
     private var lastSongId: String? = null
 

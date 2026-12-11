@@ -126,6 +126,40 @@ class RainSceneSwitchTest {
         assertTrue("切场景必须清空旧场景雨滴", renderer.contains("physics.reset()"))
     }
 
+    @Test
+    fun `稳态灯光权重必须是一，否则整层灯光消失`() {
+        val s = RainScene()
+        s.onSong("a")            // 首次拿到 songId：不切换
+        s.snapToTarget()         // 稳态：from == to、mix = 1
+        assertEquals("稳态起点组权重必须 1.0（曾按 1-mix 算成 0 ⇒ 灯光整层消失）",
+            1.0, s.fromWeight, 1e-12)
+        assertEquals("稳态不得重复画目标组", 0.0, s.toWeight, 1e-12)
+        assertEquals("稳态 from 必须等于 to", s.to, s.from)
+    }
+
+    @Test
+    fun `过渡期两组权重合计为一且都可见`() {
+        val s = RainScene()
+        s.onSong("a")
+        s.onSong("b")
+        // 切换瞬间 mix = 0：起点组满权、目标组 0
+        assertEquals(1.0, s.fromWeight, 1e-12)
+        assertEquals(0.0, s.toWeight, 1e-12)
+
+        val dt = RainConst.DT_60
+        repeat(10) {
+            s.advance(dt)
+            assertEquals("交叉期两组权重必须合计 1", 1.0, s.fromWeight + s.toWeight, 1e-9)
+            assertTrue("交叉期两端都必须有可见权重",
+                s.fromWeight > 0.0 && s.toWeight > 0.0)
+        }
+
+        repeat(600) { s.advance(dt) }
+        assertEquals("收敛后起点组必须回到 1.0（renderer 用它算灯光 alpha）",
+            1.0, s.fromWeight, 1e-12)
+        assertEquals("收敛后目标组权重归零", 0.0, s.toWeight, 1e-12)
+    }
+
     private fun src(rel: String): String {
         var dir = File(System.getProperty("user.dir"))
         repeat(6) {
