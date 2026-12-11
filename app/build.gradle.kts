@@ -365,8 +365,21 @@ android {
     }
 
     compileOptions {
+        // 目标字节码仍是 17（脱糖只处理**库 API 调用**，不改语言级字节码版本）。
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // ⭐ Core library desugaring（2026-12-11 启用）：
+        //    把 `java.util.function.*` / `java.util.stream.*` / `java.util.Optional` / `java.time.*`
+        //    等 **API 24+（java.time 是 API 26+）** 的 Java 8 类型统一改写为 `j$.*` 实现，
+        //    使 minSdk 22 的设备（创维电视 Android 5.1）也能用 —— **包括第三方库的字节码**。
+        //
+        //    背景：2.39.48 在电视上启动即崩 —— `MetingEndpointHealth.markFailure` 用
+        //    `ConcurrentHashMap.merge(k, v, BiFunction)`，`java.util.function.BiFunction` 是 API 24；
+        //    电视无此类 ⇒ D8 生成的 `...$$ExternalSyntheticLambda2` 初始化失败
+        //    （`art: Rejecting re-init on previously-failed class`）⇒ 之后访问抛
+        //    `NoClassDefFoundError`。逐处改写只能治自己代码，库里的同类隐患改不了
+        //    （实测 media3 的 `SynchronousMediaCodecAdapter$$ExternalSyntheticLambda0` 仍在失败）。
+        isCoreLibraryDesugaringEnabled = true
     }
 
     kotlin {
@@ -415,6 +428,10 @@ tasks.configureEach {
 }
 
 dependencies {
+    // ⭐ Core library desugaring 的运行时实现（与 `compileOptions.isCoreLibraryDesugaringEnabled`
+    //    配套；只影响 `j$.*` 改写，不参与 R8 —— release 仍 `isMinifyEnabled = false`）。
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+
     // Compose BOM
     val composeBom = platform("androidx.compose:compose-bom:2024.02.00")
     implementation(composeBom)

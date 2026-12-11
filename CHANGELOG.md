@@ -29,6 +29,7 @@
 - **「午夜窗雨」切歌不换场景**：原按歌曲 id 哈希低位选场景（原型口径），任意两首歌有 50% 概率落在同一场景，真机上看起来像「换歌没反应」。改为**切歌必换**：每次换歌前进一个场景（`% 场景总数` 轮换），场景表改为数组并预留扩展点，以后加场景只需登记三处。
 - **「午夜窗雨」换场景后雾面残留**：切换时把雾遮罩整层回到初始满雾、水珠层清空并立即重合成，同时清空雨滴池——旧场景的雾浓度与玻璃上的雨滴不再带进新场景；全局时钟与音频调制不受影响。
 - **电视（Android 5.1 / API 22）启动即崩**：`MetingEndpointHealth.markFailure` 用 `ConcurrentHashMap.merge(k, v, BiFunction)`，而 `java.util.function.BiFunction` 是 **API 24** 才有的类（本项目 `minSdk 22`、未开 core library desugaring）⇒ D8 生成的 lambda 脱糖类在电视上初始化即失败（`art: Rejecting re-init on previously-failed class`），随后每次访问抛 `NoClassDefFoundError`。改用 API 1 的 `putIfAbsent` / `replace(K,V,V)` CAS 循环，语义等价且仍原子。
+- **清除 API 等级隐雷（启用 core library desugaring）**：`minSdk 22` 但 `compileSdk 34` 允许引用 API 24+/26+ 的 Java 8 类型（`java.util.function` / `stream` / `Optional` / `java.time`），Android 5.1 电视上会在类初始化时报 `Rejecting re-init on previously-failed class` + `NoClassDefFoundError`。现开启 `isCoreLibraryDesugaringEnabled` + `desugar_jdk_libs:2.1.5`，由 D8 把**整个 APK（含第三方库）**的 Java 8 类型改写为 `j$.*`。APK 增大约 254 KB（58,883,812 → 59,144,151 B）；全量单测通过；电视重装后启动实测无崩溃、无 `NoClassDefFound`。
 - 以上为同一功能的问题修复，**版本号不升**（合入 v2.39.48）。
 
 ## [v2.39.47] - 2026-12-09
