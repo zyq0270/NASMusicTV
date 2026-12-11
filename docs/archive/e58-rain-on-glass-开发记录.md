@@ -169,6 +169,9 @@ W VisualizerStage: java.lang.ArrayIndexOutOfBoundsException: length=900; index=9
   **11:56 定稿版（58,884,015 B）**含切歌必换场景 + 雾面重置，同名覆盖；
   `output-metadata.json` 与 `aapt2 dump badging` 双向核对：`versionCode=233`、`versionName=2.39.48`、
   `package=com.nasmusic.tv`、`minSdk=22`、`targetSdk=34`。
+- **电视推送（2026-12-11 12:33）**：`adb connect 192.168.0.114:5555`（创维 9R54_G8S / `armeabi-v7a`）
+  → `install -r` 成功：`2.39.47 (232)` → `2.39.48 (233)`，`lastUpdateTime=2026-12-11 12:33:37`。
+  按所有者口径**不启动** App，电视端画面 / 交互验收由所有者本人进行。
 - 备注：首次 `assembleRelease` 调用因 sandbox 协议中断（未产出）⇒ 先核对产物目录（仍只有 v2-39-47）
   确认未生效后重跑，第二次 BUILD SUCCESSFUL。11:00 重构修复版时 `:app:packageRelease` 抛
   `java.lang.OutOfMemoryError`（Gradle daemon 堆耗尽），`./gradlew --stop` 重启守护进程后重跑成功。
