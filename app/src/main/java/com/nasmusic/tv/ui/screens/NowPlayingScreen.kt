@@ -44,13 +44,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -120,6 +117,10 @@ fun NowPlayingScreen(
     highlightMode: LyricsHighlightMode = LyricsHighlightMode.LINE_BY_LINE,
     isFavorite: Boolean = false,
     isImmersiveMode: Boolean = false,
+    /** 沉浸页左侧封面样式（决策 D3：仅内存态，由 Activity 持有） */
+    immersiveCoverStyle: com.nasmusic.tv.ui.components.ImmersiveCoverStyle =
+        com.nasmusic.tv.ui.components.ImmersiveCoverStyle.COVER,
+    onSwitchImmersiveCoverStyle: (com.nasmusic.tv.ui.components.ImmersiveCoverStyle) -> Unit = {},
     onToggleImmersive: () -> Unit = {},
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
@@ -306,6 +307,8 @@ fun NowPlayingScreen(
             coverFilterBlurRadius = coverFilterBlurRadius,
             coverFilterDarkOverlay = coverFilterDarkOverlay,
             isImmersiveMode = isImmersiveMode,
+            immersiveCoverStyle = immersiveCoverStyle,
+            onSwitchImmersiveCoverStyle = onSwitchImmersiveCoverStyle,
             onToggleImmersive = onToggleImmersive,
             onCollapse = onCollapse,
             onOpenQueue = onOpenQueue,
@@ -354,6 +357,15 @@ fun NowPlayingScreen(
                 }
             )
     ) {
+        // 沉浸态整页背景（决策 D1）：模糊封面 + 封面取色渐变 —— 让封面投影不再落在纯黑底上。
+        // 普通态仍用主题渐变，故只在沉浸态挂这一层。
+        if (isImmersiveMode) {
+            com.nasmusic.tv.ui.components.ImmersiveCoverBackdrop(
+                coverCandidates = coverCandidates,
+                lyricsOnEnd = true,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         // 空白带修复二轮（2026-09-22 用户反馈 12dp 仍无感，要求干脆去掉）：
         // 手机横屏 padding 全部归零（TV 保持 40/24 不变）。
         //
@@ -415,8 +427,8 @@ fun NowPlayingScreen(
                         currentSong = currentSong,
                         coverCandidates = coverCandidates,
                         isPlaying = isPlaying,
-                        coverFilterEnabled = coverFilterEnabled,
-                        coverFilterBlurRadius = coverFilterBlurRadius,
+                        coverStyle = immersiveCoverStyle,
+                        onSwitchCoverStyle = onSwitchImmersiveCoverStyle,
                         onExitImmersive = onToggleImmersive,
                         modifier = Modifier
                             .weight(1f)
@@ -484,7 +496,8 @@ fun NowPlayingScreen(
                     modifier = Modifier
                         .weight(1f)
                         .then(
-                            if (isImmersiveMode) Modifier.background(Color.Black)
+                            // 沉浸态背景已改为封面取色 ⇒ 歌词列叠半透明黑，保证亮色歌词可读
+                            if (isImmersiveMode) Modifier.background(Color.Black.copy(alpha = 0.52f))
                             else Modifier
                         )
                 ) {
@@ -686,23 +699,16 @@ fun NowPlayingScreen(
     }
 }
 
-/** 沉浸模式左半屏封面：右缘虚化的默认模糊半径（dp）——未开启「封面滤镜」时使用。 */
-private const val IMMERSIVE_EDGE_BLUR_DP = 24f
-
 /**
- * 沉浸模式左半屏封面（占左侧一半空间）。
+ * 沉浸模式左半屏封面舞台（占左侧一半空间）。
  *
- * 视觉构成（自下而上三层）：
- * 1. 封面原图，[ContentScale.Crop] 铺满左半区（保持清晰，作为主体）
- * 2. 同一封面的模糊副本，用水平渐变 alpha 遮罩只在右侧显现 —— 形成「右缘虚化」。
- *    `Modifier.blur` 在 API < 31 上是 no-op（电视 SDK 22 即如此），此时该层自动
- *    退化为纯渐变、不会报错，效果等同单层渐变遮罩。
- * 3. 水平渐变黑幕：左侧全透明 → 右缘纯黑，与右半屏歌词区的纯黑背景无缝衔接。
- * 4. 右侧虚化区**竖排**歌曲信息：最右一列 = 歌曲名（白色加粗），其左侧一列 = 艺术家
- *    （主题青色），两列均**上对齐**。放这里是刻意的——第 3 层已把该区域压到 ≥83% 黑，
- *    底色确定为暗色，文字就能固定用亮色，不必担心与任意封面撞色。
- *
- * 点击（TV OK 键 / 手机触摸）退出沉浸模式，回到普通播放页。
+ * - **两种样式**（[ImmersiveCoverStyle]）：纯封面 / 封面 + 右侧半露黑胶；由遥控器 ↑/↓
+ *   或手指在封面上/下滑切换（决策 D2：不加点击按钮）。
+ * - **投影**：封面四周阴影；整页背景已改为封面取色渐变 + 模糊封面（决策 D1，
+ *   见 [ImmersiveCoverBackdrop]），阴影不再落在纯黑底上。
+ * - **右缘压暗层**：背景不再是纯黑 ⇒ 必须把右缘压到近黑，才能继续让竖排文字用固定亮色，
+ *   同时与右侧歌词区无缝衔接。
+ * - 点击（TV OK 键 / 手机触摸）退出沉浸模式，回到普通播放页。
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -710,146 +716,93 @@ private fun ImmersiveCoverHalf(
     currentSong: Song?,
     coverCandidates: List<String>,
     isPlaying: Boolean,
-    coverFilterEnabled: Boolean,
-    coverFilterBlurRadius: Float,
+    coverStyle: com.nasmusic.tv.ui.components.ImmersiveCoverStyle,
+    onSwitchCoverStyle: (com.nasmusic.tv.ui.components.ImmersiveCoverStyle) -> Unit,
     onExitImmersive: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // 虚化半径沿用用户的「封面滤镜」设置；未开启时给一个温和的默认值
-    val edgeBlurDp = if (coverFilterEnabled && coverFilterBlurRadius > 0f) {
-        coverFilterBlurRadius
-    } else {
-        IMMERSIVE_EDGE_BLUR_DP
-    }
-    // ③ 右缘渐黑：0.55 处仍全透明，1.0 处纯黑 —— 保证与右侧黑底歌词区无缝
-    val edgeFadeBrush = remember {
+    // 竖排歌曲信息区宽度：给封面舞台让位（否则 VINYL 样式的黑胶右缘会压到竖排文字）
+    val verticalInfoReserve = 96.dp
+    // 右缘压暗：靠封面一侧透明 → 右缘近黑。保竖排亮色文字可读，并与右侧歌词区衔接。
+    val edgeReadabilityScrim = remember {
         Brush.horizontalGradient(
-            0.55f to Color.Transparent,
-            0.80f to Color.Black.copy(alpha = 0.72f),
-            1f to Color.Black
-        )
-    }
-    // ② 模糊副本的显现遮罩：0.45 处不可见 → 1.0 处完全显现
-    // （DstIn 只保留渐变不透明的区域，从而让虚化"渐进"出现）
-    val blurMaskBrush = remember {
-        Brush.horizontalGradient(
-            0.45f to Color.Transparent,
-            0.72f to Color.Black.copy(alpha = 0.85f),
-            1f to Color.Black
+            0.58f to Color.Transparent,
+            0.86f to Color.Black.copy(alpha = 0.62f),
+            1f to Color.Black,
         )
     }
 
-    FocusableSurface(
-        onClick = onExitImmersive,
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        // 已占满左半屏，焦点缩放会溢出裁切，故不做缩放反馈
-        focusedScale = 1f,
-        pressedScale = 1f,
-        animationDurationMs = 150,
-        containerColor = Color.Black,
-        focusedContainerColor = Color.Black,
-        contentColor = Color.Transparent,
-        focusedContentColor = Color.Transparent,
-        showFocusBorder = false
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        com.nasmusic.tv.ui.components.VinylCoverStage(
+            style = coverStyle,
+            songKey = currentSong?.id,
+            coverCandidates = coverCandidates,
+            isPlaying = isPlaying,
+            onSwitchStyle = onSwitchCoverStyle,
+            onExit = onExitImmersive,
+            // 沉浸态唯一焦点节点 ⇒ 进入即请求焦点，保证 D-Pad 上下键可用
+            requestFocusOnLaunch = true,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(end = verticalInfoReserve),
+        )
+
+        // 右缘压暗层（无 pointerInput / 无 focusable ⇒ 不消费触摸与焦点，事件仍落到舞台）
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color.Black)
-        ) {
-            // ① 封面原图（清晰主体）
-            key(currentSong?.id) {
-                CoverCarousel(
-                    coverCandidates = coverCandidates,
-                    isPlaying = isPlaying,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+                .background(edgeReadabilityScrim)
+        )
 
-            // ② 右缘虚化层（模糊副本 + 水平渐变遮罩）
-            Box(
+        // 竖排歌曲信息：最右一列 = 歌曲名，其左侧一列 = 艺术家，均上对齐。
+        // 底色已被上面压到近黑 ⇒ 文字固定用亮色（白 / Primary），不必担心与封面撞色。
+        val songTitle = currentSong?.title?.takeIf { it.isNotBlank() }
+        val songArtist = currentSong?.artist?.takeIf { it.isNotBlank() }
+        if (songTitle != null || songArtist != null) {
+            BoxWithConstraints(
                 modifier = Modifier
-                    .fillMaxSize()
-                    // 遮罩需要离屏层，否则 DstIn 会作用到已绘制的整屏内容
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(brush = blurMaskBrush, blendMode = BlendMode.DstIn)
-                    }
+                    .align(Alignment.TopEnd)
+                    .fillMaxHeight()
+                    .padding(top = 36.dp, end = 26.dp, bottom = 36.dp)
             ) {
-                key(currentSong?.id) {
-                    CoverCarousel(
-                        coverCandidates = coverCandidates,
-                        isPlaying = isPlaying,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .blur(edgeBlurDp.dp)
-                    )
-                }
-            }
-
-            // ③ 右缘渐变到黑
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(edgeFadeBrush)
-            )
-
-            // ④ 右侧虚化区竖排歌曲信息：最右一列 = 歌曲名，其左侧一列 = 艺术家，均上对齐。
-            //    选这里的理由：③ 已把该区域压到 ≥83% 黑（0.80 处 0.72 → 1.0 处纯黑），
-            //    底色**确定是暗的** → 文字可以固定用亮色（白 / Primary），
-            //    不必像压在封面上那样担心任意底色撞色。
-            val songTitle = currentSong?.title?.takeIf { it.isNotBlank() }
-            val songArtist = currentSong?.artist?.takeIf { it.isNotBlank() }
-            if (songTitle != null || songArtist != null) {
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .fillMaxHeight()
-                        .padding(top = 36.dp, end = 26.dp, bottom = 36.dp)
+                val titleSize = FontSize.title()
+                val artistSize = FontSize.body()
+                val density = LocalDensity.current
+                // 单字行高 = 字号 × 1.15（Compose 1.6 起 includeFontPadding 默认 false，
+                // 无需 PlatformTextStyle）；按可用高度反推最多能放几个字，超出补「…」
+                val titleCharH = with(density) { titleSize.toDp() } * VERTICAL_LINE_HEIGHT_RATIO
+                val artistCharH = with(density) { artistSize.toDp() } * VERTICAL_LINE_HEIGHT_RATIO
+                val maxTitleChars = (maxHeight / titleCharH).toInt().coerceIn(2, 18)
+                val maxArtistChars = (maxHeight / artistCharH).toInt().coerceIn(2, 18)
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    val titleSize = FontSize.title()
-                    val artistSize = FontSize.body()
-                    val density = LocalDensity.current
-                    // 单字行高 = 字号 × 1.15（Compose 1.6 起 includeFontPadding 默认 false，
-                    // 无需 PlatformTextStyle）；按可用高度反推最多能放几个字，超出补「…」
-                    val titleCharH = with(density) { titleSize.toDp() } * VERTICAL_LINE_HEIGHT_RATIO
-                    val artistCharH = with(density) { artistSize.toDp() } * VERTICAL_LINE_HEIGHT_RATIO
-                    val maxTitleChars = (maxHeight / titleCharH).toInt().coerceIn(2, 18)
-                    val maxArtistChars = (maxHeight / artistCharH).toInt().coerceIn(2, 18)
-                    Row(
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // 左列：艺术家
-                        if (songArtist != null) {
-                            VerticalText(
-                                text = songArtist,
-                                color = NasMusicColors.Primary,
-                                fontSize = artistSize,
-                                maxChars = maxArtistChars
-                            )
-                        }
-                        // 右列（最右）：歌曲名
-                        if (songTitle != null) {
-                            VerticalText(
-                                text = songTitle,
-                                color = NasOverlayColors.OnArtwork,
-                                fontSize = titleSize,
-                                fontWeight = FontWeight.Bold,
-                                maxChars = maxTitleChars
-                            )
-                        }
+                    // 左列：艺术家
+                    if (songArtist != null) {
+                        VerticalText(
+                            text = songArtist,
+                            color = NasMusicColors.Primary,
+                            fontSize = artistSize,
+                            maxChars = maxArtistChars
+                        )
+                    }
+                    // 右列（最右）：歌曲名
+                    if (songTitle != null) {
+                        VerticalText(
+                            text = songTitle,
+                            color = NasOverlayColors.OnArtwork,
+                            fontSize = titleSize,
+                            fontWeight = FontWeight.Bold,
+                            maxChars = maxTitleChars
+                        )
                     }
                 }
             }
         }
     }
 }
+
 
 /** 沉浸页底部细进度线：只显示播放进度，不可 seek、无时间标签、无焦点（参考 K 歌页 KaraokeProgressLine）。 */
 @Composable
@@ -1560,6 +1513,8 @@ private fun NowPlayingPortrait(
     coverFilterBlurRadius: Float,
     coverFilterDarkOverlay: Float,
     isImmersiveMode: Boolean,
+    immersiveCoverStyle: com.nasmusic.tv.ui.components.ImmersiveCoverStyle,
+    onSwitchImmersiveCoverStyle: (com.nasmusic.tv.ui.components.ImmersiveCoverStyle) -> Unit,
     onToggleImmersive: () -> Unit,
     onCollapse: () -> Unit,
     onOpenQueue: () -> Unit,
@@ -1618,8 +1573,8 @@ private fun NowPlayingPortrait(
             highlightMode = highlightMode,
             lyricsFontScale = lyricsFontScale,
             coverCandidates = coverCandidates,
-            coverFilterEnabled = coverFilterEnabled,
-            coverFilterBlurRadius = coverFilterBlurRadius,
+            coverStyle = immersiveCoverStyle,
+            onSwitchCoverStyle = onSwitchImmersiveCoverStyle,
             onSeek = onSeek,
             onExit = onToggleImmersive,
         )
@@ -2134,25 +2089,25 @@ private fun NowPlayingPortrait(
 // 入口：竖屏封面页点击封面（`onToggleImmersive`）。出口：点击封面 / 左上角 ⌄ / 系统 BACK
 //      （BACK 由 `MainActivity` Level 0 处理，系统栏在该状态下被隐藏）。
 //
-// 版式（自上而下三段，整页纯黑底）：
-//   ① 封面：宽度铺满 + 1:1 等比高度（[ContentScale.Crop]，非方形图不变形），
-//      下沿「虚化副本 + 渐黑」带；带内**左对齐**显示歌曲名（白粗）/ 艺术家（主题色）。
-//   ② 歌词：占据剩余全部高度，纯黑底（`fadeMaskColor = Black` 让上下渐隐与背景无缝），
+// 版式（自上而下三段；整页背景 = 封面取色渐变 + 模糊封面，见 `ImmersiveCoverBackdrop`）：
+//   ① 封面舞台：方形封面 + 四周投影，两种样式（纯封面 / 封面 + 右侧半露黑胶），
+//      遥控器 ↑/↓ 或手指上/下滑切换；舞台下部**左对齐**显示歌曲名（白粗）/ 艺术家（主题色）。
+//   ② 歌词：占据剩余全部高度，叠半透明黑保证亮色歌词可读，
 //      **长按激活跳转**（与歌词页同款：长按 → 虚线指示 + 拖动选行 + 松手跳转）。
 //   ③ 底部一条 2dp 细线显示播放进度：**只显示、不做进度控制**（seek 交给歌词长按跳转）。
 // =====================================================================================
 
-/** 竖屏沉浸页：封面下沿虚化半径默认值（未开启「封面滤镜」时使用），与横屏沉浸页同口径。 */
-private const val PORTRAIT_IMMERSIVE_BLUR_DP = 24f
-
 /** 竖屏沉浸页：封面高度上限（占整页高度比例）——极矮屏上给歌词留出空间。 */
 private const val PORTRAIT_IMMERSIVE_COVER_MAX_RATIO = 0.6f
 
-/** 竖屏沉浸页：「虚化 + 渐黑」带的高度（占封面高度比例）。 */
-private const val PORTRAIT_IMMERSIVE_FADE_BAND_RATIO = 0.5f
+/** 竖屏沉浸页：封面区底部留给「歌名 / 艺术家」的高度。 */
+private val PORTRAIT_IMMERSIVE_TITLE_RESERVE = 64.dp
 
 /**
- * 竖屏全屏沉浸式播放页（见文件内 v2.36.7 说明块）。
+ * 竖屏全屏沉浸式播放页（v2.36.7 起）。
+ *
+ * 版式：上方封面舞台（两种样式，含投影）+ 歌名区；下方歌词区；最底部细进度线。
+ * 整页背景为封面取色渐变 + 模糊封面（决策 D1，[ImmersiveCoverBackdrop]）。
  *
  * @param onSeek 歌词长按跳转的回调（跳到目标行起始时间播放）
  * @param onExit 退出沉浸（点击封面 / 左上角 ⌄）
@@ -2171,191 +2126,137 @@ private fun PortraitImmersiveLyrics(
     highlightMode: LyricsHighlightMode,
     lyricsFontScale: Float,
     coverCandidates: List<String>,
-    coverFilterEnabled: Boolean,
-    coverFilterBlurRadius: Float,
+    coverStyle: com.nasmusic.tv.ui.components.ImmersiveCoverStyle,
+    onSwitchCoverStyle: (com.nasmusic.tv.ui.components.ImmersiveCoverStyle) -> Unit,
     onSeek: (Long) -> Unit,
     onExit: () -> Unit,
 ) {
-    // 虚化半径沿用用户的「封面滤镜」设置；未开启时给一个温和的默认值
-    val blurDp = if (coverFilterEnabled && coverFilterBlurRadius > 0f) {
-        coverFilterBlurRadius
-    } else {
-        PORTRAIT_IMMERSIVE_BLUR_DP
-    }
-    // 下沿渐黑：0.5 处仍半透明 → 底部纯黑。与横屏沉浸页同一套口径 ——
-    // 该带内底色**确定是暗的**，文字才能固定用亮色，不必担心与任意封面撞色。
-    // 代码审阅 2026-12-06 D1：沉浸页只有封面一个可聚焦元素，且工具条焦点节点已被移出组合。
-    // 用裸 focusable + focusRequester（⛔ 不用 FocusableSurface，避免大幅封面的缩放/焦点环改变观感），
-    // 进入后主动请求焦点，保证 D-Pad 有高亮、方向键与 OK（退出沉浸）可用。
+    // 沉浸页只有封面舞台一个可聚焦元素 ⇒ 进入后主动请求焦点，保证 D-Pad 上下键可用。
     val immersiveCoverFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        try {
-            immersiveCoverFocusRequester.requestFocus()
-        } catch (_: Exception) {
-            // 焦点请求失败时忽略（节点可能尚未布局）
-        }
-    }
-    val bottomFadeBrush = remember {
-        Brush.verticalGradient(
-            0f to Color.Transparent,
-            0.5f to Color.Black.copy(alpha = 0.72f),
-            1f to Color.Black,
-        )
-    }
-    // 模糊副本的显现遮罩：0.45 处不可见 → 底部完全显现（DstIn 只保留不透明区域）
-    val blurMaskBrush = remember {
-        Brush.verticalGradient(
-            0.45f to Color.Transparent,
-            1f to Color.Black,
-        )
-    }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        // ── ① 封面：宽度铺满 + 1:1 等比高度 ──
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val coverHeight = minOf(maxWidth, maxHeight * PORTRAIT_IMMERSIVE_COVER_MAX_RATIO)
+        // 整页背景（歌词区在下方 ⇒ lyricsOnEnd = false）
+        com.nasmusic.tv.ui.components.ImmersiveCoverBackdrop(
+            coverCandidates = coverCandidates,
+            lyricsOnEnd = false,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            // ── ① 封面舞台：两种样式（纯封面 / 封面 + 半黑胶），上下键与上下滑切换 ──
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val coverAreaHeight = minOf(maxWidth, maxHeight * PORTRAIT_IMMERSIVE_COVER_MAX_RATIO)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(coverAreaHeight),
+                ) {
+                    com.nasmusic.tv.ui.components.VinylCoverStage(
+                        style = coverStyle,
+                        songKey = currentSong?.id,
+                        coverCandidates = coverCandidates,
+                        isPlaying = isPlaying,
+                        onSwitchStyle = onSwitchCoverStyle,
+                        onExit = onExit,
+                        focusRequester = immersiveCoverFocusRequester,
+                        requestFocusOnLaunch = true,
+                        // 下部留出歌名 / 艺术家区
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = PORTRAIT_IMMERSIVE_TITLE_RESERVE),
+                    )
+
+                    // 封面区底部：左对齐歌曲名 / 艺术家（背景已压暗，文字继续用亮色）
+                    val songTitle = currentSong?.title?.takeIf { it.isNotBlank() }
+                    val songArtist = currentSong?.artist?.takeIf { it.isNotBlank() }
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+                    ) {
+                        if (songTitle != null) {
+                            Text(
+                                text = songTitle,
+                                color = NasOverlayColors.OnArtwork,
+                                fontSize = FontSize.title(),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Start,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (songArtist != null) {
+                            Text(
+                                text = songArtist,
+                                color = NasMusicColors.Primary,
+                                fontSize = FontSize.small(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Start,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+
+                    // 左上角退出按钮（⌄，与竖屏顶栏「收起」同款图标语义）
+                    Box(modifier = Modifier.align(Alignment.TopStart).padding(4.dp)) {
+                        PortraitTopBarButton(
+                            label = "\u2304",
+                            contentDescription = stringResource(R.string.common_back),
+                            onClick = onExit,
+                        )
+                    }
+                }
+            }
+
+            // ── ② 歌词区：叠半透明黑（背景不再是纯黑 ⇒ 保证亮色歌词可读） ──
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(coverHeight)
-                    // 点击封面退出沉浸（与横屏沉浸页的交互一致）
-                    .clickable(onClick = onExit)
-                    // D1：作为沉浸态唯一焦点节点，必须可聚焦且可被主动请求。
-                    .focusable()
-                    .focusRequester(immersiveCoverFocusRequester),
+                    .weight(1f)
+                    .background(Color.Black.copy(alpha = 0.72f)),
             ) {
-                // 封面原图（清晰主体）
-                key(currentSong?.id) {
-                    CoverCarousel(
-                        coverCandidates = coverCandidates,
-                        isPlaying = isPlaying,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-
-                // 下沿虚化层（模糊副本 + 垂直渐变遮罩）
-                // ⚠️ `Modifier.blur` 在 API < 31 上是 no-op，此时该层自动退化为纯渐变、
-                //    不会报错（电视 SDK 22 与部分老手机即如此）。
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        // 遮罩需要离屏层，否则 DstIn 会作用到已绘制的整屏内容
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(brush = blurMaskBrush, blendMode = BlendMode.DstIn)
-                        },
-                ) {
-                    key(currentSong?.id) {
-                        CoverCarousel(
-                            coverCandidates = coverCandidates,
-                            isPlaying = isPlaying,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .blur(blurDp.dp),
-                        )
-                    }
-                }
-
-                // 下沿渐变到黑
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(coverHeight * PORTRAIT_IMMERSIVE_FADE_BAND_RATIO)
-                        .background(bottomFadeBrush),
-                )
-
-                // 渐变带内：左对齐歌曲名 / 艺术家
-                val songTitle = currentSong?.title?.takeIf { it.isNotBlank() }
-                val songArtist = currentSong?.artist?.takeIf { it.isNotBlank() }
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
-                ) {
-                    if (songTitle != null) {
+                if (isRadio) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Text(
-                            text = songTitle,
-                            color = NasOverlayColors.OnArtwork,
+                            text = stringResource(R.string.player_radio_live),
                             fontSize = FontSize.title(),
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (songArtist != null) {
-                        Text(
-                            text = songArtist,
                             color = NasMusicColors.Primary,
-                            fontSize = FontSize.small(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
                         )
                     }
-                }
-
-                // 左上角退出按钮（⌄，与竖屏顶栏「收起」同款图标语义）
-                Box(modifier = Modifier.align(Alignment.TopStart).padding(4.dp)) {
-                    PortraitTopBarButton(
-                        label = "\u2304",
-                        contentDescription = stringResource(R.string.common_back),
-                        onClick = onExit,
+                } else {
+                    LyricsView(
+                        lyrics = lyrics,
+                        currentTimeMs = progressMs,
+                        highlightMode = highlightMode,
+                        isPlaying = actualPlaying,
+                        fontSizeMultiplier = lyricsFontScale,
+                        // 歌词区已被压到近黑 ⇒ 渐隐仍用黑色与背景衔接
+                        fadeMaskColor = Color.Black,
+                        onSeekToLine = onSeek,
+                        // 手机竖屏：长按进入歌词跳转模式（规避与纵向浏览的手势冲突）
+                        longPressSeekEnabled = true,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp),
                     )
                 }
             }
-        }
 
-        // ── ② 歌词区：纯黑，占满剩余高度 ──
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) {
-            if (isRadio) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(R.string.player_radio_live),
-                        fontSize = FontSize.title(),
-                        fontWeight = FontWeight.Bold,
-                        color = NasMusicColors.Primary,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            } else {
-                LyricsView(
-                    lyrics = lyrics,
-                    currentTimeMs = progressMs,
-                    highlightMode = highlightMode,
-                    isPlaying = actualPlaying,
-                    fontSizeMultiplier = lyricsFontScale,
-                    // 纯黑底 → 上下渐隐用同色遮罩，边缘与背景无缝
-                    fadeMaskColor = Color.Black,
-                    onSeekToLine = onSeek,
-                    // 手机竖屏：长按进入歌词跳转模式（规避与纵向浏览的手势冲突）
-                    longPressSeekEnabled = true,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 12.dp),
-                )
-            }
+            // ── 底部细进度线 ──
+            ImmersiveThinProgress(progressMs = progressMs, durationMs = durationMs)
         }
-
-        // ── 底部细进度线 ──
-        ImmersiveThinProgress(progressMs = progressMs, durationMs = durationMs)
     }
 }
+
 
 /**
  * 竖屏顶栏图标按钮：**[PHONE_TOUCH_TARGET]（56 Compose dp ≈ 45.9 物理 dp ≥ 44）**。

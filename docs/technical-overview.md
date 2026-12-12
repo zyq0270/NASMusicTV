@@ -30385,3 +30385,33 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   （golden / M1–M5 与 A-0 静音锚 / 档位常量自证 / D3=B 场景切换）；全量回归 3862 例仅
   `PrivateOverlayDriftGateTest` 一例红 —— 覆盖层为让本地构建编得过而补了新枚举的 `when` 分支，
   与私有分支 `feat/e51-private` 产生漂移，需在该分支补同样两行后跑 `scripts/sync_private_overlay.py`。
+
+### 10.459 沉浸式播放页黑胶封面样式（v2.39.50 - 2026-12-12）
+
+需求：沉浸页左侧封面原为「单纯封面」，新增「封面 + 右侧半露黑胶」样式，两者可在页内切换。
+所有者裁定 D1～D5：D1 整页背景改封面取色渐变 + 模糊封面（用于承托封面投影）；D2 不加截图里的
+「黑胶/写真」按钮；D3 样式不持久化；D4 旋转以 `isPlaying` 为准；D5 只做沉浸页，普通页不动。
+
+- 新增 `ui/components/VinylCover.kt`：
+  - `ImmersiveCoverStyle { COVER, VINYL }`，`next()/previous()` 两值循环。
+  - `ImmersiveCoverBackdrop`：整页背景 = 封面 `ContentScale.Crop` + `blur(40.dp)` + 封面主色暗化渐变
+    （靠封面一侧亮、靠歌词一侧近黑）。取色复用 `androidx.palette:palette-ktx`，Coil **全局单例**
+    + `allowHardware(false)` + `size(64)` 解码缩略图取 `darkMuted/muted/dominant`；异步失败回落纯黑。
+  - `VinylDisc`：Canvas 自绘盘面 / 同心沟槽 / 旋转高光扇形（同 Canvas ⇒ 随盘转），中心标签复用封面
+    并圆形裁剪。旋转 `Animatable + infiniteRepeatable(tween(8s, LinearEasing), Restart)`；`isPlaying=false`
+    时 `stop()` **保留当前角度**，恢复续转；切歌由调用方 `key(songKey)` 归零。
+    `rotation.value` 只在 `graphicsLayer{}` 内读 ⇒ 每帧仅一个标量，不触发整页重组。
+  - `VinylCoverStage`：方形封面 + `shadow(clip=false)` 投影；COVER / VINYL 之间 `Crossfade(220ms)`；
+    `onPreviewKeyEvent` 消费 ↑/↓ 切样式；独立 `pointerInput` 用 `detectVerticalDragGestures`（80dp 阈值）；
+    `clickable(indication=null)` 承接点击退出；`requestFocusOnLaunch` 保证进沉浸即有焦点。
+  - 几何：封面边长受舞台约束，VINYL 组合总宽 = 封面 × 1.44（露出的半唱片）必须塞进舞台宽度；
+    唱片直径 0.88×封面、中心对齐封面右边缘 ⇒ 左半被封面遮住、右侧露出半个圆。
+- 接入：`MainActivity` 新增 `immersiveCoverStyle: MutableState<ImmersiveCoverStyle>`（与
+  `isImmersiveMode` 并列，跨横竖屏分支保持）→ `AppRoot` → `NowPlayingBranch` → `NowPlayingScreen`
+  → 横屏 `ImmersiveCoverHalf` / 竖屏 `PortraitImmersiveLyrics`。
+- 背景替换的连带处理（原设计依赖「纯黑底 ⇒ 亮色文字」）：横屏右缘加水平压暗层、歌词列叠
+  `Black α0.52`；竖屏歌词区叠 `Black α0.72`、`fadeMaskColor` 仍保持黑。
+- 清理：移除两处沉浸页的右缘/下沿「模糊副本 + 渐黑」旧层与其专用常量
+  （`IMMERSIVE_EDGE_BLUR_DP` / `PORTRAIT_IMMERSIVE_BLUR_DP` / `PORTRAIT_IMMERSIVE_FADE_BAND_RATIO`）。
+- 验证：`VinylCoverTest` 10 例（样式循环 / 阈值映射含边界 / 舞台尺寸约束 / 旋转周期常量）全绿；
+  `compileDebugKotlin` 通过。真机验收（上下键、上下滑、旋转启停、切歌归零、歌词可读）待所有者执行。

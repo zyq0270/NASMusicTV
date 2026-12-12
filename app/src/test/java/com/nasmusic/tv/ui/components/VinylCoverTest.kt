@@ -1,0 +1,101 @@
+package com.nasmusic.tv.ui.components
+
+import androidx.compose.ui.unit.dp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 沉浸页黑胶封面样式的纯逻辑单测（不依赖 Compose 运行时）。
+ *
+ * 覆盖：样式循环切换、上下滑阈值映射、舞台尺寸约束（半黑胶必须整体塞进舞台）。
+ */
+class VinylCoverTest {
+
+    // ── T1 样式切换：两值循环，不越界 ──
+    @Test
+    fun `COVER 上下键各切一次都回到 COVER`() {
+        assertEquals(ImmersiveCoverStyle.VINYL, ImmersiveCoverStyle.COVER.next())
+        assertEquals(ImmersiveCoverStyle.VINYL, ImmersiveCoverStyle.COVER.previous())
+        assertEquals(ImmersiveCoverStyle.COVER, ImmersiveCoverStyle.VINYL.next())
+        assertEquals(ImmersiveCoverStyle.COVER, ImmersiveCoverStyle.VINYL.previous())
+    }
+
+    @Test
+    fun `连续切 100 次仍在两值内循环`() {
+        var style = ImmersiveCoverStyle.COVER
+        repeat(100) { style = style.next() }
+        // 偶数次 next 回到 COVER
+        assertEquals(ImmersiveCoverStyle.COVER, style)
+    }
+
+    // ── T2 上下滑阈值（80dp 口径）──
+    @Test
+    fun `上滑过阈值切到下一样式`() {
+        val threshold = 80f
+        assertEquals(
+            ImmersiveCoverStyle.VINYL,
+            styleAfterVerticalSwipe(-81f, threshold, ImmersiveCoverStyle.COVER),
+        )
+    }
+
+    @Test
+    fun `下滑过阈值切到上一样式`() {
+        val threshold = 80f
+        assertEquals(
+            ImmersiveCoverStyle.COVER,
+            styleAfterVerticalSwipe(81f, threshold, ImmersiveCoverStyle.VINYL),
+        )
+    }
+
+    @Test
+    fun `位移未过阈值不切换`() {
+        val threshold = 80f
+        assertNull(styleAfterVerticalSwipe(79f, threshold, ImmersiveCoverStyle.COVER))
+        assertNull(styleAfterVerticalSwipe(-79f, threshold, ImmersiveCoverStyle.COVER))
+        assertNull(styleAfterVerticalSwipe(0f, threshold, ImmersiveCoverStyle.VINYL))
+    }
+
+    @Test
+    fun `恰好等于阈值不切换`() {
+        val threshold = 80f
+        assertNull(styleAfterVerticalSwipe(threshold, threshold, ImmersiveCoverStyle.COVER))
+        assertNull(styleAfterVerticalSwipe(-threshold, threshold, ImmersiveCoverStyle.COVER))
+    }
+
+    // ── T3 舞台尺寸：半黑胶组合不得溢出舞台宽度 ──
+    @Test
+    fun `宽屏舞台下黑胶组合宽度不超出可用宽度`() {
+        val maxWidth = 900.dp
+        val maxHeight = 1000.dp
+        val cover = vinylCoverSide(maxWidth, maxHeight)
+        assertTrue(
+            "组合宽 ${vinylGroupWidth(cover)} 超出舞台宽 $maxWidth",
+            vinylGroupWidth(cover).value <= maxWidth.value,
+        )
+    }
+
+    @Test
+    fun `窄高舞台下封面边长被高度限制`() {
+        val maxWidth = 2000.dp
+        val maxHeight = 400.dp
+        val cover = vinylCoverSide(maxWidth, maxHeight)
+        assertTrue("封面高 ${cover.value} 超出舞台高", cover.value <= maxHeight.value * 0.92f)
+    }
+
+    @Test
+    fun `纯封面样式的边长不小于黑胶样式的封面边长`() {
+        val maxWidth = 900.dp
+        val maxHeight = 1000.dp
+        assertTrue(
+            coverSquareSide(maxWidth, maxHeight).value > vinylCoverSide(maxWidth, maxHeight).value,
+        )
+    }
+
+    // ── T4 旋转周期常量（防误改到非正数导致动画不转）──
+    @Test
+    fun `旋转周期为正且处于缓慢档`() {
+        assertTrue(VINYL_ROTATION_PERIOD_MS in 4_000..15_000)
+    }
+}

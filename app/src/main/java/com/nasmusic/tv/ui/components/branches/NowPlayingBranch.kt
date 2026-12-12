@@ -31,6 +31,7 @@ internal fun NowPlayingBranch(
     viewModel: MainViewModel,
     isTV: Boolean,
     isImmersiveMode: androidx.compose.runtime.MutableState<Boolean>,
+    immersiveCoverStyle: androidx.compose.runtime.MutableState<com.nasmusic.tv.ui.components.ImmersiveCoverStyle>,
     currentSong: Song?,
     qualityTier: Int,
     /** 播放按钮图标真相源（用户意图，BUFFERING 时仍 true） */
@@ -126,6 +127,8 @@ internal fun NowPlayingBranch(
                             // 统一用合并后的 favoriteIds（NAS + 网络/本地），无需按歌曲类型分流
                             isFavorite = currentSong?.let { song -> song.id in favoriteIds } ?: false,
                             isImmersiveMode = isImmersiveMode.value,
+                            immersiveCoverStyle = immersiveCoverStyle.value,
+                            onSwitchImmersiveCoverStyle = { immersiveCoverStyle.value = it },
                             onToggleImmersive = { isImmersiveMode.value = !isImmersiveMode.value },
                             onPlayPause = { viewModel.playerVM.playPause() },
                             onNext = { viewModel.playerVM.next() },

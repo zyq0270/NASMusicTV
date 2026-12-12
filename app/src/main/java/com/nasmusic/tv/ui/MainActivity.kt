@@ -89,6 +89,9 @@ class MainActivity : ComponentActivity() {
     private val showExitConfirm: MutableState<Boolean> = mutableStateOf(false)
     // 全屏沉浸模式状态 — 由 AppRoot 持有一份引用，同时 Activity.onKeyDown 也需要读取
     private val isImmersiveMode: MutableState<Boolean> = mutableStateOf(false)
+    // 沉浸页左侧封面样式（决策 D3：不持久化，仅内存态；提升到 Activity 才能跨横竖屏分支保持）
+    private val immersiveCoverStyle: MutableState<com.nasmusic.tv.ui.components.ImmersiveCoverStyle> =
+        mutableStateOf(com.nasmusic.tv.ui.components.ImmersiveCoverStyle.COVER)
     private lateinit var networkMonitor: NetworkMonitor
 
     // SAF 树选择器（§8.8.4）：导出到外接设备时启动系统文件夹选择器
@@ -404,6 +407,7 @@ class MainActivity : ComponentActivity() {
                         AppRoot(
                             viewModel = viewModel,
                             isImmersiveMode = isImmersiveMode,
+                            immersiveCoverStyle = immersiveCoverStyle,
                             onConnect = { config ->
                                 lifecycleScope.launch {
                                     viewModel.connectToServer(config)

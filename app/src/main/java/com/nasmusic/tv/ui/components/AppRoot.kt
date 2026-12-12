@@ -99,6 +99,7 @@ import com.nasmusic.tv.ui.viewmodel.MetadataCleanupViewModel
 fun AppRoot(
     viewModel: MainViewModel,
     isImmersiveMode: androidx.compose.runtime.MutableState<Boolean>,
+    immersiveCoverStyle: androidx.compose.runtime.MutableState<ImmersiveCoverStyle>,
     onConnect: (ServerConfig) -> Unit,
 ) {
     val context = LocalContext.current
@@ -331,6 +332,7 @@ fun AppRoot(
                             viewModel = viewModel,
                             isTV = isTV,
                             isImmersiveMode = isImmersiveMode,
+                            immersiveCoverStyle = immersiveCoverStyle,
                             currentSong = currentSong,
                             // v2.35.0 多码率：当前生效档位（单曲覆盖 ?: 全局默认，方案 §5.1）
                             qualityTier = qualityTier,
