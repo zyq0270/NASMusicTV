@@ -30415,3 +30415,23 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   （`IMMERSIVE_EDGE_BLUR_DP` / `PORTRAIT_IMMERSIVE_BLUR_DP` / `PORTRAIT_IMMERSIVE_FADE_BAND_RATIO`）。
 - 验证：`VinylCoverTest` 10 例（样式循环 / 阈值映射含边界 / 舞台尺寸约束 / 旋转周期常量）全绿；
   `compileDebugKotlin` 通过。真机验收（上下键、上下滑、旋转启停、切歌归零、歌词可读）待所有者执行。
+
+**同版本内第 2 轮修订（2026-12-12 手机实测 5 条反馈）**
+
+1. 转速偏快 ⇒ `VINYL_ROTATION_PERIOD_MS` 由 `8_000` 改 `20_000`（20s/圈）；单测档位口径
+   同步改为 `12_000..30_000`，防再被调回快档。
+2. 盘面「有一块发白、与其它音轨不一致」⇒ 根因是 `drawArc(Brush.sweepGradient)` 那道白色扇形
+   高光（刻意设计，但实测被读成缺陷）。已删除，盘面改为 `Brush.radialGradient(VINYL_CENTER →
+   VINYL_BODY)` 的**环绕对称**渐变：转动时不会出现块状色差。
+3. 封面圆角 ⇒ `IMMERSIVE_COVER_SHAPE` 由 `RoundedCornerShape(18.dp)` 改 `RectangleShape`
+   （类型改成 `Shape`），投影与裁剪共用同一 shape。
+4. 投影看不清 ⇒ `IMMERSIVE_COVER_SHADOW_DP` 26 → 34dp，`ambientColor` 改纯黑、`spotColor`
+   黑 α0.90（原 0.80 / 0.65）。⚠️ 根因不在投影本身：**黑色投影落在近黑背景上必然消失**，
+   故与第 5 条同时把背景蒙层调到 `BACKDROP_SCRIM_ALPHA = 0.46f`（投影高度 ↔ 背景亮度是
+   一对联动参数，单独加大 elevation 无效）。
+5. 背景分块 ⇒ `ImmersiveCoverBackdrop` **删除 `lyricsOnEnd` 参数**与左右/上下分区渐变，改为
+   全屏恒定黑蒙（0.46）+ 封面图 alpha `0.55 → 0.92`，兜底底色由纯黑改为封面主色。连带删除
+   横屏右缘水平 scrim（`edgeReadabilityScrim`）、横屏歌词列 `Black α0.52`、竖屏歌词区
+   `Black α0.72` —— 三处都是「按分区压暗」，留着就会出现可见的亮度分界。
+   取舍：歌词区不再单独压暗，可读性由统一蒙层兜（0.46 是「白字可读」与「投影可见」的折中）。
+   两个沉浸分支的竖排歌名 / 歌名区文字仍固定用亮色。

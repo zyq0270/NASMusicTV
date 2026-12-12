@@ -362,7 +362,6 @@ fun NowPlayingScreen(
         if (isImmersiveMode) {
             com.nasmusic.tv.ui.components.ImmersiveCoverBackdrop(
                 coverCandidates = coverCandidates,
-                lyricsOnEnd = true,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -491,15 +490,11 @@ fun NowPlayingScreen(
                     }
                 }
 
-                // 右侧：歌词（沉浸模式下占右半屏，纯黑背景上显示歌词）
+                // 右侧：歌词（沉浸模式下占右半屏）
+                // 沉浸态背景是**整页一块**（模糊封面 + 统一蒙层）⇒ 歌词列不再单独压暗，
+                // 否则左右两侧会出现可见的亮度分界（手机实测反馈 2026-12-12）。
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(
-                            // 沉浸态背景已改为封面取色 ⇒ 歌词列叠半透明黑，保证亮色歌词可读
-                            if (isImmersiveMode) Modifier.background(Color.Black.copy(alpha = 0.52f))
-                            else Modifier
-                        )
+                    modifier = Modifier.weight(1f)
                 ) {
                     // 歌词来源标签和高亮模式切换（可聚焦 — 保留 Surface）
                     //
@@ -704,10 +699,11 @@ fun NowPlayingScreen(
  *
  * - **两种样式**（[ImmersiveCoverStyle]）：纯封面 / 封面 + 右侧半露黑胶；由遥控器 ↑/↓
  *   或手指在封面上/下滑切换（决策 D2：不加点击按钮）。
- * - **投影**：封面四周阴影；整页背景已改为封面取色渐变 + 模糊封面（决策 D1，
- *   见 [ImmersiveCoverBackdrop]），阴影不再落在纯黑底上。
- * - **右缘压暗层**：背景不再是纯黑 ⇒ 必须把右缘压到近黑，才能继续让竖排文字用固定亮色，
- *   同时与右侧歌词区无缝衔接。
+ * - **投影**：封面四周阴影；整页背景是模糊封面 + 0.46 蒙层（决策 D1，见
+ *   [ImmersiveCoverBackdrop]），阴影落在有亮度的底上才看得见。
+ * - **背景**：沉浸页整页一块（[ImmersiveCoverBackdrop]），本半屏**不再单独压暗** ——
+ *   左右两侧必须是同一个底（手机实测反馈 2026-12-12）。竖排文字仍用亮色，
+ *   可读性由整页统一蒙层兜。
  * - 点击（TV OK 键 / 手机触摸）退出沉浸模式，回到普通播放页。
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -723,14 +719,6 @@ private fun ImmersiveCoverHalf(
 ) {
     // 竖排歌曲信息区宽度：给封面舞台让位（否则 VINYL 样式的黑胶右缘会压到竖排文字）
     val verticalInfoReserve = 96.dp
-    // 右缘压暗：靠封面一侧透明 → 右缘近黑。保竖排亮色文字可读，并与右侧歌词区衔接。
-    val edgeReadabilityScrim = remember {
-        Brush.horizontalGradient(
-            0.58f to Color.Transparent,
-            0.86f to Color.Black.copy(alpha = 0.62f),
-            1f to Color.Black,
-        )
-    }
 
     Box(modifier = modifier.fillMaxSize()) {
         com.nasmusic.tv.ui.components.VinylCoverStage(
@@ -747,15 +735,8 @@ private fun ImmersiveCoverHalf(
                 .padding(end = verticalInfoReserve),
         )
 
-        // 右缘压暗层（无 pointerInput / 无 focusable ⇒ 不消费触摸与焦点，事件仍落到舞台）
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(edgeReadabilityScrim)
-        )
-
         // 竖排歌曲信息：最右一列 = 歌曲名，其左侧一列 = 艺术家，均上对齐。
-        // 底色已被上面压到近黑 ⇒ 文字固定用亮色（白 / Primary），不必担心与封面撞色。
+        // 文字固定用亮色（白 / Primary）：底色是整页统一的模糊封面 + 0.46 蒙层。
         val songTitle = currentSong?.title?.takeIf { it.isNotBlank() }
         val songArtist = currentSong?.artist?.takeIf { it.isNotBlank() }
         if (songTitle != null || songArtist != null) {
@@ -2089,7 +2070,7 @@ private fun NowPlayingPortrait(
 // 入口：竖屏封面页点击封面（`onToggleImmersive`）。出口：点击封面 / 左上角 ⌄ / 系统 BACK
 //      （BACK 由 `MainActivity` Level 0 处理，系统栏在该状态下被隐藏）。
 //
-// 版式（自上而下三段；整页背景 = 封面取色渐变 + 模糊封面，见 `ImmersiveCoverBackdrop`）：
+// 版式（自上而下三段；整页背景 = 模糊封面 + 统一蒙层，见 `ImmersiveCoverBackdrop`）：
 //   ① 封面舞台：方形封面 + 四周投影，两种样式（纯封面 / 封面 + 右侧半露黑胶），
 //      遥控器 ↑/↓ 或手指上/下滑切换；舞台下部**左对齐**显示歌曲名（白粗）/ 艺术家（主题色）。
 //   ② 歌词：占据剩余全部高度，叠半透明黑保证亮色歌词可读，
@@ -2107,7 +2088,7 @@ private val PORTRAIT_IMMERSIVE_TITLE_RESERVE = 64.dp
  * 竖屏全屏沉浸式播放页（v2.36.7 起）。
  *
  * 版式：上方封面舞台（两种样式，含投影）+ 歌名区；下方歌词区；最底部细进度线。
- * 整页背景为封面取色渐变 + 模糊封面（决策 D1，[ImmersiveCoverBackdrop]）。
+ * 整页背景为模糊封面 + 统一蒙层（决策 D1，[ImmersiveCoverBackdrop]）。
  *
  * @param onSeek 歌词长按跳转的回调（跳到目标行起始时间播放）
  * @param onExit 退出沉浸（点击封面 / 左上角 ⌄）
@@ -2139,10 +2120,9 @@ private fun PortraitImmersiveLyrics(
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        // 整页背景（歌词区在下方 ⇒ lyricsOnEnd = false）
+        // 整页背景（与横屏同一块底：模糊封面 + 统一蒙层）
         com.nasmusic.tv.ui.components.ImmersiveCoverBackdrop(
             coverCandidates = coverCandidates,
-            lyricsOnEnd = false,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -2215,12 +2195,11 @@ private fun PortraitImmersiveLyrics(
                 }
             }
 
-            // ── ② 歌词区：叠半透明黑（背景不再是纯黑 ⇒ 保证亮色歌词可读） ──
+            // ── ② 歌词区：不再单独压暗（整页一块底，下方与上方亮度一致） ──
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .background(Color.Black.copy(alpha = 0.72f)),
+                    .weight(1f),
             ) {
                 if (isRadio) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

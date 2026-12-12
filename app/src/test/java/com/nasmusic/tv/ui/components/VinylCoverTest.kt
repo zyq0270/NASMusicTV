@@ -93,9 +93,13 @@ class VinylCoverTest {
         )
     }
 
-    // ── T4 旋转周期常量（防误改到非正数导致动画不转）──
+    // ── T4 旋转周期常量（防误改到非正数导致动画不转；档位口径 = 2026-12-12 实测放缓后）──
     @Test
     fun `旋转周期为正且处于缓慢档`() {
-        assertTrue(VINYL_ROTATION_PERIOD_MS in 4_000..15_000)
+        // 实测反馈「转得偏快」后定为 20s/圈 ⇒ 守住「≥12 秒一圈」这个下限，别又调快回去
+        assertTrue(
+            "旋转周期 $VINYL_ROTATION_PERIOD_MS ms 不在缓慢档",
+            VINYL_ROTATION_PERIOD_MS in 12_000..30_000,
+        )
     }
 }

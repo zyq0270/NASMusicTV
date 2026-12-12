@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,10 +35,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -82,8 +81,13 @@ enum class ImmersiveCoverStyle {
     }
 }
 
-/** 黑胶旋转一圈的时长：8s/圈为「缓慢」档，可调。 */
-internal const val VINYL_ROTATION_PERIOD_MS = 8_000
+/**
+ * 黑胶旋转一圈的时长（毫秒）。
+ *
+ * 手机实测反馈（2026-12-12）「转得偏快」⇒ 8s/圈 放缓到 20s/圈：10 秒只走半圈，
+ * 观感是「缓慢飘动」而不是「明显在转」，久看也不晕。
+ */
+internal const val VINYL_ROTATION_PERIOD_MS = 20_000
 
 /** 上下滑切换样式的触发阈值（与 `VisualizerStage` 同口径 80dp）。 */
 internal const val IMMERSIVE_COVER_SWIPE_THRESHOLD_DP = 80f
@@ -97,11 +101,30 @@ private const val VINYL_EXPOSED_RATIO = 0.44f
 /** COVER+VINYL 组合总宽相对封面边长的倍数（封面 1 + 露出 0.44）。 */
 private const val VINYL_GROUP_WIDTH_RATIO = 1f + VINYL_EXPOSED_RATIO
 
-/** 封面圆角（阴影与裁剪共用同一 shape）。 */
-private val IMMERSIVE_COVER_SHAPE = RoundedCornerShape(18.dp)
+/**
+ * 封面形状：**直角**（手机实测反馈 2026-12-12「封面不要圆角，直角即可」）。
+ * 投影与裁剪共用同一 shape。
+ */
+private val IMMERSIVE_COVER_SHAPE: Shape = RectangleShape
 
-/** 封面投影高度：模糊封面色底上要能看见层次，但不至于发糊。 */
-private val IMMERSIVE_COVER_SHADOW_DP = 26.dp
+/**
+ * 封面投影高度。
+ *
+ * 实测反馈（2026-12-12）「阴影看不出来」⇒ 32dp 提到 34dp，且颜色改为接近纯黑：
+ * 投影能不能看见取决于**背景亮度**（见 [BACKDROP_SCRIM_ALPHA]），黑色阴影落在
+ * 近黑底上必然消失，故背景蒙层同时调到 0.46。
+ */
+private val IMMERSIVE_COVER_SHADOW_DP = 34.dp
+
+/**
+ * 整页背景统一蒙层的黑色 alpha（决策 D1 修订，2026-12-12 实测）。
+ *
+ * 一个数同时决定两件事：
+ *  - 越大 ⇒ 歌词白字越可读，但封面投影越看不见（投影是黑色）；
+ *  - 越小 ⇒ 投影越清晰，但歌词发灰。
+ * 0.46 是实测下的折中值。
+ */
+internal const val BACKDROP_SCRIM_ALPHA = 0.46f
 
 /** 背板兜底色：取色未就绪 / 失败时用它，等价于现状纯黑底的观感。 */
 private val BACKDROP_FALLBACK = Color(0xFF14141A)
@@ -140,51 +163,37 @@ internal fun styleAfterVerticalSwipe(
 
 /** 盘面主色 / 边缘高光（黑胶自绘常量，不参与主题）。 */
 private val VINYL_BODY = Color(0xFF0B0B0D)
+/** 盘面中心区（略亮一档：径向渐变的圆心色，制造轻微立体感）。 */
+private val VINYL_CENTER = Color(0xFF191920)
 private val VINYL_EDGE = Color(0xFF3A3A3E)
 
 /**
- * 沉浸页整页背景（决策 D1）：**模糊封面 + 封面取色渐变**。
+ * 沉浸页整页背景（决策 D1）：**整页一块 —— 模糊封面 + 统一暗化蒙层**。
  *
  * 层级（自下而上）：
- *  1. 纯黑兜底（取色/图片未就绪时与现状一致）
- *  2. 整页封面 `ContentScale.Crop` + `blur(40.dp)`，alpha 0.55
- *  3. 封面主色暗化渐变：靠封面一侧亮（承托阴影），靠歌词一侧压到近黑（保文字可读）
+ *  1. 封面主色兜底（图片未就绪 / 取色失败时仍是有色的底，不是死黑）
+ *  2. 整页封面 `ContentScale.Crop` + `blur(40.dp)`，alpha 0.92
+ *  3. 全屏**恒定**黑色蒙层（[BACKDROP_SCRIM_ALPHA]）
+ *
+ * ⭐ 第 3 层刻意**不分分区、不做方向梯度**：旧版横屏按左右、竖屏按上下把亮度拉到
+ *    近黑，结果封面侧与歌词侧看起来是两块不同的底。手机实测反馈（2026-12-12）
+ *    「封面侧和歌词侧应该用同样的模糊背景，用一个整个的背景」⇒ 改成恒定 alpha
+ *    全屏一层，任何区域都是同一个值。
+ *    代价是歌词区不再单独压暗，可读性由这个统一值兜（见该常量注释里的取舍）。
  *
  * ⚠️ `Modifier.blur` 在 API < 31 是 no-op（minSdk 22，电视 SDK 22 即如此）⇒ 退化为
- *    「不模糊的原图 + 取色渐变」，第 3 层已把亮度压住，不会出现满屏高饱和。
- *
- * @param lyricsOnEnd 歌词区在**右侧**（横屏沉浸页）传 true；在**下方**（竖屏沉浸页）传 false。
+ *    「不模糊的原图 + 蒙层」，蒙层已把亮度压住，不会出现满屏高饱和。
  */
 @Composable
 fun ImmersiveCoverBackdrop(
     coverCandidates: List<String>,
-    lyricsOnEnd: Boolean,
     modifier: Modifier = Modifier,
 ) {
     // 背景固定用第一张候选（⛔ 不再起第二套轮播计时器；模糊后轮播也看不出来）
     val backdropUrl = coverCandidates.firstOrNull()
     val accent = rememberCoverAccent(backdropUrl)
-    val scrim = remember(accent, lyricsOnEnd) {
-        if (lyricsOnEnd) {
-            // 横屏：左侧亮（封面区）→ 右侧近黑（歌词区）
-            Brush.horizontalGradient(
-                0f to accent.copy(alpha = 0.62f),
-                0.40f to accent.copy(alpha = 0.42f),
-                0.74f to Color.Black.copy(alpha = 0.80f),
-                1f to Color.Black.copy(alpha = 0.94f),
-            )
-        } else {
-            // 竖屏：上方亮（封面区）→ 下方近黑（歌词区）
-            Brush.verticalGradient(
-                0f to accent.copy(alpha = 0.62f),
-                0.48f to accent.copy(alpha = 0.42f),
-                0.80f to Color.Black.copy(alpha = 0.86f),
-                1f to Color.Black.copy(alpha = 0.96f),
-            )
-        }
-    }
 
-    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = modifier.fillMaxSize().background(accent)) {
         if (backdropUrl != null) {
             AsyncImage(
                 model = backdropUrl,
@@ -193,10 +202,15 @@ fun ImmersiveCoverBackdrop(
                 modifier = Modifier
                     .fillMaxSize()
                     .blur(40.dp)
-                    .graphicsLayer { alpha = 0.55f },
+                    .graphicsLayer { alpha = 0.92f },
             )
         }
-        Box(modifier = Modifier.fillMaxSize().background(scrim))
+        // 统一蒙层：整屏同一个 alpha，⛔ 不要再按左/右、上/下做梯度
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = BACKDROP_SCRIM_ALPHA)),
+        )
     }
 }
 
@@ -275,7 +289,19 @@ fun VinylDisc(
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val radius = size.minDimension / 2f
-            drawCircle(color = VINYL_BODY, radius = radius, center = center)
+            // 盘面：中心略亮的**径向对称**渐变。
+            // ⚠️ 手机实测反馈（2026-12-12）：原先那道 `sweepGradient` 白色扇形高光被
+            //    看成「有一块发白、和其它音轨不一样」⇒ 已删除。径向渐变环绕对称，
+            //    转动时不会出现块状色差。
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(VINYL_CENTER, VINYL_BODY),
+                    center = center,
+                    radius = radius,
+                ),
+                radius = radius,
+                center = center,
+            )
             // 外圈金属高光
             drawCircle(
                 color = VINYL_EDGE,
@@ -294,21 +320,6 @@ fun VinylDisc(
                 )
                 groove -= radius * 0.062f
             }
-            // 旋转高光扇形（与盘面同一 Canvas ⇒ 跟着转）
-            drawArc(
-                brush = Brush.sweepGradient(
-                    listOf(
-                        Color.Transparent,
-                        Color.White.copy(alpha = 0.10f),
-                        Color.Transparent,
-                    ),
-                ),
-                startAngle = 200f,
-                sweepAngle = 70f,
-                useCenter = true,
-                topLeft = Offset(center.x - radius, center.y - radius),
-                size = Size(radius * 2f, radius * 2f),
-            )
         }
 
         // 中心标签（随盘旋转：放在旋转层内）
@@ -489,8 +500,9 @@ private fun CoverSquare(
                 elevation = IMMERSIVE_COVER_SHADOW_DP,
                 shape = IMMERSIVE_COVER_SHAPE,
                 clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.80f),
-                spotColor = Color.Black.copy(alpha = 0.65f),
+                // 越接近纯黑越好：背景蒙层已压到 0.46 ⇒ 需要实一点的影子才有轮廓
+                ambientColor = Color.Black,
+                spotColor = Color.Black.copy(alpha = 0.90f),
             )
             .clip(IMMERSIVE_COVER_SHAPE)
             .background(Color.Black),
