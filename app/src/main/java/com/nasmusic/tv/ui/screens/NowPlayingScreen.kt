@@ -660,8 +660,10 @@ fun NowPlayingScreen(
                                 isPlaying = actualPlaying,
                                 fontSizeMultiplier = lyricsFontScale,
                                 onSeekToLine = onSeek,
-                                // 沉浸模式歌词区为纯黑底 → 渐隐遮罩同色，避免出现深蓝渐变边
-                                fadeMaskColor = if (isImmersiveMode) Color(0xCC000000) else null,
+                                // 沉浸态背景是整页模糊封面 ⇒ 渐隐遮罩**必须透明**，
+                                // 否则歌词上下各出现一块黑渐变（实测反馈 2026-12-12：
+                                // 「歌词后面有个渐变的背景块」）；普通态沿用主题遮罩。
+                                fadeMaskColor = if (isImmersiveMode) Color.Transparent else null,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(horizontal = 4.dp, vertical = 4.dp)
@@ -2218,8 +2220,8 @@ private fun PortraitImmersiveLyrics(
                         highlightMode = highlightMode,
                         isPlaying = actualPlaying,
                         fontSizeMultiplier = lyricsFontScale,
-                        // 歌词区已被压到近黑 ⇒ 渐隐仍用黑色与背景衔接
-                        fadeMaskColor = Color.Black,
+                        // 直接浮在模糊封面上 ⇒ 渐隐遮罩透明（不要那块黑渐变）
+                        fadeMaskColor = Color.Transparent,
                         onSeekToLine = onSeek,
                         // 手机竖屏：长按进入歌词跳转模式（规避与纵向浏览的手势冲突）
                         longPressSeekEnabled = true,

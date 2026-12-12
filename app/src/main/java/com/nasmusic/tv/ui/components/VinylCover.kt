@@ -32,9 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -108,13 +110,22 @@ private const val VINYL_GROUP_WIDTH_RATIO = 1f + VINYL_EXPOSED_RATIO
 private val IMMERSIVE_COVER_SHAPE: Shape = RectangleShape
 
 /**
- * 封面投影高度。
+ * 封面投影的扩散半径与下沉量（自绘，见 [immersiveCoverShadow]）。
  *
- * 实测反馈（2026-12-12）「阴影看不出来」⇒ 32dp 提到 34dp，且颜色改为接近纯黑：
- * 投影能不能看见取决于**背景亮度**（见 [BACKDROP_SCRIM_ALPHA]），黑色阴影落在
- * 近黑底上必然消失，故背景蒙层同时调到 0.46。
+ * 实测两轮反馈（2026-12-12）：第一轮 `Modifier.shadow(26dp)` 看不见，第二轮加到 34dp +
+ * 纯黑、并把背景蒙层放宽到 0.46 之后**仍然**看不见 ⇒ 说明问题不在参数，而是平台 elevation
+ * 阴影在这个组合下压根没画出来 ⇒ 改为自己绘制，与背景亮度解耦。
  */
-private val IMMERSIVE_COVER_SHADOW_DP = 34.dp
+private val IMMERSIVE_COVER_SHADOW_DP = 24.dp
+
+/** 投影向下偏移：光源在上方，影子略靠下更像「浮起来」。 */
+private val IMMERSIVE_COVER_SHADOW_DY = 8.dp
+
+/** 自绘投影的叠加层数（层数越多边缘越柔和）。 */
+private const val COVER_SHADOW_LAYERS = 20
+
+/** 每一层的黑色 alpha（叠加后最贴身一圈 ≈ 1-(1-a)^n ≈ 0.45）。 */
+private const val COVER_SHADOW_LAYER_ALPHA = 0.03f
 
 /**
  * 整页背景统一蒙层的黑色 alpha（决策 D1 修订，2026-12-12 实测）。
@@ -129,11 +140,16 @@ internal const val BACKDROP_SCRIM_ALPHA = 0.46f
 /** 背板兜底色：取色未就绪 / 失败时用它，等价于现状纯黑底的观感。 */
 private val BACKDROP_FALLBACK = Color(0xFF14141A)
 
-/** 平台占据宽度的上限比例（留 2% 呼吸位给投影）。 */
-private const val STAGE_FILL_RATIO = 0.98f
+/**
+ * 平台占据宽度的上限比例。
+ *
+ * 原为 0.98 —— 几乎顶满可用宽度 ⇒ 投影画到屏幕外被直接裁掉（手机竖屏尤其明显，
+ * 用户实测「没有阴影」有这个成分）。收到 0.92 留出约 4% 每侧给投影呼吸。
+ */
+private const val STAGE_FILL_RATIO = 0.92f
 
-/** 平台占据高度的上限比例（留 8% 呼吸位给投影）。 */
-private const val STAGE_HEIGHT_RATIO = 0.92f
+/** 平台占据高度的上限比例（同理收到 0.86，给上下投影留白）。 */
+private const val STAGE_HEIGHT_RATIO = 0.86f
 
 /** COVER 样式：方形封面边长。 */
 internal fun coverSquareSide(maxWidth: Dp, maxHeight: Dp): Dp =
@@ -483,6 +499,31 @@ fun VinylCoverStage(
     }
 }
 
+/**
+ * 自绘封面投影（直角）。
+ *
+ * 做法：叠 [COVER_SHADOW_LAYERS] 层**同 alpha** 的黑色矩形，每层按 `spread × t` 外扩、
+ * 按 `dy × t` 下沉。贴身区域被所有层覆盖（最暗），越往外只剩外层（最淡）⇒ 得到由内向外
+ * 单调衰减的软边。
+ *
+ * ⚠️ 不用 `Modifier.shadow` 的原因见 [IMMERSIVE_COVER_SHADOW_DP] 注释：平台 elevation
+ * 阴影在该组合（`Crossfade` + 直角 shape + 无背景的舞台父节点）下没有渲染出来，
+ * 且不随 elevation / 颜色 / 背景亮度变化 ⇒ 自绘是唯一可控做法（API 22 同样生效）。
+ */
+private fun Modifier.immersiveCoverShadow(): Modifier = drawBehind {
+    val spread = IMMERSIVE_COVER_SHADOW_DP.toPx()
+    val dy = IMMERSIVE_COVER_SHADOW_DY.toPx()
+    for (layer in COVER_SHADOW_LAYERS downTo 1) {
+        val t = layer / COVER_SHADOW_LAYERS.toFloat()
+        val grow = spread * t
+        drawRect(
+            color = Color.Black.copy(alpha = COVER_SHADOW_LAYER_ALPHA),
+            topLeft = Offset(-grow, -grow + dy * t),
+            size = Size(size.width + grow * 2f, size.height + grow * 2f),
+        )
+    }
+}
+
 /** 带投影的方形封面（两种样式共用）。 */
 @Composable
 private fun CoverSquare(
@@ -495,15 +536,8 @@ private fun CoverSquare(
     Box(
         modifier = modifier
             .size(side)
-            // ⚠️ shadow 必须在 clip 之前，且 clip = false，否则投影会被圆角裁掉
-            .shadow(
-                elevation = IMMERSIVE_COVER_SHADOW_DP,
-                shape = IMMERSIVE_COVER_SHAPE,
-                clip = false,
-                // 越接近纯黑越好：背景蒙层已压到 0.46 ⇒ 需要实一点的影子才有轮廓
-                ambientColor = Color.Black,
-                spotColor = Color.Black.copy(alpha = 0.90f),
-            )
+            // ⚠️ 投影必须画在 clip 之前（drawBehind 在外层，不受后面 clip 裁剪）
+            .immersiveCoverShadow()
             .clip(IMMERSIVE_COVER_SHAPE)
             .background(Color.Black),
     ) {

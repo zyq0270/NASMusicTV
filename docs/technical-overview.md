@@ -30435,3 +30435,23 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
    `Black α0.72` —— 三处都是「按分区压暗」，留着就会出现可见的亮度分界。
    取舍：歌词区不再单独压暗，可读性由统一蒙层兜（0.46 是「白字可读」与「投影可见」的折中）。
    两个沉浸分支的竖排歌名 / 歌名区文字仍固定用亮色。
+
+**同版本内第 3 轮修订（2026-12-12 手机实测第二批：投影仍不可见 + 歌词黑块）**
+
+6. **投影改自绘**。第 2 轮把 elevation 加到 34dp、颜色改纯黑、背景放宽到 0.46 之后用户
+   反馈「还是没有阴影，而且实际并不是近黑背景」⇒ 判定 **`Modifier.shadow` 在该组合下
+   平台 elevation 阴影根本没有渲染**（`Crossfade` 的 `graphicsLayer(alpha)` 包裹 + 直角
+   `RectangleShape` + 舞台父节点无背景），与亮度无关。改为 `Modifier.immersiveCoverShadow()`：
+   `drawBehind` 里叠 `COVER_SHADOW_LAYERS = 20` 层 `Black α0.03` 直角矩形，第 i 层按
+   `spread × (i/20)` 外扩、按 `dy × (i/20)` 下沉 ⇒ 贴身区被全部 20 层覆盖（≈ α0.45）、越往外
+   只剩外层（最淡），得到由内向外单调衰减的软边。参数 `IMMERSIVE_COVER_SHADOW_DP = 24dp`、
+   `IMMERSIVE_COVER_SHADOW_DY = 8dp`。⚠️ `drawBehind` 在 `clip()` 之前 ⇒ 投影不被封面裁剪，
+   且不依赖 RenderNode 阴影，API 22 同样生效。
+7. **舞台留白**：`STAGE_FILL_RATIO` 0.98 → 0.92、`STAGE_HEIGHT_RATIO` 0.92 → 0.86。原值几乎
+   顶满可用宽度 ⇒ 投影直接画到屏幕外被硬件裁掉（手机竖屏尤其明显），这也是「看不见阴影」
+   的成分之一。
+8. **歌词黑渐变块**：来源是 `LyricsView` 自带的上下各 80dp fade mask（横屏传
+   `Color(0xCC000000)`、竖屏传 `Color.Black`）。两处改传 **`Color.Transparent`** ⇒
+   `verticalGradient(Transparent → Transparent)` 视觉为零，歌词直接浮在整页模糊封面上。
+   ⚠️ 透明后歌词在上下边缘是硬截断（没有渐隐），这是「不要背景块」的直接代价。
+   普通播放页不受影响（仍走主题遮罩 `fadeMaskColor = null`）。
