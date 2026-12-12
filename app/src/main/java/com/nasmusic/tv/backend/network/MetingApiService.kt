@@ -142,6 +142,8 @@ class MetingApiService(
 
     companion object {
         private const val TAG = "MetingApiService"
+        /** N04：单次搜索端点阻塞调用上限，与 NetworkMusicManager 的 3s 预算对齐。 */
+        private const val SEARCH_CALL_TIMEOUT_MS = 3_000L
         // 诊断日志 TAG（logcat 过滤关键字：MetingDiag）
         private const val DIAG = "MetingDiag"
         private const val DEFAULT_SERVER = "netease"
@@ -368,7 +370,12 @@ class MetingApiService(
                 .url(url)
                 .header("User-Agent", "Mozilla/5.0")
                 .build()
-            client.newCall(request).execute().use { response ->
+            // N04（2026-12-12 审查）：阻塞 execute() 不响应协程取消；withTimeoutOrNull 的
+            // 3s 预算包不住它。给这次 call 设 3s 超时，让底层阻塞调用真正可中断，
+            // 5 端点串行最长从 75s 降到 ~15s。
+            val call = client.newCall(request)
+            call.timeout().timeout(SEARCH_CALL_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            call.execute().use { response ->
                 // I4-02：搜索响应可能是整页 HTML 错误页/超大正文，body?.string() 无上限读入会 OOM。
                 // G3-01：限量读取必须**循环读满** —— okio 的 source.read(buf, n) 每次至多搬一个
                 // segment（8 KiB）就返回，只调用一次再用返回值判超限恒为假，拿到的是半截 JSON。

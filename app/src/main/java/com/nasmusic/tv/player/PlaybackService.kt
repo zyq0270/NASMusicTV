@@ -1185,6 +1185,12 @@ class PlaybackService : MediaLibraryService() {
                 AppLog.d("PlaybackService", "resolveStreamUrlWithoutUi: queue changed during resolve, drop result for ${song.title}")
                 return@launch
             }
+            // P04（2026-12-12 审查）：解析期间用户可能切到自带 URL 的歌（不会取消本 job），
+            // 回写前校验「用户仍停在该下标」，否则会把播放强行拽回旧歌。
+            if (app.playerManager.playerState.value.currentIndex != index) {
+                AppLog.d("PlaybackService", "resolveStreamUrlWithoutUi: user moved away from index=$index, drop result")
+                return@launch
+            }
             app.playerManager.updateStreamUrl(index, url)
             app.playerManager.replayAt(index)
         }
@@ -1246,6 +1252,10 @@ class PlaybackService : MediaLibraryService() {
                 AppLog.d("PlaybackService", "resolveLocalFileMissingOnline: queue changed during resolve, drop result for ${song.title}")
                 return@launch
             }
+            if (app.playerManager.playerState.value.currentIndex != index) {
+                AppLog.d("PlaybackService", "resolveLocalFileMissingOnline: user moved away from index=$index, drop result")
+                return@launch
+            }
             app.playerManager.updateStreamUrl(index, url)
             app.playerManager.replayAt(index)
             AppLog.w("PlaybackService", "本地文件丢失: 已转在线播放 ${song.title}")
@@ -1295,6 +1305,10 @@ class PlaybackService : MediaLibraryService() {
             val current = app.playerManager.getQueueSnapshot().getOrNull(index)
             if (current == null || app.playerManager.stableKeyFor(current) != expectedKey) {
                 AppLog.d("PlaybackService", "resolveFlacDowngrade: queue changed, drop result for ${song.title}")
+                return@launch
+            }
+            if (app.playerManager.playerState.value.currentIndex != index) {
+                AppLog.d("PlaybackService", "resolveFlacDowngrade: user moved away from index=$index, drop result")
                 return@launch
             }
             app.playerManager.updateStreamUrl(index, url)

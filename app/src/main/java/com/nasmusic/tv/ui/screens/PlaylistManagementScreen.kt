@@ -127,7 +127,7 @@ fun PlaylistManagementScreen(
             }
         }
         listBackHandler.value = handler
-        onDispose { listBackHandler.value = null }
+        onDispose { if (listBackHandler.value === handler) listBackHandler.value = null }
     }
 
     Box(modifier = modifier.fillMaxSize()) {

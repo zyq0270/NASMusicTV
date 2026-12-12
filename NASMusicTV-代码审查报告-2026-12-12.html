@@ -1,0 +1,490 @@
+<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>NASMusicTV 代码审查报告 · 2026-12-12</title><style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#1f2329;--sub:#5c6672;--line:#e3e6ea;
+--crit:#b42318;--high:#d92d20;--med:#b47b00;--low:#3a7d44;--accent:#2b5cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:28px;margin:0 0 8px;letter-spacing:-.3px}
+h2{font-size:20px;margin:44px 0 16px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:0}
+.sub{color:var(--sub);font-size:13px;margin-bottom:24px}
+.cards{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0 28px}
+.card{flex:1;min-width:130px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card .n{font-size:30px;font-weight:700;line-height:1.1}
+.card .l{color:var(--sub);font-size:12px;margin-top:4px}
+.c-Critical .n{color:var(--crit)}.c-High .n{color:var(--high)}.c-Medium .n{color:var(--med)}.c-Low .n{color:var(--low)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 26px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5}
+button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 16px;cursor:pointer;font-size:13px}
+button.on,button:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.item{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:14px}
+.item.Critical{border-left-color:var(--crit)}.item.High{border-left-color:var(--high)}
+.item.Medium{border-left-color:var(--med)}.item.Low{border-left-color:var(--low)}
+.item .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.tag{font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;background:#eef0f3;color:var(--sub)}
+.tag.High{background:#fee4e2;color:var(--crit)}.tag.Medium{background:#fef0c7;color:#8a5a00}
+.tag.Low{background:#e7f4e9;color:var(--low)}.tag.Critical{background:#fee4e2;color:var(--crit)}
+.gid{font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:15px;color:var(--accent)}
+.grp{color:var(--sub);font-size:12px}
+.loc{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#354052;background:#f2f4f7;border-radius:5px;padding:3px 7px;display:inline-block;margin:4px 0 10px}
+.row{margin:8px 0}.row b{color:var(--sub);font-weight:600;font-size:12px;display:block;margin-bottom:2px}
+pre{background:#f4f6f8;border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;margin:6px 0 10px;color:#26303e}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:12px 0}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:13px}
+th{background:#f2f4f7;font-weight:600;color:var(--sub)}
+tr:last-child td{border-bottom:0}
+.ok{color:var(--low);font-weight:600}.part{color:var(--med);font-weight:600}.no{color:var(--high);font-weight:600}
+ol,ul{padding-left:22px;margin:8px 0}.note{background:#fff8e6;border:1px solid #f2d999;border-radius:8px;padding:12px 16px;font-size:13px}
+.foot{margin-top:50px;color:var(--sub);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
+</style></head><body><div class='wrap'>
+<h1>NASMusicTV 全量代码审查报告</h1>
+<div class='sub'>2026-12-12 · main @ <code>f1e75f3</code> · v2.39.48 · 基线 091e7a7（11-23）→ f1e75f3 共 <b>141 提交 / 238 个 Kotlin 文件改动（106 新增）</b> · 678 个主源码文件 / 约 20.9 万行</div>
+<div class='cards'>
+<div class='card c-High'><div class='n'>6</div><div class='l'>High（主审复核后）</div></div>
+<div class='card c-Medium'><div class='n'>23</div><div class='l'>Medium</div></div>
+<div class='card c-Low'><div class='n'>11</div><div class='l'>Low</div></div>
+<div class='card'><div class='n'>40</div><div class='l'>终稿有效发现</div></div>
+<div class='card'><div class='n'>1</div><div class='l'>主审降级（High→Low）</div></div>
+</div>
+<h2>1. 执行摘要</h2>
+<p>本轮按子系统切 5 路并行深审（网络音源 / 播放器与歌词 / 后端适配器 / UI 屏幕 / UI 组件与 ViewModel），主审另完成可视化、数据与工具层、构建与 CI 的静态审查，并对全部 High 级发现逐条重读源码、grep 调用点独立复核。初稿 41 条，主审降级 1 条（C03），终稿 <b>40 条有效发现：High 6 / Medium 23 / Low 11</b>。</p>
+<p>最值得关注的三件事：<b>①</b> 上一轮 Critical（okio 只读一个 segment 导致响应体截断）已经修对，8 条网络基线中 6 条已修、1 条部分修，未发现修复引入回归；<b>②</b> 本窗口新增的 UI 与状态管理代码集中出现「代数/身份/共享单槽」类竞态——切音质毁队列、后端连上后点歌无声、切一次 Tab 废掉全局返回键，都是一行改动即可修的高收益项；<b>③</b> 请求风暴类问题再次出现：Navidrome 一页失败触发 5000 专辑 N+1 扫描、批量取 ID 不分片、阻塞式 Semaphore 占满 IO 线程，三者叠加可让电视端全 App 停摆数十秒。</p>
+<div class='note'>统计口径：初稿 41 条（High 7 / Medium 23 / Low 11）→ 复核降级 C03 后 High 6 / Medium 23 / Low 11 → 终稿 40 条。C03 仍保留为 Low 并说明降级理由，不计入 High。</div>
+<h2>2. 严重度筛选</h2>
+<div class='bar'>
+<button class='on' data-f='all'>全部 40</button>
+<button data-f='High'>High 6</button>
+<button data-f='Medium'>Medium 23</button>
+<button data-f='Low'>Low 11</button>
+</div>
+<h2>3. 发现明细</h2>
+<div class='group' data-sev='High'><h3>High · 6 条</h3>
+<div class='item High' data-sev='High'>
+<div class='head'><span class='gid'>B01</span><span class='tag High'>High</span><span class='grp'>后端适配器 / 数据</span></div>
+<h3>Navidrome 一页失败就退化成全库 5000 专辑 N+1 扫描</h3>
+<div class='loc'>backend/impl/NavidromeAdapter.kt:362、:421-450</div>
+<div class='row'><b>机制</b>executeRequest 在超时/5xx/断网时返回 null，getSongs 立即 fallbackGetSongs。兜底先拉 size=5000 的专辑列表，再对每张专辑 async 一个 getAlbumSongs（阻塞 execute），supervisorScope 下无并发上限，且 getAlbumSongs 内部 catch 吞掉所有失败，5000 个请求一定全部跑完。</div>
+<pre>val json = executeRequest(url) ?: return@withContext fallbackGetSongs(limit, offset)
+...
+val allSongs = supervisorScope {
+    albumList.map { async { getAlbumSongs(albumId) } }.awaitAll().flatten()
+}</pre>
+<div class='row'><b>后果链</b>电视 WiFi 抖一下、用户只滚一屏 → 发起几千个并发请求；Dispatchers.IO 的 64 线程被阻塞的 acquire/execute 占满，封面下载、Room 写入、起播解析一起排队 → 全 App 卡死数十秒到数分钟，下一屏再失败再来一遍。</div>
+<div class='row'><b>修复</b>删掉 :362/:363/:375/:413 的 fallbackGetSongs，失败直接抛，由上层 paging 的 catch 转成可见错误+重试；若必须保留兜底，size 改成 limit+offset、加 Semaphore(4)、并加「每进程只兜底一次」标记。</div>
+</div>
+<div class='item High' data-sev='High'>
+<div class='head'><span class='gid'>C01</span><span class='tag High'>High</span><span class='grp'>UI 组件 / ViewModel</span></div>
+<h3>高质量人声分离设置冷启动后被静默降级成快速模式</h3>
+<div class='loc'>ui/viewmodel/VocalSeparationViewModel.kt:109-120</div>
+<div class='row'><b>机制</b>separationMode 用 stateIn(Eagerly, initialValue = FAST) 暴露；.also 里的 launch 紧接着读 flow.value，此时 DataStore 上游尚未发射，读到的是 initialValue(FAST)。全仓 grep 确认 HqSeparationOrchestrator 的 _separationMode 独立初始化为 FAST，没有第二处从 prefs 恢复。</div>
+<pre>val savedMode = flow.value   // 此时恒为 initialValue = FAST
+playerManager.setSeparationMode(savedMode)</pre>
+<div class='row'><b>后果链</b>用户设置「高质量分离」→ 杀进程重启 → 设置页显示「高质量」，PlayerManager 实际仍是 FAST，K 歌页走快速 DSP。用户以为开着、其实从未生效，且不显示任何异常。</div>
+<div class='row'><b>修复</b>不要读 stateIn 的 .value；改为 init { viewModelScope.launch { prefs.player.separationMode.collect { playerManager.setSeparationMode(it) } } }，与 PlayerViewModel:106-111 的 crossfade 写法一致。</div>
+</div>
+<div class='item High' data-sev='High'>
+<div class='head'><span class='gid'>C02</span><span class='tag High'>High</span><span class='grp'>UI 组件 / ViewModel</span></div>
+<h3>后端连上后点歌可能无声：解析代数被空路径污染</h3>
+<div class='loc'>ui/viewmodel/PlayerViewModel.kt:748-752</div>
+<div class='row'><b>机制</b>updateRestoredQueueStreamUrls() 在筛掉本地/网络歌之前就 ++resolveGeneration；若恢复队列恰好全是网络歌或下载歌，nasSongIds.isEmpty() 直接 return，代数已 +1。resolveGeneration 是所有解析协程共用的作废闸门（:604、:667 回写前比对）。</div>
+<pre>val generation = ++resolveGeneration
+val nasSongIds = currentQueue.filter { !it.isNetworkSong &amp;&amp; !it.isLocalSong }.map { it.id }
+if (nasSongIds.isEmpty()) return   // 代数已被污染</pre>
+<div class='row'><b>后果链</b>后端连接成功那一刻若用户正点歌，那首歌的解析回写会因 generation 不匹配被判 stale 丢弃 → 界面进播放页但没有声音，也不是失败路径（不弹提示），用户只能再点一次。</div>
+<div class='row'><b>修复</b>把 val generation = ++resolveGeneration 移到 if (nasSongIds.isEmpty()) return 之后。</div>
+</div>
+<div class='item High' data-sev='High'>
+<div class='head'><span class='gid'>C04</span><span class='tag High'>High</span><span class='grp'>UI 组件 / ViewModel</span></div>
+<h3>歌单断点续传的「取消时保留可续状态」永远不生效</h3>
+<div class='loc'>ui/viewmodel/PlaylistSyncViewModel.kt:261-275</div>
+<div class='row'><b>机制</b>catch (CancellationException) 里调用 suspend 的 sync.checkpointFor(name)（BackendPlaylistSync.kt:160 → loadCheckpoint 读 DataStore）。进入该 catch 时 Job 已处于取消态，任何挂起点立即再抛 CE，被 runCatching 吞成 null。</div>
+<pre>runCatching { sync.checkpointFor(name) }.getOrNull()   // 在已取消协程里必然为 null</pre>
+<div class='row'><b>后果链</b>推送中关掉对话框 → 注释承诺的 canResume=true 恒为 false，重开对话框显示「重新开始」而非「继续」，已推送的 N 首会被重复推送（NAS 端产生重复条目或白跑一轮）。</div>
+<div class='row'><b>修复</b>把 checkpoint 读取包进 withContext(NonCancellable) { runCatching { sync.checkpointFor(name) }.getOrNull() }，_state 写入同样放进 NonCancellable。</div>
+</div>
+<div class='item High' data-sev='High'>
+<div class='head'><span class='gid'>P01</span><span class='tag High'>High</span><span class='grp'>播放器 / 歌词</span></div>
+<h3>切音质档把整个播放队列压成一首</h3>
+<div class='loc'>player/PlayerManager.kt:1111（调用链 MainViewModel.kt:5497）</div>
+<div class='row'><b>机制</b>队列查找用 Song 的 data class 全等比较，而 quality replay 传进来的是 current.copy(streamUrl=…, resolvedQuality=…)；Song.kt:23/37 两个字段都参与 equals，所以永远不会命中队列里那条旧 URL 记录，直接落到 else 分支替换整个队列。</div>
+<pre>val existingIndex = _playerState.value.queue.indexOf(song)
+...
+_playerState.update { it.copy(queue = listOf(song), currentIndex = 0, currentSong = song) }</pre>
+<div class='row'><b>后果链</b>用户在播放页切一次音质档 → 队列页只剩 1 首；顺序播放下「下一首」从此无动作，随机/列表循环退化为单曲循环。队列只存在内存，手工排好的歌单当次会话内丢失。</div>
+<div class='row'><b>修复</b>把 indexOf(song) 改成 indexOfFirst { it.id == song.id }；命中后必须 p.replaceMediaItem(existingIndex, buildMediaItem(song, streamUrl)) 再 seekTo(existingIndex, 0L)，否则新档位 URL 不会生效。</div>
+</div>
+<div class='item High' data-sev='High'>
+<div class='head'><span class='gid'>S01</span><span class='tag High'>High</span><span class='grp'>UI 屏幕</span></div>
+<h3>曲库 pager 切一次 Tab，全 App 的「BACK 先回顶」永久失效</h3>
+<div class='loc'>ui/screens/LibraryScreen.kt:798-805 + 12 处 DisposableEffect（如 library/browse/SongList.kt:83-84）</div>
+<div class='row'><b>机制</b>Tab 改成真 pager 后 fraction 非整数时 composedRange = floor..ceil，两页同时组合；每页 DisposableEffect(Unit) 都写同一个全局单槽 listBackHandler.value = handler，并在 onDispose 里无条件置 null。动画吸附到目标页后中间页离场，onDispose 把槽清空，而目标页 effect 的 key 是 Unit 不会重跑。</div>
+<pre>listBackHandler.value = handler
+onDispose { listBackHandler.value = null }</pre>
+<div class='row'><b>后果链</b>任意一次 Tab 切换后 MainActivity Level 1.5 整级失效：在滚动的歌曲/专辑列表按 BACK 不再回顶，而是直接被导航回播放页。全仓 12 处同构写法，首页/详情页/队列页同样中招。</div>
+<div class='row'><b>修复</b>12 处统一改成 onDispose { if (listBackHandler.value === handler) listBackHandler.value = null }（handler 是本页局部引用，可直接 === 比较）。</div>
+</div>
+</div>
+<div class='group' data-sev='Medium'><h3>Medium · 23 条</h3>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>B02</span><span class='tag Medium'>Medium</span><span class='grp'>后端适配器 / 数据</span></div>
+<h3>Jellyfin 收藏分页失败被当成「已翻完」，心形按钮要点两次</h3>
+<div class='loc'>backend/impl/JellyfinAdapter.kt:1092-1093、:1163-1164、:1193-1194</div>
+<div class='row'><b>机制</b>三处全量分页都是 val json = executeJsonRequest(url) ?: break；executeJsonRequest 对 401/500/断网统一返回 null，此处把它当末页。刚修好的 getArtistSongs（G2-06）已经改成 throw，口径不一致。</div>
+<div class='row'><b>后果链</b>收藏 1200 首翻到第 2 页时服务端 500 → 收藏页只显示 1000 首且无提示；缺失歌曲心形显示未收藏，用户点一次发的是 POST 收藏（服务端本已收藏）→ 图标仍空心，必须点两次才能取消。</div>
+<div class='row'><b>修复</b>三处 ?: break 改成 ?: throw IllegalStateException(...)，外层 catch 先 e.rethrowIfCancellation() 再 throw，照抄 getAlbums:232-235。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>B03</span><span class='tag Medium'>Medium</span><span class='grp'>后端适配器 / 数据</span></div>
+<h3>按 ID 批量取歌不分片，300 首恢复队列整批返回空</h3>
+<div class='loc'>backend/impl/JellyfinAdapter.kt:481-490 + impl/DaoliyuAdapter.kt:344-345</div>
+<div class='row'><b>机制</b>把整个 ID 列表 joinToString(&quot;,&quot;) 直接拼进 Ids= 查询串。Jellyfin item id 是 32 位 GUID，约 33 字节/首，250 首以上就超过 8 KB 请求行上限，返回 414 → executeJsonRequest 得 null → return emptyList()。Daoliyu 同构且未 URL 编码。</div>
+<pre>val idsParam = ids.joinToString(&quot;,&quot;)
+val url = &quot;$baseUrl/Items?...&amp;Ids=$idsParam&amp;Limit=${ids.size}&quot;</pre>
+<div class='row'><b>后果链</b>连接成功后恢复 300 首队列 → 整批取歌为空 → 队列保留上次会话的旧 streamUrl（api_key/token 已失效）→ 点播 401/404，且无任何提示。</div>
+<div class='row'><b>修复</b>getSongsByIds 内部按 50 个一批 chunked(50) 后合并（Feiniu 已有现成写法）；Daoliyu 另需 URLEncoder.encode 每个 id。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>B04</span><span class='tag Medium'>Medium</span><span class='grp'>后端适配器 / 数据</span></div>
+<h3>恢复队列时用阻塞 Semaphore 占满 Dispatchers.IO</h3>
+<div class='loc'>backend/impl/SubsonicAdapter.kt:848-852</div>
+<div class='row'><b>机制</b>在 Dispatchers.IO 的 async 里用 java.util.concurrent.Semaphore(8)，acquire() 是阻塞调用且在 try 之外。OkHttp 每 host 只放行 5 个连接，其余协程全部卡在 acquire() 上占住 IO 线程。</div>
+<pre>val semaphore = java.util.concurrent.Semaphore(8)
+ids.map { id -&gt; async { semaphore.acquire(); try { ... } finally { semaphore.release() } } }</pre>
+<div class='row'><b>后果链</b>恢复 300 首队列 → 最多 64 个 IO 线程被 acquire 占满 → 期间全 App 的封面、Room、起播解析全部排队，约 6 秒全局 IO 停摆。</div>
+<div class='row'><b>修复</b>改用 kotlinx.coroutines.sync.Semaphore(8) + withPermit{}，或 ids.chunked(8) 分批 awaitAll。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>C05</span><span class='tag Medium'>Medium</span><span class='grp'>UI 组件 / ViewModel</span></div>
+<h3>快选统计清空确认框少了 Dialog 外壳，变成全屏遮罩</h3>
+<div class='loc'>ui/components/branches/QuickPickStatsBranch.kt:39-53</div>
+<div class='row'><b>机制</b>项目约定 ConfirmDialog 只是 Box(fillMaxSize) 遮罩，调用方必须自己套 Dialog(usePlatformDefaultWidth=false)。此处直接把 ConfirmDialog 放在分支 Column 里；全仓其他 5 个调用点（MineScreen/QueueScreen/LogsSettingsSection 等）都正确套了 Dialog。</div>
+<pre>if (showClearConfirm) {
+    ConfirmDialog(        // ← 上一行不是 Dialog(
+        ...
+    )
+}</pre>
+<div class='row'><b>后果链</b>点「清空快选统计」后确认框作为一块全屏遮罩插进当前 Column，表现为「提示框跑到页面最下方」，用户看不到确认内容，且背景仍可获焦。</div>
+<div class='row'><b>修复</b>在 if (showClearConfirm) 内套 Dialog(properties = DialogProperties(dismissOnBackPress=false, usePlatformDefaultWidth=false)) { ConfirmDialog(...) }；⛔ 不要改 ConfirmDialog 自身（已有 Dialog 的调用点会窗口套窗口）。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>C06</span><span class='tag Medium'>Medium</span><span class='grp'>UI 组件 / ViewModel</span></div>
+<h3>电视上连按音量 ±5% 会丢步</h3>
+<div class='loc'>ui/components/VolumeControl.kt:87-103 + ui/viewmodel/PlayerViewModel.kt:78</div>
+<div class='row'><b>机制</b>percent = (volume*100).roundInt()，volume 来自 DataStore 的 StateFlow；onChangeAppVolume 写盘是异步的，lambda 捕获的是本次组合的 percent 快照。</div>
+<div class='row'><b>后果链</b>遥控器方向键连按（系统重复率约 50ms/次）时，前几次点击基于同一个旧 percent 算出同一个目标值 → 音量条几乎不动，松手再按才跳一格。</div>
+<div class='row'><b>修复</b>在 VolumeControl 内维护 remember(volume) 的 pendingPercent，按键时基于它计算并立即更新，再调用 onChangeVolume；或读 volume 的 State 而非组合期 Int。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>C07</span><span class='tag Medium'>Medium</span><span class='grp'>UI 组件 / ViewModel</span></div>
+<h3>「清空所有下载」在主线程做 900 次文件调用</h3>
+<div class='loc'>ui/viewmodel/DownloadViewModel.kt:249-306、:311-367</div>
+<div class='row'><b>机制</b>Room 部分都在 Dispatchers.IO，但 for (e in completed) 里的 File.exists()/length()/delete()（每首 3 次）留在 viewModelScope 默认的 Main.immediate 上。</div>
+<div class='row'><b>后果链</b>清空 300 首下载 = 900 次文件系统调用；电视外接 U 盘单次 2~3ms → 主线程阻塞 2 秒以上，遥控器无响应，极端触发 ANR。</div>
+<div class='row'><b>修复</b>把 clearAllDownloads/deleteDownload 的整体逻辑包进 withContext(Dispatchers.IO){}，UI state 回主线程写。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>C08</span><span class='tag Medium'>Medium</span><span class='grp'>UI 组件 / ViewModel</span></div>
+<h3>切歌封面候选解析在主线程同步读文件头</h3>
+<div class='loc'>ui/components/AppRoot.kt:306-308、:718-721 + MainViewModel.kt:5187-5228</div>
+<div class='row'><b>机制</b>getCoverCandidates 内部对本地/已下载歌曲执行 EmbeddedCoverExtractor.extractCoverUri（同步读音频头+可能写缓存），还调 adapter.getCoverUrlCandidates。:306 在 remember 的组合期直接调用，:719 在 LaunchedEffect 里调用——但 LaunchedEffect 跑在 Main，不是 IO。</div>
+<div class='row'><b>后果链</b>切歌瞬间主线程读盘，播放页封面区掉帧；那处 LaunchedEffect 等于白写。</div>
+<div class='row'><b>修复</b>getCoverCandidates 改 suspend 并内部 withContext(Dispatchers.IO)；:306 改 produceState，:719 在 effect 里显式 withContext(IO)。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>C09</span><span class='tag Medium'>Medium</span><span class='grp'>UI 组件 / ViewModel</span></div>
+<h3>整理页把失败吞成「没有可整理的歌曲」</h3>
+<div class='loc'>ui/viewmodel/MetadataCleanupViewModel.kt:196-202 + ui/screens/library/MetadataCleanupScreen.kt</div>
+<div class='row'><b>机制</b>catch (_: Exception) 既不设 error、不记日志、不通知 UI（取消分支倒是正确 rethrow 了）；UI 只处理 state.loading，没有 error 分支也没有重试按钮，load() 只在 init 调一次。</div>
+<div class='row'><b>后果链</b>NAS 未连接/超时 → 用户看到「没有可整理的歌曲」或上一批旧数据，没有任何提示与重试入口，只能退出重进。</div>
+<div class='row'><b>修复</b>加 _error: MutableStateFlow&lt;String?&gt; 并在 catch 里赋值+AppLog.e；UI 加错误条 + 重试按钮调 load()。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>C10</span><span class='tag Medium'>Medium</span><span class='grp'>UI 组件 / ViewModel</span></div>
+<h3>组合期读 StateFlow.value 不订阅，艺人歌曲数不刷新</h3>
+<div class='loc'>ui/components/branches/LibraryBranch.kt:221</div>
+<div class='row'><b>机制</b>artistSongsMap = viewModel.artistSongsMap.value 是组合期一次性读取，不建立订阅；同文件其余 30 多处都用 collectAsState()。</div>
+<div class='row'><b>后果链</b>loadArtistSongs 补全某艺人后（MainViewModel:4402 更新 _artistSongsMap），ArtistList 的「N 首」计数不刷新，直到其它原因触发重组。</div>
+<div class='row'><b>修复</b>改为 val artistSongsMap by viewModel.artistSongsMap.collectAsState() 再向下传。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>N01</span><span class='tag Medium'>Medium</span><span class='grp'>网络音源</span></div>
+<h3>HTTP API 取链按歌名重搜、匹配不到就播搜索第一条</h3>
+<div class='loc'>backend/network/httpapi/AggregatorFormBackend.kt:91、:187、:193</div>
+<div class='row'><b>机制</b>搜索时关键词是用户输入串，取链时只传 song.title（无 artist）；pickDirectUrl 用 netId 精确匹配失败后退回首条。两次结果集不同 ⇒ 原 songid 常不在结果里。</div>
+<pre>val body = postSearchForm(song.title, platform)
+...
+?.second ?: root[0].asJsonObject.str(&quot;url&quot;)</pre>
+<div class='row'><b>后果链</b>用户点 A 歌听到 B 歌（别的歌手/版本），封面歌词仍是 A。煎饼搜、小白音乐两个后端共用此基类，命中面最大。</div>
+<div class='row'><b>修复</b>删掉 ?: root[0] 兜底；改为 postSearchForm(&quot;${song.title} ${song.artist}&quot;, platform) 且只认精确 songid，失败返回 null 交上层回退 Meting。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>N02</span><span class='tag Medium'>Medium</span><span class='grp'>网络音源</span></div>
+<h3>HTTP API 取链成功不回写健康计数，连败阈值只增不减</h3>
+<div class='loc'>backend/network/httpapi/AggregatorFormBackend.kt:82、:104（TuneHubBackend.kt:73 同构）</div>
+<div class='row'><b>机制</b>markSuccess 只在 search() 里调用，resolvePlayUrl 的四个失败分支都 markFailure，成功路径 followToFinal 直接返回。</div>
+<div class='row'><b>后果链</b>从收藏/历史直接播（不经过 search）时，3 次非连续失败就凑满阈值 ⇒ 后端被误判 COOLDOWN 5 分钟，搜索/取链整体退化。</div>
+<div class='row'><b>修复</b>followToFinal 拿到非空结果时先 health.markSuccess() 再返回；TuneHub 同样处理。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>N03</span><span class='tag Medium'>Medium</span><span class='grp'>网络音源</span></div>
+<h3>洛雪平台连败计数是非原子读改写，死平台永不降级</h3>
+<div class='loc'>backend/network/lx/LxSourceRegistry.kt:63-64</div>
+<div class='row'><b>机制</b>failureStreak[key] 读、+1、写三步无 CAS；PlaybackService.prefetchUpcoming 对后 3 首各 launch 并发预刷，会同时命中同一 key。同工程的 MetingEndpointHealth 已用 putIfAbsent/replace CAS 修掉同类问题。</div>
+<pre>val streak = (failureStreak[key] ?: 0) + 1
+failureStreak[key] = streak</pre>
+<div class='row'><b>后果链</b>丢更新 ⇒ streak 到不了阈值 3 ⇒ 失效平台永不降级，每首歌都先白等一轮洛雪失败再回退 Meting。</div>
+<div class='row'><b>修复</b>照抄 MetingEndpointHealth.kt:72-84 的 putIfAbsent/replace(K,V,V) CAS 循环，或每 key 一个 AtomicInteger。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>N04</span><span class='tag Medium'>Medium</span><span class='grp'>网络音源</span></div>
+<h3>3s/20s 预算包不住阻塞 OkHttp，重解析最长挂一分钟</h3>
+<div class='loc'>backend/network/NetworkMusicManager.kt:913 + backend/network/MetingApiService.kt:289</div>
+<div class='row'><b>机制</b>withTimeoutOrNull(3s){ svc.search(...) } 包的是阻塞式 execute()；MetingApiService.search 内部是 5 个端点串行阻塞、单请求 15s，协程取消在 execute() 上不生效。ReplacementBudget 只在源与源之间检查。</div>
+<div class='row'><b>后果链</b>用户点「查找完整版」后「正在查找」可挂近 75 秒，预算形同虚设，电视上表现为卡死。</div>
+<div class='row'><b>修复</b>给 search 加与 resolveDetailedInternal 同款的 deadline，或对该次 call 设 call.timeout() 使阻塞调用真正可中断。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>N05</span><span class='tag Medium'>Medium</span><span class='grp'>网络音源</span></div>
+<h3>洛雪 getMusicUrl 用 catch(Throwable) 吞掉取消</h3>
+<div class='loc'>backend/network/lx/LxScriptHost.kt:148-150</div>
+<div class='row'><b>机制</b>getMusicUrl 的 catch (t: Throwable) 直接返回 null，没有先 rethrow CancellationException，与 LxPlayUrlEnhancer:71、MetingApiService:571 的既定口径不一致。</div>
+<div class='row'><b>后果链</b>切歌取消后 firstPlayable 继续逐档调 getMusicUrl（每次又被取消→null），取消被延迟且多做无意义 JS 调用。</div>
+<div class='row'><b>修复</b>catch 首行加 if (t is kotlinx.coroutines.CancellationException) throw t。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>P02</span><span class='tag Medium'>Medium</span><span class='grp'>播放器 / 歌词</span></div>
+<h3>车机/蓝牙冷启动遇到过期直链时既不重解析也不跳歌</h3>
+<div class='loc'>player/PlaybackService.kt:1160-1163 + player/PlayerManager.kt:867-871</div>
+<div class='row'><b>机制</b>resolveStreamUrlWithoutUi 对 streamUrl 非空直接 return false；PlayerManager 在 onPlayerError 里只在 onNeedResolveStreamUrl 已注册时才 return，否则没落到末尾的 next(mode)。Android Auto/蓝牙冷启动 MainViewModel 尚未注册该回调。</div>
+<div class='row'><b>后果链</b>车机场景网络歌直链过期（TTL 5 分钟）→ 播放器进 IDLE 静音，按播放键空转，只能手动按下一首自救。</div>
+<div class='row'><b>修复</b>给解析请求加 force 参数由错误路径传 true；或只有 builtin 解析成功或 onNeedResolveStreamUrl != null 才 return，否则继续 next(mode)。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>P03</span><span class='tag Medium'>Medium</span><span class='grp'>播放器 / 歌词</span></div>
+<h3>交叉淡入每次都在曲终被 abort，complete 路径成死代码</h3>
+<div class='loc'>player/PlayerManager.kt:335-336、:120-129 + player/CrossfadeController.kt:215-222</div>
+<div class='row'><b>机制</b>淡变窗口用固定 crossfadeDurationSec*1000 而非实际 remaining，淡变时长会越过曲终；而 PlaybackIdentity 含 currentIndex/isPlaying/playWhenReady，曲终主播放器自动推进后 isCurrentIdentity() 必然为 false，complete() 一律走 abort()。</div>
+<div class='row'><b>后果链</b>开启交叉淡入后每次切歌「下一首淡入 1~3 秒 → 突然切断 → 主播放器从第 0 秒重放」，音量跳变明显。</div>
+<div class='row'><b>修复</b>用 remaining 作窗口并把 min(durationMs, remaining) 传下去；isCurrentIdentity() 只比较 queue，把 currentIndex/isPlaying 从 identity 里去掉。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>P04</span><span class='tag Medium'>Medium</span><span class='grp'>播放器 / 歌词</span></div>
+<h3>网络歌解析完成把播放拽回旧歌，用户切歌被吞</h3>
+<div class='loc'>player/PlaybackService.kt:1188-1189、:1249-1250、:1300-1301 + PlayerManager.kt:1255-1273</div>
+<div class='row'><b>机制</b>回写前只校验「目标下标上的歌没变」（stableKeyFor），不校验「用户是否仍停在该下标」。解析期间用户切到自带 URL 的歌 B 不会触发 uiResolveJob.cancel（B 不需要解析），A 解析完成后 replayAt 无条件 seekTo+prepare+play。</div>
+<div class='row'><b>后果链</b>点「重新获取完整版」或自动过渡解析期间切歌，最长 5~10 秒后播放被强行拉回原曲，用户选择失效且无提示。</div>
+<div class='row'><b>修复</b>三处回写前追加 if (app.playerManager.playerState.value.currentIndex != index) return@launch；或 replayAt 加 onlyIfCurrent 参数。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>P05</span><span class='tag Medium'>Medium</span><span class='grp'>播放器 / 歌词</span></div>
+<h3>快速切歌时旧歌歌词贴到新歌上</h3>
+<div class='loc'>lyrics/LyricsManager.kt:226-229、:247-250、:263-266、:274-277、:299-302</div>
+<div class='row'><b>机制</b>五处 catch (e: Exception) 都把 CancellationException 折成 null 后继续往下走（后面是无挂起点的 state 写入）。MainViewModel:5062 切歌时 cancel 旧 Job，但取消只在下一个挂起点才生效。上轮 B1-08 只修了 EMBEDDED 分支（:328-330），这五处漏修。</div>
+<div class='row'><b>后果链</b>快速切歌时上一首的歌词/可用态被写到新歌上，直到新歌那条最长 45 秒的网络链跑完才被覆盖。</div>
+<div class='row'><b>修复</b>五处 catch 首行统一补 e.rethrowIfCancellation()（文件已 import），与 :329 口径一致。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>P06</span><span class='tag Medium'>Medium</span><span class='grp'>播放器 / 歌词</span></div>
+<h3>歌词索引非原子写盘，断电后全部缓存变孤儿</h3>
+<div class='loc'>lyrics/LyricsPersistentCache.kt:258-267（对照 :128-133）</div>
+<div class='row'><b>机制</b>put() 的 .lrc 正文走 tmp+rename，索引 saveIndex() 却直接 indexFile.writeText(json)。注释 :257 声称「原子写盘语义保持」与实现不符。</div>
+<div class='row'><b>后果链</b>断电/进程被杀正好落在写索引期间 → lyrics_cache.json 被截断 → loadIndex 解析失败后 index 为空，所有已缓存歌词「消失」；磁盘上 .lrc 变成无索引孤儿，evictOldest/exportAll 永不触及，缓存目录单向增长。</div>
+<div class='row'><b>修复</b>saveIndex() 改成与 :128-133 同款 tmp→renameTo；loadIndex 解析失败时把损坏文件改名 .bad 再重建。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>S02</span><span class='tag Medium'>Medium</span><span class='grp'>UI 屏幕</span></div>
+<h3>年度报告 Top 榜固定高度按 60dp 估算，末尾 3 行被裁掉</h3>
+<div class='loc'>ui/screens/stats/YearlyReportScreen.kt:343-350、:368-375</div>
+<div class='row'><b>机制</b>内层 LazyColumn 用 height((60 * songs.size).dp)，但行实际高度 = padding 18 + 外框 6 + 23sp 标题 + 20sp 副标题 ≈ 76dp，且设置里的字号放大会继续增加。内层还嵌在外层 LazyColumn 的 item 里。</div>
+<div class='row'><b>后果链</b>TOP_LIMIT=20 ⇒ 1200dp 容器装 1520dp 内容，最后约 3 行被裁；方向键要先「进」内层才滚得动，表现为榜单尾部不见了且上下键像卡住。</div>
+<div class='row'><b>修复</b>删掉内层 LazyColumn，songs.forEach { SongRankRow(...) } 直接铺进外层同一个 item（数量已被 TOP_LIMIT 限死，高度自然决定）；TopArtistsCard 同改。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>S03</span><span class='tag Medium'>Medium</span><span class='grp'>UI 屏幕</span></div>
+<h3>统计/天气页几十处纯展示卡片是死焦点</h3>
+<div class='loc'>ui/screens/stats/PlayStatsScreen.kt:328、:356；YearlyReportScreen.kt:199 等 6 处；WeatherRadioScreen.kt:124</div>
+<div class='row'><b>机制</b>纯展示卡片套了 FocusableSurface(onClick = {})，FocusableSurface 内部是 combinedClickable，空 onClick 依然产生焦点靶。</div>
+<div class='row'><b>后果链</b>TV 上 D-Pad 每经过一处停顿高亮、按 OK 毫无反应；年度报告一页 5 张卡 + 最多 40 行榜单全是死焦点，从年份芯片走到页底要按十几次无反应的 OK。</div>
+<div class='row'><b>修复</b>这些位置改普通 Box/Column + Modifier.background，不要用 FocusableSurface（对照 HomeScreen.kt 的 StatCard）。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>S04</span><span class='tag Medium'>Medium</span><span class='grp'>UI 屏幕</span></div>
+<h3>统计加载失败被画成「暂无数据」，没有重试入口</h3>
+<div class='loc'>ui/screens/stats/PlayStatsScreen.kt:137-141 + ui/viewmodel/PlayStatsViewModel.kt:132-136</div>
+<div class='row'><b>机制</b>VM 的 catch 只记日志不设 error，UI 把 bundle==null 和「0 首」画成同一个 StatsPlaceholder。同页的年度报告已有 state.error + 重试，两处口径不一致。</div>
+<div class='row'><b>后果链</b>DataStore 首读 / Gson 反序列化 / Room 任一环抛异常 → 用户只看到「暂无数据」，不知道失败也无法重试，只能退出重进。</div>
+<div class='row'><b>修复</b>VM 加 _error: MutableStateFlow&lt;String?&gt;，catch 里赋值、loadStats 开头清空；UI 在 bundle==null &amp;&amp; error!=null 时渲染错误文案 + 重试按钮（照抄 YearlyReportScreen.kt:93-113）。</div>
+</div>
+<div class='item Medium' data-sev='Medium'>
+<div class='head'><span class='gid'>V01</span><span class='tag Medium'>Medium</span><span class='grp'>可视化 / 构建</span></div>
+<h3>灯塔 GL 帧路径上每帧创建 FloatBuffer 与 lambda</h3>
+<div class='loc'>visualizer/lighthouse/LighthouseGlScene.kt:115、:571、:615、:634</div>
+<div class='row'><b>机制</b>Prog.loc() 用 HashMap.getOrPut(name) { GLES30.glGetUniformLocation(...) }，每帧每个 uniform 都可能产生 lambda 实例；矩阵上传每帧调用 java.nio.FloatBuffer.wrap(proj/view/model)。这些都是真分配（与 value class 不同）。</div>
+<div class='row'><b>后果链</b>GLES 3.0 场景每帧数十次小分配，在电视 SoC 上造成周期性 GC 抖动，自适应画质会把这类抖动误判为「慢帧」而降档。</div>
+<div class='row'><b>修复</b>把 uniform location 在链接时一次性缓存进 IntArray/FloatBuffer 字段；矩阵上传用预先分配的 FloatBuffer 复用 + clear/put/position(0)。</div>
+</div>
+</div>
+<div class='group' data-sev='Low'><h3>Low · 11 条</h3>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>B05</span><span class='tag Low'>Low</span><span class='grp'>后端适配器 / 数据</span></div>
+<h3>NAS 缓存五处写盘吞掉取消，UI 误报缓存已更新</h3>
+<div class='loc'>backend/nas/cache/NasLibraryCache.kt:132-134、:167-169、:204-206、:214-216、:227-229</div>
+<div class='row'><b>机制</b>五处 catch (e: Exception) 统一只记日志后正常返回，破坏结构化并发；全仓其它 suspend 写盘点都显式 rethrowIfCancellation。</div>
+<div class='row'><b>后果链</b>用户点「重新缓存」取消在途写入 → 事务回滚但调用方拿到正常返回 → MainViewModel 把状态置 Done → 设置页显示「缓存已更新」，实际库里一行没写。</div>
+<div class='row'><b>修复</b>五处 catch 前加 if (e is CancellationException) throw e（或统一用 rethrowIfCancellation()）。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>C03</span><span class='tag Low'>Low</span><span class='grp'>UI 组件 / ViewModel</span></div>
+<h3>MV 候选切换的 launch 缺少 try/catch，与同类入口不一致</h3>
+<div class='loc'>ui/viewmodel/MvSearchViewModel.kt:358-371</div>
+<div class='row'><b>机制</b>同文件其余 5 处 viewModelScope.launch 都包了 try/catch + rethrowIfCancellation，唯独这处的 mvSearchManager.resolveMv(targetBvid) 是裸调用。</div>
+<pre>val newMv = mvSearchManager.resolveMv(targetBvid)   // 其余 5 处 launch 都有 try/catch</pre>
+<div class='row'><b>后果链</b>主审复核后降级：resolveMv（MvSearchManager.kt:144-156）内部对每个 service 已 catch (Exception)，正常网络/解析异常不会逃逸；只有 Error 或非 Exception Throwable 才可能导致未捕获异常。当前实际影响主要是切换失败时无计数回退、无日志。</div>
+<div class='row'><b>修复</b>仍建议补齐 try/catch + rethrowIfCancellation + 失败提示/计数回退，与其他入口口径一致。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>C11</span><span class='tag Low'>Low</span><span class='grp'>UI 组件 / ViewModel</span></div>
+<h3>歌单同步在途时点导出按钮静默无响应</h3>
+<div class='loc'>ui/viewmodel/PlaylistSyncViewModel.kt:188-195</div>
+<div class='row'><b>机制</b>launchOperation 里 if (!operationMutex.tryLock()) return@launch 静默丢弃，_state 一个字段都不改；prepare/loadRemotePlaylists 有 busy 前置守卫，push/pull/export 四个入口没有。</div>
+<div class='row'><b>后果链</b>推送进行中点「导出 JSON」→ 协程直接 return，按钮看起来「点了没反应」，用户反复点。</div>
+<div class='row'><b>修复</b>tryLock 失败时写一条可见状态（error = BackendError.CONFLICT），或四个入口统一加 if (_state.value.busy) 提示。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>N06</span><span class='tag Low'>Low</span><span class='grp'>网络音源</span></div>
+<h3>百度 refresh_token 路径仍用裸 asString</h3>
+<div class='loc'>backend/network/baidu/BaiduOAuthClient.kt:280、:297</div>
+<div class='row'><b>机制</b>上一轮 G3-05 只修了 :109/:111/:197/:203 的 takeIf{isJsonPrimitive}，refresh 路径的 scope 与 access_token 仍是裸 .asString；JsonNull.asString 会抛 UnsupportedOperationException。</div>
+<div class='row'><b>后果链</b>服务端把字段发成 null 时，新拿到的 access_token 连同异常被外层吞掉；叠加 refresh_token 单次有效 ⇒ 用户被迫重新走设备码授权。</div>
+<div class='row'><b>修复</b>两处改成 ?.takeIf { it.isJsonPrimitive }?.asString，与同文件 :288-295 一致。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>N07</span><span class='tag Low'>Low</span><span class='grp'>网络音源</span></div>
+<h3>httpapi 预热标志永不复位，cookie 过期后本进程无法恢复</h3>
+<div class='loc'>backend/network/httpapi/JbsouBackend.kt:50 + AggregatorFormBackend.kt:60-61、:121-137</div>
+<div class='row'><b>机制</b>warmUp() 成功后 warmedUp=true 永不复位；mk_visit cookie 服务端过期后 ensureReady 直接放行，请求失败→冷却 5 分钟→到期又用旧 cookie。</div>
+<div class='row'><b>后果链</b>该后端在本进程内永久循环失败，直到重启 App。依赖服务端 cookie 是否有过期策略。</div>
+<div class='row'><b>修复</b>markUnavailable() 时同时把 warmedUp=false，或把 403/空结果映射为需要重新预热。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>N08</span><span class='tag Low'>Low</span><span class='grp'>网络音源</span></div>
+<h3>新 httpapi 后端响应体无限量读入</h3>
+<div class='loc'>backend/network/httpapi/AggregatorFormBackend.kt:278 + GdBackend.kt:99 + TuneHubBackend.kt:274</div>
+<div class='row'><b>机制</b>全部用 response.body?.string() 无限量读入；MetingApiService 已经统一改用 readBodyLimited 封顶。</div>
+<div class='row'><b>后果链</b>第三方聚合端点回整页 HTML 或超大正文时，在 512MB 电视盒上有 OOM 风险。</div>
+<div class='row'><b>修复</b>改用 com.nasmusic.tv.util.readBodyLimited(source, 1MB)。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>N09</span><span class='tag Low'>Low</span><span class='grp'>网络音源</span></div>
+<h3>HEAD 跟跳遇到 405/403 就丢弃已拿到的可用直链</h3>
+<div class='loc'>backend/network/httpapi/AggregatorFormBackend.kt:248</div>
+<div class='row'><b>机制</b>followToFinal 逐跳 HEAD，非 2xx/3xx 一律 done=true 且 result 留 null；部分 CDN 只放行 GET 而对 HEAD 返回 405/403。</div>
+<div class='row'><b>后果链</b>可用直链被丢弃，resolvePlayUrl 返回 null，整条后端被判失败并计入 N02 的连败。</div>
+<div class='row'><b>修复</b>HEAD 非 2xx 时回退返回 guarded（首跳 URL），或改用 GET Range: bytes=0-0。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>N10</span><span class='tag Low'>Low</span><span class='grp'>网络音源</span></div>
+<h3>4 个 httpapi 后端各建一套 OkHttpClient，取消在两处被吞</h3>
+<div class='loc'>backend/network/httpapi/HttpApiMusicService.kt:44 + mv/MvSearchManager.kt:108 + CandidatePicker.kt:50</div>
+<div class='row'><b>机制</b>defaultBackends 只把共享 client 传给 GdBackend，其余三个各自 defaultHttpClient()；另有两处 catch (e: Exception) 包住 suspend 搜索但未 rethrowIfCancellation。</div>
+<div class='row'><b>后果链</b>电视端多 3 套常驻 Dispatcher/连接池（项目已有「共享 OkHttp 防 WiFi 栈过载」治理）；取消后继续多打若干无意义请求。</div>
+<div class='row'><b>修复</b>defaultBackends 统一传同一个 client；两个 catch 首行补 e.rethrowIfCancellation()。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>P07</span><span class='tag Low'>Low</span><span class='grp'>播放器 / 歌词</span></div>
+<h3>人声分离的 ONNX 段循环不响应取消</h3>
+<div class='loc'>player/DemucsSeparator.kt:447-512 + player/HqSeparationOrchestrator.kt:748</div>
+<div class='row'><b>机制</b>while (startSample &lt; totalSamples) 段循环内没有任何 isActive/ensureActive 检查；release 只 cancel Job。</div>
+<div class='row'><b>后果链</b>退出应用/服务销毁时，4 分钟曲约 30 段推理继续跑完，电视 CPU 满载数分钟，结束后还会写盘并对已释放播放器调 switchToAccompaniment。</div>
+<div class='row'><b>修复</b>段循环开头加 if (!currentCoroutineContext().isActive) return null，finally 的写盘/切伴奏分支再加 isActive 守卫。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>P08</span><span class='tag Low'>Low</span><span class='grp'>播放器 / 歌词</span></div>
+<h3>短曲替换结果作废时没有恢复播放</h3>
+<div class='loc'>player/ShortTrackReplacementCoordinator.kt:110-141</div>
+<div class='row'><b>机制</b>AUTO_SHORT 模式先 pause()，三个失败分支里唯独 Outcome.Discarded（:110-141 的下标漂移）不 resume()。</div>
+<div class='row'><b>后果链</b>替换在飞时长用户在队列页删/移了当前项之前的一项 → 命中 Discarded → 播放永久停在暂停态且只有一行日志。</div>
+<div class='row'><b>修复</b>Discarded 分支补 if (mode == AUTO_SHORT &amp;&amp; wasPlaying) resume()；更稳是把 pause() 挪到确认结果可用之后。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>S05</span><span class='tag Low'>Low</span><span class='grp'>UI 屏幕</span></div>
+<h3>均衡器只能循环 +1dB，减小增益要连按 17 次</h3>
+<div class='loc'>ui/screens/EqualizerScreen.kt:189-194</div>
+<div class='row'><b>机制</b>每个频段只有一个可点行，newValue = if (band &gt;= 10f) -10f else band + 1f。</div>
+<div class='row'><b>后果链</b>把 31Hz 从 +3dB 调到 0dB 要按 17 次 OK 并越过 ±10 环绕，遥控器上纯体罚且容易失手。</div>
+<div class='row'><b>修复</b>拆成左右两个热区（− / +），coerceIn(-10f, 10f)，去掉环绕；可参照 VisualEffectsSettingsSection.kt:118-131 的 AdjustButton。</div>
+</div>
+</div>
+<h2>4. 上轮修复状态复核</h2>
+<p>基线：2026-11-23 报告 62 条有效发现。下表按同族合并列出复核结论；已修 48 / 部分修 5 / 未修 2 / 不在范围 1 / 已验算修好 1，未发现修复引入回归。</p>
+<table><tr><th>基线编号</th><th>原级别</th><th>结论</th><th>当前证据</th></tr>
+<tr><td>G3-01</td><td>Critical</td><td class='ok'>已修</td><td>MetingApiService/LxScriptRepo/BaiduLyricsProvider 全部改用 readBodyLimited；HttpBodyLimits.kt:14-34 循环读满，超限丢弃。无回归。</td></tr>
+<tr><td>G3-02 / G3-03 / G3-06</td><td>Medium/Low</td><td class='ok'>已修</td><td>playUrlKey 已含 networkPlatform；MV 缓存移入 Dispatchers.IO；Meting 200/lrc/playlist 均限量读。</td></tr>
+<tr><td>G3-04</td><td>Low</td><td class=''>不在范围</td><td>MvSearchViewModel.kt:233 已由本轮 C 组覆盖全文，未发现同类问题。</td></tr>
+<tr><td>G3-05</td><td>Low</td><td class='part'>部分修</td><td>:109/:111/:197/:203 已加 isJsonPrimitive 守卫；refresh 路径 :280/:297 漏改 → 本轮 N06。</td></tr>
+<tr><td>B1-04 / B1-05</td><td>Low</td><td class='ok'>已修</td><td>BackendRegistry catch 末尾 return 防二次 release；LxScriptHost 两处 latch 改 runInterruptible。</td></tr>
+<tr><td>G1-01 / G1-03</td><td>Medium/Low</td><td class='part'>部分修</td><td>兄弟分支已加 mediaItemCount 守卫、ENDED 清意图态；syncQueueFromExternal:1217-1220 与 peekNextSong/advanceIndexSilently 仍不一致（未新立项）。</td></tr>
+<tr><td>G1-02 / G1-06 / G1-07</td><td>Low</td><td class='ok'>已修</td><td>拖动标志复位、try/catch 移入 collect、addToQueue 返回新增条数均已落地。</td></tr>
+<tr><td>B1-01 / B1-02 / B1-03 / B1-06 / B1-07 / B1-08</td><td>Medium/Low</td><td class='ok'>已修</td><td>SpectrumAnalyzer emit 第三参 null；两个后台 scope 带 CoroutineExceptionHandler；歌词 URL 改 HttpUrl.Builder； ArtistCoverResolver 归一 &quot;null&quot;。</td></tr>
+<tr><td>G2-01…G2-09（9 条）</td><td>Medium/Low</td><td class='ok'>已修</td><td>SearchAggregator 源集合解耦、零结果信封、飞牛脏数据 total 判据、道离域 total 优先、Jellyfin getArtistSongs 翻页失败抛错，全部落地，零回归。</td></tr>
+<tr><td>G4-01…G4-05（5 条）</td><td>Medium/Low</td><td class='ok'>已修</td><td>下载删除改逐档键、状态移出、路径抽公共、.incomplete 清理、dedupeKey 共用。</td></tr>
+<tr><td>G5-01 / G5-02 / G5-04</td><td>Low/Medium</td><td class='ok'>已修/部分修</td><td>networkPlatform 透传已修；DataStore corruptionHandler 未在本轮复核范围；歌词缓存读不落盘、写受门控已修。</td></tr>
+<tr><td>G6-01 / G6-02 / G6-03</td><td>Medium/Low</td><td class='ok'>已修</td><td>storageType 透传；专辑缓存按源过滤+搜索态不短路；电台 generation 守卫到位。</td></tr>
+<tr><td>G7-01…G7-05（5 条）</td><td>Medium/Low</td><td class='ok'>已修</td><td>详情 BACK 回来源、空态重试、K歌 actualPlaying、档位收敛、MV 初始焦点全部落地。</td></tr>
+<tr><td>G8-01 / G8-02 / G8-03 / G8-05 / G8-06</td><td>Medium/Low</td><td class='ok'>已修</td><td>封面缓存清目录、总数显示、RADIO 提前组合、英文补齐、MineBranch 不再拉歌单。</td></tr>
+<tr><td>B2-01</td><td>Medium→Low</td><td class='part'>部分修</td><td>NetdiskScreen 加载态已补；新关键词不清旧结果仍在 NetworkMusicViewModel.kt:663-677（弱网下显示上一次结果）。</td></tr>
+<tr><td>B2-02 / B2-03 / B2-05 / B2-07 / B2-08</td><td>Medium/Low</td><td class='ok'>已修</td><td>画质回落 persist、歌单错误态、URL 反查带 id、连接守卫、输入截断+校验。</td></tr>
+<tr><td>B2-04</td><td>Low</td><td class='no'>未修</td><td>PhotoWallSettingsSection.kt:214-227 永久拒绝权限仍只弹说明→弹回，无 ACTION_APPLICATION_DETAILS_SETTINGS 跳转。</td></tr>
+<tr><td>B2-01 (11-18, High) Demucs overlap-add</td><td>High</td><td class='ok'>已修（已验算）</td><td>DemucsSeparator.kt:446-463 每轮 raf.seek(startSample*8)、segLen 以 totalSamples 为界、末段尾部清零；逐窗口输出帧数 = totalSamples。</td></tr>
+</table>
+<h2>5. 建议的修复顺序</h2>
+<h3>P1 · 立刻修（用户可感知 × 成本最低）</h3><ol>
+<li>P01 一行匹配条件 + replaceMediaItem：切一次音质就毁队列。</li>
+<li>S01 12 处 onDispose 加 === 判定：一次 Tab 切换废掉全局 BACK 回顶。</li>
+<li>C01 改成直接 collect prefs：高质量分离冷启动从未生效。</li>
+<li>C02 generation 自增挪到早返回之后：后端连上后点歌无声。</li>
+<li>C05 补 Dialog 外壳：清空确认框跑到页面最下方。</li>
+</ol>
+<h3>P2 · 本周修（稳定性 / 请求风暴）</h3><ol>
+<li>B01 删掉 Navidrome 全库扫描兜底：一次网络抖动卡死全 App。</li>
+<li>C04 NonCancellable 保住断点续传状态；N01 去掉错歌兜底。</li>
+<li>B02/B03/B04 分页失败改抛错、批量 ID 分片、阻塞信号量改挂起。</li>
+<li>P03/P04/P05 淡变 identity、解析回写下标守卫、歌词取消透传。</li>
+<li>N02/N03 后端健康计数与洛雪降级改 CAS。</li>
+</ol>
+<h3>P3 · 排期修（体验 / 性能）</h3><ol>
+<li>C06/C07/C08 音量丢步、主线程删文件、主线程读封面头。</li>
+<li>S02/S03/S04 榜单裁切、死焦点、失败态无重试。</li>
+<li>P06/N06/N08 索引原子写、百度 refresh 守卫、httpapi 响应体限量。</li>
+<li>V01 灯塔帧路径去分配；C09/C10 错误态与 StateFlow 订阅。</li>
+</ol>
+<h2>6. 真实优点（均有源码实证）</h2><ol>
+<li><b>上轮 Critical 修得彻底且集中</b> —— util/HttpBodyLimits.kt:14-34 单点循环读满 + 超限丢弃，Meting 搜索/直链/歌词/歌单、洛雪脚本、百度侧车歌词统一收口。</li>
+<li><b>Media3 连接语义下沉到命令级</b> —— player/PlaybackService.kt:571-581 + MediaSessionAccessPolicy.kt:101-128：onConnect 恒接受，availableSessionCommands 以默认集只增不减，从结构上堵死车机按键全灭。</li>
+<li><b>解析回写双闸门</b> —— ui/viewmodel/PlayerViewModel.kt:604-622 先比 generation 再比 playbackKey，既挡「等长增删」也挡「切走再切回同一首」。</li>
+<li><b>Jellyfin 401 自愈</b> —— impl/JellyfinAdapter.kt:1343/1440-1460 reauthMutex + tokenGeneration 世代号，N 个并发 401 只真正登录一次，且重认证（authenticateByName）直连 newCall 绕开自激路径。</li>
+<li><b>雨滴池越界根因修复</b> —— visualizer/rain/RainDrops.kt:38-49、:86-92 引入 orderPos 去重索引并写清 2026-12-11 真机「播放一段时间后全黑」的根因与硬守卫。</li>
+<li><b>确认框默认聚焦取消</b> —— ui/components/ConfirmDialog.kt 用 LaunchedEffectLater（延后到 attach 后）给 destructive 场景聚焦取消键，降低电视误触删数据概率。</li>
+</ol>
+<h2>7. 复核方法与可信度</h2><table><tr><th>维度</th><th>说明</th></tr>
+<tr><td>主审独立验证</td><td>全部 6 条 High 逐条重读源码、grep 调用点后确认成立；对 12 条关键 Medium 做了同样的交叉核对（含 Song.equals、resolveGeneration 全量引用、queueIdentityProvider 字段、ConfirmDialog 全仓调用点、LxSourceRegistry vs MetingEndpointHealth 对照）。</td></tr>
+<tr><td>主审降级 1 条</td><td>C03 原报「MV 切换会崩溃」：复核发现 MvSearchManager.resolveMv:144-156 对每个 service 内部已 catch (Exception)，正常网络异常无法逃逸，故从 High 降为 Low，不计入 High 统计。</td></tr>
+<tr><td>静态扫描（已跑）</td><td>全仓 API22 高危调用（java.nio.file / ConcurrentHashMap lambda 重载 / putIfAbsent / removeIf / String.join / Optional / List.of）→ 0 处新违规；逐像素 getPixel() → 0 处；visualizer 下 Stroke/Path/Brush/索引运算命中 700+ 处，逐类甄别后仅 V01 成立。</td></tr>
+<tr><td>复核范围</td><td>上轮 62 条有效发现逐条核对当前代码，结果：已修 48 / 部分修 5 / 未修 2 / 不在范围 1 / 已验算修好 1（其余按同族合并统计）；未发现「修复引入回归」。</td></tr>
+<tr><td>可信度边界</td><td>本轮为只读静态审查：⛔ 未跑 Gradle / lint / 单测（按项目约定由所有者编译），未操作电视或手机，未提交任何业务代码。标注 [依赖外部行为] 的结论（B01/B03/N07/N09）依赖服务端超时、请求行上限、cookie 过期与 CDN HEAD 策略，需真机或抓包最终确认。</td></tr>
+</table>
+<h2>8. 覆盖自证</h2><table><tr><th>子系统</th><th>覆盖</th><th>说明</th></tr>
+<tr><td>网络音源 backend/network</td><td>67/67</td><td>全部逐行读完，含 httpapi(8) / lx(18) / baidu(12) / mv(4) / netease(1)</td></tr>
+<tr><td>播放器 player + 歌词 lyrics</td><td>40/40</td><td>全部逐行读完（11,754 行）+ 6 个交叉文件</td></tr>
+<tr><td>后端（除 network）</td><td>100/100</td><td>20k 行，含 nas/cache 新增 Room、playlist、download、photo、karaoke</td></tr>
+<tr><td>UI 屏幕 ui/screens</td><td>55/55</td><td>NowPlayingScreen.kt(2646 行) 只读骨架 + 4 段重点，约 1400 行未逐行读</td></tr>
+<tr><td>UI 组件 + ViewModel</td><td>76/76</td><td>33 个逐行读完；43 个用 6 轮全量 grep 扫描，未逐行读</td></tr>
+<tr><td>可视化 visualizer</td><td>203 个文件 / 93,417 行</td><td>本轮主审深读 lighthouse(14) / rain(10) / CassetteTapeRenderer；renderers 61 个文件做模式扫描 + 大文件抽查，未逐行覆盖</td></tr>
+<tr><td>数据 / 工具 / net / appwidget</td><td>全量模式扫描</td><td>API22 / 取消吞没 / 响应体限量 / 请求体解析 / 小组件更新节流定点深读</td></tr>
+<tr><td>构建 / CI / Manifest</td><td>全量 diff</td><td>091e7a7→HEAD 的 build.gradle.kts、workflow、Manifest 改动逐行审阅</td></tr>
+</table>
+<div class='foot'>只读审查 · 未运行 Gradle / lint / 单测，未操作电视或手机，未修改或提交任何业务代码。报告生成脚本：logs_temp/gen_review_20261212.py。</div>
+</div><script>
+document.querySelectorAll('.bar button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.bar button').forEach(x=>x.classList.remove('on'));b.classList.add('on');const f=b.dataset.f;document.querySelectorAll('.item').forEach(el=>{el.style.display=(f==='all'||el.dataset.sev===f)?'':'none'});document.querySelectorAll('.group').forEach(g=>{const n=[...g.querySelectorAll('.item')].filter(e=>e.style.display!=='none').length;g.style.display=n?'':'none'});}));
+</script></body></html>

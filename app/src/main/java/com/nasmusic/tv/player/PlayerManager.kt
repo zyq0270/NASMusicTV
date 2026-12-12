@@ -122,10 +122,7 @@ class PlayerManager(private val applicationContext: Context) {
             val p = player
             CrossfadeController.PlaybackIdentity(
                 queue = state.queue,
-                currentIndex = state.currentIndex,
                 playMode = p?.let(::derivePlayMode) ?: PlayMode.SEQUENTIAL,
-                playWhenReady = p?.playWhenReady == true,
-                isPlaying = p?.isPlaying == true,
             )
         },
     )
@@ -241,9 +238,12 @@ class PlayerManager(private val applicationContext: Context) {
      *
      * 向后兼容：`builtinStreamUrlResolver` 未注册（返回 null）时，行为与改动前完全一致。
      */
-    private fun requestStreamUrlResolution(index: Int) {
-        if (builtinStreamUrlResolver?.invoke(index) == true) return
-        onNeedResolveStreamUrl?.invoke(index)
+    /** 返回 true 表示本次解析请求已有人接管；false 表示没有任何解析路径。 */
+    private fun requestStreamUrlResolution(index: Int): Boolean {
+        if (builtinStreamUrlResolver?.invoke(index) == true) return true
+        val callback = onNeedResolveStreamUrl ?: return false
+        callback(index)
+        return true
     }
 
     /**
@@ -333,11 +333,14 @@ class PlayerManager(private val applicationContext: Context) {
         if (crossfadeController.isFading()) return
         if (dur <= 0 || !p.isPlaying) return
         val remaining = dur - p.currentPosition
-        if (remaining > crossfadeDurationSec * 1000L) return
+        if (remaining <= 0L || remaining > crossfadeDurationSec * 1000L) return
+        // P03（2026-12-12 审查）：仍是「剩余不超窗口才启动淡变」，但传给淡变的时长取
+        // min(设定时长, 实际剩余)，避免淡变越过曲终后被 abort。
+        val fadeMs = minOf(crossfadeDurationSec * 1000L, remaining)
         val mode = derivePlayMode(p)
         crossfadeController.maybeStartCrossfade(
             enabled = true,
-            durationSec = crossfadeDurationSec,
+            durationSec = (fadeMs / 1000L).coerceAtLeast(1L).toInt(),
             suppressPlayback = suppressPlayback,
             repeatOne = mode == PlayMode.REPEAT_ONE,
             queueSize = _playerState.value.queue.size,
@@ -865,10 +868,14 @@ class PlayerManager(private val applicationContext: Context) {
             // 出错时复用 onNeedResolveStreamUrl（→ ViewModel.resolveAndPlayByIndex）重新解析一次再播放；
             // 同一首歌只重试一次，若重解析后仍失败则继续自动跳下一首，避免死循环。
             if (currentSong != null && lastErrorRetryIndex != _playerState.value.currentIndex) {
-                AppLog.d("PlayerManager", "onPlayerError: streamUrl likely expired, re-resolving index=${_playerState.value.currentIndex}")
-                lastErrorRetryIndex = _playerState.value.currentIndex
-                requestStreamUrlResolution(_playerState.value.currentIndex)
-                return
+                val idx = _playerState.value.currentIndex
+                // P02（2026-12-12 审查）：车机/蓝牙冷启动 MainViewModel 尚未注册解析回调，
+                // 此时若无任何解析路径还 return，播放器进 IDLE 静音。只有确实接管了解析才 return。
+                if (requestStreamUrlResolution(idx)) {
+                    AppLog.d("PlayerManager", "onPlayerError: streamUrl likely expired, re-resolving index=$idx")
+                    lastErrorRetryIndex = idx
+                    return
+                }
             }
             // 自动跳下一首
             val p = player
@@ -1107,12 +1114,15 @@ class PlayerManager(private val applicationContext: Context) {
         AppLog.d("PlayerManager", "playSong: ${song.title}, currentPlaying=${p.isPlaying}")
         prepareReplayGain(song)
 
-        // Check if song is already in current queue — if so, seek to it (gapless path)
-        val existingIndex = _playerState.value.queue.indexOf(song)
+        // P01（2026-12-12 审查）：Song 是 data class，streamUrl/resolvedQuality 都参与 equals；
+        // 切音质传入的是 current.copy(...)，全等永远不命中 → 落到整队替换。改为按 id 匹配，
+        // 命中后先 replaceMediaItem 换上新 URL，否则新档位不生效。
+        val existingIndex = _playerState.value.queue.indexOfFirst { it.id == song.id }
         if (existingIndex >= 0) {
             // T3：三元组同帧发布（索引 + 当前歌曲）
             _playerState.update { it.copy(currentIndex = existingIndex, currentSong = song) }
             try {
+                p.replaceMediaItem(existingIndex, buildMediaItem(song, streamUrl))
                 p.seekTo(existingIndex, 0)
                 p.play()
                 AppLog.d("PlayerManager", "playSong: seeking to existing queue item $existingIndex")

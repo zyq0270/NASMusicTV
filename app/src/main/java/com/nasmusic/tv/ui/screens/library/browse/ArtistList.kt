@@ -89,7 +89,7 @@ internal fun ArtistsTab(
             }
         }
         listBackHandler.value = handler
-        onDispose { listBackHandler.value = null }
+        onDispose { if (listBackHandler.value === handler) listBackHandler.value = null }
     }
 
     // A-Z 分组：按首字母分组，保留组内排序

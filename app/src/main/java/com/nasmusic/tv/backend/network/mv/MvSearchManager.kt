@@ -106,6 +106,7 @@ class MvSearchManager(
                         }
                     }
                 } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     // 单个源失败不阻断其他源
                     AppLog.d(TAG, "searchMvFor: service ${svc::class.java.simpleName} error: ${e.message}", e)
                 }

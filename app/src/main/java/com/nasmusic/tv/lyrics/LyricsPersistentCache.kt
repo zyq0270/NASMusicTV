@@ -240,6 +240,15 @@ class LyricsPersistentCache private constructor(context: Context) {
             AppLog.d(TAG, "loaded ${index.size} entries")
         } catch (e: Exception) {
             AppLog.e(TAG, "loadIndex failed: ${e.message}", e)
+            // P06：损坏索引改名为 .bad 后重建空索引，避免每次启动都解析失败、孤儿缓存永不回收。
+            runCatching {
+                if (indexFile.exists()) {
+                    val bad = File(indexFile.parentFile, indexFile.name + ".bad")
+                    if (bad.exists()) bad.delete()
+                    indexFile.renameTo(bad)
+                }
+            }
+            index.clear()
         }
     }
 
@@ -259,7 +268,14 @@ class LyricsPersistentCache private constructor(context: Context) {
         synchronized(saveLock) {
             try {
                 val json = gson.toJson(index.toMap())
-                indexFile.writeText(json)
+                // P06（2026-12-12 审查）：与 .lrc 正文同款 tmp+rename 原子写，
+                // 防断电写索引中途被截断 → 全部缓存变孤儿。
+                val tmp = File(indexFile.parentFile, indexFile.name + ".tmp")
+                tmp.writeText(json)
+                if (!tmp.renameTo(indexFile)) {
+                    indexFile.writeText(json)
+                    tmp.delete()
+                }
             } catch (e: Exception) {
                 AppLog.e(TAG, "saveIndex failed: ${e.message}", e)
             }

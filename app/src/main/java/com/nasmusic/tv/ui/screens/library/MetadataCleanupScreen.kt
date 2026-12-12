@@ -86,6 +86,24 @@ fun MetadataCleanupScreen(
         }
         Spacer(Modifier.height(16.dp))
         when {
+            state.error != null -> {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = state.error!!,
+                        color = NasMusicColors.TextSecondary,
+                        fontSize = FontSize.body(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    FocusableSurface(onClick = viewModel::load) {
+                        Text(
+                            text = stringResource(R.string.list_retry),
+                            color = NasMusicColors.Primary,
+                            fontSize = FontSize.button(),
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        )
+                    }
+                }
+            }
             state.loading -> Text(
                 text = stringResource(R.string.metadata_cleanup_loading),
                 color = NasMusicColors.TextSecondary,

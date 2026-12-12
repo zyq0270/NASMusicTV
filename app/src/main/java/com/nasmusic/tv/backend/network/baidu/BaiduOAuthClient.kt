@@ -277,7 +277,7 @@ class BaiduOAuthClient(
                     val body = resp.body?.string() ?: return@use null
                     val json = gson.fromJson(body, JsonObject::class.java) ?: return@use null
                     if (resp.code == 200 && json.has("access_token")) {
-                        val grantedScope = json.get("scope")?.asString ?: BaiduNetdiskConfig.SCOPE
+                        val grantedScope = json.get("scope")?.takeIf { it.isJsonPrimitive }?.asString ?: BaiduNetdiskConfig.SCOPE
                         AppLog.i(TAG, "refreshAccessToken: granted scope='$grantedScope'")
                         if (!grantedScope.contains("netdisk")) {
                             AppLog.w(TAG, "refreshAccessToken: scope 缺少 netdisk! granted='$grantedScope', 文件 API 将返回百度 errno=-6")
@@ -294,7 +294,7 @@ class BaiduOAuthClient(
                             ?.takeIf { it.isNotBlank() }
                             ?: refreshToken   // 缺字段时保留本次请求用的旧值，别置空导致下次刷新必失败
                         val newTokens = BaiduTokens(
-                            accessToken = json.get("access_token").asString,
+                            accessToken = json.get("access_token")?.takeIf { it.isJsonPrimitive }?.asString ?: return@use null,
                             refreshToken = newRefreshToken,
                             expiresAt = System.currentTimeMillis() + expiresInSec * 1000,
                             scope = grantedScope

@@ -26,6 +26,8 @@ import com.nasmusic.tv.util.withRetry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -845,41 +847,40 @@ class SubsonicAdapter : BackendAdapter {
             // Subsonic 没有直接的批量查询端点。
             // B13 修复：原实现串行逐个 getSong（N+1），队列恢复数十首歌时 RTT 累加成秒级卡顿。
             // 改为并发请求（受信号量限流 8 路，避免打爆服务器），失败单曲不影响整体。
-            val semaphore = java.util.concurrent.Semaphore(8)
+            val semaphore = Semaphore(8)
             val songs = supervisorScope {
                 ids.map { id ->
                     async {
-                        semaphore.acquire()
-                        try {
-                            val url = buildRestUrl("getSong") + "&id=$id"
-                            val json = executeRequest(url) ?: return@async null
-                            val subsonic = json.getAsJsonObject("subsonic-response")
-                            val song = subsonic?.getAsJsonObject("song") ?: return@async null
-                            val title = EncodingUtils.fixEncoding(song.get("title")?.asString) ?: "Unknown"
-                            val artist = EncodingUtils.fixEncoding(song.get("artist")?.asString) ?: ""
-                            val album = EncodingUtils.fixEncoding(song.get("album")?.asString) ?: ""
-                            val albumId = song.get("albumId")?.asString ?: ""
-                            val coverId = song.get("coverArt")?.asString ?: ""
-                            val durationSec = song.get("duration")?.asLong ?: 0L
-                            Song(
-                                id = id,
-                                title = title,
-                                artist = artist,
-                                album = album,
-                                albumId = albumId,
-                                coverUrl = if (coverId.isNotBlank()) buildCoverUrl(coverId) else null,
-                                streamUrl = getStreamUrl(id),
-                                durationMs = durationSec * 1000,
-                                trackNumber = song.get("track")?.asInt ?: 0,
-                                discNumber = song.get("discNumber")?.asInt ?: 1,
-                                year = song.get("year")?.asInt,
-                                bitrate = song.get("bitRate")?.asInt ?: 0
-                            )
-                        } catch (e: Exception) {
-                            e.rethrowIfCancellation()
-                            null
-                        } finally {
-                            semaphore.release()
+                        semaphore.withPermit {
+                            try {
+                                val url = buildRestUrl("getSong") + "&id=$id"
+                                val json = executeRequest(url) ?: return@withPermit null
+                                val subsonic = json.getAsJsonObject("subsonic-response")
+                                val song = subsonic?.getAsJsonObject("song") ?: return@withPermit null
+                                val title = EncodingUtils.fixEncoding(song.get("title")?.asString) ?: "Unknown"
+                                val artist = EncodingUtils.fixEncoding(song.get("artist")?.asString) ?: ""
+                                val album = EncodingUtils.fixEncoding(song.get("album")?.asString) ?: ""
+                                val albumId = song.get("albumId")?.asString ?: ""
+                                val coverId = song.get("coverArt")?.asString ?: ""
+                                val durationSec = song.get("duration")?.asLong ?: 0L
+                                Song(
+                                    id = id,
+                                    title = title,
+                                    artist = artist,
+                                    album = album,
+                                    albumId = albumId,
+                                    coverUrl = if (coverId.isNotBlank()) buildCoverUrl(coverId) else null,
+                                    streamUrl = getStreamUrl(id),
+                                    durationMs = durationSec * 1000,
+                                    trackNumber = song.get("track")?.asInt ?: 0,
+                                    discNumber = song.get("discNumber")?.asInt ?: 1,
+                                    year = song.get("year")?.asInt,
+                                    bitrate = song.get("bitRate")?.asInt ?: 0
+                                )
+                            } catch (e: Exception) {
+                                e.rethrowIfCancellation()
+                                null
+                            }
                         }
                     }
                 }.awaitAll().filterNotNull()

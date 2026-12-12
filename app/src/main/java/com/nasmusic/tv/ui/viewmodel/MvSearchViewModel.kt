@@ -356,18 +356,25 @@ class MvSearchViewModel(
         // S07-07：与本类其它入口一致，新切换先取消在途 Job，避免两个 resolveMv 并行写回
         mvSearchJob?.cancel()
         mvSearchJob = viewModelScope.launch {
-            AppLog.d("MvSearchViewModel", "switchToNextCandidate: bvid=$targetBvid")
-            val newMv = mvSearchManager.resolveMv(targetBvid)
-            if (newMv == null) {
-                AppLog.w("MvSearchViewModel", "switchToNextCandidate: resolve failed")
+            try {
+                AppLog.d("MvSearchViewModel", "switchToNextCandidate: bvid=$targetBvid")
+                val newMv = mvSearchManager.resolveMv(targetBvid)
+                if (newMv == null) {
+                    AppLog.w("MvSearchViewModel", "switchToNextCandidate: resolve failed")
+                    showMvMessage(getApplication<Application>().getString(R.string.mv_switch_failed_retry))
+                    mvSwitchCount-- // 切换未成功，回退计数
+                    return@launch
+                }
+                val oldCandidate = com.nasmusic.tv.data.model.MvCandidate(ready.mv.bvid, ready.mv.title, ready.mv.coverUrl)
+                val newAlternatives = ready.alternatives.filter { it.bvid != targetBvid } + oldCandidate
+                _mvState.value = MvAvailability.Ready(newMv, newAlternatives)
+                AppLog.d("MvSearchViewModel", "switchToNextCandidate: switched to '${newMv.title}'")
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.e("MvSearchViewModel", "switchToNextCandidate failed: ${e.message}", e)
                 showMvMessage(getApplication<Application>().getString(R.string.mv_switch_failed_retry))
-                mvSwitchCount-- // 切换未成功，回退计数
-                return@launch
+                mvSwitchCount--
             }
-            val oldCandidate = com.nasmusic.tv.data.model.MvCandidate(ready.mv.bvid, ready.mv.title, ready.mv.coverUrl)
-            val newAlternatives = ready.alternatives.filter { it.bvid != targetBvid } + oldCandidate
-            _mvState.value = MvAvailability.Ready(newMv, newAlternatives)
-            AppLog.d("MvSearchViewModel", "switchToNextCandidate: switched to '${newMv.title}'")
         }
     }
 

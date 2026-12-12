@@ -73,6 +73,7 @@ fun PlayStatsScreen(
     val allTime by viewModel.allTimeBundle.collectAsState()
     val heatmap by viewModel.heatmap.collectAsState()
     val loading by viewModel.loading.collectAsState()
+    val loadError by viewModel.error.collectAsState()
     var tab by remember { mutableStateOf(StatsTab.MONTHLY) }
     var showYearlyReport by remember { mutableStateOf(false) }
 
@@ -135,6 +136,24 @@ fun PlayStatsScreen(
             } else {
                 val bundle = if (tab == StatsTab.ALL_TIME) allTime else monthly
                 when {
+                    loadError != null -> {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = loadError!!,
+                                color = NasMusicColors.TextSecondary,
+                                fontSize = FontSize.body(),
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            FocusableSurface(onClick = viewModel::loadStats) {
+                                Text(
+                                    text = stringResource(R.string.list_retry),
+                                    color = NasMusicColors.Primary,
+                                    fontSize = FontSize.button(),
+                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                )
+                            }
+                        }
+                    }
                     loading && bundle == null -> StatsPlaceholder(R.string.pstats_loading)
                     bundle == null || (bundle.totalPlays == 0 && bundle.topArtists.isEmpty()) ->
                         StatsPlaceholder(R.string.pstats_empty)
@@ -325,10 +344,9 @@ private fun StatsContent(bundle: StatsBundle) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun KpiCard(value: String, label: String, modifier: Modifier = Modifier) {
-    FocusableSurface(
-        onClick = {},
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier
+    // S03（2026-12-12 审查）：纯展示卡片不设焦点靶（原 FocusableSurface 空 onClick 产生死焦点）。
+    Box(
+        modifier = modifier.background(NasMusicColors.Surface, RoundedCornerShape(12.dp))
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -353,11 +371,7 @@ private fun KpiCard(value: String, label: String, modifier: Modifier = Modifier)
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun ArtistCard(artist: ArtistStat) {
-    FocusableSurface(
-        onClick = {},
-        shape = RoundedCornerShape(12.dp),
-        containerColor = Color.Transparent,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.16f),
+    Box(
         modifier = Modifier.width(120.dp)
     ) {
         Column(

@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -121,16 +123,9 @@ fun WeatherRadioScreen(
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
                 // 左侧：天气信息条（占 1/3 宽度）
-                FocusableSurface(
-                    onClick = {},
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp),
-                    focusedScale = 1.0f,
-                    animationDurationMs = 200,
-                    containerColor = NasMusicColors.Surface.copy(alpha = 0.3f),
-                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.1f),
-                    contentColor = NasMusicColors.TextPrimary,
-                    focusedContentColor = NasMusicColors.Primary
+                Box(
+                    modifier = Modifier.weight(1f)
+                        .background(NasMusicColors.Surface.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
                 ) {
                     Row(
                         modifier = Modifier

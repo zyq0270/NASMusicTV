@@ -196,12 +196,8 @@ private fun StatusCard(stats: YearlyStats, currentYear: Int) {
         YearlyReportStatus.PARTIAL -> R.string.yearly_report_partial
     }
 
-    FocusableSurface(
-        onClick = {},
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
-        focusedScale = 1f,
-        contentColor = NasMusicColors.TextPrimary,
+    Box(
+        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, RoundedCornerShape(12.dp))
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
             Text(
@@ -225,12 +221,8 @@ private fun StatusCard(stats: YearlyStats, currentYear: Int) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun SummaryCards(stats: YearlyStats) {
-    FocusableSurface(
-        onClick = {},
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
-        focusedScale = 1f,
-        contentColor = NasMusicColors.TextPrimary,
+    Box(
+        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, RoundedCornerShape(12.dp))
     ) {
         Row(
             modifier = Modifier
@@ -287,12 +279,8 @@ private fun SummaryItem(value: String, label: String, modifier: Modifier = Modif
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun FirstLastCard(stats: YearlyStats) {
-    FocusableSurface(
-        onClick = {},
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
-        focusedScale = 1f,
-        contentColor = NasMusicColors.TextPrimary,
+    Box(
+        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, RoundedCornerShape(12.dp))
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
             TimestampRow(
@@ -340,13 +328,10 @@ private fun TopSongsCard(stats: YearlyStats) {
                 modifier = Modifier.padding(vertical = 6.dp),
             )
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height((60 * songs.size).dp),
-                contentPadding = PaddingValues(vertical = 3.dp),
-            ) {
-                itemsIndexed(songs) { index, song -> SongRankRow(index + 1, song) }
+            // S02（2026-12-12 审查）：内层固定 60dp×N 会裁掉末尾行且需二次进入才能滚。
+            // 数量已被 TOP_LIMIT 限死，直接铺进外层同一 item，高度自然决定。
+            Column(modifier = Modifier.fillMaxWidth()) {
+                songs.forEachIndexed { index, song -> SongRankRow(index + 1, song) }
             }
         }
     }
@@ -365,13 +350,8 @@ private fun TopArtistsCard(stats: YearlyStats) {
                 modifier = Modifier.padding(vertical = 6.dp),
             )
         } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height((60 * artists.size).dp),
-                contentPadding = PaddingValues(vertical = 3.dp),
-            ) {
-                itemsIndexed(artists) { index, artist -> ArtistRankRow(index + 1, artist) }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                artists.forEachIndexed { index, artist -> ArtistRankRow(index + 1, artist) }
             }
         }
     }
@@ -380,12 +360,8 @@ private fun TopArtistsCard(stats: YearlyStats) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    FocusableSurface(
-        onClick = {},
-        shape = RoundedCornerShape(12.dp),
-        modifier = Modifier.fillMaxWidth(),
-        focusedScale = 1f,
-        contentColor = NasMusicColors.TextPrimary,
+    Box(
+        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, RoundedCornerShape(12.dp))
     ) {
         Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
             Text(
@@ -403,15 +379,11 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun SongRankRow(rank: Int, song: SongCount) {
-    FocusableSurface(
-        onClick = {},
-        shape = RoundedCornerShape(8.dp),
-        containerColor = NasMusicColors.Surface,
-        contentColor = NasMusicColors.TextPrimary,
-        focusedScale = 1f,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp),
+            .padding(vertical = 3.dp)
+            .background(NasMusicColors.Surface, RoundedCornerShape(8.dp))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
@@ -455,15 +427,11 @@ private fun SongRankRow(rank: Int, song: SongCount) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun ArtistRankRow(rank: Int, artist: NameCount) {
-    FocusableSurface(
-        onClick = {},
-        shape = RoundedCornerShape(8.dp),
-        containerColor = NasMusicColors.Surface,
-        contentColor = NasMusicColors.TextPrimary,
-        focusedScale = 1f,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp),
+            .padding(vertical = 3.dp)
+            .background(NasMusicColors.Surface, RoundedCornerShape(8.dp))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),

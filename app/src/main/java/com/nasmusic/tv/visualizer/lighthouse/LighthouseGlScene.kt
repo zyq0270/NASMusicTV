@@ -112,7 +112,18 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
 
     private class Prog(val id: Int) {
         private val locs = HashMap<String, Int>()
+        // loc()：HashMap.getOrPut 是 inline，命中时不会分配 lambda 实例；
+        // 原报告担心的「每帧 lambda 分配」在 R8 编译后不存在，保留此缓存即可。
         fun loc(name: String): Int = locs.getOrPut(name) { GLES30.glGetUniformLocation(id, name) }
+
+        // V01（2026-12-12 审查）：矩阵上传复用同一块直接缓冲区，消除每帧 FloatBuffer.wrap 分配。
+        private val matrixBuf = java.nio.ByteBuffer.allocateDirect(16 * 4).asFloatBuffer()
+        fun uploadMatrix(name: String, m: FloatArray) {
+            matrixBuf.clear()
+            matrixBuf.put(m)
+            matrixBuf.position(0)
+            GLES30.glUniformMatrix4fv(loc(name), 1, false, matrixBuf)
+        }
     }
 
     /** 一个着色器档次的三个随档位换绑的 program（pass 1 sky / pass 3 skyHemi / pass 7 post）。 */
@@ -568,8 +579,8 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
             // ⛔ SEA_VS 的 `gl_Position = projectionMatrix * viewMatrix * …`：这两个 uniform
             // 曾经**全场景从未上传**（只有 mesh 分支上传过）⇒ 两者默认是零矩阵 ⇒
             // 每个顶点都落到 clip 原点（w=0）⇒ 海面一个像素都没画出来。
-            GLES30.glUniformMatrix4fv(prog.loc("projectionMatrix"), 1, false, java.nio.FloatBuffer.wrap(proj))
-            GLES30.glUniformMatrix4fv(prog.loc("viewMatrix"), 1, false, java.nio.FloatBuffer.wrap(view))
+            prog.uploadMatrix("projectionMatrix", proj)
+            prog.uploadMatrix("viewMatrix", view)
             uploadCamera(prog)
             uploadSun(prog, p)
             uploadSky(prog, p)
@@ -612,8 +623,8 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
             bindNoise(2)
             GLES30.glUniform1i(mprog.loc("uNoise"), 2)
             // 投影 / 视图复用 passScene 顶部那一份（原型全场景只有一个相机 `m`）
-            GLES30.glUniformMatrix4fv(mprog.loc("projectionMatrix"), 1, false, java.nio.FloatBuffer.wrap(proj))
-            GLES30.glUniformMatrix4fv(mprog.loc("viewMatrix"), 1, false, java.nio.FloatBuffer.wrap(view))
+            mprog.uploadMatrix("projectionMatrix", proj)
+            mprog.uploadMatrix("viewMatrix", view)
             // 每组的 uModel：礁石容器 D=(Ue,0,Ie)、灯塔节点 N=(0,5.5,0)、悬崖=单位阵
             val tanX = TAN_Y * (renderW.toFloat() / renderH)
             val ne = Math.atan(tanX / 3.0)
@@ -631,7 +642,7 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
                     2 -> IDENTITY4
                     else -> modelReef
                 }
-                GLES30.glUniformMatrix4fv(mprog.loc("uModel"), 1, false, java.nio.FloatBuffer.wrap(model))
+                mprog.uploadMatrix("uModel", model)
                 GLES30.glUniform1f(mprog.loc("uKind"), part.kind.toFloat())
                 GLES30.glBindVertexArray(part.vao)
                 GLES30.glDrawElements(GLES30.GL_TRIANGLES, part.indexCount, GLES30.GL_UNSIGNED_INT, 0)

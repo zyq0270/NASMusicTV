@@ -42,11 +42,13 @@ class HttpApiMusicService(
 
         /** 生产环境的四个内置后端（方案 §9.1 架构图）。 */
         fun defaultBackends(httpClient: OkHttpClient = GdBackend.defaultHttpClient()): List<HttpApiBackend> =
+            // N10（2026-12-12 审查）：四个后端共用同一个 OkHttpClient，
+            // 避免多套常驻 Dispatcher/连接池在电视端压垮 WiFi 栈。
             listOf(
                 GdBackend(client = httpClient),
-                JbsouBackend(),
-                XiaoBaiBackend(),
-                TuneHubBackend(),
+                JbsouBackend(client = httpClient),
+                XiaoBaiBackend(client = httpClient),
+                TuneHubBackend(client = httpClient),
             )
     }
 

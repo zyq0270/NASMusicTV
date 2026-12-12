@@ -224,6 +224,7 @@ class LyricsManager(
                 LrcParser.parse(text, song.id).copy(source = LyricsSource.EMBEDDED)
             } else null
         } catch (e: Exception) {
+            e.rethrowIfCancellation()
             AppLog.w("LyricsManager", "backend getLyrics failed: ${e.message}")
             null
         }
@@ -245,6 +246,7 @@ class LyricsManager(
                     LrcParser.parse(text, song.id).copy(source = LyricsSource.NETWORK)
                 } else null
             } catch (e: Exception) {
+                e.rethrowIfCancellation()
                 AppLog.w("LyricsManager", "local song network fetch failed: ${e.message}")
                 null
             }
@@ -261,6 +263,7 @@ class LyricsManager(
                     LrcParser.parse(text, song.id).copy(source = LyricsSource.NETWORK)
                 } else null
             } catch (e: Exception) {
+                e.rethrowIfCancellation()
                 AppLog.w("LyricsManager", "network resolveLyrics failed: ${e.message}")
                 null
             }
@@ -272,6 +275,7 @@ class LyricsManager(
                         LrcParser.parse(text, song.id).copy(source = LyricsSource.NETWORK)
                     } else null
                 } catch (e: Exception) {
+                    e.rethrowIfCancellation()
                     AppLog.w("LyricsManager", "network fuzzy fetch failed: ${e.message}")
                     null
                 }
@@ -297,6 +301,7 @@ class LyricsManager(
                 LrcParser.parse(text, song.id).copy(source = LyricsSource.NETWORK)
             } else null
         } catch (e: Exception) {
+            e.rethrowIfCancellation()
             AppLog.w("LyricsManager", "network fetch failed: ${e.message}")
             null
         }

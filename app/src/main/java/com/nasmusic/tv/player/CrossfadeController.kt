@@ -47,12 +47,12 @@ class CrossfadeController(
     private val queueIdentityProvider: () -> Any = { Unit },
     private val crossfadePlayerFactory: (() -> ExoPlayer)? = null,
 ) {
+    // P03（2026-12-12 审查）：identity 只判断「队列/播放模式是否仍是发起淡变时的那个」。
+    // currentIndex/playWhenReady/isPlaying 在曲终自动推进时必然翻转，导致 complete() 永远 abort；
+    // 淡变目标由 activeNextIndex 单独定位，不依赖这些字段。
     data class PlaybackIdentity(
         val queue: List<Song>,
-        val currentIndex: Int,
         val playMode: PlayMode,
-        val playWhenReady: Boolean,
-        val isPlaying: Boolean,
     )
 
     sealed interface State {

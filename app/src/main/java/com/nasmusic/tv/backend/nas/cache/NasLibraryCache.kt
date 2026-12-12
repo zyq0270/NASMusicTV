@@ -130,6 +130,7 @@ class NasLibraryCache(
                 }
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.e(TAG, "saveSync failed", e)
         }
     }
@@ -165,6 +166,7 @@ class NasLibraryCache(
                 )
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.e(TAG, "saveAlbums failed", e)
         }
     }
@@ -202,6 +204,7 @@ class NasLibraryCache(
                 )
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.e(TAG, "saveSongs failed", e)
         }
     }
@@ -212,6 +215,7 @@ class NasLibraryCache(
         try {
             dao.upsertSongs(songs.map { it.toEntity() })
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.e(TAG, "appendSongs failed", e)
         }
     }
@@ -225,6 +229,7 @@ class NasLibraryCache(
                 dao.clearMeta()
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.e(TAG, "clearAll failed", e)
         }
     }

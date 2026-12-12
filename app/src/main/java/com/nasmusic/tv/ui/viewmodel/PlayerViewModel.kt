@@ -745,11 +745,13 @@ class PlayerViewModel(
         val adapter = backendRegistry.getAdapter() ?: return
         // 2026-09-25 审查修复（#9 同族）：解析期间队列可能等长变更（跨源替换/补全/自动过渡），
         // 仅比对 size 会把旧快照整体回滚。改为：递增代数 + 回写前逐项比对 id。
-        val generation = ++resolveGeneration
-
         // 筛选需要更新 streamUrl 的 NAS 歌曲（本地歌曲/已下载不依赖 NAS，排除）
         val nasSongIds = currentQueue.filter { !it.isNetworkSong && !it.isLocalSong }.map { it.id }
         if (nasSongIds.isEmpty()) return
+        // C02（2026-12-12 审查）：generation 是所有解析协程共用的作废闸门，
+        // 必须在早返回之后才自增；否则恢复队列全是非 NAS 歌时，空路径也污染代数，
+        // 用户在途点歌的解析回写会被误判 stale 丢弃 → 进播放页无声。
+        val generation = ++resolveGeneration
 
         viewModelScope.launch {
             try {

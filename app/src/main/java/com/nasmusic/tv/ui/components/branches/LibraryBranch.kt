@@ -66,6 +66,8 @@ internal fun LibraryBranch(
                     val mergedArtistsList by viewModel.mergedArtists.collectAsState(initial = emptyList())
                     // v2.39.42：与详情页读同一份实时头像表（详情已验证正确）
                     val artistPortraits by viewModel.artistPortraits.collectAsState(initial = emptyMap())
+                    // C10（2026-12-12 审查）：组合期读 .value 不订阅，艺人歌曲数补全后不刷新。
+                    val artistSongsMap by viewModel.artistSongsMap.collectAsState()
                     val yearsState by viewModel.years.collectAsState(initial = UiState.Success(emptyList()))
                     // ALBUMS Tab 的骨架屏/错误态必须读 albums 自己的 UiState：
                     // _isLibraryLoading 只覆盖「派发异步」的瞬间，getAlbums 可能耗时数十秒。
@@ -218,7 +220,7 @@ val discoverCurrentDimensionValues = remember(browseSelections) {
                         isConnected = isConnected,
                         genres = mergedGenreList,
                         favoriteIds = favoriteIds,
-                        artistSongsMap = viewModel.artistSongsMap.value,
+                        artistSongsMap = artistSongsMap,
                         artists = mergedArtistsList,
                         artistPortraits = artistPortraits,
                         onNeedArtistPortrait = { name, id -> viewModel.ensureArtistPortrait(name, id) },

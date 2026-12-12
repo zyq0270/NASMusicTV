@@ -129,7 +129,7 @@ fun QueueScreen(
             }
         }
         listBackHandler.value = handler
-        onDispose { listBackHandler.value = null }
+        onDispose { if (listBackHandler.value === handler) listBackHandler.value = null }
     }
 
     // v2.36.0 竖屏（方案 §4.5）：340dp 侧卡折为顶部 56dp 横条，队列单列；上/下移/移出进 ⋮ 菜单

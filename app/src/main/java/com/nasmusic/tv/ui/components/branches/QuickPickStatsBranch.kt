@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.nasmusic.tv.R
 import com.nasmusic.tv.ui.screens.LibraryTab
@@ -37,17 +39,28 @@ internal fun QuickPickStatsBranch(viewModel: MainViewModel) {
     )
 
     if (showClearConfirm) {
-        ConfirmDialog(
-            title = stringResource(R.string.qp_clear_confirm_title),
-            message = stringResource(R.string.qp_clear_confirm_message, categoryLabel),
-            confirmLabel = stringResource(R.string.qp_clear),
-            cancelLabel = stringResource(R.string.qp_back),
-            destructive = true,
-            onConfirm = {
-                viewModel.clearQuickPickStats(category)
-                showClearConfirm = false
-            },
-            onDismiss = { showClearConfirm = false }
-        )
+        // C05（2026-12-12 审查）：ConfirmDialog 只是遮罩 Box，必须套真 Dialog，
+        // 否则会插进本屏 Column 底部且背景仍可获焦（其他 5 处调用点都正确套了）。
+        Dialog(
+            onDismissRequest = { showClearConfirm = false },
+            properties = DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+                usePlatformDefaultWidth = false,
+            ),
+        ) {
+            ConfirmDialog(
+                title = stringResource(R.string.qp_clear_confirm_title),
+                message = stringResource(R.string.qp_clear_confirm_message, categoryLabel),
+                confirmLabel = stringResource(R.string.qp_clear),
+                cancelLabel = stringResource(R.string.qp_back),
+                destructive = true,
+                onConfirm = {
+                    viewModel.clearQuickPickStats(category)
+                    showClearConfirm = false
+                },
+                onDismiss = { showClearConfirm = false }
+            )
+        }
     }
 }

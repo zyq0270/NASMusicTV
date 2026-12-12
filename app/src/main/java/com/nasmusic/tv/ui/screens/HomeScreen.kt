@@ -121,7 +121,7 @@ fun HomeScreen(
             }
         }
         listBackHandler.value = handler
-        onDispose { listBackHandler.value = null }
+        onDispose { if (listBackHandler.value === handler) listBackHandler.value = null }
     }
 
     LazyColumn(

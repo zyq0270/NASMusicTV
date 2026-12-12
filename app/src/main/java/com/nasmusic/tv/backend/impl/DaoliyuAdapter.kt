@@ -341,11 +341,15 @@ class DaoliyuAdapter : BackendAdapter {
     override suspend fun getSongsByIds(ids: List<String>): List<Song> = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext emptyList()
         try {
-            val rawIds = ids.joinToString(",") { stripPrefix(it) }
-            val json = executeGet("$baseUrl/api/songs?ids=$rawIds") ?: return@withContext emptyList()
-            val data = json.getAsJsonArray("data") ?: json.getAsJsonArray("songs") ?: return@withContext emptyList()
-            data.mapNotNull { parseSong(it.asJsonObject, null) }
+            // B03（2026-12-12 审查）：整批 join 易超请求行上限且未编码；按 50 分片并逐个 URL 编码。
+            return@withContext ids.chunked(50).flatMap { chunk ->
+                val rawIds = chunk.joinToString(",") { java.net.URLEncoder.encode(stripPrefix(it), "UTF-8") }
+                val json = executeGet("$baseUrl/api/songs?ids=$rawIds") ?: return@flatMap emptyList()
+                val data = json.getAsJsonArray("data") ?: json.getAsJsonArray("songs") ?: return@flatMap emptyList()
+                data.mapNotNull { parseSong(it.asJsonObject, null) }
+            }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             emptyList()
         }
     }

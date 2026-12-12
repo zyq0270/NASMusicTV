@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -303,8 +305,14 @@ fun AppRoot(
 
         // 内容区域
         // 封面候选列表（跨屏幕复用，确保首页和 NowPlaying 使用相同的封面解析逻辑）
-        val coverCandidates = remember(currentSong?.id, networkCoverUrl) {
-            currentSong?.let { viewModel.getCoverCandidates(it) } ?: emptyList()
+        // C08（2026-12-12 审查）：getCoverCandidates 同步读音频头，原来在 remember 组合期
+        // 直接调用会卡主线程；改为 LaunchedEffect 里 withContext(IO) 解析。
+        var coverCandidates by remember { mutableStateOf(emptyList<String>()) }
+        LaunchedEffect(currentSong?.id, networkCoverUrl) {
+            val song = currentSong
+            coverCandidates = withContext(Dispatchers.IO) {
+                song?.let { viewModel.getCoverCandidates(it) } ?: emptyList()
+            }
         }
 
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -716,8 +724,12 @@ private fun VisualizerOverlay(
 
     // 封面加载 + 取色（切歌时一次，异步不阻塞）
     LaunchedEffect(currentSong?.id) {
-        val url = currentSong?.let { viewModel.getCoverCandidates(it).firstOrNull() }
-        vm.loadCover(url, currentSong?.id)
+        val song = currentSong
+        // C08：同步读文件头必须切 IO，否则这个 LaunchedEffect 等于在主线程白跑。
+        val url = withContext(Dispatchers.IO) {
+            song?.let { viewModel.getCoverCandidates(it).firstOrNull() }
+        }
+        vm.loadCover(url, song?.id)
     }
 
     // 频谱舞台（含照片墙）**恒为深色**：浅色主题不得漏入舞台与转场绘制。

@@ -146,6 +146,8 @@ internal class LxScriptHost(
             }
             withTimeoutOrNull(INVOKE_TIMEOUT_MS) { deferred.await() }
         } catch (t: Throwable) {
+            // N05（2026-12-12 审查）：取消是协作信号，不能吞成 null 继续逐档调用。
+            if (t is kotlinx.coroutines.CancellationException) throw t
             AppLog.w(DIAG, "[$scriptId] getMusicUrl($source) 失败：${describe(t)}")
             null
         } finally {

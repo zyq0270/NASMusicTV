@@ -105,17 +105,22 @@ class VocalSeparationViewModel(
     }
 
     // --- 分离模式（快速/高质量）---
-    /** 当前分离模式（同步 prefs → PlayerManager） */
+    /** 当前分离模式（UI 读 StateFlow；PlayerManager 同步走下面的直接 collect） */
     val separationMode: StateFlow<SeparationMode> = prefs.player.separationMode.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
         initialValue = SeparationMode.FAST
-    ).also { flow ->
-        // 启动时将持久化的模式同步到 PlayerManager
+    )
+
+    init {
+        // C01（2026-12-12 审查）：原实现读 stateIn 的 .value，冷启动时 DataStore 尚未发射，
+        // 拿到的是 initialValue(FAST)，用户设置的 HIGH_QUALITY 从未同步到 PlayerManager。
+        // 改为直接 collect prefs（与 PlayerViewModel crossfade 同款），保证真值落到引擎。
         viewModelScope.launch {
-            val savedMode = flow.value
-            playerManager.setSeparationMode(savedMode)
-            AppLog.d("VocalSeparationViewModel", "init: loaded separationMode=$savedMode from prefs")
+            prefs.player.separationMode.collect { mode ->
+                playerManager.setSeparationMode(mode)
+                AppLog.d("VocalSeparationViewModel", "init: applied separationMode=$mode from prefs")
+            }
         }
     }
     /** 高质量分离是否正在进行（委托 PlayerManager 状态） */

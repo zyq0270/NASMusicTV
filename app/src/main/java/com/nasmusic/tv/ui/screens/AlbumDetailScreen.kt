@@ -101,7 +101,7 @@ fun AlbumDetailScreen(
             }
         }
         listBackHandler.value = handler
-        onDispose { listBackHandler.value = null }
+        onDispose { if (listBackHandler.value === handler) listBackHandler.value = null }
     }
 
     // v2.36.0 竖屏（方案 §4.7 / P0-16、P0-24）：头部拆两行（标题行 / 操作行）+ 封面置顶 + 曲目单列

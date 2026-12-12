@@ -81,7 +81,7 @@ internal fun SongsTab(
             }
         }
         listBackHandler.value = handler
-        onDispose { listBackHandler.value = null }
+        onDispose { if (listBackHandler.value === handler) listBackHandler.value = null }
     }
 
     // 检测是否滚动接近底部，触发加载更多

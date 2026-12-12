@@ -186,40 +186,37 @@ items(presets, key = { it.name }) { preset ->
                 items(bandLabels.size) { index ->
                     val band = currentBands.getOrElse(index) { 0f }
 
-                    FocusableSurface(
-                        onClick = {
-                            // 循环递增：-10 → -9 → ... → 9 → 10 → -10 → ...
-                            val newValue = if (band >= 10f) -10f else band + 1f
-                            onAdjustBand(index, newValue)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(6.dp),
-                        focusedScale = 1.02f,
-                        animationDurationMs = 200,
-                        containerColor = NasMusicColors.Surface.copy(alpha = 0.5f),
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
-                        contentColor = NasMusicColors.TextPrimary,
-                        pressedScale = 0.98f
+                    // S05（2026-12-12 审查）：原来单一热区只能 +1dB 并环绕到 -10，
+                    // 减增益要连按 17 次。拆成 −/+ 两个热区，coerceIn 不环绕。
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = bandLabels[index],
-                                color = NasMusicColors.TextPrimary,
-                                fontSize = FontSize.body(),
-                                modifier = Modifier.width(60.dp)
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                            val dbText = if (band > 0) "+${"%.1f".format(band)} dB"
-                                         else "${"%.1f".format(band)} dB"
-                            Text(
-                                text = dbText,
-                                color = if (band != 0f) NasMusicColors.Primary
-                                        else NasMusicColors.TextSecondary,
-                                fontSize = FontSize.button()
-                            )
+                        Text(
+                            text = bandLabels[index],
+                            color = NasMusicColors.TextPrimary,
+                            fontSize = FontSize.body(),
+                            modifier = Modifier.width(60.dp)
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        FocusableSurface(onClick = { onAdjustBand(index, (band - 1f).coerceAtLeast(-10f)) }) {
+                            Text(text = "−", color = NasMusicColors.Primary,
+                                fontSize = FontSize.button(),
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp))
+                        }
+                        val dbText = if (band > 0) "+${"%.1f".format(band)} dB"
+                                     else "${"%.1f".format(band)} dB"
+                        Text(
+                            text = dbText,
+                            color = if (band != 0f) NasMusicColors.Primary
+                                    else NasMusicColors.TextSecondary,
+                            fontSize = FontSize.button(),
+                            modifier = Modifier.width(72.dp)
+                        )
+                        FocusableSurface(onClick = { onAdjustBand(index, (band + 1f).coerceAtMost(10f)) }) {
+                            Text(text = "+", color = NasMusicColors.Primary,
+                                fontSize = FontSize.button(),
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp))
                         }
                     }
                 }

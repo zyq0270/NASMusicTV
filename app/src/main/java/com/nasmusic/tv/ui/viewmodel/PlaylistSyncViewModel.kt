@@ -19,6 +19,8 @@ import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.data.model.SongSourceIdentity
 import com.nasmusic.tv.util.AppLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -187,7 +189,11 @@ class PlaylistSyncViewModel(
 
     private fun launchOperation(operation: Operation, block: suspend () -> Any?) {
         viewModelScope.launch {
-            if (!operationMutex.tryLock()) return@launch
+            if (!operationMutex.tryLock()) {
+                // C11（2026-12-12 审查）：静默 return 让用户以为按钮坏了；给出可见冲突态。
+                _state.value = _state.value.copy(error = BackendError.CONFLICT)
+                return@launch
+            }
             _state.value = PlaylistSyncUiState(
                 operation = operation,
                 busy = true,
@@ -259,19 +265,23 @@ class PlaylistSyncViewModel(
                     else -> _state.value = _state.value.copy(busy = false, completed = true, progress = 100)
                 }
             } catch (e: CancellationException) {
-                // 取消不等于推送完成：若检查点已落盘，保留可续状态供下次打开对话框使用。
-                val name = pendingCheckpointName
-                val checkpoint = if (operation == Operation.PUSH && !name.isNullOrBlank()) {
-                    runCatching { sync.checkpointFor(name) }.getOrNull()
-                } else {
-                    null
+                // C04（2026-12-12 审查）：进入本 catch 时 Job 已取消，checkpointFor 的 DataStore
+                // 挂起点会立刻再抛 CE，被 runCatching 吞成 null ⇒ canResume 恒 false。
+                // 用 NonCancellable 包住检查点读取与状态写入，保住「继续推送」语义。
+                withContext(NonCancellable) {
+                    val name = pendingCheckpointName
+                    val checkpoint = if (operation == Operation.PUSH && !name.isNullOrBlank()) {
+                        runCatching { sync.checkpointFor(name) }.getOrNull()
+                    } else {
+                        null
+                    }
+                    _state.value = _state.value.copy(
+                        busy = false,
+                        canResume = checkpoint != null,
+                        remotePlaylistId = checkpoint?.remotePlaylistId ?: _state.value.remotePlaylistId,
+                        playlistName = checkpoint?.let { name } ?: _state.value.playlistName,
+                    )
                 }
-                _state.value = _state.value.copy(
-                    busy = false,
-                    canResume = checkpoint != null,
-                    remotePlaylistId = checkpoint?.remotePlaylistId ?: _state.value.remotePlaylistId,
-                    playlistName = checkpoint?.let { name } ?: _state.value.playlistName,
-                )
                 throw e
             } catch (e: Exception) {
                 AppLog.e("PlaylistSyncViewModel", "playlist operation failed", e)

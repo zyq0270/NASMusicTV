@@ -26,6 +26,7 @@ import com.nasmusic.tv.util.LocalFilePicker
 import com.nasmusic.tv.util.StorageUtils
 import com.nasmusic.tv.util.rethrowIfCancellation
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -265,18 +266,22 @@ class DownloadViewModel(
             }
 
             // 1. 删除所有音频文件
-            var deletedBytes = 0L
-            for (e in completed) {
-                e.audioPath?.let { path ->
-                    val f = java.io.File(path)
-                    if (f.exists()) {
-                        deletedBytes += f.length()
-                        f.delete()
+            // C07（2026-12-12 审查）：File.exists/length/delete 是阻塞 IO，留在 Main 上会卡遥控器。
+            val deletedBytes = withContext(Dispatchers.IO) {
+                var bytes = 0L
+                for (e in completed) {
+                    e.audioPath?.let { path ->
+                        val f = java.io.File(path)
+                        if (f.exists()) {
+                            bytes += f.length()
+                            f.delete()
+                        }
                     }
+                    // 清理旁路文件
+                    e.coverPath?.let { java.io.File(it).delete() }
+                    e.lyricPath?.let { java.io.File(it).delete() }
                 }
-                // 清理旁路文件
-                e.coverPath?.let { java.io.File(it).delete() }
-                e.lyricPath?.let { java.io.File(it).delete() }
+                bytes
             }
 
             // 2. 清空 download_songs 表
@@ -334,17 +339,20 @@ class DownloadViewModel(
                 playerManager.pause()
             }
 
-            targets.forEach { entity ->
-                // 2. 删除文件
-                entity.audioPath?.let { path ->
-                    val f = java.io.File(path)
-                    if (f.exists()) {
-                        f.delete()
+            withContext(Dispatchers.IO) {
+                targets.forEach { entity ->
+                    // 2. 删除文件（C07：阻塞 IO 移出主线程）
+                    entity.audioPath?.let { path ->
+                        val f = java.io.File(path)
+                        if (f.exists()) {
+                            f.delete()
+                        }
                     }
+                    entity.coverPath?.let { java.io.File(it).delete() }
+                    entity.lyricPath?.let { java.io.File(it).delete() }
                 }
-                entity.coverPath?.let { java.io.File(it).delete() }
-                entity.lyricPath?.let { java.io.File(it).delete() }
-
+            }
+            targets.forEach { entity ->
                 // 3. 删除 download_songs 记录
                 repo.delete(entity.songKey)
 

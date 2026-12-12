@@ -52,6 +52,8 @@ class PlayStatsViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> = _loading
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
 
     /**
      * 展示快照变化（改过 override / 重复项隐藏）后刷新统计。
@@ -74,6 +76,7 @@ class PlayStatsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadStats() {
+        _error.value = null
         viewModelScope.launch {
             _loading.value = true
             try {
@@ -132,6 +135,8 @@ class PlayStatsViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
                 AppLog.e("PlayStatsViewModel", "loadStats failed", e)
+                // S04（2026-12-12 审查）：不能把加载失败画成「暂无数据」。
+                _error.value = e.message?.take(80) ?: "加载失败"
             } finally {
                 _loading.value = false
             }

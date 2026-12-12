@@ -48,6 +48,7 @@ class CandidatePicker(
         val pool = try {
             search(query)
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.w(DIAG, "CandidatePicker: search '$query' threw ${e.javaClass.simpleName}: ${e.message}")
             emptyList()
         }

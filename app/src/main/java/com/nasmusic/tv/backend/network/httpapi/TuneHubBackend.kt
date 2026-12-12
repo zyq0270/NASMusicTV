@@ -6,6 +6,7 @@ import com.google.gson.JsonObject
 import com.nasmusic.tv.backend.network.NetworkSongId
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.util.AppLog
+import com.nasmusic.tv.util.readBodyLimited
 import com.nasmusic.tv.util.NetAddressGuard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -271,7 +272,9 @@ class TuneHubBackend(
                     AppLog.w(TAG, "$name HTTP ${response.code}，本次失败")
                     null
                 }
-                else -> response.body?.string()?.takeIf { it.isNotBlank() }
+                else -> response.body?.source()
+                    ?.let { readBodyLimited(it, 1L * 1024 * 1024) }
+                    ?.takeIf { it.isNotBlank() }
             }
         }
     } catch (e: Exception) {

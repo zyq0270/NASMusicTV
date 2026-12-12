@@ -359,8 +359,10 @@ class NavidromeAdapter : BackendAdapter {
         try {
             val url = buildRestUrl("getSongs") + "&type=alphabeticalByName&size=$limit&offset=$offset"
 
-            val json = executeRequest(url) ?: return@withContext fallbackGetSongs(limit, offset)
-            val subsonic = json.getAsJsonObject("subsonic-response") ?: return@withContext fallbackGetSongs(limit, offset)
+            val json = executeRequest(url)
+                ?: throw IllegalStateException("Navidrome getSongs 无响应（offset=$offset）")
+            val subsonic = json.getAsJsonObject("subsonic-response")
+                ?: throw IllegalStateException("Navidrome getSongs 响应缺少 subsonic-response")
 
             // 尝试标准格式: subsonic-response > songs > song[]
             var songs = subsonic.getAsJsonObject("songs")?.getAsJsonArray("song")
@@ -372,7 +374,7 @@ class NavidromeAdapter : BackendAdapter {
             // 原实现把「songs 存在但为空数组」也当作异常触发 fallback，导致翻到末页时
             // （正常返回空数组）每次都遍历全部专辑做 N+1 请求，大曲库下卡死。
             if (songs == null) {
-                return@withContext fallbackGetSongs(limit, offset)
+                throw IllegalStateException("Navidrome getSongs 响应缺少 songs 字段（offset=$offset）")
             }
             // songs 存在但为空 → 正常末页，直接返回空列表，不再 fallback
             if (songs.size() == 0) {
@@ -409,45 +411,15 @@ class NavidromeAdapter : BackendAdapter {
                 )
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.e("NavidromeAdapter", "getSongs failed", e)
-            fallbackGetSongs(limit, offset)
+            throw e
         }
     }
 
-    /**
-     * 当 getSongs 端点不可用或返回空时的兜底方案：
-     * 遍历所有专辑获取歌曲，再按分页裁剪。
-     */
-    private suspend fun fallbackGetSongs(limit: Int, offset: Int): List<Song> = withContext(Dispatchers.IO) {
-        try {
-            AppLog.w("NavidromeAdapter", "fallbackGetSongs: falling back to album iteration")
-            // size=5000：覆盖绝大多数个人曲库规模，同时留在 Subsonic 服务端典型上限内
-            val albumUrl = buildRestUrl("getAlbumList2") + "&type=alphabeticalByName&size=5000&offset=0"
-            val json = executeRequest(albumUrl) ?: return@withContext emptyList<Song>()
-            val subsonic = json.getAsJsonObject("subsonic-response")
-            val albumList = subsonic?.getAsJsonObject("albumList2")?.getAsJsonArray("album")
-                ?: return@withContext emptyList<Song>()
-
-            val albumCount = albumList.size()
-            AppLog.w("NavidromeAdapter", "fallbackGetSongs: iterating $albumCount albums (may be slow for large libraries)")
-
-            val allSongs = supervisorScope {
-                albumList.map { albumElem ->
-                    async {
-                        val albumId = albumElem.asJsonObject.get("id")?.asString
-                            ?: return@async emptyList<Song>()
-                        getAlbumSongs(albumId)
-                    }
-                }.awaitAll().flatten()
-            }
-
-            // 按分页裁剪
-            allSongs.drop(offset).take(limit)
-        } catch (e: Exception) {
-            AppLog.e("NavidromeAdapter", "fallbackGetSongs failed", e)
-            emptyList()
-        }
-    }
+    // B01（2026-12-12 审查）：原 fallbackGetSongs 在一次分页失败时拉 size=5000 专辑列表、
+    // 每张专辑 async 一个阻塞请求且无并发上限，会把 Dispatchers.IO 占满、全 App 停摆数十秒。
+    // 已移除；分页失败直接抛，由上层 paging 的 catch 转成可见错误 + 重试。
 
     override suspend fun searchSongs(query: String): List<Song> = withContext(Dispatchers.IO) {
         try {

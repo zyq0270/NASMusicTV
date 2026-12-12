@@ -122,7 +122,7 @@ currentDimensionValues: Map<Int, Int> = emptyMap(),
             }
         }
         listBackHandler.value = handler
-        onDispose { listBackHandler.value = null }
+        onDispose { if (listBackHandler.value === handler) listBackHandler.value = null }
     }
 
     Column(modifier = modifier.fillMaxSize()) {

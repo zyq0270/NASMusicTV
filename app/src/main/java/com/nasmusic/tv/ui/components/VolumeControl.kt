@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,7 +77,17 @@ fun VolumeControl(
 ) {
     val tv = isTVDevice()
     var expanded by remember { mutableStateOf(false) }
-    val percent = (volume * 100).roundToInt()
+    // C06（2026-12-12 审查）：写盘异步，组合期 percent 是快照；连按时基于它算目标会丢步。
+    // 本地 pending 立即累加，外部 volume 变化（写盘生效/他处调节）时再同步回来。
+    var pendingPercent by remember { mutableIntStateOf((volume * 100).roundToInt()) }
+    LaunchedEffect(volume) { pendingPercent = (volume * 100).roundToInt() }
+    fun applyStep(delta: Int): Int {
+        val next = (pendingPercent + delta).coerceIn(0, 100)
+        pendingPercent = next
+        onChangeVolume(next / 100f)
+        return next
+    }
+    val percent = pendingPercent
 
     if (tv) {
         // ── TV：单一焦点面。聚焦展开、左右键调节、失焦收起 ──
@@ -89,12 +100,12 @@ fun VolumeControl(
                     when (event.key) {
                         Key.DirectionLeft -> {
                             val canDecrease = percent > 0
-                            if (canDecrease) onChangeVolume(((percent - VOLUME_STEP_PCT).coerceAtLeast(0) / 100f))
+                            if (canDecrease) applyStep(-VOLUME_STEP_PCT)
                             canDecrease
                         }
                         Key.DirectionRight -> {
                             val canIncrease = percent < 100
-                            if (canIncrease) onChangeVolume(((percent + VOLUME_STEP_PCT).coerceAtMost(100) / 100f))
+                            if (canIncrease) applyStep(VOLUME_STEP_PCT)
                             canIncrease
                         }
                         else -> false
@@ -128,7 +139,7 @@ fun VolumeControl(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 VolumeStepButton(text = "-") {
-                    onChangeVolume(((percent - VOLUME_STEP_PCT).coerceAtLeast(0) / 100f))
+                    applyStep(-VOLUME_STEP_PCT)
                 }
                 VolumeCenterSurface(
                     percent = percent,
@@ -136,7 +147,7 @@ fun VolumeControl(
                     onClick = { expanded = false }
                 )
                 VolumeStepButton(text = "+") {
-                    onChangeVolume(((percent + VOLUME_STEP_PCT).coerceAtMost(100) / 100f))
+                    applyStep(VOLUME_STEP_PCT)
                 }
             }
         } else {

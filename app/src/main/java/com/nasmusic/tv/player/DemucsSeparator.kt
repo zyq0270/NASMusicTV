@@ -16,6 +16,8 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.FloatBuffer
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -445,6 +447,9 @@ class DemucsSeparator(private val context: Context) {
             // 末轮恰好读到文件尾，绝不越过 EOF。
             java.io.RandomAccessFile(tempFile, "r").use { raf ->
                 while (startSample < totalSamples) {
+                    // P07（2026-12-12 审查）：段循环是 CPU 密集同步推理，取消只在挂起点生效，
+                    // 每帧显式检查 isActive，退出应用/服务销毁时能及时停手。
+                    if (!currentCoroutineContext().isActive) return null
                     val segLen = minOf(SEGMENT_SAMPLES, totalSamples - startSample)
 
                     // 每帧 = L/R 两个 big-endian float32 = 8 字节；回退到本窗口全局起点读取。
@@ -512,6 +517,8 @@ class DemucsSeparator(private val context: Context) {
                 }
             }
 
+            // P07：写盘/切伴奏前再查一次取消，避免把已取消的推理结果落盘。
+            if (!currentCoroutineContext().isActive) return null
             // 冲刷最后一段遗留的 pending 尾部（全局位置仍 < totalSamples 的部分）
             pendingL?.let { pl ->
                 val pr = pendingR!!

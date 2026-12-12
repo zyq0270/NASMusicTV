@@ -476,21 +476,25 @@ class JellyfinAdapter : BackendAdapter {
     override suspend fun getSongsByIds(ids: List<String>): List<Song> = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext emptyList()
         try {
-            // Jellyfin 支持 ?Ids=id1,id2,id3 批量查询
+            // B03（2026-12-12 审查）：Jellyfin item id 是 32 位 GUID，整批 join 会超过
+            // 8KB 请求行上限返回 414 → 整批取空。按 50 个一批查询后合并（Feiniu 同款口径）。
             val fields = "PrimaryImageAspectRatio,SortName,ParentId,RunTimeTicks,Album,AlbumArtist,Artists,ArtistItems,IndexNumber,ParentIndexNumber,ProductionYear,Genres"
-            val idsParam = ids.joinToString(",")
-            val url = "$baseUrl/Items?" +
-                    "IncludeItemTypes=Audio&" +
-                    "Recursive=true&" +
-                    "fields=$fields&" +
-                    "UserId=$userId&" +
-                    "$SONGS_DTO_TRIM" +
-                    "Ids=$idsParam&" +
-                    "Limit=${ids.size}"
-            val json = executeJsonRequest(url) ?: return@withContext emptyList()
-            val items = json.getAsJsonArray("Items") ?: return@withContext emptyList()
-            items.mapNotNull { jsonObjectToSong(it.asJsonObject, null) }
+            return@withContext ids.chunked(50).flatMap { chunk ->
+                val idsParam = chunk.joinToString(",")
+                val url = "$baseUrl/Items?" +
+                        "IncludeItemTypes=Audio&" +
+                        "Recursive=true&" +
+                        "fields=$fields&" +
+                        "UserId=$userId&" +
+                        "$SONGS_DTO_TRIM" +
+                        "Ids=$idsParam&" +
+                        "Limit=${chunk.size}"
+                val json = executeJsonRequest(url) ?: return@flatMap emptyList()
+                val items = json.getAsJsonArray("Items") ?: return@flatMap emptyList()
+                items.mapNotNull { jsonObjectToSong(it.asJsonObject, null) }
+            }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.e("JellyfinAdapter", "getSongsByIds failed", e)
             emptyList()
         }
@@ -1089,8 +1093,10 @@ class JellyfinAdapter : BackendAdapter {
                         "Recursive=true&fields=$fields&UserId=$userId&" +
                         "$SONGS_DTO_TRIM" +
                         "StartIndex=$startIndex&Limit=$pageSize"
-                val json = executeJsonRequest(url) ?: break
-                val items = json.getAsJsonArray("Items") ?: break
+                val json = executeJsonRequest(url)
+                    ?: throw IllegalStateException("Jellyfin getFavorites 第 ${startIndex / pageSize + 1} 页无响应")
+                val items = json.getAsJsonArray("Items")
+                    ?: throw IllegalStateException("Jellyfin getFavorites 缺少 Items")
                 for (item in items) {
                     jsonObjectToSong(item.asJsonObject, null)?.let { allSongs.add(it) }
                 }
@@ -1101,8 +1107,9 @@ class JellyfinAdapter : BackendAdapter {
             AppLog.d("JellyfinAdapter", "getFavorites: ${allSongs.size} favorites")
             allSongs
         } catch (e: Exception) {
+            e.rethrowIfCancellation()
             AppLog.e("JellyfinAdapter", "getFavorites failed", e)
-            emptyList()
+            throw e
         }
     }
 
@@ -1160,8 +1167,10 @@ class JellyfinAdapter : BackendAdapter {
                         "fields=$fields&UserId=$userId&Genres=$encodedGenre&" +
                         "$SONGS_DTO_TRIM" +
                         "StartIndex=$startIndex&Limit=$pageSize"
-                val json = executeJsonRequest(url) ?: break
-                val items = json.getAsJsonArray("Items") ?: break
+                val json = executeJsonRequest(url)
+                    ?: throw IllegalStateException("Jellyfin getSongsByGenre 第 ${startIndex / pageSize + 1} 页无响应")
+                val items = json.getAsJsonArray("Items")
+                    ?: throw IllegalStateException("Jellyfin getSongsByGenre 缺少 Items")
                 for (item in items) {
                     jsonObjectToSong(item.asJsonObject, null)?.let { allSongs.add(it) }
                 }
@@ -1170,8 +1179,9 @@ class JellyfinAdapter : BackendAdapter {
             }
             allSongs
         } catch (e: Exception) {
+            e.rethrowIfCancellation()
             AppLog.e("JellyfinAdapter", "getSongsByGenre failed", e)
-            emptyList()
+            throw e
         }
     }
 
@@ -1190,8 +1200,10 @@ class JellyfinAdapter : BackendAdapter {
                         "fields=$fields&UserId=$userId&Years=$years&" +
                         "$SONGS_DTO_TRIM" +
                         "StartIndex=$startIndex&Limit=$pageSize"
-                val json = executeJsonRequest(url) ?: break
-                val items = json.getAsJsonArray("Items") ?: break
+                val json = executeJsonRequest(url)
+                    ?: throw IllegalStateException("Jellyfin getSongsByYearRange 第 ${startIndex / pageSize + 1} 页无响应")
+                val items = json.getAsJsonArray("Items")
+                    ?: throw IllegalStateException("Jellyfin getSongsByYearRange 缺少 Items")
                 for (item in items) {
                     jsonObjectToSong(item.asJsonObject, null)?.let { allSongs.add(it) }
                 }
@@ -1200,8 +1212,9 @@ class JellyfinAdapter : BackendAdapter {
             }
             allSongs
         } catch (e: Exception) {
+            e.rethrowIfCancellation()
             AppLog.e("JellyfinAdapter", "getSongsByYearRange failed", e)
-            emptyList()
+            throw e
         }
     }
 

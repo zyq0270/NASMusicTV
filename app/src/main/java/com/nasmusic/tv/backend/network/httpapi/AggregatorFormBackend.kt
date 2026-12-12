@@ -7,6 +7,7 @@ import com.nasmusic.tv.backend.network.NetworkSongId
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.util.AppLog
 import com.nasmusic.tv.util.NetAddressGuard
+import com.nasmusic.tv.util.readBodyLimited
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.FormBody
@@ -87,8 +88,10 @@ abstract class AggregatorFormBackend(
         // 拆成两步时两个并行 prefetch 会同时读到「未取过链」而双双放行。
         if (!throttle.beginResolve("${song.title}|${song.artist}")) return@withContext null
         try {
-            // 直链时效短 ⇒ 以播放时重新搜索解析为准（方案 §9.2）
-            val body = postSearchForm(song.title, platform)
+            // N01（2026-12-12 审查）：原实现只按 title 搜、匹配不到退回首条 ⇒ 点 A 歌听到 B 歌。
+            // 改为 title+artist 联合搜，且只认精确 songid；匹配失败返回 null 交上层回退 Meting。
+            val query = if (song.artist.isBlank()) song.title else "${song.title} ${song.artist}"
+            val body = postSearchForm(query, platform)
             val direct = pickDirectUrl(body, netId) ?: run {
                 health.markFailure()
                 return@withContext null
@@ -101,7 +104,9 @@ abstract class AggregatorFormBackend(
                 health.markFailure()
                 return@withContext null
             }
-            followToFinal(guarded)
+            val finalUrl = followToFinal(guarded)
+            if (finalUrl != null) health.markSuccess()
+            finalUrl
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             AppLog.w(TAG, "$name resolve error: ${e.message}")
@@ -190,7 +195,6 @@ abstract class AggregatorFormBackend(
             val obj = root[i].asJsonObject
             obj.str("songid")?.let { it to obj.str("url") }
         }.firstOrNull { (id, _) -> id == netId }?.second
-            ?: root[0].asJsonObject.str("url")
     } catch (e: Exception) {
         if (e is kotlinx.coroutines.CancellationException) throw e
         AppLog.w(TAG, "$name pickDirectUrl error: ${e.message}")
@@ -249,7 +253,12 @@ abstract class AggregatorFormBackend(
                                 result = guardPlayUrl(response.request.url.toString())
                                 done = true
                             }
-                            else -> done = true
+                            else -> {
+                                // N09（2026-12-12 审查）：部分 CDN 对 HEAD 返回 405/403 但 GET 可用，
+                                // 回退返回首跳已守卫的 URL，不丢弃可用直链。
+                                result = guardPlayUrl(url)
+                                done = true
+                            }
                         }
                     }
             }
@@ -267,15 +276,21 @@ abstract class AggregatorFormBackend(
                 429 -> {
                     throttle.onTooManyRequests()
                     health.markUnavailable()
+                    // N07（2026-12-12 审查）：cookie/预热态失效必须允许本进程重新预热，
+                    // 否则冷却到期后仍用旧 cookie 永久循环失败。
+                    warmedUp = false
                     AppLog.w(TAG, "$name 命中 429，熔断 5 分钟")
                     null
                 }
                 !in 200..299 -> {
                     health.markFailure()
+                    warmedUp = false
                     AppLog.w(TAG, "$name HTTP ${response.code}，本次失败")
                     null
                 }
-                else -> response.body?.string()?.takeIf { it.isNotBlank() }
+                else -> response.body?.source()
+                    ?.let { readBodyLimited(it, MAX_RESPONSE_BYTES) }
+                    ?.takeIf { it.isNotBlank() }
             }
         }
     } catch (e: Exception) {
@@ -298,6 +313,9 @@ abstract class AggregatorFormBackend(
 
         /** 单请求超时（方案 §4C 数值定稿：新层独立 2s） */
         private const val REQUEST_TIMEOUT_MS = 2_000L
+
+        /** N08（2026-12-12 审查）：httpapi 响应体上限，防第三方回超大正文 OOM。 */
+        private const val MAX_RESPONSE_BYTES = 1L * 1024 * 1024
 
         /** H2：HEAD 手动重定向最大跳数（防环）。 */
         private const val MAX_REDIRECT_HOPS = 5

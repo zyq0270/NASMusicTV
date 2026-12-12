@@ -138,6 +138,9 @@ class ShortTrackReplacementCoordinator(
                         latest.queue.getOrNull(index)?.id != song.id
                     ) {
                         AppLog.e(TAG, "reload: 结果已过期丢弃 mode=$mode title='${song.title}'")
+                        // P08（2026-12-12 审查）：AUTO_SHORT 先 pause() 了，作废分支必须恢复播放，
+                        // 否则永久停在暂停态。
+                        if (mode == Mode.AUTO_SHORT && wasPlaying) app.playerManager.resume()
                         Outcome.Discarded
                     } else {
                         AppLog.e(TAG, "reload: 命中 strategy=${hit.strategy} mode=$mode title='${song.title}'")

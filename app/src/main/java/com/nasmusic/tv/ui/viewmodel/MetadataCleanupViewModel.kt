@@ -34,6 +34,7 @@ data class MetadataCleanupEntry(
 
 data class MetadataCleanupUiState(
     val loading: Boolean = true,
+    val error: String? = null,
     val songs: List<MetadataCleanupEntry> = emptyList(),
     val overrides: Map<String, MetadataOverride> = emptyMap(),
     val duplicateMatches: List<DuplicateMatch> = emptyList(),
@@ -110,6 +111,7 @@ class MetadataCleanupViewModel(app: Application) : AndroidViewModel(app) {
     private val readModel = nasMusicApp.localMusicRepository.readModel
     private val rawSongs = MutableStateFlow<List<MetadataCleanupEntry>>(emptyList())
     private val loading = MutableStateFlow(true)
+    private val error = MutableStateFlow<String?>(null)
     private var loadJob: kotlinx.coroutines.Job? = null
     private var loadGeneration = 0L
     /** 重复项边的所有写操作共用一把锁；put/remove 各自 edit，不能交错。 */
@@ -139,7 +141,8 @@ class MetadataCleanupViewModel(app: Application) : AndroidViewModel(app) {
                 .filter { match -> match.first.stableKey !in hiddenKeys && match.second.stableKey !in hiddenKeys },
             resolutions = resolutionMap,
         )
-    }.flowOn(Dispatchers.Default).stateIn(
+    }.combine(error) { state, loadError -> state.copy(error = loadError) }
+        .flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = MetadataCleanupUiState(),
@@ -150,6 +153,7 @@ class MetadataCleanupViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun load() {
+        error.value = null
         loadJob?.cancel()
         val generation = ++loadGeneration
         loadJob = viewModelScope.launch {
@@ -195,8 +199,10 @@ class MetadataCleanupViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                // 整理页失败时保留上一批原始数据，下重开页面试。
+            } catch (e: Exception) {
+                // C09（2026-12-12 审查）：原实现静默吞掉，用户只看到「无歌曲」且无重试。
+                com.nasmusic.tv.util.AppLog.e("MetadataCleanupVM", "load failed: ${e.message}", e)
+                error.value = e.message?.take(80) ?: "加载失败"
             } finally {
                 if (generation == loadGeneration) loading.value = false
             }

@@ -19,8 +19,9 @@ import java.io.File
  *
  * 本测试把 [LighthouseGlScene] 源码里每一条 `glUniform*` 调用，与各 program 的**最终拼接源码**
  * （[LighthouseShaders]，即真机编译的那一份）里声明的类型逐条对账，并要求每个声明过的 uniform
- * 至少被上传一次（白名单除外）。经助手转发的上传（`uploadDrift(prog, "名字", …)` 体内写的是
- * `loc(name)` 变量）按助手**体内实际使用的 glUniform 尺寸**纳入同一套对账。
+ * 至少被上传一次（白名单除外）。经助手转发的上传（`uploadDrift(prog, "名字", …)` /
+ * `uploadMatrix(prog, "名字", …)` 体内写的是 `loc(name)` 变量）按助手**体内实际使用的 glUniform
+ * 尺寸**纳入同一套对账。
  *
  * ⛔ 离线 harness 是「照着色器声明」手写的，和 Kotlin 上传代码不是同一份数据源——所以 harness
  *    能出图并不代表真机能；只有本测试在对账真机走的那条路。
@@ -35,6 +36,8 @@ class LighthouseUniformUploadGateTest {
     private val matRe = Regex("glUniformMatrix(\\d)fv\\(\\s*(?:\\w+\\.)?loc\\(\"(\\w+)\"\\)")
     private val driftCallRe = Regex("uploadDrift\\(\\s*\\w+\\s*,\\s*\"(\\w+)\"")
     private val helperBodyCallRe = Regex("glUniform(\\d)[fi]v?\\(\\s*\\w+\\.loc\\(name\\)")
+    private val matrixHelperCallRe = Regex("uploadMatrix\\(\\s*(?:\\w+\\s*,\\s*)?\"(\\w+)\"")
+    private val helperMatrixBodyCallRe = Regex("glUniformMatrix(\\d)fv\\(\\s*(?:\\w+\\.)?loc\\(name\\)")
 
     private val floatComponents = mapOf("float" to 1, "vec2" to 2, "vec3" to 3, "vec4" to 4)
 
@@ -102,6 +105,24 @@ class LighthouseUniformUploadGateTest {
         return names.associateWith { n }
     }
 
+    /**
+     * 经 `uploadMatrix(prog, "名字", …)` 转发的矩阵上传：名字 → 助手体内实际使用的矩阵维数。
+     * V01 用该助手复用直接缓冲区，门禁不能因此漏掉投影 / 视图 / 模型矩阵。
+     */
+    private fun matrixHelperUploads(src: String): Map<String, Int> {
+        assertTrue("uploadMatrix 助手不存在（若改名/内联，请同步本门禁）", src.contains("fun uploadMatrix("))
+        val sizes = helperMatrixBodyCallRe.findAll(src).map { it.groupValues[1].toInt() }.toSet()
+        assertEquals(
+            "uploadMatrix 体内必须恰好是一种 glUniformMatrix 尺寸（实际 $sizes）",
+            1,
+            sizes.size,
+        )
+        val n = sizes.first()
+        val names = matrixHelperCallRe.findAll(src).map { it.groupValues[1] }.toList()
+        assertTrue("uploadMatrix 应至少被调用一次", names.isNotEmpty())
+        return names.associateWith { n }
+    }
+
     @Test
     fun `every glUniform call matches the declared uniform type`() {
         val declared = declaredTypes()
@@ -134,6 +155,11 @@ class LighthouseUniformUploadGateTest {
                 problems += "$name: uploadDrift forwards glUniform${n}f but declared $types"
             }
         }
+        for ((name, n) in matrixHelperUploads(src)) {
+            val types = declared[name]
+            if (types == null) problems += "$name: uploadMatrix forwards glUniformMatrix${n}fv but not declared"
+            else if ("mat$n" !in types) problems += "$name: uploadMatrix forwards glUniformMatrix${n}fv but declared $types"
+        }
         for (m in matRe.findAll(src)) {
             val n = m.groupValues[1]
             val name = m.groupValues[2]
@@ -154,6 +180,7 @@ class LighthouseUniformUploadGateTest {
         for (m in callRe.findAll(src)) uploaded += m.groupValues[3]
         for (m in matRe.findAll(src)) uploaded += m.groupValues[2]
         uploaded += helperUploads(src).keys
+        uploaded += matrixHelperUploads(src).keys
         val missing = declaredTypes().keys
             .filter { it !in uploaded && it !in neverUploaded }
             .sorted()

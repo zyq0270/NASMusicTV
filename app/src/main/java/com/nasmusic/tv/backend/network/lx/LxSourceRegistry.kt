@@ -60,8 +60,18 @@ internal class LxSourceRegistry(
     /** 该平台取链失败：连续第 [FAIL_THRESHOLD] 次进 `Degraded` */
     fun markFailure(scriptId: String, source: String) {
         val key = Key(scriptId, source)
-        val streak = (failureStreak[key] ?: 0) + 1
-        failureStreak[key] = streak
+        // N03（2026-12-12 审查）：原「读→改→写」非原子，并行 prefetch 会丢更新 ⇒ 死平台永不降级。
+        // 照抄 MetingEndpointHealth 的 putIfAbsent/replace CAS（API 1 方法，不用 API24 的 merge）。
+        var streak: Int
+        while (true) {
+            val old = failureStreak[key]
+            if (old == null) {
+                if (failureStreak.putIfAbsent(key, 1) == null) { streak = 1; break }
+            } else {
+                streak = old + 1
+                if (failureStreak.replace(key, old, streak)) break
+            }
+        }
         if (streak >= FAIL_THRESHOLD) {
             degradedUntil[key] = clock() + COOLDOWN_MS
         }
