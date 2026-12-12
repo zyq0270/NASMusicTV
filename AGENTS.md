@@ -356,6 +356,16 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
       附录整体搬上 `main`，「私有附录」这层结构**已取消** ⇒ 两分支文档从此**逐字节一致**。
       ⚠️ 同步文档**只走覆盖**：先在 `main` 提交，再 `git checkout main -- <路径>` 覆盖到私有分支；
       ⛔ 不要 cherry-pick + 手工合并 + 顺延编号（那会重新制造编号撞车）。
+      ⭐ **自动同步（所有者 2026-12-12 明示「以后自动同步私有分支」）**：`main` 上任何
+      **共享文件**改动（源码 / 测试 / 文档 / 版本号）本地提交后，**默认立刻同步到 `feat/e51-private`
+      并本地提交，不再反问「要不要同步」**；同步完切回 `main`，只报告结果。
+      · 源码走「本次改动的增量」：`git diff <改动前提交> <新提交> -- <文件> > delta.patch`，
+        在私有分支 `git apply --3way`，冲突一律取 `main` 侧；新增文件直接拷。
+      · ⛔ **不要** `git checkout main -- <共享源码>` 整体覆盖 —— 私有分支共享源码基线**落后于 main**
+        （例：`NowPlayingScreen.kt` 少 120+ 行、缺 `ImmersiveThinProgress` / `onReloadCurrentSong`），
+        整体覆盖会把私有分支上尚未同步的旧差异一起冲掉。
+      · 文档仍走上一条的「只走覆盖」；同步后跑 `python scripts/check_doc_parity.py` 确认 0 差异。
+      · 同步仍是**本地提交**：⛔ 不 push / tag / release，也不因此给远端建 Release。
     · **资产** `app/src/main/assets/e52_highway/`（上游 Slow Roads 贴图与模型）
     · **debug 探针** `app/src/debug/**`（GL probe / E52 的 P0 探针）
     · **移植件与其工具**（`scripts/lofi_*`、`scripts/e52/**`、`scripts/e51/tools/**`、
