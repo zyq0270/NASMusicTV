@@ -11,10 +11,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -296,6 +301,16 @@ object NasOverlayColors {
     /** 模态弹窗遮罩（Dialog 系统窗口层，不随主题变） */
     val DialogScrim = Color(0xB3000000)
 }
+
+/**
+ * 写真模式高亮色：暖橙（目标稿目测 `#E4684C`，实机取色待回填）。
+ *
+ * ⛔ 刻意**不进 [NasPalette]**：写真模式的当前行 / 强调色恒为暖橙（决策 Q3：默认固定暖橙，
+ * 不跟随写真主色）。塞进调色板会变成「深浅两套主题各出一个橙」，也会让 P2 的
+ * 「跟随写真主色」开关无处落脚 —— 那时只需把该开关读到的颜色传进
+ * [photoLyricsThemeData] / `PhotoLyricsTheme` 的 `accent` 参数即可。
+ */
+val PhotoAccent: Color = Color(0xFFE4684C)
 
 /** 在指定调色板下强制渲染子树（频谱舞台 / 照片墙专用） */
 @Composable
@@ -595,6 +610,70 @@ private fun lyricsThemeData(palette: NasPalette): LyricsThemeData = LyricsThemeD
 
 /** CompositionLocal：提供当前设备对应的歌词主题 */
 val LocalLyricsTheme = staticCompositionLocalOf { lyricsThemeData(NasPalettes.Dark) }
+
+/**
+ * 写真模式歌词主题（暖橙当前行 + 文字阴影），供 `PhotoLyricsTheme` 局部覆盖用。
+ *
+ * 方案 §7.1 里记作 `PhotoLyricsThemeData`；因为它返回的是 `LyricsThemeData` **值**、
+ * 不是 Composable 内容，按 Compose 命名约定用小驼峰（与大驼峰 [LocalLyricsTheme] 区分）。
+ *
+ * ⛔ 不改全局 [lyricsThemeData]：普通播放页 / 沉浸页封面·黑胶档的当前行仍是主题主色（青色），
+ * 暖橙只在写真档的歌词子树里生效（方案 §5.4）。
+ *
+ * 规格（方案 §5.4）：
+ *  - 当前行 `DisplayLarge` SemiBold + [PhotoAccent]，阴影黑 0.55 / 偏移 0、2dp / 模糊 14dp；
+ *  - 普通行 `Display` Normal + 白 92%，阴影黑 0.40 / 模糊 10dp；
+ *  - 次要行 `Title` Normal + 白 70%，阴影黑 0.30 / 模糊 8dp。
+ *
+ * ⚠️ `TextStyle.shadow` 的 `blurRadius` / `offset` 单位是 **px**，所以这里按当前 density
+ * 从 dp 换算。直接写 `blurRadius = 14f` 在 2x 屏上只有一半的柔和度，电视与手机会长得不一样。
+ *
+ * @param accent 当前行颜色（默认 [PhotoAccent]；P2「跟随写真主色」时由调用方传入取色结果）
+ * @param lowQualityBackdrop 低清卡片档（LOW）的扩展底是放大的小头像，色块更碎 ⇒ 阴影略加重
+ */
+@Composable
+fun photoLyricsThemeData(
+    accent: Color = PhotoAccent,
+    lowQualityBackdrop: Boolean = false,
+): LyricsThemeData {
+    val density = LocalDensity.current
+    val boost = if (lowQualityBackdrop) PHOTO_LOW_QUALITY_SHADOW_BOOST else 1f
+    return LyricsThemeData(
+        currentLine = TextStyle(
+            fontSize = FontSize.displayLarge(),
+            fontWeight = FontWeight.SemiBold,
+            color = accent,
+            shadow = photoTextShadow(density, 0.55f * boost, offsetYDp = 2.dp, blurDp = 14.dp),
+        ),
+        normalLine = TextStyle(
+            fontSize = FontSize.display(),
+            fontWeight = FontWeight.Normal,
+            color = NasOverlayColors.OnArtwork,
+            shadow = photoTextShadow(density, 0.40f * boost, offsetYDp = 0.dp, blurDp = 10.dp),
+        ),
+        dimLine = TextStyle(
+            fontSize = FontSize.title(),
+            fontWeight = FontWeight.Normal,
+            color = NasOverlayColors.OnArtworkSecondary,
+            shadow = photoTextShadow(density, 0.30f * boost, offsetYDp = 0.dp, blurDp = 8.dp),
+        ),
+    )
+}
+
+/** 低清档的阴影加重系数（详见 [photoLyricsThemeData] 的 `lowQualityBackdrop`） */
+private const val PHOTO_LOW_QUALITY_SHADOW_BOOST = 1.15f
+
+/** 写真歌词阴影（dp → px 换算，clamp 到 0.85 以免纯黑糊字） */
+private fun photoTextShadow(
+    density: Density,
+    alpha: Float,
+    offsetYDp: Dp,
+    blurDp: Dp,
+): Shadow = Shadow(
+    color = Color.Black.copy(alpha = alpha.coerceIn(0f, 0.85f)),
+    offset = Offset(0f, with(density) { offsetYDp.toPx() }),
+    blurRadius = with(density) { blurDp.toPx() },
+)
 
 /**
  * 手机端紧凑 UI 尺度

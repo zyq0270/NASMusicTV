@@ -1958,4 +1958,10 @@
     <string name="settings_extended_reload_scope">扩展重解析范围</string>
     <string name="settings_extended_reload_scope_desc">找不到新的可播版本时，再按歌名搜索歌手为空或「-」的同名曲，以及现场版等版本，默认关闭</string>
     <string name="np_reload_switched_extended">已切换到扩展范围的版本（歌手或版本与原曲不同）</string>
+    <!-- 写真方案 §7.2 / §12.8：沉浸页写真模式 -->
+    <string name="photo_mode">写真</string>
+    <string name="photo_empty">暂无写真</string>
+    <string name="photo_carousel">写真轮播</string>
+    <string name="photo_carousel_interval">轮播间隔</string>
+    <string name="photo_carousel_off">关闭</string>
 </resources>

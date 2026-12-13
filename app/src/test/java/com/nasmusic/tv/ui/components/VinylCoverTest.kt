@@ -13,21 +13,35 @@ import org.junit.Test
  */
 class VinylCoverTest {
 
-    // ── T1 样式切换：两值循环，不越界 ──
+    // ── T1 样式切换：三值循环，不越界（COVER → VINYL → PHOTO → COVER）──
     @Test
-    fun `COVER 上下键各切一次都回到 COVER`() {
+    fun `三档顺序循环且首尾相接`() {
         assertEquals(ImmersiveCoverStyle.VINYL, ImmersiveCoverStyle.COVER.next())
-        assertEquals(ImmersiveCoverStyle.VINYL, ImmersiveCoverStyle.COVER.previous())
-        assertEquals(ImmersiveCoverStyle.COVER, ImmersiveCoverStyle.VINYL.next())
+        assertEquals(ImmersiveCoverStyle.PHOTO, ImmersiveCoverStyle.VINYL.next())
+        assertEquals(ImmersiveCoverStyle.COVER, ImmersiveCoverStyle.PHOTO.next())
+
+        assertEquals(ImmersiveCoverStyle.PHOTO, ImmersiveCoverStyle.COVER.previous())
         assertEquals(ImmersiveCoverStyle.COVER, ImmersiveCoverStyle.VINYL.previous())
+        assertEquals(ImmersiveCoverStyle.VINYL, ImmersiveCoverStyle.PHOTO.previous())
     }
 
     @Test
-    fun `连续切 100 次仍在两值内循环`() {
+    fun `任意样式 next 再 previous 回到自身`() {
+        for (style in ImmersiveCoverStyle.entries) {
+            assertEquals(style, style.next().previous())
+            assertEquals(style, style.previous().next())
+        }
+    }
+
+    @Test
+    fun `连续切 100 次仍按三值取模循环`() {
         var style = ImmersiveCoverStyle.COVER
-        repeat(100) { style = style.next() }
-        // 偶数次 next 回到 COVER
+        // 99 = 3 × 33 圈 ⇒ 回到起点
+        repeat(99) { style = style.next() }
         assertEquals(ImmersiveCoverStyle.COVER, style)
+        // 第 100 步 = 33 圈 + 1 步 ⇒ 落到黑胶（不再是两值时代的 COVER）
+        style = style.next()
+        assertEquals(ImmersiveCoverStyle.VINYL, style)
     }
 
     // ── T2 上下滑阈值（80dp 口径）──
@@ -38,6 +52,14 @@ class VinylCoverTest {
             ImmersiveCoverStyle.VINYL,
             styleAfterVerticalSwipe(-81f, threshold, ImmersiveCoverStyle.COVER),
         )
+        assertEquals(
+            ImmersiveCoverStyle.PHOTO,
+            styleAfterVerticalSwipe(-81f, threshold, ImmersiveCoverStyle.VINYL),
+        )
+        assertEquals(
+            ImmersiveCoverStyle.COVER,
+            styleAfterVerticalSwipe(-81f, threshold, ImmersiveCoverStyle.PHOTO),
+        )
     }
 
     @Test
@@ -46,6 +68,14 @@ class VinylCoverTest {
         assertEquals(
             ImmersiveCoverStyle.COVER,
             styleAfterVerticalSwipe(81f, threshold, ImmersiveCoverStyle.VINYL),
+        )
+        assertEquals(
+            ImmersiveCoverStyle.VINYL,
+            styleAfterVerticalSwipe(81f, threshold, ImmersiveCoverStyle.PHOTO),
+        )
+        assertEquals(
+            ImmersiveCoverStyle.PHOTO,
+            styleAfterVerticalSwipe(81f, threshold, ImmersiveCoverStyle.COVER),
         )
     }
 

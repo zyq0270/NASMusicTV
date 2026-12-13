@@ -51,6 +51,26 @@ class DeezerBackdropService(
         }
     }
 
+    /**
+     * 写真链精简路径：只 search→artist，不拉 albums（§12.3 S2 / §13.2 A26）。
+     *
+     * 原 [resolve] 是 3 次串行 HTTP，写真链把它包在 2.5s 里容易夭折；写真只需要一张艺人图，
+     * 专辑封面属于 ALBUM 档、会被丢弃。⛔ 不改 [resolve]：K 歌背景仍需要 albums 分支。
+     */
+    suspend fun artistImageUrl(artistName: String): String? = withContext(Dispatchers.IO) {
+        if (artistName.isBlank()) return@withContext null
+        try {
+            val query = URLEncoder.encode(artistName.trim(), "UTF-8")
+            val id = get("$BASE_URL/search/artist?q=$query&limit=1")
+                ?.let { parseFirstArtistId(it) }
+                ?: return@withContext null
+            get("$BASE_URL/artist/$id")?.let { parseArtistImage(it) }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "artistImageUrl failed for '$artistName': ${e.message?.take(60)}")
+            null
+        }
+    }
+
     private fun get(url: String): String? = try {
         val request = Request.Builder()
             .url(url)

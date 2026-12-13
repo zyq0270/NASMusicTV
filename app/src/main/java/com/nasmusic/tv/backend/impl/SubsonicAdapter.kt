@@ -11,7 +11,9 @@ import com.nasmusic.tv.backend.backendErrorFromThrowable
 import com.nasmusic.tv.backend.subsonicBackendError
 import com.nasmusic.tv.data.model.Album
 import com.nasmusic.tv.data.model.Artist
+import com.nasmusic.tv.data.model.BackendArtistPhoto
 import com.nasmusic.tv.data.model.Genre
+import com.nasmusic.tv.data.model.PhotoQuality
 import com.nasmusic.tv.data.model.Playlist
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.data.model.SongTechnicalInfo
@@ -995,6 +997,45 @@ class SubsonicAdapter : BackendAdapter {
     /** Subsonic 后端的艺人图常是 Last.fm 的 http 外链，Android 9+ 默认禁明文 ⇒ 统一升 https。 */
     private fun String.toHttps(): String =
         if (startsWith("http://")) replace("http://", "https://") else this
+
+    /**
+     * 写真候选：与 [getArtistPortraitUrl] 同源同口径 ——
+     * `getArtistInfo2.largeImageUrl` / `getArtist.artistImageUrl` 记 MEDIUM，
+     * `mediumImageUrl` 尺寸偏小记 LOW。
+     *
+     * ⛔ 不掺 `getCoverArt` / 专辑封面：那是 ALBUM 档，写真链会丢弃。
+     */
+    override suspend fun getArtistPhotoUrls(
+        artistId: String?,
+        artistName: String,
+    ): List<BackendArtistPhoto> = withContext(Dispatchers.IO) {
+        val id = artistId?.takeIf { it.isNotBlank() } ?: return@withContext emptyList()
+        try {
+            val result = mutableListOf<BackendArtistPhoto>()
+            fun str(obj: JsonObject?, key: String): String? =
+                obj?.takeIf { it.has(key) && !it.get(key).isJsonNull }
+                    ?.get(key)?.asString?.takeIf { it.isNotBlank() }
+
+            val infoJson = executeRequest(buildRestUrl("getArtistInfo2") + "&id=$id&count=1")
+            val info = infoJson?.getAsJsonObject("subsonic-response")?.getAsJsonObject("artistInfo2")
+            str(info, "largeImageUrl")?.let {
+                result.add(BackendArtistPhoto(it.toHttps(), PhotoQuality.MEDIUM))
+            }
+            str(info, "mediumImageUrl")?.let {
+                result.add(BackendArtistPhoto(it.toHttps(), PhotoQuality.LOW))
+            }
+
+            val artistJson = executeRequest(buildRestUrl("getArtist") + "&id=$id")
+            val artist = artistJson?.getAsJsonObject("subsonic-response")?.getAsJsonObject("artist")
+            str(artist, "artistImageUrl")?.let {
+                result.add(BackendArtistPhoto(it.toHttps(), PhotoQuality.MEDIUM))
+            }
+            result.distinctBy { it.url.substringBefore('?') }.take(3)
+        } catch (e: Exception) {
+            AppLog.w("SubsonicAdapter", "getArtistPhotoUrls failed: ${e.message?.take(60)}")
+            emptyList()
+        }
+    }
 
     /**
      * K歌背景：歌手 coverArt + 该歌手全部专辑封面 + artistImageUrl / getArtistInfo2 大图。

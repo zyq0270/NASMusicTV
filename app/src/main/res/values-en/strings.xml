@@ -1944,4 +1944,10 @@
     <string name="settings_extended_reload_scope">Widen re-resolve scope</string>
     <string name="settings_extended_reload_scope_desc">When no new playable version is found, search by title only for same-title songs with an unmarked artist, or live and other versions. Off by default.</string>
     <string name="np_reload_switched_extended">Switched to a version found with the widened scope (different artist or version)</string>
+    <!-- Portrait mode (immersive page) -->
+    <string name="photo_mode">Portrait</string>
+    <string name="photo_empty">No portrait</string>
+    <string name="photo_carousel">Portrait carousel</string>
+    <string name="photo_carousel_interval">Carousel interval</string>
+    <string name="photo_carousel_off">Off</string>
 </resources>

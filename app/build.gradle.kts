@@ -260,12 +260,13 @@ android {
         applicationId = "com.nasmusic.tv"
         minSdk = 22
         targetSdk = 34
-        // versionCode 口径：= 185 + 次版本号（... / 2.39.47→232 / 2.39.48→233 / 2.39.49→234 / 2.39.50→235）。
+        // versionCode 口径：= 185 + 次版本号（... / 2.39.47→232 / 2.39.48→233 / 2.39.49→234 / 2.39.50→235 / 2.39.51→236）。
         // ⛔ 修复已有功能的问题不升号（所有者 2026-12-06 明示）。
         // ⭐ 同一个问题反复修补不升号：艺术家头像链路的多轮修订全部合入 v2.39.40。
         // ⭐ 新增效果按 patch 递增（同 2.39.14「生态地球」/ 2.39.18「街机合集」/ 2.39.43「灯塔」）。
-        versionCode = 235
-        versionName = "2.39.50"
+        // ⭐ v2.39.51：沉浸播放页写真模式（P0：写真舞台 + 扩展底 + 轮播，方案见 docs/沉浸式播放页写真模式开发方案.md）。
+        versionCode = 236
+        versionName = "2.39.51"
 
         // 洛雪宿主的引擎测试依赖 native 库，只能在设备上跑（见文件末尾 androidTestImplementation 注释）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

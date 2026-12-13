@@ -123,6 +123,15 @@ class AppPreferences internal constructor(private val context: Context) {
         const val DEFAULT_HTTP_API_BACKEND = "gd"
 
         /**
+         * 写真轮播间隔的合法档位（秒）：15 / 30 / 60，`0` = 关闭（写真方案 §6.6）。
+         * ⚠️ 档位是 UI 要给用户排的固定几档，不是连续范围 ⇒ 用成员判定，不用 `coerceIn`。
+         */
+        val PHOTO_CAROUSEL_INTERVAL_SEC_OPTIONS: List<Int> = listOf(15, 30, 60, 0)
+
+        /** 写真轮播间隔默认值（秒，写真方案 §6.6） */
+        const val DEFAULT_PHOTO_CAROUSEL_INTERVAL_SEC = 30
+
+        /**
          * 「默认源」的偏好顺序：默认源被关掉时，按此顺序取第一个已注册的源顶替。
          * ⛔ 不要依赖 `services` 的迭代顺序（`ConcurrentHashMap` 无序，重启后可能变）。
          */
@@ -494,6 +503,26 @@ class AppPreferences internal constructor(private val context: Context) {
      * 从手机备份恢复到电视时不该改写电视上用户已经选好的子模式。
      */
     private val keyLyricsStageMode = intPreferencesKey("visualizer_lyrics_stage_mode")
+
+    /**
+     * 沉浸页左侧封面样式（写真方案 §6.2 / §12.8）：存样式序号（= 枚举的 `ordinal`，
+     * 取值契约见 [ImmersiveCoverStyleContract]），默认 0 = 封面。
+     *
+     * ⛔ **不进 `AppSettings` 备份 JSON**：与 [keyLyricsStageMode] 同理 ——
+     * 它是「这台设备上想看哪种沉浸样式」的**显示偏好**（设备本地），
+     * 从手机备份恢复到电视时不该改写电视上用户已经选好的样式。
+     *
+     * ⛔ 新样式**必须追加在枚举末尾**：这里存的是 `ordinal`，插在中间会让旧版本
+     * 存下的值串档（旧 `1` = 黑胶会被读成新样式）。
+     */
+    private val keyImmersiveCoverStyleOrdinal = intPreferencesKey("immersive_cover_style_ordinal")
+
+    /**
+     * 写真轮播间隔（秒，写真方案 §6.6 / §12.8）：合法档位见
+     * [PHOTO_CAROUSEL_INTERVAL_SEC_OPTIONS]，默认 [DEFAULT_PHOTO_CAROUSEL_INTERVAL_SEC]（30）；
+     * `0` = 关闭轮播。
+     */
+    private val keyPhotoCarouselIntervalSec = intPreferencesKey("photo_carousel_interval_sec")
 
     // --- 照片墙（§7.3，17 个字段）---
     private val keyPhotoWallGalleryEnabled = booleanPreferencesKey("photo_wall_gallery_enabled")
@@ -1230,6 +1259,48 @@ class AppPreferences internal constructor(private val context: Context) {
      */
     suspend fun setLyricsStageMode(mode: Int) {
         dataStore.edit { it[keyLyricsStageMode] = LyricsStageModeContract.normalize(mode) }
+    }
+
+    /**
+     * 读沉浸页封面样式序号（0..2；默认 0 = 封面；写真方案 §6.2）。
+     *
+     * 读取侧归一化 —— 偏好值可能来自旧版本（枚举项更少时）或手改的 prefs 文件，
+     * 绝不把越界序号喂给渲染分支的 `when`。
+     */
+    val immersiveCoverStyleOrdinal: Flow<Int> = dataStore.data.map { prefs ->
+        ImmersiveCoverStyleContract.normalize(
+            prefs[keyImmersiveCoverStyleOrdinal] ?: ImmersiveCoverStyleContract.DEFAULT
+        )
+    }
+
+    /**
+     * 写沉浸页封面样式序号（写真方案 §6.2）。
+     *
+     * ⚠️ **写入侧也归一化**（与 [setLyricsStageMode] 既有写法一致）：非法序号在落盘前
+     * 就被换成默认值（封面）⇒ 磁盘上永远只有合法值。
+     * ⚠️ 只有「用户显式切换」才调它；默认值不写盘（接线见 `MainActivity`）。
+     */
+    suspend fun setImmersiveCoverStyleOrdinal(ordinal: Int) {
+        dataStore.edit {
+            it[keyImmersiveCoverStyleOrdinal] = ImmersiveCoverStyleContract.normalize(ordinal)
+        }
+    }
+
+    /**
+     * 读写真轮播间隔（秒；15 / 30 / 60，`0` = 关闭；默认 30；写真方案 §6.6）。
+     *
+     * 读取侧归一化 —— 档位是**离散**的，越界值不能「钳到最近的档」（45 秒会变成 60 秒，
+     * 等于替用户改选择）⇒ 一律回落默认 30。
+     */
+    val photoCarouselIntervalSec: Flow<Int> = dataStore.data.map { prefs ->
+        normalizePhotoCarouselIntervalSec(prefs[keyPhotoCarouselIntervalSec])
+    }
+
+    /** 写写真轮播间隔（秒）。只认 15 / 30 / 60 / 0，其余在落盘前换成默认 30。 */
+    suspend fun setPhotoCarouselIntervalSec(seconds: Int) {
+        dataStore.edit {
+            it[keyPhotoCarouselIntervalSec] = normalizePhotoCarouselIntervalSec(seconds)
+        }
     }
 
     // --- 照片墙（§7.3，17 个 setter）---
@@ -2799,3 +2870,16 @@ private fun PhotoTransitionId?.nameOrDefault(): String =
 /** 画面适配：null → [PhotoScaleMode.Default]（`CROP`） */
 private fun PhotoScaleMode?.nameOrDefault(): String =
     this?.name ?: PhotoScaleMode.Default.name
+
+/**
+ * 写真轮播间隔归一化（秒）。
+ *
+ * 只认 [AppPreferences.PHOTO_CAROUSEL_INTERVAL_SEC_OPTIONS]（15 / 30 / 60 / 0），
+ * 其余（null、越界、负数）一律回落 [AppPreferences.DEFAULT_PHOTO_CAROUSEL_INTERVAL_SEC]。
+ *
+ * ⚠️ 刻意**不做钳制**：档位是离散的几档，`45` 钳成 `60` 等于替用户改选择；
+ *    回落默认值至少是用户见过的合法档。
+ */
+private fun normalizePhotoCarouselIntervalSec(raw: Int?): Int =
+    if (raw != null && raw in AppPreferences.PHOTO_CAROUSEL_INTERVAL_SEC_OPTIONS) raw
+    else AppPreferences.DEFAULT_PHOTO_CAROUSEL_INTERVAL_SEC

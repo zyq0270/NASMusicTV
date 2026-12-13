@@ -42,6 +42,14 @@ internal fun NowPlayingBranch(
     coverCandidates: List<String>,
     /** K歌页面背景轮播候选；空列表时保持单张封面行为 */
     karaokeBackdropUrls: List<String> = emptyList(),
+    /** 写真候选（每位艺人一组；仅轮播控制器消费，UI 不直接读） */
+    photoGroups: List<ArtistGroup> = emptyList(),
+    /** 写真轮播状态（控制器驱动，单向数据流） */
+    photoCarousel: PhotoCarouselState = PhotoCarouselState.Idle,
+    /** 写真当前前景图（只从控制器 currentPhoto 读，舞台不再二次推导） */
+    currentPhoto: ArtistPhoto? = null,
+    /** 写真点击：退出沉浸（沿用现有入口） */
+    onPhotoClick: () -> Unit = {},
     coverFilterEnabled: Boolean,
     coverFilterBlurRadius: Float,
     coverFilterDarkOverlay: Float,
@@ -118,6 +126,10 @@ internal fun NowPlayingBranch(
                             lyricsAvailability = lyricsAvailability,
                             coverCandidates = coverCandidates,
                             karaokeBackdropUrls = karaokeBackdropUrls,
+                            photoGroups = photoGroups,
+                            photoCarousel = photoCarousel,
+                            currentPhoto = currentPhoto,
+                            onPhotoClick = onPhotoClick,
                             highlightMode = lyricsHighlightMode,
                             lyricsFontScale = lyricsFontScale,
                             onLyricsFontScaleChange = { viewModel.updateLyricsFontScale(it) },

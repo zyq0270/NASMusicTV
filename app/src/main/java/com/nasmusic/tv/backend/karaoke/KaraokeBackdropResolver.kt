@@ -6,6 +6,7 @@ import com.nasmusic.tv.backend.network.ArtistSongsPage
 import com.nasmusic.tv.backend.network.DeezerBackdropService
 import com.nasmusic.tv.backend.network.NetworkArtistInfo
 import com.nasmusic.tv.backend.network.netease.NeteaseOpenApi
+import com.nasmusic.tv.backend.photo.ArtistNameFilters
 import com.nasmusic.tv.data.model.Artist
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.util.AppLog
@@ -40,9 +41,8 @@ class KaraokeBackdropResolver(
         private const val TOTAL_MAX = 12
         /** 外部源默认开启——所有者要求「无论什么来源的歌曲都能拿到更多图片」 */
         private const val EXTERNAL_ENABLED = true
-        private val SET_ARTIST_NAMES = setOf(
-            "群星", "various artists", "various", "合辑", "众艺人", "群星合集"
-        )
+        /** 集合名过滤表：已迁至 [ArtistNameFilters]（写真链共用），集合内容逐字不变。 */
+        private val SET_ARTIST_NAMES = ArtistNameFilters.SET_ARTIST_NAMES
     }
 
     /** ⚠️ 结果只依赖 song.id + 艺人 + 基础封面，切歌/改配置后由调用方清缓存 */

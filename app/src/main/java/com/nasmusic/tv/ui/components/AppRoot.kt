@@ -52,6 +52,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.nasmusic.tv.R
 import com.nasmusic.tv.data.model.Album
+import com.nasmusic.tv.data.model.ArtistGroup
 import com.nasmusic.tv.ui.viewmodel.DownloadViewModel
 import com.nasmusic.tv.data.model.EqualizerPreset
 import com.nasmusic.tv.data.model.HomeDashboardData
@@ -61,6 +62,7 @@ import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.data.model.SearchHistoryItem
 import com.nasmusic.tv.data.model.VisualizerTheme
 import com.nasmusic.tv.data.model.UiState
+import com.nasmusic.tv.data.model.PhotoCarouselState
 import com.nasmusic.tv.ui.LocalNavigateBackHandler
 import com.nasmusic.tv.ui.screens.AlbumDetailScreen
 import com.nasmusic.tv.ui.screens.ArtistDetailScreen
@@ -180,6 +182,35 @@ fun AppRoot(
     val karaokeBackdropUrls = remember(karaokeBackdrops) { karaokeBackdrops.map { it.url } }
     LaunchedEffect(showKaraoke, currentSong?.id) {
         if (showKaraoke) viewModel.onKaraokeEntered(currentSong) else viewModel.onKaraokeExited()
+    }
+    // ── 写真模式（第三个沉浸样式，方案 §12.7 状态接线）──
+    // VM 解析结果单读（唯一数据源）；控制器只持有队列/索引/计时（单向数据流，VM 不直接写控制器状态）。
+    val photoGroups by viewModel.photoGroups.collectAsState()
+    val carousel = remember { PhotoCarouselController(scope = coroutineScope) }
+    // 控制器 state 是 Flow：顶层收集成值再下传（Branch/Screen 现有透传风格都是值/集合）
+    val photoCarouselState by carousel.state.collectAsState()
+    LaunchedEffect(isImmersiveMode.value, immersiveCoverStyle.value, currentSong?.id) {
+        val song = currentSong
+        if (isImmersiveMode.value &&
+            immersiveCoverStyle.value == ImmersiveCoverStyle.PHOTO && song != null
+        ) {
+            viewModel.loadPhotoBackdrops(song)
+            carousel.onEnterPhoto(song, photoGroups)
+            // groups 已在手上（上次会话缓存 / 快速命中）→ 立即推进，避免卡在 Loading
+            if (photoGroups.isNotEmpty()) carousel.onGroupsArrived(photoGroups)
+        } else {
+            viewModel.clearPhotoBackdrops()
+            carousel.onExitPhoto()
+        }
+    }
+    // 解析结果回填：Loading 中收到非空 groups → Showing(queue, 0) 并启动计时；
+    // 回填为空（对当前歌无图）→ Empty 占位。控制器内部只认 Loading 态，重复回填不重置索引。
+    LaunchedEffect(photoGroups) {
+        if (photoGroups.isNotEmpty()) {
+            carousel.onGroupsArrived(photoGroups)
+        } else if (carousel.state.value is PhotoCarouselState.Loading) {
+            carousel.onGroupsEmpty()
+        }
     }
     // 全屏可视化舞台显隐（BACK 需在舞台页优先退出，而非触发应用退出确认）
     val showVisualizer by viewModel.visualizerVM.showVisualizer.collectAsState(initial = false)
@@ -343,6 +374,11 @@ fun AppRoot(
                             playMode = playMode,
                             coverCandidates = coverCandidates,
                             karaokeBackdropUrls = karaokeBackdropUrls,
+                            photoGroups = photoGroups,
+                            photoCarousel = photoCarouselState,
+                            currentPhoto = carousel.currentPhoto,
+                            // 写真点击：沿用「点击退出沉浸」入口（AppRoot 现有的退出沉浸回调）
+                            onPhotoClick = { isImmersiveMode.value = false },
                             coverFilterEnabled = coverFilterEnabled,
                             coverFilterBlurRadius = coverFilterBlurRadius,
                             coverFilterDarkOverlay = coverFilterDarkOverlay,

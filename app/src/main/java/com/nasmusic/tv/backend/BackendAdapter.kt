@@ -2,7 +2,9 @@ package com.nasmusic.tv.backend
 
 import com.nasmusic.tv.data.model.Album
 import com.nasmusic.tv.data.model.Artist
+import com.nasmusic.tv.data.model.BackendArtistPhoto
 import com.nasmusic.tv.data.model.Genre
+import com.nasmusic.tv.data.model.PhotoQuality
 import com.nasmusic.tv.data.model.Playlist
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.data.model.SongTechnicalInfo
@@ -222,6 +224,35 @@ interface BackendAdapter {
      * ⚠️ 失败必须返回空列表，⛔ 不许抛到 UI——背景是锦上添花，不能打断播放。
      */
     suspend fun getArtistBackdropUrls(artistId: String, artistName: String): List<String> = emptyList()
+
+    /**
+     * 获取某个艺人的**写真候选**（人像大图优先，带质量分档）—— 沉浸页写真模式专用。
+     *
+     * 与 [getArtistBackdropUrls] 的区别：
+     * - 返回值带 [PhotoQuality]，调用方据此决定「满幅 / 卡片 / 丢弃」，不必靠 URL 猜类型；
+     * - 覆盖 [getArtistBackdropUrls] 已含的弱相关图（专辑封面、Banner 等）—— 那些属于
+     *   `ALBUM` 档，写真链直接丢弃；
+     * - [artistId] 可为 **null**：合唱拆分后的 id 不可信（历史实现 `id|名字`），
+     *   调用方会传 null 表示「只按名字取」，此时实现应退化为按名字可用的端点或返回空。
+     *
+     * 默认实现：退回 [getArtistPortraitUrl]（单张头像，按 [PhotoQuality.MEDIUM]）——
+     * 这样 Subsonic / Navidrome / 未来新后端**不必改动**就有一张可用写真；
+     * Jellyfin 覆盖为 Primary 1280（HIGH）+ Backdrop（MEDIUM）。
+     *
+     * ⚠️ 失败必须返回空列表，⛔ 不许抛到 UI。
+     */
+    suspend fun getArtistPhotoUrls(
+        artistId: String?,
+        artistName: String,
+    ): List<BackendArtistPhoto> {
+        if (artistName.isBlank()) return emptyList()
+        val url = runCatching { getArtistPortraitUrl(artistId.orEmpty(), artistName) }.getOrNull()
+        return if (url.isNullOrBlank()) {
+            emptyList()
+        } else {
+            listOf(BackendArtistPhoto(url = url, quality = PhotoQuality.MEDIUM))
+        }
+    }
 
     /**
      * 构造「**带认证的任意后端路径**」URL —— 照片墙通道用（§6.4）。

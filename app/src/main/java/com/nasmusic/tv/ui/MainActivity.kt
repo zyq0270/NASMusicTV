@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -53,6 +54,7 @@ import com.nasmusic.tv.ui.components.AppRoot
 import com.nasmusic.tv.ui.components.ConnectPromptDialog
 import com.nasmusic.tv.ui.components.DpadInputTracker
 import com.nasmusic.tv.ui.components.FocusInputTracker
+import com.nasmusic.tv.ui.components.ImmersiveCoverStyle
 import com.nasmusic.tv.ui.components.logFocusVisualDiagnostics
 import com.nasmusic.tv.ui.screens.ExitConfirmDialog
 import com.nasmusic.tv.ui.theme.NASMusicTVTheme
@@ -69,6 +71,7 @@ import com.nasmusic.tv.data.model.resolveDarkTheme
 import com.nasmusic.tv.util.AppLog
 import com.nasmusic.tv.util.MediaKeyHandler
 import com.nasmusic.tv.util.NetworkMonitor
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -89,9 +92,11 @@ class MainActivity : ComponentActivity() {
     private val showExitConfirm: MutableState<Boolean> = mutableStateOf(false)
     // 全屏沉浸模式状态 — 由 AppRoot 持有一份引用，同时 Activity.onKeyDown 也需要读取
     private val isImmersiveMode: MutableState<Boolean> = mutableStateOf(false)
-    // 沉浸页左侧封面样式（决策 D3：不持久化，仅内存态；提升到 Activity 才能跨横竖屏分支保持）
-    private val immersiveCoverStyle: MutableState<com.nasmusic.tv.ui.components.ImmersiveCoverStyle> =
-        mutableStateOf(com.nasmusic.tv.ui.components.ImmersiveCoverStyle.COVER)
+    // 沉浸页左侧封面样式（决策 D5：只服务沉浸页）
+    // ⭐ 写真方案 §6.2：记忆**用户显式切换**的样式（默认 COVER、默认值不写盘）——
+    //    初始 COVER，onCreate 里异步恢复上次选择，见 bindImmersiveCoverStylePersistence()。
+    private val immersiveCoverStyle: MutableState<ImmersiveCoverStyle> =
+        mutableStateOf(ImmersiveCoverStyle.COVER)
     private lateinit var networkMonitor: NetworkMonitor
 
     // SAF 树选择器（§8.8.4）：导出到外接设备时启动系统文件夹选择器
@@ -530,6 +535,11 @@ class MainActivity : ComponentActivity() {
             }
         })
 
+        // 沉浸页封面样式记忆（写真方案 §6.2）：异步恢复 + 只在用户显式切换时写盘。
+        // ⛔ 必须在 setContent 之后调用也不能保证「首帧前恢复」—— 样式只在沉浸页生效，
+        //    首帧看不到它，所以晚一两帧恢复不会造成可见闪动（prefs 首读是 ms 级）。
+        bindImmersiveCoverStylePersistence()
+
         // Android TV: 确保窗口可聚焦
         window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -562,6 +572,35 @@ class MainActivity : ComponentActivity() {
             onNetworkLost = { viewModel.onNetworkLost() }
         )
         networkMonitor.register()
+    }
+
+    /**
+     * 沉浸页封面样式记忆（写真方案 §6.2 对黑胶方案 D3「不持久化」的定向覆盖）。
+     *
+     * 两条链路**必须分开**，否则「默认值不写盘」无法成立：
+     *  1. **恢复**（先）：await 一次 prefs 读，把上次显式选择的序号写入内存态；
+     *     越界 / 旧值由 [ImmersiveCoverStyle.fromOrdinal] 回落 COVER。
+     *  2. **写盘**（后）：恢复**之后**才开始观察状态 ⇒ 只有**用户显式切换**会落盘
+     *     （`VinylCoverStage` 的 D-Pad ↑/↓ 与上下滑 → `onSwitchStyle` →
+     *     `NowPlayingBranch` 写 `immersiveCoverStyle.value`），恢复动作本身不写。
+     *
+     * ⚠️ 全程不阻塞主线程：恢复的 await 与写盘调用都是**挂起**调用（DataStore 内部用自己的
+     *    IO 调度器），本协程只是串起两次调用，不占主线程。
+     * ⚠️ 只有**沉浸页**用这个值（普通播放页不读、不触发写真候选请求）⇒ 不增加冷启动网络开销。
+     */
+    private fun bindImmersiveCoverStylePersistence() {
+        val prefs = (application as NasMusicApp).appPreferences
+        lifecycleScope.launch {
+            // 读之前先记下当前值：万一用户在 await 期间就切过样式（极窄的竞态窗口），
+            // 恢复值不得覆盖用户刚做的选择。
+            val before = immersiveCoverStyle.value
+            val restored = ImmersiveCoverStyle.fromOrdinal(prefs.immersiveCoverStyleOrdinal.first())
+            if (immersiveCoverStyle.value == before) immersiveCoverStyle.value = restored
+            // snapshotFlow 自带同值去抖 ⇒ 不会对同一个样式重复写盘
+            snapshotFlow { immersiveCoverStyle.value }.collect { style ->
+                prefs.setImmersiveCoverStyleOrdinal(style.ordinal)
+            }
+        }
     }
 
     override fun onDestroy() {

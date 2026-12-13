@@ -13,7 +13,9 @@ import com.nasmusic.tv.backend.backendErrorFromThrowable
 import com.nasmusic.tv.backend.getOrNull
 import com.nasmusic.tv.data.model.Album
 import com.nasmusic.tv.data.model.Artist
+import com.nasmusic.tv.data.model.BackendArtistPhoto
 import com.nasmusic.tv.data.model.Genre
+import com.nasmusic.tv.data.model.PhotoQuality
 import com.nasmusic.tv.data.model.Playlist
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.data.model.SongTechnicalInfo
@@ -757,6 +759,70 @@ class JellyfinAdapter : BackendAdapter {
                 emptyList()
             }
         }
+
+    /**
+     * 写真候选：同一个 `/Items/{id}/Images` 端点，按类型分档 ——
+     * Primary → 1280（HIGH，人像主体）、Backdrop → 1280（MEDIUM，可能是合影/剧照）。
+     *
+     * 只取 1 张 Primary + 至多 2 张 Backdrop：写真轮播每人最多 3 张，多取无意义。
+     */
+    override suspend fun getArtistPhotoUrls(
+        artistId: String?,
+        artistName: String,
+    ): List<BackendArtistPhoto> = withContext(Dispatchers.IO) {
+        val id = artistId?.takeIf { it.isNotBlank() } ?: return@withContext emptyList()
+        try {
+            val url = "$baseUrl/Items/$id/Images?api_key=$apiToken"
+            val request = Request.Builder()
+                .url(url)
+                .header("X-Emby-Authorization", buildAuthHeader())
+                .get()
+                .build()
+            val body = client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext emptyList()
+                response.body?.string()
+            } ?: return@withContext emptyList()
+            val element = runCatching { JsonParser.parseString(body) }.getOrNull()
+                ?: return@withContext emptyList()
+            val array = when {
+                element.isJsonArray -> element.asJsonArray
+                element.isJsonObject -> element.asJsonObject.let { obj ->
+                    obj.getAsJsonArray("Items") ?: obj.getAsJsonArray("images")
+                }
+                else -> null
+            } ?: return@withContext emptyList()
+
+            // (ImageType, ImageIndex, ImageTag) —— 与 [getArtistBackdropUrls] 同一端点、同一字段口径
+            val entries: List<Triple<String, Int, String>> = array.mapNotNull { item ->
+                val obj = item.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
+                fun str(key: String): String? =
+                    if (obj.has(key) && !obj.get(key).isJsonNull) {
+                        obj.get(key).asString.takeIf { it.isNotBlank() }
+                    } else null
+                val type = str("ImageType") ?: str("imageType") ?: return@mapNotNull null
+                val index = obj.get("ImageIndex")?.takeIf { it.isJsonPrimitive }?.asJsonPrimitive?.asInt ?: 0
+                Triple(type, index, str("ImageTag") ?: str("imageTag").orEmpty())
+            }
+            fun photoOf(entry: Triple<String, Int, String>, quality: PhotoQuality): BackendArtistPhoto {
+                val tagParam = if (entry.third.isBlank()) "" else "&tag=${entry.third}"
+                return BackendArtistPhoto(
+                    url = "$baseUrl/Items/$id/Images/${entry.first}/${entry.second}" +
+                        "?maxWidth=1280&quality=90$tagParam&api_key=$apiToken",
+                    quality = quality,
+                )
+            }
+
+            val primary = entries.firstOrNull { it.first == "Primary" }
+                ?.let { photoOf(it, PhotoQuality.HIGH) }
+            val backdrops = entries.filter { it.first == "Backdrop" }
+                .take(2)
+                .map { photoOf(it, PhotoQuality.MEDIUM) }
+            (listOfNotNull(primary) + backdrops).distinctBy { it.url.substringBefore('?') }
+        } catch (e: Exception) {
+            AppLog.w("JellyfinAdapter", "getArtistPhotoUrls failed: ${e.message?.take(60)}")
+            emptyList()
+        }
+    }
 
     /**
      * 艺人头像（Primary 人像）：`/Items/{id}/Images` 里找 `ImageType=Primary`。

@@ -41,6 +41,8 @@ import com.nasmusic.tv.backend.network.baidu.BaiduNetdiskConfig
 import com.nasmusic.tv.data.model.Album
 import com.nasmusic.tv.data.model.Artist
 import com.nasmusic.tv.data.model.ArtistCoverTier
+import com.nasmusic.tv.data.model.ArtistGroup
+import com.nasmusic.tv.data.model.ArtistPortraitRef
 import com.nasmusic.tv.data.model.StorageDevice
 import com.nasmusic.tv.data.model.BackupMessage
 import com.nasmusic.tv.data.model.BaiduFile
@@ -5273,6 +5275,76 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         karaokeBackdropJob?.cancel()
         karaokeBackdropJob = null
         _karaokeBackdrops.value = emptyList()
+    }
+
+    // --- 写真模式候选（独立于 K 歌）---
+
+    private val artistPhotoResolver by lazy {
+        com.nasmusic.tv.backend.photo.ArtistPhotoResolver(
+            backendProvider = { backendRegistry.getAdapter() },
+            portraitLookup = { artistKey, artistId -> artistPortrait(artistKey, artistId) },
+            neteaseProvider = { nasMusicApp.neteaseOpenApi },
+            // 酷狗是阻塞 HTTP：解析器整体跑在 Dispatchers.IO 上，这里直接复用同一条解析
+            kugouImage = { name -> nasMusicApp.artistCoverResolver.resolveKugouArtistCover(name) },
+            deezer = com.nasmusic.tv.backend.network.DeezerBackdropService(),
+        )
+    }
+
+    private val _photoGroups = MutableStateFlow<List<ArtistGroup>>(emptyList())
+
+    /** 写真候选：每位艺人一组（只由 [loadPhotoBackdrops] 写入，UI 单读）。 */
+    val photoGroups: StateFlow<List<ArtistGroup>> = _photoGroups.asStateFlow()
+
+    private var photoGroupsJob: Job? = null
+
+    /**
+     * 加载写真候选（生命周期**独立于 K 歌**：不依赖 K 歌页显隐）。
+     *
+     * - 切歌 / 重新加载时取消上一次解析，旧结果不写回（避免错歌配错图）；
+     * - 解析在 IO 线程（[com.nasmusic.tv.backend.photo.ArtistPhotoResolver] 内部
+     *   `withContext(Dispatchers.IO)`）；
+     * - 回填前再核对一次当前歌曲，防止「解析完成时已经切歌」。
+     *
+     * ⚠️ 由写真样式的进入/切歌触发；退出写真样式时调用 [clearPhotoBackdrops]。
+     */
+    fun loadPhotoBackdrops(song: Song?) {
+        photoGroupsJob?.cancel()
+        if (song == null) {
+            _photoGroups.value = emptyList()
+            photoGroupsJob = null
+            return
+        }
+        photoGroupsJob = viewModelScope.launch {
+            val groups = artistPhotoResolver.resolve(song)
+            if (displayPlayerState.value.currentSong?.id == song.id) {
+                _photoGroups.value = groups
+            }
+        }
+    }
+
+    /** 退出写真样式：取消在途解析并清空，避免后台继续打第三方接口。 */
+    fun clearPhotoBackdrops() {
+        photoGroupsJob?.cancel()
+        photoGroupsJob = null
+        _photoGroups.value = emptyList()
+    }
+
+    /**
+     * 已解析头像（带来源等级）—— 写真链第 ③ 级的快速命中入口。
+     *
+     * ⛔ 不改现有对外结构（[artistPortraits] 仍是 `Map<String, String>`，列表/详情页零影响）：
+     * 本方法只是把内部 `ResolvedPortrait(url, tier)` 映射成跨层共享的 [ArtistPortraitRef]。
+     *
+     * @param artistId 后端 id（合唱拆分后的 `id|名字` 不可信，调用方应传 null）
+     */
+    fun artistPortrait(name: String, artistId: String? = null): ArtistPortraitRef? {
+        val key = ArtistSplitter.normalizeKey(name)
+        if (key.isBlank()) return null
+        val hit = resolvedArtistCovers[key]
+            ?: artistId?.takeIf { it.isNotBlank() }
+                ?.let { resolvedArtistCovers[PORTRAIT_KEY_PREFIX + it] }
+            ?: return null
+        return ArtistPortraitRef(url = hit.url, tier = hit.tier)
     }
 
     /**

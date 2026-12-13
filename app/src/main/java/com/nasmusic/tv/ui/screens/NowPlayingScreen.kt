@@ -70,6 +70,9 @@ import com.nasmusic.tv.data.model.Lyrics
 import com.nasmusic.tv.data.model.LyricsHighlightMode
 import com.nasmusic.tv.data.model.PlayMode
 import com.nasmusic.tv.data.model.Song
+import com.nasmusic.tv.data.model.ArtistGroup
+import com.nasmusic.tv.data.model.ArtistPhoto
+import com.nasmusic.tv.data.model.PhotoCarouselState
 import com.nasmusic.tv.player.SleepTimerController
 import com.nasmusic.tv.player.remainingMinutesDisplay
 import com.nasmusic.tv.data.model.isRadioSong
@@ -81,6 +84,8 @@ import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.components.KaraokePlaybackScreen
 import com.nasmusic.tv.ui.components.ProgressSection
+import com.nasmusic.tv.ui.components.PhotoPortraitStage
+import com.nasmusic.tv.ui.components.PhotoOrientation
 import com.nasmusic.tv.ui.components.SongInfoPanel
 import com.nasmusic.tv.ui.components.VolumeControl
 import com.nasmusic.tv.ui.components.PHONE_TOUCH_TARGET
@@ -114,6 +119,14 @@ fun NowPlayingScreen(
     coverCandidates: List<String> = emptyList(),
     /** K歌背景轮播候选（艺人图 + 同艺人其他封面） */
     karaokeBackdropUrls: List<String> = emptyList(),
+    /** 写真候选（每位艺人一组；§12.7 Branch 透传，舞台只读 currentPhoto 不直接读本参） */
+    photoGroups: List<ArtistGroup> = emptyList(),
+    /** 写真轮播状态（控制器驱动；P0 只透传给写真舞台） */
+    photoCarousel: PhotoCarouselState = PhotoCarouselState.Idle,
+    /** 写真当前前景图（控制器 currentPhoto，舞台不再二次推导） */
+    currentPhoto: ArtistPhoto? = null,
+    /** 写真点击：退出沉浸（沿用现有入口） */
+    onPhotoClick: () -> Unit = {},
     highlightMode: LyricsHighlightMode = LyricsHighlightMode.LINE_BY_LINE,
     isFavorite: Boolean = false,
     isImmersiveMode: Boolean = false,
@@ -275,6 +288,9 @@ fun NowPlayingScreen(
             lyrics = lyrics,
             lyricsAvailability = lyricsAvailability,
             coverCandidates = coverCandidates,
+            photoCarousel = photoCarousel,
+            currentPhoto = currentPhoto,
+            onPhotoClick = onPhotoClick,
             highlightMode = highlightMode,
             isFavorite = isFavorite,
             onPlayPause = onPlayPause,
@@ -403,12 +419,17 @@ fun NowPlayingScreen(
             )
         ) {
             // 中部：专辑封面(1/3) + 歌词(2/3)
+            // 写真档：左舞台 0.58 + 右歌词 0.42（方案 §12.7 横屏伪代码）；其余样式右栏吃满
+            val immersivePhoto = isImmersiveMode &&
+                immersiveCoverStyle == com.nasmusic.tv.ui.components.ImmersiveCoverStyle.PHOTO
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(
                     when {
+                        // 写真舞台自带接缝羽化，与歌词列之间不留缝
+                        immersivePhoto -> 0.dp
                         isImmersiveMode -> 24.dp
                         isPhoneLandscape -> 16.dp
                         else -> 48.dp
@@ -419,9 +440,23 @@ fun NowPlayingScreen(
                 verticalAlignment = if (isPhoneLandscape) Alignment.Top else Alignment.CenterVertically
             ) {
                 // 左侧：
+                // - 写真档 = 清晰写真舞台（0.58）+ 同源扩展底（方案 §12.7）
                 // - 沉浸模式 = 占满左半屏的大封面，图片右缘虚化并渐变到黑
                 // - 普通模式 = 封面 + 歌曲信息（原布局）
-                if (isImmersiveMode) {
+                if (immersivePhoto) {
+                    val photoFocusRequester = remember { FocusRequester() }
+                    PhotoPortraitStage(
+                        photo = currentPhoto,
+                        orientation = PhotoOrientation.Horizontal,
+                        isPlaying = isPlaying,
+                        photoCarousel = photoCarousel,
+                        focusRequester = photoFocusRequester,
+                        modifier = Modifier
+                            .weight(0.58f)
+                            .fillMaxHeight(),
+                        onPhotoClick = onPhotoClick,
+                    )
+                } else if (isImmersiveMode) {
                     ImmersiveCoverHalf(
                         currentSong = currentSong,
                         coverCandidates = coverCandidates,
@@ -494,7 +529,7 @@ fun NowPlayingScreen(
                 // 沉浸态背景是**整页一块**（模糊封面 + 统一蒙层）⇒ 歌词列不再单独压暗，
                 // 否则左右两侧会出现可见的亮度分界（手机实测反馈 2026-12-12）。
                 Column(
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(if (immersivePhoto) 0.42f else 1f)
                 ) {
                     // 歌词来源标签和高亮模式切换（可聚焦 — 保留 Surface）
                     //
@@ -699,7 +734,7 @@ fun NowPlayingScreen(
 /**
  * 沉浸模式左半屏封面舞台（占左侧一半空间）。
  *
- * - **两种样式**（[ImmersiveCoverStyle]）：纯封面 / 封面 + 右侧半露黑胶；由遥控器 ↑/↓
+ * - **三种样式**（[ImmersiveCoverStyle]）：纯封面 / 封面 + 右侧半露黑胶 / 写真轮播；由遥控器 ↑/↓
  *   或手指在封面上/下滑切换（决策 D2：不加点击按钮）。
  * - **投影**：方向光 —— 光从**右上角**来、影子落**左下**（不是四面均匀）。
  *   整页背景是模糊封面 + 0.46 蒙层（决策 D1，见 [ImmersiveCoverBackdrop]）。
@@ -1464,6 +1499,11 @@ private fun NowPlayingPortrait(
     lyrics: Lyrics?,
     lyricsAvailability: com.nasmusic.tv.data.model.LyricsAvailability,
     coverCandidates: List<String>,
+    /** 写真轮播状态与前景图（写真竖屏分支用） */
+    photoCarousel: PhotoCarouselState = PhotoCarouselState.Idle,
+    currentPhoto: ArtistPhoto? = null,
+    /** 写真点击：退出沉浸（沿用现有入口） */
+    onPhotoClick: () -> Unit = {},
     highlightMode: LyricsHighlightMode,
     isFavorite: Boolean,
     onPlayPause: () -> Unit,
@@ -1556,6 +1596,9 @@ private fun NowPlayingPortrait(
             highlightMode = highlightMode,
             lyricsFontScale = lyricsFontScale,
             coverCandidates = coverCandidates,
+            photoCarousel = photoCarousel,
+            currentPhoto = currentPhoto,
+            onPhotoClick = onPhotoClick,
             coverStyle = immersiveCoverStyle,
             onSwitchCoverStyle = onSwitchImmersiveCoverStyle,
             onSeek = onSeek,
@@ -2109,6 +2152,11 @@ private fun PortraitImmersiveLyrics(
     highlightMode: LyricsHighlightMode,
     lyricsFontScale: Float,
     coverCandidates: List<String>,
+    /** 写真轮播状态与前景图（写真竖屏分支用） */
+    photoCarousel: PhotoCarouselState = PhotoCarouselState.Idle,
+    currentPhoto: ArtistPhoto? = null,
+    /** 写真点击：退出沉浸（沿用现有入口） */
+    onPhotoClick: () -> Unit = {},
     coverStyle: com.nasmusic.tv.ui.components.ImmersiveCoverStyle,
     onSwitchCoverStyle: (com.nasmusic.tv.ui.components.ImmersiveCoverStyle) -> Unit,
     onSeek: (Long) -> Unit,
@@ -2116,6 +2164,62 @@ private fun PortraitImmersiveLyrics(
 ) {
     // 沉浸页只有封面舞台一个可聚焦元素 ⇒ 进入后主动请求焦点，保证 D-Pad 上下键可用。
     val immersiveCoverFocusRequester = remember { FocusRequester() }
+
+    // ── 写真档（方案 §5.6 竖屏）：上 0.55 清晰舞台 + 下歌词；P0 最简 Column 版式 ──
+    // 清晰层在舞台内按 VERTICAL_EDGE_FRACTION(0.55) 落位，下方歌词区浮在页面黑底上；
+    // 接缝羽化 / scrim 由 PhotoPortraitStage 自带，与横屏共用同一组件。
+    if (coverStyle == com.nasmusic.tv.ui.components.ImmersiveCoverStyle.PHOTO) {
+        val photoFocusRequester = remember { FocusRequester() }
+        Column(modifier = Modifier.fillMaxSize()) {
+            PhotoPortraitStage(
+                photo = currentPhoto,
+                orientation = PhotoOrientation.Vertical,
+                isPlaying = isPlaying,
+                photoCarousel = photoCarousel,
+                focusRequester = photoFocusRequester,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.55f),
+                onPhotoClick = onExit,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.45f),
+            ) {
+                if (isRadio) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.player_radio_live),
+                            fontSize = FontSize.title(),
+                            fontWeight = FontWeight.Bold,
+                            color = NasMusicColors.Primary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    LyricsView(
+                        lyrics = lyrics,
+                        currentTimeMs = progressMs,
+                        highlightMode = highlightMode,
+                        isPlaying = actualPlaying,
+                        fontSizeMultiplier = lyricsFontScale,
+                        // 直接浮在写真扩展底上 ⇒ 渐隐遮罩透明（不要那块黑渐变）
+                        fadeMaskColor = Color.Transparent,
+                        onSeekToLine = onSeek,
+                        // 手机竖屏：长按进入歌词跳转模式（规避与纵向浏览的手势冲突）
+                        longPressSeekEnabled = true,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp),
+                    )
+                }
+            }
+            // ── 底部细进度线 ──
+            ImmersiveThinProgress(progressMs = progressMs, durationMs = durationMs)
+        }
+        return
+    }
 
     Box(
         modifier = Modifier
@@ -2129,7 +2233,7 @@ private fun PortraitImmersiveLyrics(
         )
 
         Column(modifier = Modifier.fillMaxSize()) {
-            // ── ① 封面舞台：两种样式（纯封面 / 封面 + 半黑胶），上下键与上下滑切换 ──
+            // ── ① 封面舞台：三种样式（纯封面 / 封面 + 半黑胶 / 写真），上下键与上下滑切换 ──
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val coverAreaHeight = minOf(maxWidth, maxHeight * PORTRAIT_IMMERSIVE_COVER_MAX_RATIO)
                 Box(

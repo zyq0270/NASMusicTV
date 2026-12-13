@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.palette.graphics.Palette
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.nasmusic.tv.data.prefs.ImmersiveCoverStyleContract
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -63,12 +64,21 @@ import kotlinx.coroutines.withContext
 /**
  * 沉浸式播放页左侧封面样式（决策 D5：只服务沉浸页，普通页 [CoverCarousel] 列不动）。
  *
- * 两种样式由遥控器 D-Pad ↑/↓ 或手指在封面上/下滑切换（决策 D2：不加点击按钮）。
- * 状态由 `MainActivity` 持有、经 Branch 透传，**不持久化**（决策 D3）。
+ * 三种样式由遥控器 D-Pad ↑/↓ 或手指在封面上/下滑按 [next] / [previous] 循环切换
+ * （决策 D2：不加点击按钮）。
+ * 状态由 `MainActivity` 持有、经 Branch 透传；**用户显式切换会写入 prefs**
+ * （写真方案 §6.2 对黑胶方案 D3「不持久化」的定向覆盖；默认值不写盘）。
+ *
+ * ⛔ **新增样式必须追加在末尾**：`AppPreferences` 存的是 `ordinal`
+ * （`immersive_cover_style_ordinal`），插在中间会让旧版本存下的值串档
+ * （例如旧 `1` = VINYL 会被读成新样式）。
  */
 enum class ImmersiveCoverStyle {
     COVER,
-    VINYL;
+    VINYL,
+
+    /** 写真（人像满屏 + 扩展底 + 多图轮播；舞台见写真方案 §7.1 的 `PhotoPortraitStage`）。 */
+    PHOTO;
 
     /** 循环取下一个（下键 / 上滑） */
     fun next(): ImmersiveCoverStyle {
@@ -80,6 +90,28 @@ enum class ImmersiveCoverStyle {
     fun previous(): ImmersiveCoverStyle {
         val all = values()
         return all[(ordinal + all.size - 1) % all.size]
+    }
+
+    companion object {
+        /**
+         * 序号 → 样式（越界回落 [COVER]；合法范围真源 = [ImmersiveCoverStyleContract.RANGE]）。
+         *
+         * 偏好值可能来自旧版本（枚举项更少时）或手改的 prefs 文件 ⇒ 绝不把越界序号
+         * 喂给 `when (style)`（那会走到 `else` 分支或崩溃）。默认值也由它兜住。
+         */
+        fun fromOrdinal(ordinal: Int): ImmersiveCoverStyle =
+            ImmersiveCoverStyle.entries[normalizeOrdinal(ordinal)]
+
+        /**
+         * 序号归一化到本枚举的合法取值 —— **委托** `data/prefs` 的
+         * [ImmersiveCoverStyleContract]（ui → data 是正向依赖）。
+         *
+         * 合法范围的**唯一真源**是 `ImmersiveCoverStyleContract.RANGE`：prefs 的读写两侧
+         * 与这里用的是同一个契约，UI 层不再自己数枚举项。
+         * ⚠️ 枚举增项时**必须同步** `ImmersiveCoverStyleContract.COUNT`，
+         * 否则新样式会被归一化掉（`ImmersiveCoverStyleContractTest` 会判红）。
+         */
+        fun normalizeOrdinal(ordinal: Int): Int = ImmersiveCoverStyleContract.normalize(ordinal)
     }
 }
 
@@ -574,6 +606,17 @@ fun VinylCoverStage(
                             modifier = Modifier.align(Alignment.CenterStart),
                         )
                     }
+                }
+                ImmersiveCoverStyle.PHOTO -> {
+                    // ⚠️ T0-1 阶段占位：写真舞台（`PhotoPortraitStage`，写真方案 §7.1 / T0-4）
+                    // 尚未接入，这里先画方形封面 —— 保证三档样式可循环切换、不崩溃。
+                    // ⛔ `when` 必须保持穷尽（新增样式要在这里落下真实现，不要留 else）。
+                    CoverSquare(
+                        side = coverSide,
+                        songKey = songKey,
+                        coverCandidates = coverCandidates,
+                        isPlaying = isPlaying,
+                    )
                 }
             }
         }

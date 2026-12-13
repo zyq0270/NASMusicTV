@@ -514,10 +514,13 @@ class ArtistCoverResolver(
     /**
      * P2: 酷狗音乐搜索歌手头像。
      *
+     * `internal`（原 private）：沉浸页写真链复用同一条解析（`ArtistPhotoResolver.kugouImage`），
+     * 避免第二份酷狗协议实现。⚠️ 阻塞调用，⛔ 只能在 IO 线程上调用。
+     *
      * 请求：GET https://msearch.kugou.com/api/v3/search/singer?keyword={artist}&page=1&pagesize=10
      * 响应：JSON，data.info[0].img 为歌手头像。
      */
-    private fun resolveKugouArtistCover(artistName: String): String? {
+    internal fun resolveKugouArtistCover(artistName: String): String? {
         if (artistName.isBlank()) return null
         return try {
             val query = java.net.URLEncoder.encode(artistName, "UTF-8")
