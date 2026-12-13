@@ -1111,6 +1111,22 @@
 
 📌 `docs/` 根入库 Markdown 计数：本轮 −1，剩 6 份（`conventions-adaptive-ui.md`、`courtyard-scene-任务.md`、`e54-run-and-gun-survey.md`、`gitee-mirror-setup.md`、`technical-overview.md`、`visualizer-effects-list.md`）。
 
+## 第三十九轮（2026-12-13，1 份）—— 2026-12-12 全量代码审查报告（40 条全部落地），归档
+
+| 文档 | 判定依据 |
+|------|----------|
+| `NASMusicTV-代码审查报告-2026-12-12.html` | ✅ **审查闭环**：终稿 40 条（High 6 / Medium 23 / Low 11）全部落地，本地提交 `82f4063`「按审查报告修复 40 项问题」（不升版本号），对应 `CHANGELOG.md` v2.39.49。6 条 High 逐条核到源码：B01 删除 Navidrome 全库扫描兜底、C01 改直接 collect prefs、C02 `++resolveGeneration` 移过早返回、C04 断点续传包 `NonCancellable`、P01 队列查找改 `indexOfFirst { it.id == song.id }`、S01 12 处 `listBackHandler.value === handler` 守卫；Medium/Low 抽查（B02 分页失败改 throw、B03 `chunked(50)`、B04 协程 Semaphore、C07 `withContext(Dispatchers.IO)`、S02 删内层 LazyColumn、S05 拆 −/+ 热区、V01 复用 `matrixBuf`）均落地 |
+
+**复核范围**：审查基线 `f1e75f3`（v2.39.48），修复提交 `82f4063` 晚于基线；报告内「上轮 62 条复核」结论（已修 48 / 部分修 5 / 未修 2 / 不在范围 1 / 已验算 1）随报告一并留痕。
+
+**为什么归档**：所有者 2026-12-13 指示「如果完成就应该归档」；40 条发现均有修复提交与源码证据确认已修，报告不再承担在办职责。
+
+**引用同步**：仓库内**无**被跟踪文件引用该路径（`git grep` 已核）；仅未跟踪的工作日志（`.workbuddy*/memory/`）与生成脚本 `logs_temp/gen_review_20261212.py` 的 `OUT` 常量提到该文件名，两者均不入库、不改写。
+
+**变更史**：纯文档动作（修复早已登记于 v2.39.49），`CHANGELOG.md` 不新增条目。
+
+📌 `docs/` 根入库 Markdown 计数不变（仍 6 份）；**仓库根 HTML 审查报告 −1**（本次移动的是根目录审查报告）。
+
 ## 回滚
 
 归档为**纯移动**（`git mv`，历史保留），未删除任何内容。整体回滚：
