@@ -1127,6 +1127,23 @@
 
 📌 `docs/` 根入库 Markdown 计数不变（仍 6 份）；**仓库根 HTML 审查报告 −1**（本次移动的是根目录审查报告）。
 
+## 第四十轮（2026-12-13，2 份）—— 沉浸式播放页写真模式定稿，归档
+
+| 文档 | 判定依据 |
+|------|----------|
+| `沉浸式播放页写真模式开发方案.md` | ✅ **已定稿**：D1–D13 全部闭环；最终实现「整页合成图 + 多色噪声云」；手机实测接缝线消失、背景无结构、无图时黑底显示歌词；release v2.39.51（21:40，57MB） |
+| `沉浸式播放页写真模式-工作记录.md` | 随方案一并归档；需求 r1–r19、决策 Q1–Q16 已闭环 |
+
+**最终产物**：`NASMusicTV-release-v2-39-51.apk`（`versionCode 236` / `versionName 2.39.51`，2026-12-13 21:40，57MB）。
+
+**为什么归档**：所有者 2026-12-13 21:52 明示「好了，就这样定稿吧，开发文档要记住归档」；功能已实施并在手机实测通过。
+
+**引用同步**：`sweep_archive_refs.py` 已改写 `app/build.gradle.kts` 注释与工作记录内的方案路径；仓库内无其他被跟踪文件引用这两份文档。
+
+**变更史**：纯文档动作（实现已登记于 v2.39.51），`CHANGELOG.md` 不新增条目。
+
+📌 `docs/` 根入库 Markdown 计数：本轮 −2，剩 6 份（`conventions-adaptive-ui.md`、`courtyard-scene-任务.md`、`e54-run-and-gun-survey.md`、`gitee-mirror-setup.md`、`technical-overview.md`、`visualizer-effects-list.md`）。
+
 ## 回滚
 
 归档为**纯移动**（`git mv`，历史保留），未删除任何内容。整体回滚：
