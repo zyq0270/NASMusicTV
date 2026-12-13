@@ -93,6 +93,19 @@ class VinylCoverTest {
         )
     }
 
+    // ── T4b 投影方向：光从右上 ⇒ 影子偏左下（防被改回「四面均匀」）──
+    @Test
+    fun `投影向左下偏移`() {
+        assertTrue(
+            "投影方向应为左下（光从右上角来），当前 dx=${IMMERSIVE_COVER_SHADOW_DX.value}",
+            IMMERSIVE_COVER_SHADOW_DX.value < 0f,
+        )
+        assertTrue(
+            "投影方向应为左下（光从右上角来），当前 dy=${IMMERSIVE_COVER_SHADOW_DY.value}",
+            IMMERSIVE_COVER_SHADOW_DY.value > 0f,
+        )
+    }
+
     // ── T4 旋转周期常量（防误改到非正数导致动画不转；档位口径 = 2026-12-12 实测放缓后）──
     @Test
     fun `旋转周期为正且处于缓慢档`() {

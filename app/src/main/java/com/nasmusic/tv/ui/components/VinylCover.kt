@@ -116,10 +116,19 @@ private val IMMERSIVE_COVER_SHAPE: Shape = RectangleShape
  * 纯黑、并把背景蒙层放宽到 0.46 之后**仍然**看不见 ⇒ 说明问题不在参数，而是平台 elevation
  * 阴影在这个组合下压根没画出来 ⇒ 改为自己绘制，与背景亮度解耦。
  */
-private val IMMERSIVE_COVER_SHADOW_DP = 24.dp
+private val IMMERSIVE_COVER_SHADOW_DP = 22.dp
 
-/** 投影向下偏移：光源在上方，影子略靠下更像「浮起来」。 */
-private val IMMERSIVE_COVER_SHADOW_DY = 8.dp
+/**
+ * 投影偏移：**光从右上角来 ⇒ 影子落向左下**（实测反馈 2026-12-13）。
+ *
+ * ⚠️ 这两个值决定「四面都有」还是「只有背光侧有」：阴影向外露出的距离 = 扩散半径
+ *    减去该方向的偏移量 ⇒ 偏移越接近扩散半径，迎光侧露出的边越窄。
+ *    当前 22dp 扩散 / 偏左下 (10, 13) ⇒ 左露 32dp、下露 35dp，而右只露 12dp、上只露 9dp，
+ *    视觉上就是「右上迎光、左下投影」。
+ *    ⛔ 不要把 DX 改成正数或把两个值都改小 —— 那会退回「四面均匀」，也就是本轮的病。
+ */
+internal val IMMERSIVE_COVER_SHADOW_DX = (-10).dp
+internal val IMMERSIVE_COVER_SHADOW_DY = 13.dp
 
 /** 自绘投影的叠加层数（层数越多边缘越柔和）。 */
 private const val COVER_SHADOW_LAYERS = 20
@@ -144,12 +153,13 @@ private val BACKDROP_FALLBACK = Color(0xFF14141A)
  * 平台占据宽度的上限比例。
  *
  * 原为 0.98 —— 几乎顶满可用宽度 ⇒ 投影画到屏幕外被直接裁掉（手机竖屏尤其明显，
- * 用户实测「没有阴影」有这个成分）。收到 0.92 留出约 4% 每侧给投影呼吸。
+ * 用户实测「没有阴影」有这个成分）。方向光之后投影**左侧最厚**（≈32dp）⇒ 收到 0.86
+ * 留出约 7% 每侧，竖屏 1080px 宽下约 25dp，投影基本不被切。
  */
-private const val STAGE_FILL_RATIO = 0.92f
+private const val STAGE_FILL_RATIO = 0.86f
 
-/** 平台占据高度的上限比例（同理收到 0.86，给上下投影留白）。 */
-private const val STAGE_HEIGHT_RATIO = 0.86f
+/** 平台占据高度的上限比例（同理收到 0.84，给上下投影留白）。 */
+private const val STAGE_HEIGHT_RATIO = 0.84f
 
 /** COVER 样式：方形封面边长。 */
 internal fun coverSquareSide(maxWidth: Dp, maxHeight: Dp): Dp =
@@ -500,11 +510,12 @@ fun VinylCoverStage(
 }
 
 /**
- * 自绘封面投影（直角）。
+ * 自绘封面投影（直角、**方向光**）。
  *
- * 做法：叠 [COVER_SHADOW_LAYERS] 层**同 alpha** 的黑色矩形，每层按 `spread × t` 外扩、
- * 按 `dy × t` 下沉。贴身区域被所有层覆盖（最暗），越往外只剩外层（最淡）⇒ 得到由内向外
- * 单调衰减的软边。
+ * 光源默认在**右上角**（详见 [IMMERSIVE_COVER_SHADOW_DX]）：阴影 = 同一矩形整体平移到
+ * 左下，再叠 [COVER_SHADOW_LAYERS] 层**同 alpha** 的黑色矩形做软化，每层按 `spread × t`
+ * 外扩。平移量固定、外扩随层 ⇒ 迎光侧（右上）只露出很窄的淡边，背光侧（左下）厚度足；
+ * 贴身区域被所有层覆盖（最暗），越往外只剩外层（最淡）。
  *
  * ⚠️ 不用 `Modifier.shadow` 的原因见 [IMMERSIVE_COVER_SHADOW_DP] 注释：平台 elevation
  * 阴影在该组合（`Crossfade` + 直角 shape + 无背景的舞台父节点）下没有渲染出来，
@@ -512,13 +523,16 @@ fun VinylCoverStage(
  */
 private fun Modifier.immersiveCoverShadow(): Modifier = drawBehind {
     val spread = IMMERSIVE_COVER_SHADOW_DP.toPx()
+    // 方向偏移**不随层缩放**：整体平移同一距离，才是一束平行光下的投影轮廓；
+    // 若跟着层放大，外层会被推向四面八方，又变回「四面都有」。
+    val dx = IMMERSIVE_COVER_SHADOW_DX.toPx()
     val dy = IMMERSIVE_COVER_SHADOW_DY.toPx()
     for (layer in COVER_SHADOW_LAYERS downTo 1) {
         val t = layer / COVER_SHADOW_LAYERS.toFloat()
         val grow = spread * t
         drawRect(
             color = Color.Black.copy(alpha = COVER_SHADOW_LAYER_ALPHA),
-            topLeft = Offset(-grow, -grow + dy * t),
+            topLeft = Offset(-grow + dx, -grow + dy),
             size = Size(size.width + grow * 2f, size.height + grow * 2f),
         )
     }

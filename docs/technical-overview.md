@@ -30455,3 +30455,16 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
    `verticalGradient(Transparent → Transparent)` 视觉为零，歌词直接浮在整页模糊封面上。
    ⚠️ 透明后歌词在上下边缘是硬截断（没有渐隐），这是「不要背景块」的直接代价。
    普通播放页不受影响（仍走主题遮罩 `fadeMaskColor = null`）。
+
+**同版本内第 4 轮修订（2026-12-13 手机实测：阴影不应四面都有）**
+
+9. **方向光**。原自绘投影是「同中心外扩 + 只往下偏」，四面都露边 ⇒ 观感像无方向的环境光。
+   改为**平行光模型**：阴影 = 同一矩形**整体平移** (dx, dy)，再逐层外扩做软化 ——
+   平移量 `IMMERSIVE_COVER_SHADOW_DX = -10dp`、`IMMERSIVE_COVER_SHADOW_DY = 13dp`，扩散
+   `IMMERSIVE_COVER_SHADOW_DP = 22dp`。露出一侧的距离 = 扩散 − 该侧偏移 ⇒ 左 32dp、下 35dp、
+   右只有 12dp、上只有 9dp，即「右上迎光、左下投影」。
+   ⚠️ 关键实现细节：**偏移量不随层缩放**（每层都平移同一距离）。若让偏移跟着 t 变大，外层
+   会被推向四面八方，又退回「四面都有」。新增单测 T4b「投影向左下偏移」锁死方向。
+10. **舞台留白**：`STAGE_FILL_RATIO` 0.92 → 0.86、`STAGE_HEIGHT_RATIO` 0.86 → 0.84。
+    方向光之后投影**左侧最厚**（≈32dp），原 4% 留白在竖屏下只有约 14dp，会把主投影切掉；
+    收窄后竖屏 1080px 宽约 25dp 留白，投影基本完整。
