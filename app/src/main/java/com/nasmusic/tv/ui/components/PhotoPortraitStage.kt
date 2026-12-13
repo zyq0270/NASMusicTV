@@ -1,13 +1,16 @@
 package com.nasmusic.tv.ui.components
 
 import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,17 +82,8 @@ private const val HORIZONTAL_EDGE_FRACTION = 0.5f
 /** 竖屏清晰层占舞台高度的比例（与封面档 PORTRAIT_IMMERSIVE_COVER_MAX_RATIO 一致改 0.6） */
 private const val VERTICAL_EDGE_FRACTION = 0.6f
 
-/**
- * 接缝羽化长度：取策略区间（160–240dp）的中值 ⇒ 200dp。
- *
- * ⚠️ 这是本组件**唯一**的「柔化宽度」真源：清晰层在最后这么长的一段里 alpha 由 1 淡到 0，
- * 扩展层从下面接管。实机若仍能看出缝，先加长度（上限 240dp），再考虑加深色带 ——
- * 长度不够时任何颜色处理都救不回「两块底」的观感。
- */
-private val FEATHER = ((PhotoCarouselPolicy.FEATHER_MIN_DP + PhotoCarouselPolicy.FEATHER_MAX_DP) / 2f).dp
-
-/** 扩展区基础暗化（P0 固定值；P1 改为按扩展层平均亮度自适应的 clamp 公式） */
-private const val EXTENSION_DIM_ALPHA = 0.35f
+// 接缝与延展底由 [PhotoEdgeBackdrop] 生成（方案 §5.8）：
+// 8dp 边缘列拉伸保无缝 + 40dp 过渡 + 1/16 重糊；清晰层不再做 alpha 羽化。
 
 /** 歌词列左缘：横向 scrim 从这里 0 起坡到右缘峰值（横屏与清晰层右缘同一条线） */
 private const val LYRICS_COLUMN_START = 0.5f
@@ -130,125 +124,48 @@ private val STAGE_FALLBACK = Color(0xFF14141A)
  * @param photo 当前写真（可为空；空时只铺兜底色，由调用方负责空态文案）
  * @param orientation 横屏 / 竖屏（决定清晰层位置与羽化方向）
  * @param edgeFraction 清晰层占据舞台宽度（横屏）或高度（竖屏）的比例，约 0.55–0.58
- * @param feather 羽化长度（dp），建议 160–240
  */
 @Composable
 fun PhotoEdgeExtension(
     photo: ArtistPhoto?,
     orientation: PhotoOrientation,
     edgeFraction: Float,
-    feather: Dp,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
     val url = photo?.url?.takeIf { it.isNotBlank() }
     val horizontal = orientation == PhotoOrientation.Horizontal
     val isTv = LocalUiMode.current == UiMode.TV
-
     val density = LocalDensity.current
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val widthPx = with(density) { maxWidth.toPx() }.coerceAtLeast(1f)
-        val heightPx = with(density) { maxHeight.toPx() }.coerceAtLeast(1f)
-        val featherPx = with(density) { feather.toPx() }
-        val cleanExtent = if (horizontal) maxWidth * edgeFraction else maxHeight * edgeFraction
-        val cleanExtentPx = if (horizontal) widthPx * edgeFraction else heightPx * edgeFraction
+        val widthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
+        val heightPx = with(density) { maxHeight.toPx() }.toInt().coerceAtLeast(1)
 
-        // ⚠️ 同一个 URL 发两次请求是**有意**的：清晰层按清晰区实际像素解码（上限 1080/1280），
-        //    扩展层只要 128 宽。两次请求命中同一个网络/磁盘缓存，只多付一次小解码；
-        //    换来的是「右半屏永远不糊成块、左半屏永远清晰」。若合成一张大图再模糊，低端 TV 会掉帧。
-        // ⚠️ 解码宽度必须按**清晰区实际像素**算（真机反馈 2026-12-13）：曾按 min(屏宽, 1080) 封顶，
-        //    手机 density 3 下清晰区实际渲染 ~1470px、1080 的解码被放大 1.36 倍 ⇒ 整层发糊。
-        val cleanDecodeWidth = remember(horizontal, widthPx, heightPx, edgeFraction) {
-            minOf(
-                if (horizontal) cleanExtentPx else widthPx,
-                if (horizontal) widthPx else cleanExtentPx,
-            ).toInt().coerceIn(
-                1,
-                if (isTv) PhotoCarouselPolicy.FULL_DECODE_MAX_TV
-                else PhotoCarouselPolicy.FULL_DECODE_MAX_PHONE,
-            )
-        }
-        val cleanRequest = remember(url, cleanDecodeWidth) {
-            url?.let {
-                ImageRequest.Builder(context)
-                    .data(it)
-                    .size(cleanDecodeWidth)
-                    .crossfade(false)
-                    .build()
-            }
-        }
-        val extensionRequest = remember(url) {
-            url?.let {
-                ImageRequest.Builder(context)
-                    .data(it)
-                    .size(PhotoCarouselPolicy.EXTENSION_DECODE_PX)
-                    .crossfade(false)
-                    .build()
-            }
-        }
-
-        // 全部质量档（含 LOW 头像）都铺满清晰层：真机反馈 2026-12-13「头像降级显示成小图太难看」，
-        // 卡片档（0.38 宽小图）已废弃；低清素材靠扩展底柔化过渡，观感可接受。
-        val showCleanLayer = cleanRequest != null
-
-        val dimBrush = remember(horizontal, widthPx, heightPx, featherPx) {
-            extensionDimBrush(horizontal, edgeFraction, featherPx, widthPx, heightPx)
-        }
-        val featherMask = remember(horizontal, cleanExtentPx, featherPx) {
-            featherMaskBrush(horizontal, cleanExtentPx, featherPx)
-        }
+        // 清晰层 + 延展底由同一张位图生成（方案 §5.8）：接缝首列 == 清晰层末列，
+        // 右侧 40dp 内快速过渡到 1/16 色块，看不出内容；轮播换 URL 自动换底。
+        val edge = rememberEdgeBackdrop(
+            url = url,
+            screenWpx = widthPx,
+            screenHpx = heightPx,
+            orientation = orientation,
+            edgeFraction = edgeFraction,
+            isTv = isTv,
+            pxPerDp = density.density,
+        )
 
         // L0 兜底色
         Box(Modifier.fillMaxSize().background(STAGE_FALLBACK))
 
-        // L1 扩展底（低分辨率 + 放大即柔化）
-        if (extensionRequest != null) {
-            AsyncImage(
-                model = extensionRequest,
+        if (edge != null) {
+            // 2026-12-13 20:56：整页只显示一张合成图（左段原图 + 右段深糊泛化）。
+            // 不再用「清晰层 Image + 背景 Image」两层拼接 —— 那是接缝 1px 线的来源。
+            Image(
+                bitmap = edge.composite,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(extensionBlur()),
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize(),
             )
         }
-
-        // L2 扩展区基础暗化（渐变起坡，避免与清晰层交界处出现亮度台阶）
-        Box(Modifier.fillMaxSize().background(dimBrush))
-
-        // L3 清晰层 + 接缝羽化
-        if (showCleanLayer && cleanRequest != null) {
-            Box(
-                modifier = if (horizontal) {
-                    Modifier.width(cleanExtent).fillMaxHeight()
-                } else {
-                    Modifier.fillMaxWidth().height(cleanExtent)
-                },
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        // ⚠️ 必须先离屏合成，`DstIn` 才只作用于本层内容；否则会把
-                        //    整窗外内容都按渐变「挖掉」（那是整块舞台消失，不是羽化）。
-                        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                        .drawWithContent {
-                            drawContent()
-                            drawRect(brush = featherMask, blendMode = BlendMode.DstIn)
-                        },
-                ) {
-                    AsyncImage(
-                        model = cleanRequest,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        // 人像安全：竖构图裁到本区时优先保留上三分之一（脸）
-                        alignment = Alignment.TopCenter,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-        }
-
     }
 }
 
@@ -372,6 +289,8 @@ fun PhotoPortraitStage(
     onPhotoClick: () -> Unit,
     currentStyle: ImmersiveCoverStyle = ImmersiveCoverStyle.COVER,
     onSwitchStyle: (ImmersiveCoverStyle) -> Unit = {},
+    /** 歌词层等覆盖内容：由页面放在模糊底之上，底与手势仍由本组件负责 */
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val horizontal = orientation == PhotoOrientation.Horizontal
     val edgeFraction = if (horizontal) HORIZONTAL_EDGE_FRACTION else VERTICAL_EDGE_FRACTION
@@ -444,28 +363,16 @@ fun PhotoPortraitStage(
             },
     ) {
         when {
-            // Loading（解析在途）：中性占位 —— ⛔ 不提前显示「暂无写真」黑框
-            visiblePhoto == null && photoCarousel is PhotoCarouselState.Loading ->
-                PhotoLoadingPlaceholder(
-                    orientation = orientation,
-                    accent = PhotoAccent,
-                    modifier = Modifier.fillMaxSize(),
-                )
-
-            // Empty（解析完成且无图）：accent 渐变 + 小字（回落 COVER 前一帧的防御）
+            // 无图（加载中 / 解析失败 / 空）：先用纯黑底把歌词显示出来，
+            // 等写真加载完成后再切换到合成图 + scrim（真机反馈 2026-12-13 21:33）。
             visiblePhoto == null ->
-                PhotoEmptyStage(
-                    orientation = orientation,
-                    accent = PhotoAccent,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                Box(Modifier.fillMaxSize().background(Color.Black))
 
             else -> {
                 PhotoEdgeExtension(
                     photo = visiblePhoto,
                     orientation = orientation,
                     edgeFraction = edgeFraction,
-                    feather = FEATHER,
                     modifier = Modifier.fillMaxSize(),
                 )
                 LyricsScrim(
@@ -484,6 +391,9 @@ fun PhotoPortraitStage(
                 )
             }
         }
+
+        // 歌词等覆盖内容：无论有没有写真都显示；无图时背景是黑色，不再等背景算完。
+        overlay()
     }
 }
 
@@ -565,63 +475,23 @@ private fun PhotoEmptyStage(
 }
 
 /**
- * 扩展层柔化：API 31+ 叠 `blur(20dp)`；更低版本**只靠 128px 解码后的放大插值**。
- *
- * ⛔ 核心柔化绝不能依赖 `Modifier.blur`：API < 31 是 no-op，而本项目的主力设备
- *    （创维 5.1.1 / API 22）正好在门槛之下 —— 那样扩展底会退化成「一张放大的硬边图」。
+ * 清晰层边缘 2dp 渐隐（抗锯齿级）：只用来吃掉与延展底之间可能残留的 1px 色差线。
+ * 底图锚点处已有 2dp 原列/原行保险，颜色与末列一致，所以不会露出结构。
  */
-private fun extensionBlur(): Modifier =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Modifier.blur(20.dp) else Modifier
-
-/**
- * 扩展区基础暗化渐变：从「清晰层边缘 − 羽化」起坡、到清晰层边缘达到满 alpha。
- *
- * ⚠️ 不能做成「从清晰层边缘起、直接满 alpha」的一块矩形：清晰图在边缘已淡到 0，
- *    紧邻的扩展底若突然从 0 跳到 0.35，就在同一条竖线上出现亮度台阶 —— 缝又回来了。
- */
-private fun extensionDimBrush(
+private fun seamMaskBrush(
     horizontal: Boolean,
-    edgeFraction: Float,
-    featherPx: Float,
-    widthPx: Float,
-    heightPx: Float,
-): Brush {
-    val full = Color.Black.copy(alpha = EXTENSION_DIM_ALPHA)
-    return if (horizontal) {
-        val edge = widthPx * edgeFraction
-        val rampStart = ((edge - featherPx) / widthPx).coerceIn(0f, 1f)
-        val edgeStop = (edge / widthPx).coerceIn(0f, 1f)
-        Brush.horizontalGradient(
-            0f to Color.Transparent,
-            rampStart to Color.Transparent,
-            edgeStop to full,
-            1f to full,
-        )
-    } else {
-        val edge = heightPx * edgeFraction
-        val rampStart = ((edge - featherPx) / heightPx).coerceIn(0f, 1f)
-        val edgeStop = (edge / heightPx).coerceIn(0f, 1f)
-        Brush.verticalGradient(
-            0f to Color.Transparent,
-            rampStart to Color.Transparent,
-            edgeStop to full,
-            1f to full,
-        )
-    }
+    cleanWidthPx: Float,
+    cleanHeightPx: Float,
+    seamPx: Float,
+): Brush = if (horizontal) {
+    val extent = cleanWidthPx.coerceAtLeast(1f)
+    val solidStop = ((extent - seamPx) / extent).coerceIn(0f, 1f)
+    Brush.horizontalGradient(0f to Color.White, solidStop to Color.White, 1f to Color.Transparent)
+} else {
+    val extent = cleanHeightPx.coerceAtLeast(1f)
+    val solidStop = ((extent - seamPx) / extent).coerceIn(0f, 1f)
+    Brush.verticalGradient(0f to Color.White, solidStop to Color.White, 1f to Color.Transparent)
 }
 
-/**
- * 羽化蒙版：白色不透明到全透明，作为 `DstIn` 的源 —— 清晰层保留到此 α 的乘积。
- *
- * 白 = 保留原样、透明 = 完全让给下面的扩展底 ⇒ 两者在羽化段内做真正的交叉淡化。
- */
-private fun featherMaskBrush(horizontal: Boolean, cleanExtentPx: Float, featherPx: Float): Brush {
-    val extent = cleanExtentPx.coerceAtLeast(1f)
-    val solidStop = ((extent - featherPx) / extent).coerceIn(0f, 1f)
-    return if (horizontal) {
-        Brush.horizontalGradient(0f to Color.White, solidStop to Color.White, 1f to Color.Transparent)
-    } else {
-        Brush.verticalGradient(0f to Color.White, solidStop to Color.White, 1f to Color.Transparent)
-    }
-}
+
 
