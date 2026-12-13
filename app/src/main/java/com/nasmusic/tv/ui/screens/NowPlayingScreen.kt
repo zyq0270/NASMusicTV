@@ -455,6 +455,9 @@ fun NowPlayingScreen(
                             .weight(0.58f)
                             .fillMaxHeight(),
                         onPhotoClick = onPhotoClick,
+                        // 切样式手势（D-Pad ↑/↓ 与上下滑）与黑胶档同口径
+                        currentStyle = immersiveCoverStyle,
+                        onSwitchStyle = onSwitchImmersiveCoverStyle,
                     )
                 } else if (isImmersiveMode) {
                     ImmersiveCoverHalf(
@@ -2181,6 +2184,9 @@ private fun PortraitImmersiveLyrics(
                     .fillMaxWidth()
                     .weight(0.55f),
                 onPhotoClick = onExit,
+                // 切样式手势（D-Pad ↑/↓ 与上下滑）与黑胶档同口径
+                currentStyle = coverStyle,
+                onSwitchStyle = onSwitchCoverStyle,
             )
             Box(
                 modifier = Modifier

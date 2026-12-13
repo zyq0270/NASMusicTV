@@ -22,6 +22,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -189,27 +190,56 @@ fun AppRoot(
     val carousel = remember { PhotoCarouselController(scope = coroutineScope) }
     // 控制器 state 是 Flow：顶层收集成值再下传（Branch/Screen 现有透传风格都是值/集合）
     val photoCarouselState by carousel.state.collectAsState()
+    // 「确认无图」歌曲 id（真机反馈 2026-12-13）：切样式入口据此跳过 PHOTO（防循环）
+    val songsWithoutPhotos = remember { mutableStateListOf<String>() }
+
+    /**
+     * 切样式统一入口（Branch 的 onSwitchImmersiveCoverStyle 指到这里）：
+     * 目标 PHOTO 且该歌已确认无图 ⇒ 跳过 PHOTO（样式序 COVER→VINYL→COVER）。
+     * ⚠️ 列表按会话存活、不清空：歌曲 id 全局唯一，多清一次不影响正确性。
+     */
+    fun switchCoverStyle(target: ImmersiveCoverStyle) {
+        val songId = currentSong?.id
+        if (target == ImmersiveCoverStyle.PHOTO && songId != null && songId in songsWithoutPhotos) {
+            immersiveCoverStyle.value = ImmersiveCoverStyle.VINYL
+        } else {
+            immersiveCoverStyle.value = target
+        }
+    }
+
     LaunchedEffect(isImmersiveMode.value, immersiveCoverStyle.value, currentSong?.id) {
         val song = currentSong
         if (isImmersiveMode.value &&
             immersiveCoverStyle.value == ImmersiveCoverStyle.PHOTO && song != null
         ) {
-            viewModel.loadPhotoBackdrops(song)
-            carousel.onEnterPhoto(song, photoGroups)
-            // groups 已在手上（上次会话缓存 / 快速命中）→ 立即推进，避免卡在 Loading
-            if (photoGroups.isNotEmpty()) carousel.onGroupsArrived(photoGroups)
+            if (song.id in songsWithoutPhotos) {
+                // 真机反馈（2026-12-13）：该歌已确认无图 ⇒ 直接回落 COVER，不发起写真解析
+                immersiveCoverStyle.value = ImmersiveCoverStyle.COVER
+            } else {
+                viewModel.loadPhotoBackdrops(song)
+                carousel.onEnterPhoto(song, photoGroups)
+                // groups 已在手上（上次会话缓存 / 快速命中）→ 立即推进，避免卡在 Loading
+                if (photoGroups.isNotEmpty()) carousel.onGroupsArrived(photoGroups)
+            }
         } else {
             viewModel.clearPhotoBackdrops()
             carousel.onExitPhoto()
         }
     }
     // 解析结果回填：Loading 中收到非空 groups → Showing(queue, 0) 并启动计时；
-    // 回填为空（对当前歌无图）→ Empty 占位。控制器内部只认 Loading 态，重复回填不重置索引。
+    // 回填为空（对当前歌无图）→ Empty 占位 + 自动回落 COVER + 记录 songsWithoutPhotos。
+    // 控制器内部只认 Loading 态，重复回填不重置索引。
     LaunchedEffect(photoGroups) {
         if (photoGroups.isNotEmpty()) {
             carousel.onGroupsArrived(photoGroups)
         } else if (carousel.state.value is PhotoCarouselState.Loading) {
             carousel.onGroupsEmpty()
+            // 真机反馈（2026-12-13）：确认无图 ⇒ 自动回落封面样式（仅当当前就是 PHOTO），
+            // 并记录「该歌无图」，切样式入口据此跳过 PHOTO（防循环）
+            if (immersiveCoverStyle.value == ImmersiveCoverStyle.PHOTO) {
+                immersiveCoverStyle.value = ImmersiveCoverStyle.COVER
+            }
+            currentSong?.id?.let { songsWithoutPhotos.add(it) }
         }
     }
     // 全屏可视化舞台显隐（BACK 需在舞台页优先退出，而非触发应用退出确认）
@@ -379,6 +409,8 @@ fun AppRoot(
                             currentPhoto = carousel.currentPhoto,
                             // 写真点击：沿用「点击退出沉浸」入口（AppRoot 现有的退出沉浸回调）
                             onPhotoClick = { isImmersiveMode.value = false },
+                            // 切样式统一入口（含写真无图兜底守卫）
+                            onSwitchImmersiveCoverStyle = ::switchCoverStyle,
                             coverFilterEnabled = coverFilterEnabled,
                             coverFilterBlurRadius = coverFilterBlurRadius,
                             coverFilterDarkOverlay = coverFilterDarkOverlay,

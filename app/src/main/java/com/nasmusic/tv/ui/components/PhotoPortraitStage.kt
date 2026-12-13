@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,6 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -34,6 +40,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -398,16 +409,26 @@ fun PhotoLyricsTheme(
  * 按 [photo] 的质量分两种呈现，共用同一套底、scrim 与歌词主题：
  *  - HIGH / MEDIUM ⇒ 清晰写真铺满左侧（清晰区宽 0.58），右侧是同源扩展底；
  *  - LOW ⇒ 不铺满，只在清晰区里放一张 [PhotoCard]（方图放大必糊，不硬撑）；
- *  - 无图 ⇒ accent 渐变 + 「暂无写真」小字，**不自动跳样式**（方案 §5.1 / §6.4：
- *    按键循环保持完整，用户 ↑/↓ 即可回到 COVER）。
+ *  - Loading（解析在途）⇒ 中性占位（⛔ 不提前显示「暂无写真」文案）；
+ *  - Empty（解析完成且无图）⇒ accent 渐变 + 「暂无写真」小字。
  *
  * 焦点条款（方案 I1）：进场即 `requestFocus()`。没有它，PHOTO 档的 D-Pad ↑/↓
  * 会落到别的节点上 ⇒ 样式切换失效（相对 COVER/VINYL 是行为回退）。
  *
+ * 切样式手势（与 VinylCoverStage 同款链，真机反馈 2026-12-13 补）：
+ * D-Pad ↑/↓ 与上下滑动都切样式（上滑→next、下滑→previous，阈值复用
+ * [IMMERSIVE_COVER_SWIPE_THRESHOLD_DP] 与 [styleAfterVerticalSwipe]，⛔ 不复制第二份阈值）。
+ *
+ * ⚠️ 原「无图不自动跳样式」决策已被真机反馈覆盖（2026-12-13）：确认无图后
+ * AppRoot 会**自动回落 COVER** 并记录 songsWithoutPhotos，切样式入口据此跳过 PHOTO；
+ * 本舞台的 Empty 分支只是回落完成前的一帧防御。
+ *
  * @param photo 当前写真（由 `PhotoCarouselController.currentPhoto` 提供，舞台不二次推导）
- * @param photoCarousel 轮播状态（P0 只用于日志排查；展示内容以 [photo] 为准）
+ * @param photoCarousel 轮播状态（Loading 占位 / Empty 空态分支据此分流；展示内容以 [photo] 为准）
  * @param isPlaying 播放中（P0 只记录日志；Ken Burns 缩放留给 P1，默认关闭）
  * @param onPhotoClick 点击 / OK 键：沿用「点击退出沉浸」
+ * @param currentStyle 当前沉浸样式（previous/next 与滑动方向判定用）
+ * @param onSwitchStyle 切样式回调（与 [currentStyle] 一起判定目标样式）
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -419,11 +440,20 @@ fun PhotoPortraitStage(
     focusRequester: FocusRequester,
     modifier: Modifier = Modifier,
     onPhotoClick: () -> Unit,
+    currentStyle: ImmersiveCoverStyle = ImmersiveCoverStyle.COVER,
+    onSwitchStyle: (ImmersiveCoverStyle) -> Unit = {},
 ) {
     val horizontal = orientation == PhotoOrientation.Horizontal
     val edgeFraction = if (horizontal) HORIZONTAL_EDGE_FRACTION else VERTICAL_EDGE_FRACTION
     val interaction = remember { MutableInteractionSource() }
     val visiblePhoto = photo?.takeIf { it.url.isNotBlank() }
+
+    // pointerInput(Unit) 不随重组重启 ⇒ 样式与回调都要经 rememberUpdatedState 取最新值，
+    // 否则闭包会捕获首帧的旧样式 / 旧回调（照抄 VinylCoverStage 的做法）
+    val currentStyle by rememberUpdatedState(currentStyle)
+    val onSwitchStyle by rememberUpdatedState(onSwitchStyle)
+    val density = LocalDensity.current
+    var dragAccum by remember { mutableFloatStateOf(0f) }
 
     // 焦点（I1）：节点可能尚未布局 ⇒ 包一层 try；下一帧由布局完成后的重组兜住
     LaunchedEffect(Unit) {
@@ -453,40 +483,84 @@ fun PhotoPortraitStage(
                 // ⛔ 不加 ripple：整块写真上的水波纹观感差（与黑屏舞台同口径）
                 indication = null,
                 onClick = onPhotoClick,
-            ),
-    ) {
-        if (visiblePhoto == null) {
-            PhotoEmptyStage(orientation = orientation, accent = PhotoAccent, modifier = Modifier.fillMaxSize())
-        } else {
-            // 显式收窄成非空局部量：下面的 lambda 会捕获它，避免依赖「捕获变量也智能转换」
-            val shown: ArtistPhoto = visiblePhoto
-            PhotoEdgeExtension(
-                photo = shown,
-                orientation = orientation,
-                edgeFraction = edgeFraction,
-                feather = FEATHER,
-                modifier = Modifier.fillMaxSize(),
-            ) { quality, _ ->
-                if (quality == PhotoQuality.LOW) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        PhotoCard(photo = shown, widthFraction = CARD_WIDTH_FRACTION)
+            )
+            // ⚠️ onPreviewKeyEvent：预览阶段先于子节点派发；必须消费，否则 D-Pad 会触发焦点移动
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionUp -> {
+                        onSwitchStyle(currentStyle.previous())
+                        true
                     }
+                    Key.DirectionDown -> {
+                        onSwitchStyle(currentStyle.next())
+                        true
+                    }
+                    else -> false
                 }
             }
-            LyricsScrim(
-                orientation = orientation,
-                modifier = Modifier.fillMaxSize(),
-                bottomStart = if (horizontal) {
-                    HORIZONTAL_BOTTOM_SCRIM_START
-                } else {
-                    VERTICAL_BOTTOM_SCRIM_START
-                },
-                bottomPeakAlpha = if (horizontal) {
-                    HORIZONTAL_BOTTOM_SCRIM_PEAK
-                } else {
-                    VERTICAL_BOTTOM_SCRIM_PEAK
-                },
-            )
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragAccum = 0f },
+                    onVerticalDrag = { _, amount -> dragAccum += amount },
+                    onDragCancel = { dragAccum = 0f },
+                    onDragEnd = {
+                        val threshold = with(density) { IMMERSIVE_COVER_SWIPE_THRESHOLD_DP.dp.toPx() }
+                        styleAfterVerticalSwipe(dragAccum, threshold, currentStyle)
+                            ?.let(onSwitchStyle)
+                        dragAccum = 0f
+                    },
+                )
+            },
+    ) {
+        when {
+            // Loading（解析在途）：中性占位 —— ⛔ 不提前显示「暂无写真」黑框
+            visiblePhoto == null && photoCarousel is PhotoCarouselState.Loading ->
+                PhotoLoadingPlaceholder(
+                    orientation = orientation,
+                    accent = PhotoAccent,
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+            // Empty（解析完成且无图）：accent 渐变 + 小字（回落 COVER 前一帧的防御）
+            visiblePhoto == null ->
+                PhotoEmptyStage(
+                    orientation = orientation,
+                    accent = PhotoAccent,
+                    modifier = Modifier.fillMaxSize(),
+                )
+
+            else -> {
+                // 显式收窄成非空局部量：下面的 lambda 会捕获它，避免依赖「捕获变量也智能转换」
+                val shown: ArtistPhoto = visiblePhoto
+                PhotoEdgeExtension(
+                    photo = shown,
+                    orientation = orientation,
+                    edgeFraction = edgeFraction,
+                    feather = FEATHER,
+                    modifier = Modifier.fillMaxSize(),
+                ) { quality, _ ->
+                    if (quality == PhotoQuality.LOW) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            PhotoCard(photo = shown, widthFraction = CARD_WIDTH_FRACTION)
+                        }
+                    }
+                }
+                LyricsScrim(
+                    orientation = orientation,
+                    modifier = Modifier.fillMaxSize(),
+                    bottomStart = if (horizontal) {
+                        HORIZONTAL_BOTTOM_SCRIM_START
+                    } else {
+                        VERTICAL_BOTTOM_SCRIM_START
+                    },
+                    bottomPeakAlpha = if (horizontal) {
+                        HORIZONTAL_BOTTOM_SCRIM_PEAK
+                    } else {
+                        VERTICAL_BOTTOM_SCRIM_PEAK
+                    },
+                )
+            }
         }
     }
 }
@@ -494,9 +568,46 @@ fun PhotoPortraitStage(
 // ── 内部实现 ──────────────────────────────────────────────────────────────
 
 /**
- * 无图占位（方案 §5.1「无图」）：accent 渐变 + 小字，保留在样式循环里。
+ * Loading 占位（解析在途）：中性 accent 渐变底，⛔ 不显示「暂无写真」文案、⛔ 不用
+ * [STAGE_FALLBACK] 深黑底 —— 解析完成前提前出现「暂无写真」黑框是真机反馈
+ * （2026-12-13）的观感问题；这一态只给一个「正在来」的轻底色。
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun PhotoLoadingPlaceholder(
+    orientation: PhotoOrientation,
+    accent: Color,
+    modifier: Modifier = Modifier,
+) {
+    val horizontal = orientation == PhotoOrientation.Horizontal
+    // 基色比 STAGE_FALLBACK 略亮一档 + accent 光晕：解析在途时舞台不是一块死黑
+    val base = Color(0xFF1C1C24)
+    val brush = remember(accent) {
+        Brush.linearGradient(
+            listOf(accent.copy(alpha = 0.10f), Color.Transparent),
+        )
+    }
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(base)
+            .background(brush),
+    ) {
+        Box(
+            modifier = if (horizontal) {
+                Modifier.fillMaxWidth(HORIZONTAL_EDGE_FRACTION).fillMaxHeight()
+            } else {
+                Modifier.fillMaxWidth().fillMaxHeight(VERTICAL_EDGE_FRACTION)
+            },
+        )
+    }
+}
+
+/**
+ * 无图占位（方案 §5.1「无图」）：accent 渐变 + 小字。
  *
- * ⚠️ 刻意**不做**「自动跳回 COVER」：上下键看起来「没反应」比看到一块空底更让人困惑。
+ * ⚠️ 真机反馈（2026-12-13）已把「不自动跳样式」改为「确认无图 → AppRoot 自动回落 COVER
+ * 并记录 songsWithoutPhotos」—— 本分支只是回落完成前的一帧防御，稳态下不再常驻。
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable

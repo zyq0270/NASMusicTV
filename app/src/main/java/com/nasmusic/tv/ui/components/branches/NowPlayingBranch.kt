@@ -50,6 +50,8 @@ internal fun NowPlayingBranch(
     currentPhoto: ArtistPhoto? = null,
     /** 写真点击：退出沉浸（沿用现有入口） */
     onPhotoClick: () -> Unit = {},
+    /** 沉浸式封面样式切换（含写真无图兜底守卫，AppRoot 的 switchCoverStyle） */
+    onSwitchImmersiveCoverStyle: (com.nasmusic.tv.ui.components.ImmersiveCoverStyle) -> Unit = {},
     coverFilterEnabled: Boolean,
     coverFilterBlurRadius: Float,
     coverFilterDarkOverlay: Float,
@@ -140,7 +142,7 @@ internal fun NowPlayingBranch(
                             isFavorite = currentSong?.let { song -> song.id in favoriteIds } ?: false,
                             isImmersiveMode = isImmersiveMode.value,
                             immersiveCoverStyle = immersiveCoverStyle.value,
-                            onSwitchImmersiveCoverStyle = { immersiveCoverStyle.value = it },
+                            onSwitchImmersiveCoverStyle = onSwitchImmersiveCoverStyle,
                             onToggleImmersive = { isImmersiveMode.value = !isImmersiveMode.value },
                             onPlayPause = { viewModel.playerVM.playPause() },
                             onNext = { viewModel.playerVM.next() },
