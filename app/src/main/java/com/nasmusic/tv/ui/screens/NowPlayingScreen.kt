@@ -452,7 +452,7 @@ fun NowPlayingScreen(
                         photoCarousel = photoCarousel,
                         focusRequester = photoFocusRequester,
                         modifier = Modifier
-                            .weight(0.58f)
+                            .weight(0.5f)
                             .fillMaxHeight(),
                         onPhotoClick = onPhotoClick,
                         // 切样式手势（D-Pad ↑/↓ 与上下滑）与黑胶档同口径
@@ -532,7 +532,7 @@ fun NowPlayingScreen(
                 // 沉浸态背景是**整页一块**（模糊封面 + 统一蒙层）⇒ 歌词列不再单独压暗，
                 // 否则左右两侧会出现可见的亮度分界（手机实测反馈 2026-12-12）。
                 Column(
-                    modifier = Modifier.weight(if (immersivePhoto) 0.42f else 1f)
+                    modifier = Modifier.weight(if (immersivePhoto) 0.5f else 1f)
                 ) {
                     // 歌词来源标签和高亮模式切换（可聚焦 — 保留 Surface）
                     //
@@ -2182,7 +2182,7 @@ private fun PortraitImmersiveLyrics(
                 focusRequester = photoFocusRequester,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.55f),
+                    .weight(0.6f),
                 onPhotoClick = onExit,
                 // 切样式手势（D-Pad ↑/↓ 与上下滑）与黑胶档同口径
                 currentStyle = coverStyle,
@@ -2191,7 +2191,7 @@ private fun PortraitImmersiveLyrics(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.45f),
+                    .weight(0.4f),
             ) {
                 if (isRadio) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

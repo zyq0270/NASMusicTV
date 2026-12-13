@@ -9,13 +9,11 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -27,14 +25,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -46,7 +39,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -81,11 +73,11 @@ enum class PhotoOrientation { Horizontal, Vertical }
 
 // ── 版式常量（P0 取值；亮图/暗图/低清三类素材实机验收后回填，见方案 §5.2 / §13.3）────
 
-/** 横屏清晰层占舞台宽度的比例（方案 §12.6：0.58；目标稿目测 0–62%） */
-private const val HORIZONTAL_EDGE_FRACTION = 0.58f
+/** 横屏清晰层占舞台宽度的比例（真机反馈 2026-12-13：与封面/唱片档一致改 0.5，左右各半） */
+private const val HORIZONTAL_EDGE_FRACTION = 0.5f
 
-/** 竖屏清晰层占舞台高度的比例（方案 §5.6：0.55） */
-private const val VERTICAL_EDGE_FRACTION = 0.55f
+/** 竖屏清晰层占舞台高度的比例（与封面档 PORTRAIT_IMMERSIVE_COVER_MAX_RATIO 一致改 0.6） */
+private const val VERTICAL_EDGE_FRACTION = 0.6f
 
 /**
  * 接缝羽化长度：取策略区间（160–240dp）的中值 ⇒ 200dp。
@@ -100,7 +92,7 @@ private val FEATHER = ((PhotoCarouselPolicy.FEATHER_MIN_DP + PhotoCarouselPolicy
 private const val EXTENSION_DIM_ALPHA = 0.35f
 
 /** 歌词列左缘：横向 scrim 从这里 0 起坡到右缘峰值（横屏与清晰层右缘同一条线） */
-private const val LYRICS_COLUMN_START = 0.58f
+private const val LYRICS_COLUMN_START = 0.5f
 
 /** 横向 scrim 峰值（P0 固定 0.60） */
 private const val LYRICS_COLUMN_PEAK = 0.60f
@@ -109,22 +101,9 @@ private const val LYRICS_COLUMN_PEAK = 0.60f
 private const val HORIZONTAL_BOTTOM_SCRIM_START = 0.60f
 private const val HORIZONTAL_BOTTOM_SCRIM_PEAK = 0.55f
 
-/** 竖屏：歌词区在下半屏，scrim 从 0.55 起坡、底部 0.72（方案 §5.6） */
-private const val VERTICAL_BOTTOM_SCRIM_START = 0.55f
+/** 竖屏：歌词区在下半屏，scrim 从 0.6 起坡、底部 0.72（与清晰层下缘同一条线） */
+private const val VERTICAL_BOTTOM_SCRIM_START = 0.6f
 private const val VERTICAL_BOTTOM_SCRIM_PEAK = 0.72f
-
-/** 卡片档：占清晰区宽度比例 / 圆角 / 自绘阴影半径 / 3:4 构图（方案 §5.1 PHOTO_CARD） */
-private const val CARD_WIDTH_FRACTION = 0.38f
-private val CARD_CORNER = 8.dp
-private val CARD_SHADOW = 10.dp
-private const val CARD_ASPECT_RATIO = 0.75f
-
-/** 卡片解码上限：LOW 源本身就是 200–512 的方图，按 512 解码既不糊也不浪费内存 */
-private const val CARD_DECODE_PX = 512
-
-/** 卡片自绘阴影：层数越多边缘越柔（与黑胶封面同做法，不依赖平台 elevation） */
-private const val CARD_SHADOW_LAYERS = 16
-private const val CARD_SHADOW_LAYER_ALPHA = 0.030f
 
 /** 兜底色：图片未就绪 / 空态基色（与沉浸页背板同值，避免出现纯黑死区） */
 private val STAGE_FALLBACK = Color(0xFF14141A)
@@ -152,7 +131,6 @@ private val STAGE_FALLBACK = Color(0xFF14141A)
  * @param orientation 横屏 / 竖屏（决定清晰层位置与羽化方向）
  * @param edgeFraction 清晰层占据舞台宽度（横屏）或高度（竖屏）的比例，约 0.55–0.58
  * @param feather 羽化长度（dp），建议 160–240
- * @param content 前景槽：入参为当前图片质量与清晰区边长（dp），横屏=清晰区宽、竖屏=清晰区高
  */
 @Composable
 fun PhotoEdgeExtension(
@@ -161,39 +139,11 @@ fun PhotoEdgeExtension(
     edgeFraction: Float,
     feather: Dp,
     modifier: Modifier = Modifier,
-    content: @Composable (PhotoQuality, Dp) -> Unit,
 ) {
     val context = LocalContext.current
     val url = photo?.url?.takeIf { it.isNotBlank() }
-    val quality = photo?.quality ?: PhotoQuality.LOW
     val horizontal = orientation == PhotoOrientation.Horizontal
-    val cleanDecodeWidth = rememberCleanDecodeWidth()
-
-    // ⚠️ 同一个 URL 发两次请求是**有意**的：清晰层要 1080/1280 宽，扩展层只要 128 宽。
-    //    两次请求命中同一个网络/磁盘缓存，只多付一次小解码；换来的是「右半屏永远不糊成块、
-    //    左半屏永远清晰」。若合成一张大图再模糊，低端 TV 会掉帧（方案 §8）。
-    val cleanRequest = remember(url, cleanDecodeWidth) {
-        url?.let {
-            ImageRequest.Builder(context)
-                .data(it)
-                .size(cleanDecodeWidth)
-                .crossfade(false)
-                .build()
-        }
-    }
-    val extensionRequest = remember(url) {
-        url?.let {
-            ImageRequest.Builder(context)
-                .data(it)
-                .size(PhotoCarouselPolicy.EXTENSION_DECODE_PX)
-                .crossfade(false)
-                .build()
-        }
-    }
-
-    // LOW（网易/酷狗方图头像）**不铺满**：方图放大到 1080p 必糊，整层清晰图直接不画，
-    // 交给前景槽放卡片；扩展底照旧 ⇒ 满幅 ↔ 卡片切换时底与 scrim 都不重建（方案 §5.1）。
-    val showCleanLayer = cleanRequest != null && quality != PhotoQuality.LOW
+    val isTv = LocalUiMode.current == UiMode.TV
 
     val density = LocalDensity.current
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -202,6 +152,44 @@ fun PhotoEdgeExtension(
         val featherPx = with(density) { feather.toPx() }
         val cleanExtent = if (horizontal) maxWidth * edgeFraction else maxHeight * edgeFraction
         val cleanExtentPx = if (horizontal) widthPx * edgeFraction else heightPx * edgeFraction
+
+        // ⚠️ 同一个 URL 发两次请求是**有意**的：清晰层按清晰区实际像素解码（上限 1080/1280），
+        //    扩展层只要 128 宽。两次请求命中同一个网络/磁盘缓存，只多付一次小解码；
+        //    换来的是「右半屏永远不糊成块、左半屏永远清晰」。若合成一张大图再模糊，低端 TV 会掉帧。
+        // ⚠️ 解码宽度必须按**清晰区实际像素**算（真机反馈 2026-12-13）：曾按 min(屏宽, 1080) 封顶，
+        //    手机 density 3 下清晰区实际渲染 ~1470px、1080 的解码被放大 1.36 倍 ⇒ 整层发糊。
+        val cleanDecodeWidth = remember(horizontal, widthPx, heightPx, edgeFraction) {
+            minOf(
+                if (horizontal) cleanExtentPx else widthPx,
+                if (horizontal) widthPx else cleanExtentPx,
+            ).toInt().coerceIn(
+                1,
+                if (isTv) PhotoCarouselPolicy.FULL_DECODE_MAX_TV
+                else PhotoCarouselPolicy.FULL_DECODE_MAX_PHONE,
+            )
+        }
+        val cleanRequest = remember(url, cleanDecodeWidth) {
+            url?.let {
+                ImageRequest.Builder(context)
+                    .data(it)
+                    .size(cleanDecodeWidth)
+                    .crossfade(false)
+                    .build()
+            }
+        }
+        val extensionRequest = remember(url) {
+            url?.let {
+                ImageRequest.Builder(context)
+                    .data(it)
+                    .size(PhotoCarouselPolicy.EXTENSION_DECODE_PX)
+                    .crossfade(false)
+                    .build()
+            }
+        }
+
+        // 全部质量档（含 LOW 头像）都铺满清晰层：真机反馈 2026-12-13「头像降级显示成小图太难看」，
+        // 卡片档（0.38 宽小图）已废弃；低清素材靠扩展底柔化过渡，观感可接受。
+        val showCleanLayer = cleanRequest != null
 
         val dimBrush = remember(horizontal, widthPx, heightPx, featherPx) {
             extensionDimBrush(horizontal, edgeFraction, featherPx, widthPx, heightPx)
@@ -261,17 +249,6 @@ fun PhotoEdgeExtension(
             }
         }
 
-        // L4 前景槽：与清晰层同尺寸，卡片按该区域的比例落位
-        Box(
-            modifier = if (horizontal) {
-                Modifier.width(cleanExtent).fillMaxHeight()
-            } else {
-                Modifier.fillMaxWidth().height(cleanExtent)
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            content(quality, cleanExtent)
-        }
     }
 }
 
@@ -323,52 +300,6 @@ fun LyricsScrim(
 }
 
 /**
- * 低清写真卡片（方案 §5.1 PHOTO_CARD）：小图 + 自绘投影 + 同图放大的环境光（由外部扩展底提供）。
- *
- * ⚠️ 投影自己画，不用 `Modifier.shadow`：平台 elevation 阴影在沉浸页这套组合下
- *    （直角的兄弟节点 + 无背景的舞台父节点 + `Crossfade`）实测画不出来（黑胶封面踩过，
- *    见 `VinylCover.kt` 的 `IMMERSIVE_COVER_SHADOW_DP` 注释），API 22 上同样不可控。
- *
- * @param widthFraction 卡片宽度占清晰区宽度的比例
- * @param corner 圆角：卡片是**有意的边界**（低清图不该羽化），靠投影与扩展底过渡
- * @param shadow 投影往外扩散的半径（dp）
- */
-@Composable
-fun PhotoCard(
-    photo: ArtistPhoto,
-    modifier: Modifier = Modifier,
-    widthFraction: Float = CARD_WIDTH_FRACTION,
-    corner: Dp = CARD_CORNER,
-    shadow: Dp = CARD_SHADOW,
-) {
-    val context = LocalContext.current
-    val request = remember(photo.url) {
-        ImageRequest.Builder(context)
-            .data(photo.url)
-            .size(CARD_DECODE_PX)
-            .crossfade(false)
-            .build()
-    }
-    Box(
-        modifier = modifier
-            .fillMaxWidth(widthFraction)
-            .aspectRatio(CARD_ASPECT_RATIO)
-            // ⚠️ 投影必须画在 clip 之前（drawBehind 在外层，不受后面 clip 裁剪）
-            .photoCardShadow(spread = shadow, corner = corner)
-            .clip(RoundedCornerShape(corner))
-            .background(STAGE_FALLBACK),
-    ) {
-        AsyncImage(
-            model = request,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            alignment = Alignment.TopCenter,
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
-}
-
-/**
  * 写真档的歌词主题覆盖（方案 §5.4 / §12.6）：只影响传给它的子树。
  *
  * ① 把 [LocalLyricsTheme] 换成暖橙当前行版本（[photoLyricsThemeData]）；
@@ -406,9 +337,8 @@ fun PhotoLyricsTheme(
 /**
  * 沉浸页写真舞台（方案 §12.6）。
  *
- * 按 [photo] 的质量分两种呈现，共用同一套底、scrim 与歌词主题：
- *  - HIGH / MEDIUM ⇒ 清晰写真铺满左侧（清晰区宽 0.58），右侧是同源扩展底；
- *  - LOW ⇒ 不铺满，只在清晰区里放一张 [PhotoCard]（方图放大必糊，不硬撑）；
+ * 全部质量档（含 LOW 头像）都铺满清晰层、右侧是同源扩展底（真机反馈 2026-12-13：
+ * 「头像降级显示成小图太难看」⇒ 卡片档已废弃）；
  *  - Loading（解析在途）⇒ 中性占位（⛔ 不提前显示「暂无写真」文案）；
  *  - Empty（解析完成且无图）⇒ accent 渐变 + 「暂无写真」小字。
  *
@@ -531,21 +461,13 @@ fun PhotoPortraitStage(
                 )
 
             else -> {
-                // 显式收窄成非空局部量：下面的 lambda 会捕获它，避免依赖「捕获变量也智能转换」
-                val shown: ArtistPhoto = visiblePhoto
                 PhotoEdgeExtension(
-                    photo = shown,
+                    photo = visiblePhoto,
                     orientation = orientation,
                     edgeFraction = edgeFraction,
                     feather = FEATHER,
                     modifier = Modifier.fillMaxSize(),
-                ) { quality, _ ->
-                    if (quality == PhotoQuality.LOW) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            PhotoCard(photo = shown, widthFraction = CARD_WIDTH_FRACTION)
-                        }
-                    }
-                }
+                )
                 LyricsScrim(
                     orientation = orientation,
                     modifier = Modifier.fillMaxSize(),
@@ -642,21 +564,6 @@ private fun PhotoEmptyStage(
     }
 }
 
-/** 清晰层解码宽度：手机 ≤1080、TV ≤1280，且不超过实际屏幕宽度（⛔ 不用 ORIGINAL） */
-@Composable
-private fun rememberCleanDecodeWidth(): Int {
-    val isTv = LocalUiMode.current == UiMode.TV
-    val screenWidthDp = LocalConfiguration.current.screenWidthDp
-    val density = LocalDensity.current
-    val screenWidthPx = with(density) { screenWidthDp.dp.toPx().toInt() }
-    val cap = if (isTv) {
-        PhotoCarouselPolicy.FULL_DECODE_MAX_TV
-    } else {
-        PhotoCarouselPolicy.FULL_DECODE_MAX_PHONE
-    }
-    return minOf(screenWidthPx, cap).coerceAtLeast(1)
-}
-
 /**
  * 扩展层柔化：API 31+ 叠 `blur(20dp)`；更低版本**只靠 128px 解码后的放大插值**。
  *
@@ -718,18 +625,3 @@ private fun featherMaskBrush(horizontal: Boolean, cleanExtentPx: Float, featherP
     }
 }
 
-/** 卡片自绘投影：同一矩形平移到左下、再叠多层同 alpha 的黑做软化（与黑胶封面同做法） */
-private fun Modifier.photoCardShadow(spread: Dp, corner: Dp): Modifier = drawBehind {
-    val s = spread.toPx()
-    val r = corner.toPx()
-    val dy = s * 0.22f
-    for (layer in CARD_SHADOW_LAYERS downTo 1) {
-        val grow = s * (layer / CARD_SHADOW_LAYERS.toFloat())
-        drawRoundRect(
-            color = Color.Black.copy(alpha = CARD_SHADOW_LAYER_ALPHA),
-            topLeft = Offset(-grow, -grow + dy),
-            size = Size(size.width + grow * 2f, size.height + grow * 2f),
-            cornerRadius = CornerRadius(r + grow, r + grow),
-        )
-    }
-}
