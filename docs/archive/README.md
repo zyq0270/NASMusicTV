@@ -1093,6 +1093,24 @@
 
 📌 `docs/` 根入库 Markdown 计数：本轮 −5，剩 6 份（`conventions-adaptive-ui.md`、`courtyard-scene-任务.md`、`e54-run-and-gun-survey.md`、`gitee-mirror-setup.md`、`technical-overview.md`、`visualizer-effects-list.md`）。
 
+## 第三十八轮（2026-12-13，1 份）—— 沉浸式播放页黑胶封面定稿，归档
+
+| 文档 | 判定依据 |
+|------|----------|
+| `沉浸式播放页黑胶封面开发方案.md` | ✅ **已定稿**：D1–D5 全部按所有者裁定落地；§6.1「整页模糊封面 + 统一蒙层」已实施；**7 轮手机实测、11 条反馈全部闭环**（见该件 §12.1）。最终参数：投影 10dp 扩散 / `DX −3` / `DY 4`（露 左13/下14/右7/上6，方向光）、黑胶 20s/圈 + 旋转层内细密疏密沟槽 + 旋转层外固定角度光带、封面直角、整页统一 0.46 蒙层、歌词无遮罩。证据：`CHANGELOG.md` v2.39.50、`technical-overview.md` §10.459、`ui/components/VinylCover.kt`、`VinylCoverTest` 11 例 |
+
+**最终产物**：`NASMusicTV-release-v2-39-50.apk`（`versionCode 235` / `versionName 2.39.50`，59,156,907 B，2026-12-13 10:01，SHA256 `a90c47364ebc634b…`）。7 轮修订均属同功能问题 ⇒ **版本号不升**（所有者 2026-12-06 口径）。
+
+**为什么归档**：所有者 2026-12-13 明示「好了，定稿」；功能落地、11 条实测反馈闭环、两分支已同步。
+
+**引用同步**：仓库内**无**源码 / `AGENTS.md` / `CHANGELOG.md` 引用该文件路径（`grep` 已核），仅 `technical-overview.md` §10.459 以文字记述，同处已补归档路径 ⇒ 不存在断链。
+
+**文档一致性**：本节与归档件同步覆盖到 `feat/e51-private`，`python scripts/check_doc_parity.py` 复核 0 差异。
+
+**变更史**：纯文档动作（实现已登记于 v2.39.50），`CHANGELOG.md` 不新增条目。
+
+📌 `docs/` 根入库 Markdown 计数：本轮 −1，剩 6 份（`conventions-adaptive-ui.md`、`courtyard-scene-任务.md`、`e54-run-and-gun-survey.md`、`gitee-mirror-setup.md`、`technical-overview.md`、`visualizer-effects-list.md`）。
+
 ## 回滚
 
 归档为**纯移动**（`git mv`，历史保留），未删除任何内容。整体回滚：
