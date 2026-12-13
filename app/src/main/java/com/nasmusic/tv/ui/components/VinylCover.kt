@@ -116,19 +116,21 @@ private val IMMERSIVE_COVER_SHAPE: Shape = RectangleShape
  * 纯黑、并把背景蒙层放宽到 0.46 之后**仍然**看不见 ⇒ 说明问题不在参数，而是平台 elevation
  * 阴影在这个组合下压根没画出来 ⇒ 改为自己绘制，与背景亮度解耦。
  */
-private val IMMERSIVE_COVER_SHADOW_DP = 22.dp
+private val IMMERSIVE_COVER_SHADOW_DP = 18.dp
 
 /**
  * 投影偏移：**光从右上角来 ⇒ 影子落向左下**（实测反馈 2026-12-13）。
  *
  * ⚠️ 这两个值决定「四面都有」还是「只有背光侧有」：阴影向外露出的距离 = 扩散半径
  *    减去该方向的偏移量 ⇒ 偏移越接近扩散半径，迎光侧露出的边越窄。
- *    当前 22dp 扩散 / 偏左下 (10, 13) ⇒ 左露 32dp、下露 35dp，而右只露 12dp、上只露 9dp，
- *    视觉上就是「右上迎光、左下投影」。
- *    ⛔ 不要把 DX 改成正数或把两个值都改小 —— 那会退回「四面均匀」，也就是本轮的病。
+ *    当前 18dp 扩散 / 偏左下 (5, 7) ⇒ 左露 23dp、下露 25dp，右露 13dp、上露 11dp ——
+ *    仍是「右上迎光、左下投影」，但比上一版（22dp / (−10, 13)）明显更贴、拖得更短
+ *    （实测反馈 2026-12-13「影子确实偏的太厉害」后偏移与扩散一起收敛）。
+ *    ⛔ 不要把 DX 改成正数 —— 那会退回「四面均匀」。
+ *    ⛔ 但也不要再把偏移往 −10/−13 调回去：那正是被用户打回的「偏得太厉害」。
  */
-internal val IMMERSIVE_COVER_SHADOW_DX = (-10).dp
-internal val IMMERSIVE_COVER_SHADOW_DY = 13.dp
+internal val IMMERSIVE_COVER_SHADOW_DX = (-5).dp
+internal val IMMERSIVE_COVER_SHADOW_DY = 7.dp
 
 /** 自绘投影的叠加层数（层数越多边缘越柔和）。 */
 private const val COVER_SHADOW_LAYERS = 20
@@ -189,8 +191,6 @@ internal fun styleAfterVerticalSwipe(
 
 /** 盘面主色 / 边缘高光（黑胶自绘常量，不参与主题）。 */
 private val VINYL_BODY = Color(0xFF0B0B0D)
-/** 盘面中心区（略亮一档：径向渐变的圆心色，制造轻微立体感）。 */
-private val VINYL_CENTER = Color(0xFF191920)
 private val VINYL_EDGE = Color(0xFF3A3A3E)
 
 /**
@@ -310,66 +310,60 @@ fun VinylDisc(
         }
     }
 
-    Box(
-        modifier = modifier.graphicsLayer { rotationZ = rotation.value },
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val radius = size.minDimension / 2f
-            // 盘面：中心略亮的**径向对称**渐变。
-            // ⚠️ 手机实测反馈（2026-12-12）：原先那道 `sweepGradient` 白色扇形高光被
-            //    看成「有一块发白、和其它音轨不一样」⇒ 已删除。径向渐变环绕对称，
-            //    转动时不会出现块状色差。
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(VINYL_CENTER, VINYL_BODY),
-                    center = center,
-                    radius = radius,
-                ),
-                radius = radius,
-                center = center,
-            )
-            // 外圈金属高光
-            drawCircle(
-                color = VINYL_EDGE,
-                radius = radius,
-                center = center,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = radius * 0.012f),
-            )
-            // 同心沟槽（细线，低 alpha 灰白）
-            var groove = radius * 0.94f
-            while (groove > radius * 0.42f) {
+    // ── 层级（自下而上）──
+    //  ① 旋转层：盘面 + 细密沟槽 + 中心标签（标签是贴在盘上的 ⇒ 跟着转）
+    //  ② 不旋转层：环境反射光（固定角度，像房间里的光落在盘面上，**不跟盘转**）
+    //  ③ 中心孔（在正中心，转与不转视觉无差别）
+    Box(modifier = modifier) {
+        // ① 旋转层
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { rotationZ = rotation.value },
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val radius = size.minDimension / 2f
+                // 盘面：纯黑。⛔ 不再做「中心亮」的径向渐变 —— 那是假光，会与第②层的
+                //    环境反射叠成两处发亮；真实黑胶盘面本身就近乎全黑。
+                drawCircle(color = VINYL_BODY, radius = radius, center = center)
+                // 外圈金属边
                 drawCircle(
-                    color = Color.White.copy(alpha = 0.05f),
-                    radius = groove,
+                    color = VINYL_EDGE,
+                    radius = radius,
                     center = center,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = radius * 0.004f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = radius * 0.012f),
                 )
-                groove -= radius * 0.062f
+                drawVinylGrooves(radius)
+            }
+
+            // 中心标签（贴片贴在盘上 ⇒ 随盘旋转）
+            if (!coverUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = coverUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxSize(0.58f)
+                        .clip(CircleShape),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxSize(0.58f)
+                        .clip(CircleShape)
+                        .background(NasMusicColors.Primary.copy(alpha = 0.85f)),
+                )
             }
         }
 
-        // 中心标签（随盘旋转：放在旋转层内）
-        if (!coverUrl.isNullOrBlank()) {
-            AsyncImage(
-                model = coverUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxSize(0.58f)
-                    .clip(CircleShape),
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .fillMaxSize(0.58f)
-                    .clip(CircleShape)
-                    .background(NasMusicColors.Primary.copy(alpha = 0.85f)),
-            )
+        // ② 环境反射光（**旋转层之外** ⇒ 不随唱片转）
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawVinylSheen(size.minDimension / 2f)
         }
 
-        // 中心孔
+        // ③ 中心孔
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -378,6 +372,78 @@ fun VinylDisc(
                 .background(Color.Black),
         )
     }
+}
+
+/**
+ * 黑胶盘面的细密沟槽（画在**旋转层内**，随盘转）。
+ *
+ * 手机实测反馈（2026-12-13）「条纹更细更密，有疏有密」：
+ *  - **细密**：主音轨区步长 `0.0072r`（半径 150dp 时约 1.1dp 一条，总共约 65 条），
+ *    线宽 `0.0026r`、`White α0.04` —— 靠密度出质感，单条几乎不可见。
+ *  - **有疏有密**：步长按半径分三段（最外侧引子段疏 `0.0175r` / 主音轨区极密 `0.0072r`
+ *    / 靠标签的收尾段略疏 `0.0115r`），再在 `0.545r / 0.665r / 0.800r` 处各留一条
+ *    ±`0.008r` 的**无沟槽平滑间隙**（模拟曲目之间的无纹带）。
+ *  - ⚠️ 沟槽必须画在旋转层内：疏密带随盘转，转动才看得出来。若沟槽是完全均匀的同心圆，
+ *    转起来视觉上是静止的（只有标签在动）。
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawVinylGrooves(radius: Float) {
+    val inner = radius * 0.40f
+    val outer = radius * 0.96f
+    // 曲目之间的平滑间隙（相对半径位置）；容差 0.008r ⇒ 每个间隙约 2~3 条沟槽的宽度
+    val gaps = floatArrayOf(0.545f, 0.665f, 0.800f)
+    var groove = outer
+    while (groove > inner) {
+        val rel = groove / radius
+        val step = radius * when {
+            rel > 0.90f -> 0.0175f      // 最外侧引子段：疏
+            rel > 0.52f -> 0.0072f      // 主音轨区：极密
+            else -> 0.0115f             // 靠标签的收尾段：略疏
+        }
+        val inGap = gaps.any { kotlin.math.abs(rel - it) < 0.008f }
+        if (!inGap) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.040f),
+                radius = groove,
+                center = center,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = radius * 0.0026f),
+            )
+        }
+        groove -= step
+    }
+}
+
+/**
+ * 黑胶盘面的环境反射光（画在**旋转层之外** ⇒ 不随唱片旋转）。
+ *
+ * 手机实测反馈（2026-12-13）「原来在唱片上的光还应该保留，但光不应该随着唱片旋转而旋转，
+ * 而且光影不应该突兀地变化到有光和没光」：
+ *  - **保留光**：一条固定角度的高光带，峰值在 `0.875`（sweep 角度 0 = 3 点钟、顺时针 ⇒
+ *    0.875 ≈ **右上 1~2 点钟**，与封面阴影的「光从右上来」同一个光源）。
+ *  - **不随盘转**：本函数画在不带 `graphicsLayer(rotationZ)` 的独立 Canvas 上，盘面沟槽在它
+ *    下面转，光原地不动 —— 这才是「房间里的光照在盘上」的物理关系。
+ *  - **不突兀**：用 `sweepGradient` + 多档 stops 让 alpha 从 0 平滑升起再平滑落回 0（端点都是
+ *    全透明 ⇒ 首尾无缝）。⛔ 不要退回 `drawArc(useCenter = true)`：扇形的两条直线切口就是
+ *    用户说的「突兀地变化到有光和没光」。
+ *  - 左下 `0.345` 处留一点极淡的对侧反光，避免盘面另一半死黑。
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawVinylSheen(radius: Float) {
+    drawCircle(
+        brush = Brush.sweepGradient(
+            0.000f to Color.Transparent,
+            0.300f to Color.Transparent,
+            0.345f to Color.White.copy(alpha = 0.022f),   // 左下：环境对侧微弱反光
+            0.400f to Color.Transparent,
+            0.780f to Color.Transparent,
+            0.825f to Color.White.copy(alpha = 0.045f),   // 主光带边缘
+            0.875f to Color.White.copy(alpha = 0.095f),   // 主光带峰值（右上）
+            0.925f to Color.White.copy(alpha = 0.045f),   // 主光带边缘
+            0.970f to Color.Transparent,
+            1.000f to Color.Transparent,
+            center = center,
+        ),
+        radius = radius,
+        center = center,
+    )
 }
 
 /**
