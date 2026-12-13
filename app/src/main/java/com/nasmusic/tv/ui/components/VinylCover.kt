@@ -116,27 +116,32 @@ private val IMMERSIVE_COVER_SHAPE: Shape = RectangleShape
  * 纯黑、并把背景蒙层放宽到 0.46 之后**仍然**看不见 ⇒ 说明问题不在参数，而是平台 elevation
  * 阴影在这个组合下压根没画出来 ⇒ 改为自己绘制，与背景亮度解耦。
  */
-private val IMMERSIVE_COVER_SHADOW_DP = 18.dp
+private val IMMERSIVE_COVER_SHADOW_DP = 10.dp
 
 /**
  * 投影偏移：**光从右上角来 ⇒ 影子落向左下**（实测反馈 2026-12-13）。
  *
  * ⚠️ 这两个值决定「四面都有」还是「只有背光侧有」：阴影向外露出的距离 = 扩散半径
  *    减去该方向的偏移量 ⇒ 偏移越接近扩散半径，迎光侧露出的边越窄。
- *    当前 18dp 扩散 / 偏左下 (5, 7) ⇒ 左露 23dp、下露 25dp，右露 13dp、上露 11dp ——
- *    仍是「右上迎光、左下投影」，但比上一版（22dp / (−10, 13)）明显更贴、拖得更短
- *    （实测反馈 2026-12-13「影子确实偏的太厉害」后偏移与扩散一起收敛）。
+ *    当前 10dp 扩散 / 偏左下 (3, 4) ⇒ 左露 13dp、下露 14dp，右只露 7dp、上只露 6dp。
+ *    这个量级是**刻意做薄**的：实测反馈 2026-12-13「阴影还是太大……应该让用户感觉到
+ *    这个封面不太厚就行」⇒ 目标观感是一张**贴着的薄卡片**，不是浮起来的厚板：
+ *    迎光侧（右上）只留一丝，背光侧（左下）也不过十几 dp。
  *    ⛔ 不要把 DX 改成正数 —— 那会退回「四面均匀」。
- *    ⛔ 但也不要再把偏移往 −10/−13 调回去：那正是被用户打回的「偏得太厉害」。
+ *    ⛔ 也不要再把偏移 / 扩散往 (−10, 13) / 22dp 调回去：那是被两次打回的「偏得太厉害」。
+ *    调整口诀：**先定「厚度感」= 扩散半径**（大了就是厚板），再定方向 = DX/DY 占比。
  */
-internal val IMMERSIVE_COVER_SHADOW_DX = (-5).dp
-internal val IMMERSIVE_COVER_SHADOW_DY = 7.dp
+internal val IMMERSIVE_COVER_SHADOW_DX = (-3).dp
+internal val IMMERSIVE_COVER_SHADOW_DY = 4.dp
 
 /** 自绘投影的叠加层数（层数越多边缘越柔和）。 */
 private const val COVER_SHADOW_LAYERS = 20
 
-/** 每一层的黑色 alpha（叠加后最贴身一圈 ≈ 1-(1-a)^n ≈ 0.45）。 */
-private const val COVER_SHADOW_LAYER_ALPHA = 0.03f
+/**
+ * 每一层的黑色 alpha（叠加后最贴身一圈 ≈ 1-(1-a)^n ≈ 0.43）。
+ * 影子变薄后面积小了，浓度略降一点才不会在边缘糊出一条黑线。
+ */
+private const val COVER_SHADOW_LAYER_ALPHA = 0.028f
 
 /**
  * 整页背景统一蒙层的黑色 alpha（决策 D1 修订，2026-12-12 实测）。
