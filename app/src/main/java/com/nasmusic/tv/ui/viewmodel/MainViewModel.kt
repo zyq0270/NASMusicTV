@@ -42,6 +42,7 @@ import com.nasmusic.tv.data.model.Album
 import com.nasmusic.tv.data.model.Artist
 import com.nasmusic.tv.data.model.ArtistCoverTier
 import com.nasmusic.tv.data.model.ArtistGroup
+import com.nasmusic.tv.data.model.PhotoResolution
 import com.nasmusic.tv.data.model.ArtistPortraitRef
 import com.nasmusic.tv.data.model.StorageDevice
 import com.nasmusic.tv.data.model.BackupMessage
@@ -5290,34 +5291,44 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         )
     }
 
-    private val _photoGroups = MutableStateFlow<List<ArtistGroup>>(emptyList())
+    private val _photoResolution = MutableStateFlow<PhotoResolution?>(null)
 
-    /** 写真候选：每位艺人一组（只由 [loadPhotoBackdrops] 写入，UI 单读）。 */
-    val photoGroups: StateFlow<List<ArtistGroup>> = _photoGroups.asStateFlow()
+    /**
+     * 写真解析信号（只由 [loadPhotoBackdrops] 写入，UI 单读）。
+     *
+     * 用 [PhotoResolution] 而非裸 `List<ArtistGroup>`：让「解析中」与「解析完成且无图」
+     * 成为可区分的发射，避免 `emptyList()` 去重吞掉「无图」回填、导致 UI 永久卡 Loading。
+     */
+    val photoResolution: StateFlow<PhotoResolution?> = _photoResolution.asStateFlow()
 
     private var photoGroupsJob: Job? = null
 
     /**
      * 加载写真候选（生命周期**独立于 K 歌**：不依赖 K 歌页显隐）。
      *
-     * - 切歌 / 重新加载时取消上一次解析，旧结果不写回（避免错歌配错图）；
+     * - 起始同步发 [PhotoResolution.Resolving]（清掉上一首的过期结果，避免错图闪现）；
+     * - 切歌 / 重新加载时取消上一次解析，旧结果不写回；
      * - 解析在 IO 线程（[com.nasmusic.tv.backend.photo.ArtistPhotoResolver] 内部
      *   `withContext(Dispatchers.IO)`）；
-     * - 回填前再核对一次当前歌曲，防止「解析完成时已经切歌」。
+     * - 回填前再核对一次当前歌曲，防止「解析完成时已经切歌」。即便结果为空，也发
+     *   [PhotoResolution.Resolved]（空 groups）——这是与 Resolving 不同的发射，UI 据此落定无图。
      *
      * ⚠️ 由写真样式的进入/切歌触发；退出写真样式时调用 [clearPhotoBackdrops]。
      */
     fun loadPhotoBackdrops(song: Song?) {
         photoGroupsJob?.cancel()
         if (song == null) {
-            _photoGroups.value = emptyList()
+            _photoResolution.value = null
             photoGroupsJob = null
             return
         }
+        // 起始即发 Resolving：① 清掉上一首残留的 Resolved（防错图）；② 让后续 Resolved
+        // 即便为空也能形成「Resolving → Resolved」的可区分跳变。
+        _photoResolution.value = PhotoResolution.Resolving(song.id)
         photoGroupsJob = viewModelScope.launch {
             val groups = artistPhotoResolver.resolve(song)
             if (displayPlayerState.value.currentSong?.id == song.id) {
-                _photoGroups.value = groups
+                _photoResolution.value = PhotoResolution.Resolved(song.id, groups)
             }
         }
     }
@@ -5326,7 +5337,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
     fun clearPhotoBackdrops() {
         photoGroupsJob?.cancel()
         photoGroupsJob = null
-        _photoGroups.value = emptyList()
+        _photoResolution.value = null
     }
 
     /**

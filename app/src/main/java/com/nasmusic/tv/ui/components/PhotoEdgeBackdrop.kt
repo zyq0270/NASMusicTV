@@ -66,6 +66,13 @@ data class EdgeBackdrop(
     val cleanHeightPx: Int,
 )
 
+/**
+ * 合成图缓存（横竖屏 / 不同尺寸各一份，容量 2）。
+ *
+ * ⛔ 刻意**不做** `entryRemoved` 回收、也不挂 `onTrimMemory`：被淘汰的条目可能仍被某个
+ * 舞台实例持有（同一 URL 在横屏与竖屏各合成一份），主动 `recycle()` 会导致后续绘制报
+ * 「trying to use a recycled bitmap」崩溃；而 LRU(2) 的容量上限本身已足以约束常驻内存。
+ */
 private val edgeBackdropCache = object : LruCache<String, EdgeBackdrop>(2) {}
 
 /**
@@ -216,6 +223,10 @@ fun rememberEdgeBackdrop(
                     .allowHardware(false)
                     .crossfade(false)
                     .build()
+                // ⛔ 这里拿到的 `src` **不能 recycle**：`Drawable.toBitmap()` 对
+                // BitmapDrawable 直接返回原引用，而它可能正是 Coil 内存缓存 / BitmapPool
+                // 中的位图（回收后再被 Coil 取出使用会崩）。临时位图（field / column /
+                // row / sample）是本函数自己 create 的，已在 `buildEdgeBackdrop` 内显式回收。
                 val src = (loader.execute(request) as? SuccessResult)
                     ?.drawable
                     ?.toBitmap()

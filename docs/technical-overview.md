@@ -30503,3 +30503,30 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   本节第 15 条为准；方案文档已归档 `docs/archive/沉浸式播放页黑胶封面开发方案.md`（第三十八轮）。
   最终包 `NASMusicTV-release-v2-39-50.apk`（235 / 2.39.50，SHA256 `a90c47364ebc634b…`）。
 
+
+
+### 10.447 写真模式状态机审阅修复（v2.39.52，2026-12-14）
+
+**来源**：所有者委托的代码审阅（针对 v2.39.50 黑胶封面 / v2.39.51 写真模式）。本节只记「已核对并落地」的部分；未采纳项在文末说明理由。
+
+**根因（设计层）**：`MainViewModel._photoGroups` 原为 `MutableStateFlow<List<ArtistGroup>>(emptyList())`，用空列表同时表示「解析中」与「解析完成但无图」。两者结构相等 ⇒ `StateFlow` 去重不发射，UI 的 `LaunchedEffect(photoGroups)` 收不到第二次变化。由此产生两个真实故障：
+
+- **1a 永久卡黑屏**：首次进入无图歌曲时，进入 effect 以空 groups 调 `onEnterPhoto`（停在 Loading），解析返回空后回填值与旧值相等 → 回填 effect 不触发 → `onGroupsEmpty()` / 自动回落 COVER / 记录 `songsWithoutPhotos` 全都不执行；舞台走 `visiblePhoto == null` 分支渲染纯黑底，且下次切回仍会复现。
+- **1b 切歌错图**：切到歌曲 B 时进入 effect 携带 A 的非空旧值 → `advanceToShowing(A的groups)` 立即显示 A 的图；B 解析完成后无论结果如何，`advanceToShowing` 因状态已非 Loading 提前 return ⇒ B 的结果被忽略，A 的图一直轮播。控制器单测每次以全新 groups 进入，覆盖不到这条集成路径。
+
+**修法**：
+
+1. VM 侧引入 sealed 信号 `PhotoResolution { Resolving(songId); Resolved(songId, groups) }`（`data/model/ArtistPhoto.kt`），`loadPhotoBackdrops` **起始同步**发 `Resolving`，完成后即便 groups 为空也发 `Resolved`（空即「确认无图」）；回填前再核对一次当前歌曲 id。`clearPhotoBackdrops` 置 null。
+2. UI 侧（`AppRoot`）改为消费 `photoResolution`：进入/切歌 effect 只用**空组** `onEnterPhoto(song, emptyList())` 重置（⛔ 不携带上一首残留组）；新增回填 effect 按 `Resolving → onResolving(id)`、`Resolved(空) → onGroupsEmpty + 回落 COVER + songsWithoutPhotos`、`Resolved(非空) → onGroupsArrived(groups, id)` 分派，并以 `resolution.songId != currentSong.id` 丢弃过期结果（第二道防线）。
+3. 控制器（`PhotoCarouselController`）加 `activeSongId` 与 `resetToLoading`：所有入口校验 songId；`onGroupsArrived` 支持 **Showing 态替换队列**（内容相同则跳过，保留已推进的 index）；`onGroupsEmpty` 仅 Loading 落定。
+4. 测试：`PhotoCarouselControllerTest` 补 4 条回归（1a 空结果落定与幂等、1b 切歌清空+新结果接管、过期结果丢弃、Showing 重复到达幂等/换队列归零）。
+
+**Low 项清理**：
+
+- `PhotoPortraitStage` 删除三处无调用点的死代码（`PhotoLoadingPlaceholder` / `PhotoEmptyStage` / `seamMaskBrush`）与随之失效的 20 余个 import；KDoc 修正为真实的「纯黑底 + 单张合成图」口径（原写「中性占位 / accent 渐变占位」）。
+- `PhotoLyricsTheme` 已接线：横屏 `PhotoImmersiveScreen` 与竖屏沉浸分支的 `LyricsView` 各包一层 —— 此前两处都没包，**暖橙当前行实际从未生效**。生效链路依赖 `NasMusicColors.Primary` 是 `@Composable get()` 读 `LocalNasPalette`（不是常量），所以调色板覆盖有效。
+- `VinylCover` 的 `ImmersiveCoverStyle.PHOTO` 分支标注为「不可达占位」（真实现在 NowPlayingScreen 分派，只有 COVER/VINYL 会进 `VinylCoverStage`）。
+
+**Medium 项（未按建议改，附理由）**：审阅建议回收 `rememberEdgeBackdrop` 里解码出的 `src`（约 6.5MB）。**不回收**：`Drawable.toBitmap()`（androidx.core）对 `BitmapDrawable` 直接返回原引用，该位图可能正是 Coil 内存缓存 / `BitmapPool` 中的对象，`recycle()` 后会被 Coil 再次取出使用而崩溃。已在调用点写明。同理 `edgeBackdropCache` 刻意不做 `entryRemoved` 回收（被淘汰项可能仍被某舞台实例持有），LRU(2) 容量上限已约束常驻内存。
+
+**验证**：`PhotoCarouselControllerTest` 全绿；`compileDebugKotlin` / `lintDebug` 通过；release 包 versionCode 237 / 2.39.52。

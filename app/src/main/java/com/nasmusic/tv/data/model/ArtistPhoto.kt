@@ -57,6 +57,30 @@ data class ArtistPortraitRef(val url: String, val tier: ArtistCoverTier)
 /** 后端多图端点（`getArtistPhotoUrls`）的单条返回值。 */
 data class BackendArtistPhoto(val url: String, val quality: PhotoQuality)
 
+/**
+ * 写真解析结果（VM → UI 的唯一信号源）。
+ *
+ * 用 sealed 而非裸 `List<ArtistGroup>`，是为了让「解析中」与「解析完成但确实无图」成为
+ * **可区分的 StateFlow 发射**：裸 `emptyList()` 会让两者结构相等而被去重吞掉，导致
+ * 首次进入无图歌曲时「回填」effect 不触发、永久卡在 Loading（见 v2.39.51 审阅 High 项）。
+ *
+ * 每个节点都带 [songId]，UI 据此丢弃过期结果（切歌后旧解析不写回）。
+ */
+sealed interface PhotoResolution {
+    val songId: String
+
+    /** 已发起解析、结果在途。 */
+    data class Resolving(override val songId: String) : PhotoResolution
+
+    /**
+     * 解析完成。[groups] 可能为空——空即「该歌确认无图」，与 [Resolving] 是不同发射。
+     */
+    data class Resolved(
+        override val songId: String,
+        val groups: List<ArtistGroup>,
+    ) : PhotoResolution
+}
+
 /** 写真轮播状态机（由 `PhotoCarouselController` 驱动）。 */
 sealed interface PhotoCarouselState {
     data object Idle : PhotoCarouselState

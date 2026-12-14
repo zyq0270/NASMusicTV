@@ -70,7 +70,6 @@ import com.nasmusic.tv.data.model.Lyrics
 import com.nasmusic.tv.data.model.LyricsHighlightMode
 import com.nasmusic.tv.data.model.PlayMode
 import com.nasmusic.tv.data.model.Song
-import com.nasmusic.tv.data.model.ArtistGroup
 import com.nasmusic.tv.data.model.ArtistPhoto
 import com.nasmusic.tv.data.model.PhotoCarouselState
 import com.nasmusic.tv.player.SleepTimerController
@@ -85,6 +84,7 @@ import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.components.KaraokePlaybackScreen
 import com.nasmusic.tv.ui.components.ProgressSection
 import com.nasmusic.tv.ui.components.PhotoPortraitStage
+import com.nasmusic.tv.ui.components.PhotoLyricsTheme
 import com.nasmusic.tv.ui.components.PhotoOrientation
 import com.nasmusic.tv.ui.components.SongInfoPanel
 import com.nasmusic.tv.ui.components.VolumeControl
@@ -93,6 +93,8 @@ import com.nasmusic.tv.ui.components.portraitTouchTarget
 import com.nasmusic.tv.ui.theme.NasMusicBrushes
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.theme.NasOverlayColors
+import com.nasmusic.tv.ui.theme.PhotoAccent
+import com.nasmusic.tv.data.model.PhotoQuality
 
 /**
  * 正在播放屏幕（主界面）
@@ -119,8 +121,6 @@ fun NowPlayingScreen(
     coverCandidates: List<String> = emptyList(),
     /** K歌背景轮播候选（艺人图 + 同艺人其他封面） */
     karaokeBackdropUrls: List<String> = emptyList(),
-    /** 写真候选（每位艺人一组；§12.7 Branch 透传，舞台只读 currentPhoto 不直接读本参） */
-    photoGroups: List<ArtistGroup> = emptyList(),
     /** 写真轮播状态（控制器驱动；P0 只透传给写真舞台） */
     photoCarousel: PhotoCarouselState = PhotoCarouselState.Idle,
     /** 写真当前前景图（控制器 currentPhoto，舞台不再二次推导） */
@@ -805,17 +805,25 @@ private fun PhotoImmersiveScreen(
                     )
                 }
             } else {
-                LyricsView(
-                    lyrics = lyrics,
-                    currentTimeMs = progressMs,
-                    highlightMode = highlightMode,
-                    isPlaying = actualPlaying,
-                    fontSizeMultiplier = lyricsFontScale,
-                    onSeekToLine = onSeek,
-                    fadeMaskColor = Color.Transparent,
-                    longPressSeekEnabled = true,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                // 写真档歌词主题（方案 §5.4）：暖橙当前行 + 文字阴影。
+                // ⛔ 必须包在 LyricsView 子树外：`NasMusicColors.Primary` 是 composable
+                // getter（读 LocalNasPalette），只有被本层覆盖的子树才拿到 PhotoAccent。
+                PhotoLyricsTheme(
+                    quality = currentPhoto?.quality ?: PhotoQuality.HIGH,
+                    accent = PhotoAccent,
+                ) {
+                    LyricsView(
+                        lyrics = lyrics,
+                        currentTimeMs = progressMs,
+                        highlightMode = highlightMode,
+                        isPlaying = actualPlaying,
+                        fontSizeMultiplier = lyricsFontScale,
+                        onSeekToLine = onSeek,
+                        fadeMaskColor = Color.Transparent,
+                        longPressSeekEnabled = true,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
         }
         Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
@@ -2279,17 +2287,23 @@ private fun PortraitImmersiveLyrics(
                         )
                     }
                 } else {
-                    LyricsView(
-                        lyrics = lyrics,
-                        currentTimeMs = progressMs,
-                        highlightMode = highlightMode,
-                        isPlaying = actualPlaying,
-                        fontSizeMultiplier = lyricsFontScale,
-                        fadeMaskColor = Color.Transparent,
-                        onSeekToLine = onSeek,
-                        longPressSeekEnabled = true,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    // 写真档歌词主题（方案 §5.4）：与横屏同一层，暖橙当前行 + 文字阴影。
+                    PhotoLyricsTheme(
+                        quality = currentPhoto?.quality ?: PhotoQuality.HIGH,
+                        accent = PhotoAccent,
+                    ) {
+                        LyricsView(
+                            lyrics = lyrics,
+                            currentTimeMs = progressMs,
+                            highlightMode = highlightMode,
+                            isPlaying = actualPlaying,
+                            fontSizeMultiplier = lyricsFontScale,
+                            fadeMaskColor = Color.Transparent,
+                            onSeekToLine = onSeek,
+                            longPressSeekEnabled = true,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
             Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {

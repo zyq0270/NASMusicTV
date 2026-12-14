@@ -608,9 +608,12 @@ fun VinylCoverStage(
                     }
                 }
                 ImmersiveCoverStyle.PHOTO -> {
-                    // ⚠️ T0-1 阶段占位：写真舞台（`PhotoPortraitStage`，写真方案 §7.1 / T0-4）
-                    // 尚未接入，这里先画方形封面 —— 保证三档样式可循环切换、不崩溃。
-                    // ⛔ `when` 必须保持穷尽（新增样式要在这里落下真实现，不要留 else）。
+                    // ℹ️ 不可达占位：真实现在 NowPlayingScreen 的沉浸分派里 ——
+                    // 两处（横屏 `PhotoImmersiveScreen` / 竖屏沉浸分支）都先
+                    // `if (coverStyle == PHOTO) { PhotoPortraitStage(...); return }`，
+                    // 能走到 `VinylCoverStage` 的只有 COVER / VINYL。
+                    // 保留本分支仅为 `when` 穷尽（新增样式要在这里落实现，不要留 else）。
+                    // ⛔ 不要把它当成「写真档的第二条渲染路径」去改。
                     CoverSquare(
                         side = coverSide,
                         songKey = songKey,
