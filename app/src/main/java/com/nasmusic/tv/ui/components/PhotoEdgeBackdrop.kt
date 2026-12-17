@@ -1,5 +1,8 @@
 package com.nasmusic.tv.ui.components
 
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -12,16 +15,19 @@ import android.graphics.Shader
 import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.graphics.drawable.toBitmap
 import coil.Coil
+import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Random
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -69,11 +75,41 @@ data class EdgeBackdrop(
 /**
  * 合成图缓存（横竖屏 / 不同尺寸各一份，容量 2）。
  *
- * ⛔ 刻意**不做** `entryRemoved` 回收、也不挂 `onTrimMemory`：被淘汰的条目可能仍被某个
- * 舞台实例持有（同一 URL 在横屏与竖屏各合成一份），主动 `recycle()` 会导致后续绘制报
- * 「trying to use a recycled bitmap」崩溃；而 LRU(2) 的容量上限本身已足以约束常驻内存。
+ * ⛔ 刻意**不做** `entryRemoved` 回收：被淘汰的条目可能仍被某个舞台实例持有（同一 URL 在
+ * 横屏与竖屏各合成一份），主动 `recycle()` 会导致后续绘制报「trying to use a recycled
+ * bitmap」崩溃。内存紧张时只清空缓存表（[edgeBackdropTrimHook]）、不回收位图 —— 已交给
+ * 舞台的引用继续有效，无人持有的条目由 GC 自然回收。
  */
 private val edgeBackdropCache = object : LruCache<String, EdgeBackdrop>(2) {}
+
+/** 是否已注册 [edgeBackdropTrimHook]（进程级只注册一次）。 */
+private val edgeBackdropTrimHookInstalled = AtomicBoolean(false)
+
+/**
+ * `onTrimMemory` / `onLowMemory` 联动：内存受限设备（minSdk 22 电视）上释放缓存引用。
+ *
+ * 只 `evictAll()`、⛔ 不遍历回收位图 —— 理由见 [edgeBackdropCache]。
+ */
+private val edgeBackdropTrimHook = object : ComponentCallbacks2 {
+    override fun onTrimMemory(level: Int) {
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            edgeBackdropCache.evictAll()
+        }
+    }
+
+    override fun onLowMemory() {
+        edgeBackdropCache.evictAll()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) = Unit
+}
+
+/** 首次合成前注册进程级内存回调（重复调用幂等）。 */
+private fun ensureEdgeBackdropTrimHook(context: Context) {
+    if (edgeBackdropTrimHookInstalled.compareAndSet(false, true)) {
+        context.applicationContext.registerComponentCallbacks(edgeBackdropTrimHook)
+    }
+}
 
 /**
  * 生成整页合成图（纯函数，可单测）。
@@ -199,6 +235,8 @@ fun rememberEdgeBackdrop(
 ): EdgeBackdrop? {
     val context = LocalContext.current
     val policy = if (isTv) EdgeFadePolicy.TvLowEnd else EdgeFadePolicy.Default
+    // 进程级注册一次：内存紧张时清空合成图缓存（只放引用、不 recycle）。
+    remember(context) { ensureEdgeBackdropTrimHook(context) }
     val state = produceState<EdgeBackdrop?>(
         initialValue = null,
         url, screenWpx, screenHpx, orientation, edgeFraction, isTv,
@@ -217,49 +255,57 @@ fun rememberEdgeBackdrop(
             runCatching {
                 val loader = Coil.imageLoader(context)
                 val decodeWidth = if (isTv) 1280 else 1080
+                // 关闭内存缓存：Coil 不再把解码结果留在内存缓存里共享；合成的 `src`
+                // 因此归本函数独占，可在合成完成后显式 recycle（约 6.5MB 的大图不再只靠 GC）。
+                // 磁盘缓存仍启用（下一次进入可从本地快速解码）。
+                // ⛔ 若恢复内存缓存，`Drawable.toBitmap()` 对 BitmapDrawable 返回的是
+                //    缓存共享的原引用 ⇒ 绝不能 recycle（会被 Coil 再次取出使用而崩溃）。
                 val request = ImageRequest.Builder(context)
                     .data(target)
                     .size(decodeWidth)
                     .allowHardware(false)
+                    .memoryCachePolicy(CachePolicy.DISABLED)
                     .crossfade(false)
                     .build()
-                // ⛔ 这里拿到的 `src` **不能 recycle**：`Drawable.toBitmap()` 对
-                // BitmapDrawable 直接返回原引用，而它可能正是 Coil 内存缓存 / BitmapPool
-                // 中的位图（回收后再被 Coil 取出使用会崩）。临时位图（field / column /
-                // row / sample）是本函数自己 create 的，已在 `buildEdgeBackdrop` 内显式回收。
                 val src = (loader.execute(request) as? SuccessResult)
                     ?.drawable
                     ?.toBitmap()
                     ?: return@runCatching null
 
-                val aspect = src.width.toFloat() / src.height.coerceAtLeast(1)
-                val cleanWidthPx: Int
-                val cleanHeightPx: Int
-                if (orientation == PhotoOrientation.Horizontal) {
-                    cleanWidthPx = min(screenWpx * edgeFraction, screenHpx * aspect)
-                        .toInt().coerceAtLeast(1)
-                    cleanHeightPx = screenHpx
-                } else {
-                    cleanWidthPx = screenWpx
-                    cleanHeightPx = min(screenHpx * edgeFraction, screenWpx / aspect)
-                        .toInt().coerceAtLeast(1)
-                }
+                try {
+                    val aspect = src.width.toFloat() / src.height.coerceAtLeast(1)
+                    val cleanWidthPx: Int
+                    val cleanHeightPx: Int
+                    if (orientation == PhotoOrientation.Horizontal) {
+                        cleanWidthPx = min(screenWpx * edgeFraction, screenHpx * aspect)
+                            .toInt().coerceAtLeast(1)
+                        cleanHeightPx = screenHpx
+                    } else {
+                        cleanWidthPx = screenWpx
+                        cleanHeightPx = min(screenHpx * edgeFraction, screenWpx / aspect)
+                            .toInt().coerceAtLeast(1)
+                    }
 
-                val composite = buildEdgeBackdrop(
-                    src = src,
-                    targetW = screenWpx,
-                    targetH = screenHpx,
-                    cleanExtentPx = if (orientation == PhotoOrientation.Horizontal) cleanWidthPx else cleanHeightPx,
-                    orientation = orientation,
-                    pxPerDp = pxPerDp,
-                    seed = target.hashCode(),
-                    policy = policy,
-                )
-                EdgeBackdrop(
-                    composite = composite.asImageBitmap(),
-                    cleanWidthPx = cleanWidthPx,
-                    cleanHeightPx = cleanHeightPx,
-                ).also { edgeBackdropCache.put(cacheKey, it) }
+                    val composite = buildEdgeBackdrop(
+                        src = src,
+                        targetW = screenWpx,
+                        targetH = screenHpx,
+                        cleanExtentPx = if (orientation == PhotoOrientation.Horizontal) cleanWidthPx else cleanHeightPx,
+                        orientation = orientation,
+                        pxPerDp = pxPerDp,
+                        seed = target.hashCode(),
+                        policy = policy,
+                    )
+                    EdgeBackdrop(
+                        composite = composite.asImageBitmap(),
+                        cleanWidthPx = cleanWidthPx,
+                        cleanHeightPx = cleanHeightPx,
+                    ).also { edgeBackdropCache.put(cacheKey, it) }
+                } finally {
+                    // 最终回收源位图（合成图 `composite` 是独立分配的，不受影响）。
+                    // 若中途异常退出也已回收，不留垃圾给 GC。
+                    if (!src.isRecycled) src.recycle()
+                }
             }.getOrNull()
         }
     }

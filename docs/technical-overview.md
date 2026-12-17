@@ -30527,6 +30527,8 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - `PhotoLyricsTheme` 已接线：横屏 `PhotoImmersiveScreen` 与竖屏沉浸分支的 `LyricsView` 各包一层 —— 此前两处都没包，**暖橙当前行实际从未生效**。生效链路依赖 `NasMusicColors.Primary` 是 `@Composable get()` 读 `LocalNasPalette`（不是常量），所以调色板覆盖有效。
 - `VinylCover` 的 `ImmersiveCoverStyle.PHOTO` 分支标注为「不可达占位」（真实现在 NowPlayingScreen 分派，只有 COVER/VINYL 会进 `VinylCoverStage`）。
 
-**Medium 项（未按建议改，附理由）**：审阅建议回收 `rememberEdgeBackdrop` 里解码出的 `src`（约 6.5MB）。**不回收**：`Drawable.toBitmap()`（androidx.core）对 `BitmapDrawable` 直接返回原引用，该位图可能正是 Coil 内存缓存 / `BitmapPool` 中的对象，`recycle()` 后会被 Coil 再次取出使用而崩溃。已在调用点写明。同理 `edgeBackdropCache` 刻意不做 `entryRemoved` 回收（被淘汰项可能仍被某舞台实例持有），LRU(2) 容量上限已约束常驻内存。
+**Medium 项（已按审阅意见补完，2026-12-17 追补）**：审阅建议回收 `rememberEdgeBackdrop` 里解码出的 `src`（约 6.5MB）。不能直接 `src.recycle()`：`Drawable.toBitmap()`（androidx.core）对 `BitmapDrawable` 直接返回原引用，若位图在 Coil 内存缓存中会崩溃。落地做法：请求加 `memoryCachePolicy(CachePolicy.DISABLED)`（磁盘缓存仍启用）⇒ 解码结果归本函数独占，合成完成后在 `finally` 里 `src.recycle()`；并在注释写明「若恢复内存缓存则绝不能 recycle」。`edgeBackdropCache` 仍不做 `entryRemoved` 回收（被淘汰项可能仍被舞台实例持有），改为注册进程级 `ComponentCallbacks2`：`onTrimMemory(level ≥ TRIM_MEMORY_RUNNING_LOW)` / `onLowMemory` 时 `evictAll()`（只放引用、不 recycle 位图）。
 
-**验证**：`PhotoCarouselControllerTest` 全绿；`compileDebugKotlin` / `lintDebug` 通过；release 包 versionCode 237 / 2.39.52。
+**测试补丁（2026-12-17）**：`PhotoCarouselControllerTest.u20` 原断言写死 3 步回绕，但 `buildCarouselQueue(A3+B2)` 实为 5 张 ⇒ 断言失败后跳过 `exitAndFlush`，独立 scope 的计时协程泄漏、`runTest` 清理阶段 `advanceUntilIdleOr` 死循环（本机实测卡死 20 分钟、worker CPU 打满）。修法：断言按 `showing.queue.size` 算步数；控制器作用域改用 `TestScope.backgroundScope`（同一调度器驱动虚拟时间、测试结束无论成败自动取消，不参与子协程等待）。实测 9 用例全绿（0.15s）。
+
+**验证**：`PhotoCarouselControllerTest` 9/9 全绿；`compileDebugKotlin` 通过；release 包 versionCode 237 / 2.39.52。
