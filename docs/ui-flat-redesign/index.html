@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NASMusicTV 扁平化 UI 设计方案 · 设计规范与前后对比原型</title>
+<style>
+/* ============ 基础 ============ */
+:root{
+  --s0:#0C1222; --s1:#162032; --s2:#1E2D42;
+  --line:#3A4F6B; --line-strong:#4A5A72;
+  --ink:#E8EDF5; --meta:#8899B0;
+  --pri:#2DD4BF; --sec:#60A5FA;
+  --danger:#F87171; --warn:#FBBF24; --ok:#34D399;
+  --r-none:0; --r-xs:4px; --r-sm:8px; --r-md:14px; --r-lg:20px; --r-pill:999px;
+  --sp1:4px; --sp2:8px; --sp3:12px; --sp4:16px; --sp5:24px; --sp6:32px; --sp7:48px;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--s0);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased;
+}
+a{color:var(--pri);text-decoration:none}
+h1,h2,h3,h4{margin:0;line-height:1.3;font-weight:700}
+p{margin:0}
+code{font-family:var(--mono);font-size:.875em;background:var(--s2);padding:2px 6px;border-radius:var(--r-xs);color:var(--pri)}
+.wrap{max-width:1320px;margin:0 auto;padding:0 24px}
+
+/* ============ 布局 ============ */
+.shell{display:grid;grid-template-columns:236px minmax(0,1fr);gap:48px;padding-top:0}
+nav.toc{position:sticky;top:0;align-self:start;height:100vh;padding:28px 0;overflow:auto;border-right:1px solid var(--line);min-width:0}
+.toc-brand{display:flex;align-items:center;gap:10px;margin-bottom:22px}
+.toc-logo{width:30px;height:30px;border-radius:var(--r-sm);background:var(--pri);color:var(--s0);display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+.toc-brand b{font-size:15px;letter-spacing:.2px}
+.toc-brand span{display:block;font-size:11px;color:var(--meta);font-weight:400;letter-spacing:.6px}
+.toc ol{list-style:none;margin:0;padding:0}
+.toc li a{display:block;padding:7px 12px;border-radius:var(--r-sm);color:var(--meta);font-size:13.5px;border-left:2px solid transparent}
+.toc li a:hover{background:var(--s1);color:var(--ink)}
+.toc li a.on{background:var(--s2);color:var(--pri);border-left-color:var(--pri);font-weight:600}
+.toc-foot{margin-top:20px;padding-top:16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--meta);line-height:1.6}
+main{padding:0 0 120px;min-width:0}
+
+section{padding:76px 0 8px;scroll-margin-top:12px}
+section+section{border-top:1px solid var(--line)}
+.kicker{font-size:12px;letter-spacing:1.6px;color:var(--pri);font-weight:700;text-transform:uppercase;margin-bottom:12px}
+h2{font-size:30px;letter-spacing:-.2px;margin-bottom:10px}
+.lead{color:var(--meta);font-size:16px;max-width:76ch;margin-bottom:28px}
+h3{font-size:19px;margin:34px 0 12px}
+h4{font-size:15px;margin:22px 0 10px;color:var(--meta);font-weight:600;letter-spacing:.4px}
+
+/* ============ 通用块 ============ */
+.card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r-md);padding:20px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--s1);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;table-layout:fixed}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+th{background:var(--s2);font-size:12.5px;letter-spacing:.5px;color:var(--meta);font-weight:700}
+tbody tr:last-child td{border-bottom:none}
+td.num{font-family:var(--mono);color:var(--pri)}
+.tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:var(--r-pill);border:1px solid var(--line-strong);color:var(--meta);white-space:nowrap}
+.tag.ok{color:var(--ok);border-color:var(--ok)}
+.tag.no{color:var(--danger);border-color:var(--danger)}
+.tag.wa{color:var(--warn);border-color:var(--warn)}
+.tag.pri{color:var(--pri);border-color:var(--pri)}
+.note{background:var(--s2);border-left:3px solid var(--pri);padding:14px 18px;border-radius:0 var(--r-sm) var(--r-sm) 0;font-size:14.5px;color:var(--ink)}
+.note b{color:var(--pri)}
+.note.warn{border-left-color:var(--warn)}
+.note.warn b{color:var(--warn)}
+
+/* ============ 首屏 ============ */
+.hero{padding:64px 0 44px;border-bottom:1px solid var(--line)}
+.hero h1{font-size:clamp(34px,4.6vw,58px);line-height:1.12;letter-spacing:-1px;margin-bottom:16px}
+.hero h1 em{font-style:normal;color:var(--pri)}
+.hero .sub{color:var(--meta);font-size:17px;max-width:62ch;margin-bottom:30px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:32px;align-items:end}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
+.stat{background:var(--s1);padding:16px 18px;min-width:0}
+.stat .n{font-size:clamp(19px,2.1vw,26px);font-weight:800;font-family:var(--mono);color:var(--pri);letter-spacing:-.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.stat .l{font-size:12.5px;color:var(--meta);margin-top:2px}
+.meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+
+/* ============ 令牌展示 ============ */
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sw{border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;background:var(--s1)}
+.sw .chip{height:56px}
+.sw .txt{padding:9px 11px;font-size:12px}
+.sw .txt b{display:block;font-weight:600;font-size:13px}
+.sw .txt code{background:none;padding:0;color:var(--meta);font-family:var(--mono);font-size:11.5px}
+.scale-row{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.scale-box{background:var(--s2);border:1px solid var(--line-strong);display:grid;place-items:center;font-family:var(--mono);font-size:11px;color:var(--meta);width:76px;height:76px}
+.type-row{display:flex;flex-direction:column;gap:0}
+.type-row div{padding:10px 0;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:16px}
+.type-row div:last-child{border-bottom:none}
+.type-row .rl{font-size:11.5px;color:var(--meta);font-family:var(--mono);width:88px;flex:none}
+.sp-demo{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;color:var(--meta)}
+.sp-demo i{display:block;background:var(--pri);border-radius:2px;height:20px}
+
+/* ============ 图标对照 ============ */
+.ic{width:24px;height:24px;display:block;flex:none}
+.ic path,.ic circle,.ic rect,.ic line,.ic polyline,.ic polygon{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ic .f{fill:currentColor;stroke:none}
+.icmap{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
+.icmap .it{background:var(--s1);padding:12px 14px;display:flex;align-items:center;gap:12px;font-size:13px}
+.icmap .it .old{width:26px;text-align:center;font-size:18px;color:var(--warn);flex:none}
+.icmap .it .ar{color:var(--meta);flex:none}
+.icmap .it .new{color:var(--pri);flex:none}
+.icmap .it small{color:var(--meta);font-family:var(--mono);font-size:11px;display:block}
+
+/* ============ 焦点演示 ============ */
+.focus-demo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.fd{background:var(--s1);border:1px solid var(--line);border-radius:var(--r-md);padding:16px}
+.fd h4{margin:0 0 4px;color:var(--ink);font-size:15px}
+.fd .cap{font-size:12.5px;color:var(--meta);margin-bottom:14px}
+.flist{display:flex;flex-direction:column;gap:8px;outline:none}
+.fitem{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r-sm);background:var(--s2);border:1px solid transparent;position:relative;transition:transform .2s ease,background .2s ease,border-color .2s ease,box-shadow .2s ease;cursor:default}
+.fitem .cv{width:38px;height:38px;border-radius:var(--r-xs);background:var(--line);flex:none;display:grid;place-items:center;color:var(--meta);font-size:12px;font-family:var(--mono)}
+.fitem .tx b{display:block;font-size:14px;font-weight:600}
+.fitem .tx small{font-size:12px;color:var(--meta)}
+/* 现状：玻璃 + 发光 + 放大 */
+.fd.old .fitem{background:rgba(22,32,50,.5)}
+.fd.old .fitem.on{transform:scale(1.1);background:rgba(45,212,191,.2);border-color:var(--pri);box-shadow:0 0 22px rgba(45,212,191,.45);z-index:2}
+.fd.old .fitem.on .tx b{color:var(--pri)}
+/* 新稿：色阶 + 描边 + 指示条，不缩放 */
+.fd.new .fitem.on{background:var(--s2);border-color:var(--pri);box-shadow:none}
+.fd.new .fitem.on::before{content:"";position:absolute;left:-1px;top:8px;bottom:8px;width:3px;border-radius:2px;background:var(--pri)}
+.fd.new .fitem.sel{border-color:var(--line-strong)}
+.fd.new .fitem.sel .tx b{color:var(--pri)}
+.fd-ctl{display:flex;gap:8px;margin-top:14px;align-items:center}
+kbd{font-family:var(--mono);font-size:11.5px;background:var(--s2);border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:var(--r-xs);padding:2px 7px;color:var(--ink)}
+.mini-btn{background:var(--s2);border:1px solid var(--line-strong);color:var(--ink);border-radius:var(--r-sm);padding:6px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+.mini-btn:hover{background:var(--s2);border-color:var(--pri);color:var(--pri)}
+
+/* ============ IA 树 ============ */
+.ia{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.tree{font-family:var(--mono);font-size:12.5px;line-height:1.95;white-space:pre;overflow-x:auto;background:var(--s1);border:1px solid var(--line);border-radius:var(--r-md);padding:18px}
+.tree .h{color:var(--meta)}
+.tree .k{color:var(--pri);font-weight:700}
+.tree .d{color:var(--danger)}
+.tree .a{color:var(--ok)}
+
+/* ============ 设备外框 ============ */
+.mtop{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.seg{display:inline-flex;background:var(--s1);border:1px solid var(--line);border-radius:var(--r-pill);padding:3px}
+.seg button{background:none;border:none;color:var(--meta);font:inherit;font-size:13.5px;padding:7px 18px;border-radius:var(--r-pill);cursor:pointer}
+.seg button.on{background:var(--pri);color:var(--s0);font-weight:700}
+.frames{display:grid;gap:24px}
+figure{margin:0}
+figure figcaption{font-size:13px;color:var(--meta);margin-top:10px;display:flex;justify-content:space-between;gap:12px}
+figure figcaption b{color:var(--ink);font-weight:600}
+.tv{background:var(--s0);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden;aspect-ratio:16/9;font-size:clamp(6.5px,1.02vw,11.5px);display:flex;flex-direction:column;position:relative}
+.ph{background:var(--s0);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;width:236px;aspect-ratio:9/19;font-size:8.4px;display:flex;flex-direction:column;position:relative;margin:0 auto}
+.tv,.ph{color:var(--ink)}
+.screen{display:none;flex-direction:column;flex:1;min-height:0}
+body[data-view="old"] .screen.old,body[data-view="new"] .screen.new{display:flex}
+/* 屏内通用 */
+.n{display:flex;align-items:center;gap:1.4em;padding:1.5em 2.2em;border-bottom:1px solid transparent}
+.n .lg{width:2.6em;height:2.6em;border-radius:.6em;background:var(--pri);color:var(--s0);display:grid;place-items:center;font-weight:800;font-size:1.5em;flex:none}
+.n .bl{font-weight:700;font-size:1.5em;letter-spacing:.2px}
+.n .items{margin-left:auto;display:flex;align-items:center;gap:1.5em;font-size:1.25em;font-weight:700}
+.n .items i{font-style:normal;color:var(--meta)}
+.n .items i.on{color:var(--pri)}
+.body{flex:1;min-height:0;padding:1.6em 2.2em;overflow:hidden;display:flex;flex-direction:column;gap:1.3em}
+.rowt{display:flex;align-items:baseline;gap:.8em;font-size:1.35em;font-weight:700}
+.rowt small{font-size:.72em;color:var(--meta);font-weight:400}
+.rowt .more{margin-left:auto;font-size:.68em;color:var(--meta);font-weight:400}
+.cards{display:flex;gap:1.1em}
+.cd{flex:1;min-width:0}
+.cd .im{aspect-ratio:1;border-radius:.55em;background:linear-gradient(135deg,#2A3A52,#1E2D42);display:grid;place-items:center;color:var(--meta);font-size:1.6em}
+.cd.sm .im{aspect-ratio:4/3}
+.cd.w .im{aspect-ratio:16/9}
+.cd .ti{font-size:1.02em;margin-top:.55em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cd .su{font-size:.85em;color:var(--meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 现状屏的"玻璃/发光"特征 */
+.screen.old .cd .im{box-shadow:0 0 1.6em rgba(45,212,191,.28)}
+.screen.old .glass{background:rgba(22,32,50,.5);border:1px solid rgba(42,58,82,.9);border-radius:1.1em}
+.screen.old .glowbtn{box-shadow:0 0 1.2em rgba(45,212,191,.55);border:2px solid var(--pri)}
+.screen.old .gradbg{background:linear-gradient(180deg,#0C1222,#0A1020)}
+/* 新稿屏的扁平特征 */
+.screen.new .flat{background:var(--s1);border:1px solid var(--line);border-radius:.9em}
+.screen.new .flat2{background:var(--s2);border:1px solid var(--line);border-radius:.7em}
+.screen.new .focus{background:var(--s2);border-color:var(--pri);position:relative}
+.screen.new .focus::before{content:"";position:absolute;left:-1px;top:.5em;bottom:.5em;width:.28em;border-radius:.2em;background:var(--pri)}
+.screen.new .pbtn{background:var(--pri);color:var(--s0);border-radius:.6em;padding:.55em 1.2em;font-weight:700;display:inline-flex;align-items:center;gap:.5em}
+.screen.new .obtn{background:var(--s1);border:1px solid var(--line-strong);border-radius:.6em;padding:.55em 1.1em;display:inline-flex;align-items:center;gap:.5em;color:var(--ink)}
+.screen.new .ibtn{width:2.4em;height:2.4em;border-radius:.55em;border:1px solid var(--line-strong);display:grid;place-items:center;color:var(--meta);font-size:1.1em}
+.pill{display:inline-flex;align-items:center;gap:.6em;border-radius:999px;padding:.45em 1.1em;font-size:1.1em}
+.pill.pri{background:var(--pri);color:var(--s0);font-weight:700}
+.pill.gho{background:rgba(45,212,191,.14);color:var(--pri);border:1px solid var(--pri)}
+.pill.gho2{background:var(--s2);color:var(--meta);border:1px solid var(--line)}
+.bar{height:.42em;border-radius:999px;background:var(--line);overflow:hidden;display:flex}
+.bar i{display:block;height:100%;background:var(--pri)}
+.bar u{display:block;height:100%;background:rgba(45,212,191,.35);text-decoration:none}
+.lrow{display:flex;align-items:center;gap:1em;padding:.75em 1em;border-radius:.6em;font-size:1.05em}
+.lrow .ix{font-family:var(--mono);color:var(--meta);font-size:.9em;width:1.6em;flex:none}
+.lrow .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lrow .du{color:var(--meta);font-family:var(--mono);font-size:.9em}
+.side{width:6.5em;flex:none;display:flex;flex-direction:column;align-items:center;gap:.15em;font-family:var(--mono);font-size:.8em;color:var(--meta);padding-top:.6em}
+.side b{background:var(--pri);color:var(--s0);border-radius:.3em;width:1.5em;text-align:center;padding:0}
+.lyric{display:flex;flex-direction:column;gap:.75em;justify-content:center;flex:1;font-size:1.5em}
+.lyric div{color:var(--meta)}
+.lyric div.cur{color:var(--pri);font-weight:700}
+.lyric div.kar{color:#FFFF00;font-weight:700}
+.sb{display:flex;flex-direction:column;gap:.35em;padding:.8em}
+.sb .grp{font-size:.72em;letter-spacing:.1em;color:var(--meta);margin-top:.9em;font-weight:700}
+.sb .it{padding:.6em .8em;border-radius:.5em;font-size:1.05em;color:var(--meta);display:flex;align-items:center;gap:.6em}
+.sb .it.on{background:var(--s2);color:var(--pri);border-left:.28em solid var(--pri);font-weight:700}
+.tab{display:flex;gap:1.6em;font-size:1.25em;font-weight:700;border-bottom:1px solid var(--line);padding-bottom:.6em}
+.tab i{font-style:normal;color:var(--meta);position:relative;padding-bottom:.35em}
+.tab i.on{color:var(--pri)}
+.tab i.on::after{content:"";position:absolute;left:0;right:0;bottom:-.66em;height:.22em;background:var(--pri);border-radius:2px}
+.tab i.x{color:var(--danger);opacity:.65;text-decoration:line-through;font-size:.9em}
+.setrow{display:flex;align-items:center;gap:1em;padding:.85em 1.1em;border-radius:.7em;font-size:1.1em}
+.setrow .lb{flex:1}
+.setrow .lb small{display:block;color:var(--meta);font-size:.78em;font-weight:400}
+.sw2{width:3.4em;height:1.7em;border-radius:999px;background:var(--line);position:relative;flex:none}
+.sw2::after{content:"";position:absolute;top:.22em;left:.22em;width:1.26em;height:1.26em;border-radius:50%;background:var(--meta)}
+.sw2.on{background:var(--pri)}
+.sw2.on::after{left:1.92em;background:var(--s0)}
+.hint{position:absolute;left:2.2em;right:2.2em;bottom:1.2em;font-size:.95em;color:var(--meta);display:flex;justify-content:space-between}
+.pbody{flex:1;min-height:0;padding:1.4em 1.5em;display:flex;flex-direction:column;gap:1.2em;overflow:hidden}
+.pnav{display:flex;border-top:1px solid var(--line);background:var(--s1)}
+.pnav i{flex:1;height:4.6em;display:grid;place-items:center;font-size:1.7em;color:var(--meta);font-style:normal}
+.pnav i.on{color:var(--pri)}
+.ptop{display:flex;align-items:center;gap:.8em;padding:1.4em 1.5em;background:var(--s1)}
+.ptop .tl{font-size:1.5em;font-weight:700}
+.ptop .rt{margin-left:auto;display:flex;gap:1em;font-size:1.4em;color:var(--meta)}
+.mini{display:flex;align-items:center;gap:.9em;padding:.9em 1.2em;background:var(--s1);border-top:1px solid var(--line);position:relative;font-size:1.1em}
+.mini .im{width:2.8em;height:2.8em;border-radius:.4em;background:linear-gradient(135deg,#2A3A52,#1E2D42);flex:none}
+.mini .tt{flex:1;min-width:0}
+.mini .tt small{display:block;color:var(--meta);font-size:.82em}
+.mini .pp{position:absolute;top:0;left:0;right:0;height:.22em;background:var(--line)}
+.mini .pp i{display:block;height:100%;width:38%;background:var(--pri)}
+.del{color:var(--danger)}
+.add{color:var(--ok)}
+
+/* ============ 时间线 ============ */
+.tl{position:relative;padding-left:26px}
+.tl::before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:1px;background:var(--line)}
+.tl .ph2{position:relative;padding:0 0 26px}
+.tl .ph2::before{content:"";position:absolute;left:-24px;top:6px;width:13px;height:13px;border-radius:50%;background:var(--s0);border:2px solid var(--pri)}
+.tl .ph2 h4{margin:0 0 4px;font-size:16px;color:var(--ink);font-weight:700;letter-spacing:0}
+.tl .ph2 .when{font-family:var(--mono);font-size:12px;color:var(--pri)}
+.tl .ph2 p{color:var(--meta);font-size:14px;margin-top:6px}
+
+/* ============ 响应式 ============ */
+@media (max-width:1080px){
+  .shell{grid-template-columns:1fr;gap:0}
+  nav.toc{position:sticky;top:0;height:auto;border-right:none;border-bottom:1px solid var(--line);background:var(--s0);padding:10px 0;z-index:9;backdrop-filter:none}
+  .toc-brand,.toc-foot{display:none}
+  .toc ol{display:flex;gap:6px;overflow-x:auto;padding:0 16px 4px;min-width:0}
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .toc li a{white-space:nowrap;border-left:none;border-radius:var(--r-pill);padding:6px 13px;font-size:13px}
+  .toc li a.on{border-left:none}
+  main{padding-top:8px}
+  .hero-grid,.focus-demo,.ia,.g2,.g3,.g4{grid-template-columns:minmax(0,1fr)}
+  .tv{font-size:clamp(6px,1.9vw,11px)}
+}
+@media (max-width:560px){
+  .wrap{padding:0 14px}
+  section{padding:52px 0 8px}
+  h2{font-size:24px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ph{width:200px;font-size:7.6px}
+  /* 窄屏下设备 mock 不再强揠 16:9 / 9:19：改为内容自适应高度，否则字小到不可读 */
+  .tv{aspect-ratio:auto;min-height:300px;font-size:10px}
+  .ph{aspect-ratio:auto;min-height:380px;width:100%;max-width:236px;font-size:9px}
+  .tv .body,.ph .pbody{overflow:visible}
+  .frames figure{min-width:0}
+  table{font-size:12.5px;table-layout:auto}
+  thead th{width:auto !important}
+  th,td{padding:8px 9px}
+  .icmap{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition-duration:.01ms!important;animation-duration:.01ms!important}
+}
+</style>
+</head>
+<body data-view="new">
+
+<div class="wrap">
+<div class="shell">
+
+<!-- ================= TOC ================= -->
+<nav class="toc" aria-label="目录">
+  <div class="toc-brand">
+    <div class="toc-logo">♫</div>
+    <div><b>扁平化 UI 方案</b><span>NASMusicTV · v2.39.52 基线</span></div>
+  </div>
+  <ol>
+    <li><a href="#s1" class="on">01 现状诊断</a></li>
+    <li><a href="#s2">02 设计原则</a></li>
+    <li><a href="#s3">03 色彩令牌</a></li>
+    <li><a href="#s4">04 圆角·间距·动效</a></li>
+    <li><a href="#s5">05 排版层级</a></li>
+    <li><a href="#s6">06 图标系统</a></li>
+    <li><a href="#s7">07 焦点态演示</a></li>
+    <li><a href="#s8">08 信息架构重排</a></li>
+    <li><a href="#s9">09 逐屏前后对比</a></li>
+    <li><a href="#s10">10 交互优化</a></li>
+    <li><a href="#s11">11 落地计划</a></li>
+    <li><a href="#s12">12 风险与门禁</a></li>
+    <li><a href="#s13">13 勘误记录</a></li>
+  </ol>
+  <div class="toc-foot">
+    配套文档<br><code>docs/ui-flat-redesign/README.md</code>
+  </div>
+</nav>
+
+<!-- ================= MAIN ================= -->
+<main>
+
+<!-- HERO -->
+<header class="hero">
+  <div class="kicker">UI Redesign Spec · Functional Flat</div>
+  <h1>把层级从<em>发光</em>里<br>交还给<em>色阶与描边</em></h1>
+  <p class="sub">NASMusicTV 现有界面用 310 处半透明容器、15 处 Brush 渐变和自绘阴影表达层级——在老电视的 HDMI 压缩与低对比面板上，这些手段几乎全部失效。本方案改用扁平色阶 + 描边 + 排版层级，同时收敛 16 种圆角、26 种间距、12 种焦点缩放、17 种动效时长、约 74 处图标位符号。</p>
+  <div class="hero-grid">
+    <div class="stats">
+      <div class="stat"><div class="n">16 → 5</div><div class="l">圆角档位</div></div>
+      <div class="stat"><div class="n">26 → 8</div><div class="l">间距档位（4dp 栅格）</div></div>
+      <div class="stat"><div class="n">74 → 0</div><div class="l">图标位符号（文案符入白名单）</div></div>
+      <div class="stat"><div class="n">20–25 人日</div><div class="l">7 个 Phase（0–6）· v1.11 所有者确认 · 唯一运行时开关：焦点强调（两档）</div></div>
+    </div>
+    <div class="meta-row">
+      <span class="tag pri">基线 v2.39.52 / versionCode 237</span>
+      <span class="tag">minSdk 22 · ARMv7 老电视兼容</span>
+      <span class="tag">TV / 手机竖屏 / 手机横屏 三形态</span>
+      <span class="tag ok">深色 hex 冻结值不改动</span>
+      <span class="tag wa">26+ 套频谱特效不侵入</span>
+    </div>
+  </div>
+</header>
+
+<!-- 01 现状诊断 -->
+<section id="s1">
+  <div class="kicker">01 · Audit</div>
+  <h2>现状诊断：8 个问题，全部有实测数据</h2>
+  <p class="lead">盘点范围 <code>ui/**</code> 共 139 个 Kotlin 文件、<b>55,036</b> 行；145 个 <code>FocusableSurface</code> 调用点（146 含 1 声明）；<b>1,466</b> 个颜色 token 调用点。好消息是颜色已经全量走 token，坏消息是形状、间距、动效、焦点四个维度完全没有 token。</p>
+
+  <h3>令牌漂移实测</h3>
+  <div class="grid g2">
+    <div class="card">
+      <h4 style="margin-top:0">圆角 <code>RoundedCornerShape</code> · 16 种</h4>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-top:12px">
+        <div class="sp-demo"><span style="width:64px">8dp</span><i style="width:100%;background:var(--pri)"></i><span>84</span></div>
+        <div class="sp-demo"><span style="width:64px">12dp</span><i style="width:55%;background:var(--pri)"></i><span>46</span></div>
+        <div class="sp-demo"><span style="width:64px">6dp</span><i style="width:39%;background:var(--sec)"></i><span>33</span></div>
+        <div class="sp-demo"><span style="width:64px">10dp</span><i style="width:33%;background:var(--sec)"></i><span>28</span></div>
+        <div class="sp-demo"><span style="width:64px">16dp</span><i style="width:29%;background:var(--sec)"></i><span>24</span></div>
+        <div class="sp-demo"><span style="width:64px">4 / 2 / 20 / 1</span><i style="width:33%;background:var(--warn)"></i><span>32</span></div>
+        <div class="sp-demo"><span style="width:64px">14/3/18/24/5/50/0</span><i style="width:19%;background:var(--danger)"></i><span>18</span></div>
+      </div>
+      <p style="font-size:13px;color:var(--meta);margin-top:14px"><span style="color:var(--pri)">■</span> 主力值 &nbsp;<span style="color:var(--sec)">■</span> 重复档 &nbsp;<span style="color:var(--warn)">■</span> 非栅格 &nbsp;<span style="color:var(--danger)">■</span> 长尾</p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0">间距 <code>.padding()</code> · 26 种 / 499 次</h4>
+      <div style="display:flex;flex-direction:column;gap:7px;margin-top:12px">
+        <div class="sp-demo"><span style="width:64px">4dp</span><i style="width:100%;background:var(--pri)"></i><span>89</span></div>
+        <div class="sp-demo"><span style="width:64px">16dp</span><i style="width:78%;background:var(--pri)"></i><span>69</span></div>
+        <div class="sp-demo"><span style="width:64px">12dp</span><i style="width:62%;background:var(--pri)"></i><span>55</span></div>
+        <div class="sp-demo"><span style="width:64px">8dp</span><i style="width:48%;background:var(--pri)"></i><span>43</span></div>
+        <div class="sp-demo"><span style="width:64px">24dp</span><i style="width:36%;background:var(--sec)"></i><span>32</span></div>
+        <div class="sp-demo"><span style="width:64px">14dp ⚠</span><i style="width:21%;background:var(--warn)"></i><span>19</span></div>
+        <div class="sp-demo"><span style="width:64px">18dp ⚠</span><i style="width:20%;background:var(--warn)"></i><span>18</span></div>
+        <div class="sp-demo"><span style="width:64px">10dp ⚠</span><i style="width:20%;background:var(--warn)"></i><span>18</span></div>
+        <div class="sp-demo"><span style="width:64px">其余 17 种</span><i style="width:100%;background:var(--danger)"></i><span>112</span></div>
+      </div>
+      <p style="font-size:13px;color:var(--meta);margin-top:14px">⚠ = 非 4 倍数，肉眼与相邻档位无差但代码里是真值。另有 <code>focusedScale</code> 12 种、动画时长 17 种（<code>animationDurationMs</code> 5 + 数值 <code>tween</code> 5 + 命名常量 7；去重 13 个毫秒值）。</p>
+    </div>
+  </div>
+
+  <h3>8 条问题与代价</h3>
+  <table>
+    <thead><tr><th style="width:52px">#</th><th style="width:210px">问题</th><th>证据</th><th style="width:210px">代价</th></tr></thead>
+    <tbody>
+      <tr><td class="num">P1</td><td><b>层级靠半透明 + 发光撑</b></td><td>310 处 <code>.copy(alpha=)</code>（含半透明容器）；<code>Border</code> 对 <code>Surface</code> 仅 <b>1.42:1</b>；<code>VinylCover</code> 注释自陈两轮调参后 <code>Modifier.shadow</code> 在真机仍不可见</td><td>电视上卡片边界消失，读不出分组</td></tr>
+      <tr><td class="num">P2</td><td><b>令牌漂移</b></td><td>16 圆角 / 26 间距 / 12 缩放 / 17 时长（含 <code>tween</code> 与命名常量；去重 13 个毫秒值）；<code>BrowseTokens</code> 注释：「同一个页面里两种块看起来像来自两个 App」</td><td>改一处要改 N 处，回归面广</td></tr>
+      <tr><td class="num">P3</td><td><b>图标三轨并行</b></td><td>Material 图标 36 条 import / 34 个独立名，<code>Icons.*</code> 调用 <b>72</b> 处；另有约 74 处符号/emoji 写在 Kotlin 字符串、25 条写在 <code>strings.xml</code>（其中一部分是 <code>→ ①②</code> 这类排版符）</td><td>老电视可能出豆腐块；无法着色、无焦点态、缺无障碍语义</td></tr>
+      <tr><td class="num">P4</td><td><b>首页是数据面板</b></td><td>首屏：欢迎标题 + 4 张<b>不可点</b>统计卡（约占 25% 面积）+ 当前播放卡。当前播放卡<b>可点</b>（<code>HomeScreen.kt:714</code>，TV 首屏第一焦点），但只是跳进播放页、卡上无播控 ⇒ 首屏直控动作 0，开机→出声约 2 跳</td><td>首屏没有直控「继续听」</td></tr>
+      <tr><td class="num">P5</td><td><b>曲库 8 tab + 搜索重复</b></td><td><code>LibraryTab</code> 8 项，右上另有一个搜索框；「风格 / 年代」与 <code>BrowseDimension.STYLE / ERA</code> 语义重叠</td><td>tab 行横向溢出；同一动作两个入口</td></tr>
+      <tr><td class="num">P6</td><td><b>播放页 16 个控件挤两行，模式与参数混排</b></td><td>底部 <code>ControlButtonsRow</code> 8 个（队列快切/⏮/▶/⏭/模式/<b>频谱</b>/<b>K歌</b>/<b>MTV</b>）+ 歌词上方 chip 行 8 个；代码注释原话：「380dp 下已容纳 7 个控件，第 8 个会被裁掉，用户看不到音质入口」</td><td>靠 <code>horizontalScroll</code> 兜底 ⇒ 入口被裁；眼睛找不到重点</td></tr>
+      <tr><td class="num">P7</td><td><b>焦点四件事叠加 + 12 种缩放漂移</b></td><td><code>focusedScale</code> 最大 1.15；焦点 = 缩放 + 主色容器 α0.2 + 文字变主色 + 双层焦点环（<code>FocusRingWidth = 3.dp</code> + <code>FocusHaloWidth = 7.dp</code> @α0.26，<code>FocusIndicator.kt:79/82/471</code>）；选中态与焦点态都用 <code>Primary</code></td><td>文字重采样发糊、父层重绘、色弱用户分不清</td></tr>
+      <tr><td class="num">P8</td><td><b>设置 12 分区 70+ 项无检索</b></td><td>12 个分区枚举，内含 <b>47</b> 个 <code>SettingsGroupCard</code>、<b>25</b> 个 <code>SettingsInfoRow</code>、<b>17</b> 个 <code>SettingsTile</code>、<b>31</b> 个 <code>SettingSwitch</code>（按当前代码实测，以 Phase 0 audit 脚本复跑为准），平铺列表</td><td>找一个开关要纵向滚 2–3 屏</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 02 设计原则 -->
+<section id="s2">
+  <div class="kicker">02 · Principles</div>
+  <h2>七条扁平原则</h2>
+  <p class="lead">不是"去掉装饰"，而是把表达层级的责任从阴影/发光，转移到<strong>可被老电视稳定呈现</strong>的三种手段：色阶、描边、排版。第七条是方法论约束 —— 本方案 v1.0 就是在这里翻过一次车（见 §13 勘误）。</p>
+  <div class="grid g3">
+    <div class="card"><div style="font-family:var(--mono);font-size:34px;color:var(--pri);line-height:1">01</div><h4 style="color:var(--ink);font-size:16px;margin:12px 0 6px">色阶分层、描边定格</h4><p style="font-size:14px;color:var(--meta)">三档实底 <code>surface0…2</code> 表达层级，不用阴影、不用发光。相邻色阶实测仅 1.14 / 1.17（深）、1.09 / 1.19（浅），色阶只作次级辅助，边界交给描边。<span class="tag pri" style="font-size:10px">v1.11</span> 删 <code>surface3</code>：焦点态 = <code>surface2</code> 实底 + 主色 3dp 描边（E62）。</p></div>
+    <div class="card"><div style="font-family:var(--mono);font-size:34px;color:var(--pri);line-height:1">02</div><h4 style="color:var(--ink);font-size:16px;margin:12px 0 6px">描边即边界</h4><p style="font-size:14px;color:var(--meta)">1px <code>hairline #3A4F6B</code>（对 Surface <b>1.95:1</b>；浅色 <code>#AAB9CC</code> 2.00:1 / 对 surface2 1.68:1）划清卡片与分组；承载信息的描边才用主色。</p></div>
+    <div class="card"><div style="font-family:var(--mono);font-size:34px;color:var(--pri);line-height:1">03</div><h4 style="color:var(--ink);font-size:16px;margin:12px 0 6px">一个强调色</h4><p style="font-size:14px;color:var(--meta)"><code>Primary #2DD4BF</code> 是唯一强调色。<code>Secondary #60A5FA</code> 降级为数据可视化专用，不再用于按钮。</p></div>
+    <div class="card"><div style="font-family:var(--mono);font-size:34px;color:var(--pri);line-height:1">04</div><h4 style="color:var(--ink);font-size:16px;margin:12px 0 6px">圆角有档位</h4><p style="font-size:14px;color:var(--meta)">只有 5 档，且同一层只用同一档（外壳 &gt; 内部元素）。层级只靠明度与缩进区分。</p></div>
+    <div class="card"><div style="font-family:var(--mono);font-size:34px;color:var(--pri);line-height:1">05</div><h4 style="color:var(--ink);font-size:16px;margin:12px 0 6px">4dp 栅格</h4><p style="font-size:14px;color:var(--meta)">所有间距是 4 的倍数；6 / 10 / 14 / 18 一律归到最近档位。页面级边距继续走既有 <code>pagePadding()</code>。</p></div>
+    <div class="card"><div style="font-family:var(--mono);font-size:34px;color:var(--pri);line-height:1">06</div><h4 style="color:var(--ink);font-size:16px;margin:12px 0 6px">状态双通道</h4><p style="font-size:14px;color:var(--meta)">焦点不只靠变色，也不只靠放大——描边（形状）+ 色阶（明度）+ 指示条（位置），给色弱与偏色面板兜底。</p></div>
+    <div class="card" style="border-color:var(--pri)"><div style="font-family:var(--mono);font-size:34px;color:var(--pri);line-height:1">07</div><h4 style="color:var(--ink);font-size:16px;margin:12px 0 6px">合并判据 = 数据管道同源</h4><p style="font-size:14px;color:var(--meta)">名字像不代表能合。任何"把 A 并入 B"的提案，落地前必须先在代码里指出<strong>同一份数据</strong>在哪，指不出就驳回。（本方案初稿就在这里错了一次，见 §13 勘误）</p></div>
+  </div>
+
+  <h3>明确不侵入的边界</h3>
+  <div class="note">
+    <b>氛围画布保留装饰手法。</b>频谱舞台（26+ 套特效，走 <code>ForceDarkPalette</code>）、写真模式（v2.39.51/52 定稿，歌词文字阴影是"照片上做字"的可读性刚需）、K 歌与 MTV 全屏页的渲染层<strong>一律不改</strong>；扁平化只作用于其上的<strong>控制层</strong>（顶栏、按钮、进度、弹层）。黑胶唱片的拟物保留，仅去掉真机上根本不可见的自绘外阴影。
+  </div>
+</section>
+
+<!-- 03 色彩 -->
+<section id="s3">
+  <div class="kicker">03 · Color Tokens</div>
+  <h2>色彩：新增 2 档，冻结值一个不动</h2>
+  <p class="lead">深色 6 个既有 hex 属上一轮浅色主题改造的冻结约束，本方案只做<strong>追加</strong>：<code>hairline</code>（描边）、<code>hairlineStrong</code>（强描边）；<span class="tag pri" style="font-size:10px">v1.11</span> 删 <code>surface3</code>，焦点态改用 <code>surface2</code> 实底 + 主色描边（E62）。1,466 个既有调用点零改动。</p>
+
+  <h4>深色色阶（新增项已标注）</h4>
+  <div class="swatches">
+    <div class="sw"><div class="chip" style="background:#0C1222"></div><div class="txt"><b>surface0</b><code>#0C1222</code> 页面底</div></div>
+    <div class="sw"><div class="chip" style="background:#162032"></div><div class="txt"><b>surface1</b><code>#162032</code> 卡片</div></div>
+    <div class="sw"><div class="chip" style="background:#1E2D42"></div><div class="txt"><b>surface2</b><code>#1E2D42</code> 卡内块 · <span class="tag pri" style="font-size:10px">v1.11</span> 焦点态实底（删 surface3，E62）</div></div>
+    <div class="sw"><div class="chip" style="background:#3A4F6B"></div><div class="txt"><b>hairline <span class="tag pri" style="font-size:10px">新增</span></b><code>#3A4F6B</code> 描边（1.95:1）· 浅色 <code>#AAB9CC</code></div></div>
+    <div class="sw"><div class="chip" style="background:#4A5A72"></div><div class="txt"><b>hairlineStrong</b><code>#4A5A72</code> 强描边</div></div>
+    <div class="sw"><div class="chip" style="background:#2DD4BF"></div><div class="txt"><b>primary</b><code>#2DD4BF</code> 唯一强调</div></div>
+    <div class="sw"><div class="chip" style="background:#60A5FA"></div><div class="txt"><b>secondary</b><code>#60A5FA</code> 仅数据可视化</div></div>
+    <div class="sw"><div class="chip" style="background:#E8EDF5"></div><div class="txt"><b>textPrimary</b><code>#E8EDF5</code></div></div>
+    <div class="sw"><div class="chip" style="background:#8899B0"></div><div class="txt"><b>textSecondary</b><code>#8899B0</code></div></div>
+    <div class="sw"><div class="chip" style="background:#F87171"></div><div class="txt"><b>danger</b><code>#F87171</code> 仅真错误</div></div>
+    <div class="sw"><div class="chip" style="background:#34D399"></div><div class="txt"><b>success</b><code>#34D399</code></div></div>
+  </div>
+
+  <h3>对比度实测（WCAG）</h3>
+  <div class="grid g2">
+    <table>
+      <thead><tr><th>深色组合</th><th style="width:88px">比值</th><th style="width:78px">判定</th></tr></thead>
+      <tbody>
+        <tr><td>TextPrimary / Surface</td><td class="num">13.88:1</td><td><span class="tag ok">AAA</span></td></tr>
+        <tr><td>TextSecondary / Surface</td><td class="num">5.62:1</td><td><span class="tag ok">AA</span></td></tr>
+        <tr><td>TextSecondary / SurfaceVariant</td><td class="num">4.79:1</td><td><span class="tag wa">AA 压线</span></td></tr>
+        <tr><td>Primary / Surface</td><td class="num">8.77:1</td><td><span class="tag ok">AA</span></td></tr>
+        <tr><td>OnPrimary / Primary</td><td class="num">10.03:1</td><td><span class="tag ok">AAA</span></td></tr>
+        <tr><td>Danger / Warning / Success on Surface</td><td class="num">5.9 / 9.8 / 8.5</td><td><span class="tag ok">AA</span></td></tr>
+        <tr><td><b>Border #2A3A52 / Surface</b></td><td class="num">1.42:1</td><td><span class="tag no">不可见</span></td></tr>
+        <tr><td><b>hairline #3A4F6B / Surface（新）</b></td><td class="num">1.95:1</td><td><span class="tag ok">可辨</span></td></tr>
+        <tr><td><b>浅色 hairline #AAB9CC / #FFF · / #E7ECF3（新）</b></td><td class="num">2.00 / 1.68</td><td><span class="tag ok">可辨</span></td></tr>
+      </tbody>
+    </table>
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <h4 style="margin-top:0;color:var(--ink)">结论：文字没问题，问题在描边</h4>
+        <p style="font-size:14.5px;color:var(--meta)">既有 <code>ThemeContrastTest</code> 守住了文本对比度，但 <code>Border</code> 与 <code>Surface</code> 只差 1.42:1——所以当前 UI 的"卡片边界"实际上是被半透明叠色和发光撑起来的。扁平化把描边提升为主要层级手段，必须先把这条线拉起来。</p>
+      </div>
+      <div class="card">
+        <h4 style="margin-top:0;color:var(--ink)">退场清单</h4>
+        <p style="font-size:14px;color:var(--meta);line-height:2">
+          <span class="tag no">移除</span> <code>coverGlow</code> 径向光晕（控制层）<br>
+          <span class="tag no">移除</span> <code>VinylCover</code> 自绘外阴影<br>
+          <span class="tag no">移除</span> 主按钮青色发光边框<br>
+          <span class="tag no">改纯色</span> <code>pageBackground</code> 纵向渐变<br>
+          <span class="tag no">改分段</span> <code>progressBar</code> 双色渐变<br>
+          <span class="tag ok">保留</span> 歌词上下渐隐 mask（功能性遮罩）
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 圆角间距动效 -->
+<section id="s4">
+  <div class="kicker">04 · Geometry &amp; Motion</div>
+  <h2>圆角 5 档 · 间距 8 档 · 动效 3 档</h2>
+  <p class="lead">新增 <code>ui/theme/FlatTokens.kt</code> 作为唯一真源，并用 <code>FlatTokenLiteralGateTest</code> 把裸字面量挡在门外——否则三个月后又会漂回 16 种。</p>
+
+  <div class="grid g3">
+    <div class="card">
+      <h4 style="margin-top:0">FlatShape</h4>
+      <div class="scale-row">
+        <div class="scale-box" style="border-radius:0">none</div>
+        <div class="scale-box" style="border-radius:4px">4</div>
+        <div class="scale-box" style="border-radius:8px">8</div>
+        <div class="scale-box" style="border-radius:14px">14</div>
+        <div class="scale-box" style="border-radius:20px">20</div>
+        <div class="scale-box" style="border-radius:999px">pill</div>
+      </div>
+      <p style="font-size:13.5px;color:var(--meta);margin-top:14px"><code>xs 4</code> 徽标标签 · <code>sm 8</code> 按钮输入封面 · <code>md 14</code> 卡片弹层 · <code>lg 20</code> 大容器 · <code>pill</code> 开关芯片进度端</p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0">FlatSpace（4dp 栅格）</h4>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+        <div class="sp-demo"><span style="width:34px">s1</span><i style="width:8px"></i><span>4</span></div>
+        <div class="sp-demo"><span style="width:34px">s2</span><i style="width:16px"></i><span>8</span></div>
+        <div class="sp-demo"><span style="width:34px">s3</span><i style="width:24px"></i><span>12</span></div>
+        <div class="sp-demo"><span style="width:34px">s4</span><i style="width:32px"></i><span>16</span></div>
+        <div class="sp-demo"><span style="width:34px">s5</span><i style="width:48px"></i><span>24</span></div>
+        <div class="sp-demo"><span style="width:34px">s6</span><i style="width:64px"></i><span>32</span></div>
+        <div class="sp-demo"><span style="width:34px">s7</span><i style="width:96px"></i><span>48</span></div>
+        <div class="sp-demo"><span style="width:34px">s8</span><i style="width:128px"></i><span>64</span></div>
+      </div>
+      <p style="font-size:13.5px;color:var(--meta);margin-top:14px">归并：6→8、10→12、14→12/16、18→16。页面级边距仍走 <code>pagePadding()</code>。</p>
+    </div>
+    <div class="card">
+      <h4 style="margin-top:0">FlatMotion</h4>
+      <div style="display:flex;flex-direction:column;gap:12px;margin-top:14px">
+        <div><div class="sp-demo"><span style="width:88px">INSTANT 90</span><i style="width:36px"></i></div><small style="color:var(--meta);font-size:12.5px">按压反馈、开关滑块</small></div>
+        <div><div class="sp-demo"><span style="width:88px">QUICK 150</span><i style="width:60px"></i></div><small style="color:var(--meta);font-size:12.5px">焦点态切换</small></div>
+        <div><div class="sp-demo"><span style="width:88px">STANDARD 220</span><i style="width:88px"></i></div><small style="color:var(--meta);font-size:12.5px">tab 滑动、卡片展开</small></div>
+      </div>
+      <p style="font-size:13.5px;color:var(--meta);margin-top:16px">统一缓动 <code>CubicBezier(0.2,0,0,1)</code>。<span class="tag pri" style="font-size:10px">v1.11</span> <code>animationsEnabled</code> 是<b>死偏好</b>（有键无消费、无设置行）—— 裁决<b>直接删除该键</b>，不引入动画开关（E43/E66）。<br><span class="tag wa">页面切换仍不加过渡</span>（AppRoot D10 决策）</p>
+    </div>
+  </div>
+</section>
+
+<!-- 05 排版 -->
+<section id="s5">
+  <div class="kicker">05 · Type</div>
+  <h2>字号数值不动，加一层语义角色</h2>
+  <p class="lead">现有 8 档 × 2 形态（TV = 手机 + 6sp）+ 用户级缩放已验证可用，问题不是数值而是"该用哪档"全靠个人判断。新增 5 个角色别名，并立三条硬规则。</p>
+  <div class="grid g2">
+    <div class="card">
+      <div class="type-row">
+        <div><span class="rl">Display</span><span style="font-size:30px;font-weight:800">难舍难分</span></div>
+        <div><span class="rl">Title</span><span style="font-size:20px;font-weight:600">最新添加</span></div>
+        <div><span class="rl">Body</span><span style="font-size:16px">最近播放的歌曲条目</span></div>
+        <div><span class="rl">Meta</span><span style="font-size:14px;color:var(--meta)">李明珂 · 2018 · FLAC</span></div>
+        <div><span class="rl">Label</span><span style="font-size:12px;color:var(--meta);letter-spacing:1.2px;font-weight:600">播放体验 · 内容与来源</span></div>
+      </div>
+    </div>
+    <div>
+      <table>
+        <thead><tr><th>角色</th><th>取现档</th><th>字重 / 色</th><th>约束</th></tr></thead>
+        <tbody>
+          <tr><td><b>Display</b></td><td>DisplayLarge / Display</td><td>Bold · TextPrimary</td><td>每屏 ≤ 1 个</td></tr>
+          <tr><td><b>Title</b></td><td>Subtitle</td><td>SemiBold · TextPrimary</td><td>区块标题</td></tr>
+          <tr><td><b>Body</b></td><td>Body</td><td>Normal · TextPrimary</td><td>列表项、正文</td></tr>
+          <tr><td><b>Meta</b></td><td>Small</td><td>Normal · TextSecondary</td><td>艺术家 / 时长 / 计数</td></tr>
+          <tr><td><b>Label</b></td><td>Caption</td><td>Medium · TextSecondary · +0.6sp 字距</td><td>分区标题、徽标</td></tr>
+        </tbody>
+      </table>
+      <div class="note" style="margin-top:16px">
+        <b>三条硬规则：</b>① 同屏最多 3 个字号档（现状首页同屏 <b>4</b> 档，<code>FontSize.b/d/s/t</code>）；② 层级优先用字重与颜色，其次才用字号——TV 上字号膨胀直接吃行数，<b>曲库页</b>大标题（39sp TV）一行只放得下两个字；③ 数字一律等宽 <code>tnum</code>，播放时长与码率不得跳动抖宽。
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 06 图标 -->
+<section id="s6">
+  <div class="kicker">06 · Iconography</div>
+  <h2>74 处图标位符号 → 矢量图标</h2>
+  <p class="lead">现状三轨并行：Material 图标 36 条 import / 34 个独立名、<code>Icons.*</code> 调用 <b>72</b> 处（设置侧栏在用）、约 74 处图标位符号写在 Kotlin 字符串、25 条写在 <code>strings.xml</code>（其中多为排版符，入白名单保留）。符号字体在老电视上可能直接出豆腐块，且无法着色、无法跟随焦点态、缺 <code>contentDescription</code>。</p>
+
+  <div class="icmap">
+    <div class="it"><span class="old">📂</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5h5l2 2h9v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M3 10h18"/></svg></span><span>曲库<small>LibraryMusic</small></span></div>
+    <div class="it"><span class="old">🔍</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg></span><span>搜索<small>Search</small></span></div>
+    <div class="it"><span class="old">🔃</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h11"/><path d="M4 12h11"/><path d="M4 17h7"/><path d="M18 9v9"/><path d="M15 15l3 3 3-3"/></svg></span><span>播放队列<small>PlaylistPlay</small></span></div>
+    <div class="it"><span class="old">▶</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><polygon class="f" points="7,4 20,12 7,20"/></svg></span><span>播放（文字去符号）<small>PlayArrow</small></span></div>
+    <div class="it"><span class="old">↻</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v4h-4"/></svg></span><span>换一批<small>Refresh</small></span></div>
+    <div class="it"><span class="old">●</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><circle class="f" cx="12" cy="12" r="4.5"/></svg></span><span>电台直播<small>Circle</small></span></div>
+    <div class="it"><span class="old">✓</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M5 13l4 4 10-10"/></svg></span><span>成功 / 已加入<small>Check</small></span></div>
+    <div class="it"><span class="old">❌</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></span><span>关闭态<span class="tag wa">不用红</span><small>Close</small></span></div>
+    <div class="it"><span class="old">⚠</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19L12 4Z"/><path d="M12 10v5"/><circle class="f" cx="12" cy="17.4" r=".9"/></svg></span><span>警告<small>Warning</small></span></div>
+    <div class="it"><span class="old">♥ ♡</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 20s-7-4.6-7-9.4A3.6 3.6 0 0 1 12 8a3.6 3.6 0 0 1 7 2.6C19 15.4 12 20 12 20Z"/></svg></span><span>收藏<small>Favorite / Border</small></span></div>
+    <div class="it"><span class="old">☰</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h16"/><path d="M17 12l1.6 1.6L21 11"/></svg></span><span>队列状态<small>PlaylistAddCheck</small></span></div>
+    <div class="it"><span class="old">⬇ ⇣</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg></span><span>下载<small>Download</small></span></div>
+    <div class="it"><span class="old">🎤</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><rect x="9.5" y="3" width="5" height="10" rx="2.5"/><path d="M6 11a6 6 0 0 0 12 0"/><path d="M12 17v4M9 21h6"/></svg></span><span>K 歌<small>Mic</small></span></div>
+    <div class="it"><span class="old">🎬</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 11h18"/><path d="M8 7l-2 4M14 7l-2 4"/></svg></span><span>MTV<small>Movie</small></span></div>
+    <div class="it"><span class="old">🖼</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17l5-4 4 3 3-2 4 3"/></svg></span><span>写真模式<small>Image</small></span></div>
+    <div class="it"><span class="old">🔊</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M4 10v4h3l4 3V7L7 10H4Z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg></span><span>音量<small>VolumeUp</small></span></div>
+    <div class="it"><span class="old">🔁</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9h13a3 3 0 0 1 3 3v1"/><path d="M20 15H7a3 3 0 0 1-3-3v-1"/><path d="M17 6l3 3-3 3M7 18l-3-3 3-3"/></svg></span><span>播放模式<small>Repeat / Shuffle</small></span></div>
+    <div class="it"><span class="old">Aa</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M4 18 9 6l5 12"/><path d="M5.8 14h6.4"/><path d="M16 18V10"/><path d="M20 18v-5a2 2 0 0 0-4 0"/></svg></span><span>歌词字号<small>FormatSize</small></span></div>
+    <div class="it"><span class="old">🧠 ⚡</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M13 3 5 14h5l-1 7 8-11h-5l1-7Z"/></svg></span><span>推理后端<small>Bolt / Memory（需实证）</small></span></div>
+    <div class="it"><span class="old">🔒</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span>锁定项<small>Lock</small></span></div>
+    <div class="it"><span class="old">📭</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M3 13l2.5-7h13L21 13v6H3v-6Z"/><path d="M3 13h5l1 2h6l1-2h5"/></svg></span><span>空态（须带动作）<small>Inbox</small></span></div>
+    <div class="it"><span class="old">←</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12H4"/><path d="M10 6 4 12l6 6"/></svg></span><span>返回<small>ArrowBack</small></span></div>
+    <div class="it"><span class="old">♫</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></span><span>品牌标记<small>MusicNote（仅 Logo 处）</small></span></div>
+    <div class="it"><span class="old">⋯</span><span class="ar">→</span><span class="new"><svg class="ic" viewBox="0 0 24 24"><circle class="f" cx="6" cy="12" r="1.8"/><circle class="f" cx="12" cy="12" r="1.8"/><circle class="f" cx="18" cy="12" r="1.8"/></svg></span><span>播放页「更多」<small>MoreHoriz（仅 <code>np_more</code>，顶栏没有）</small></span></div>
+  </div>
+
+  <div class="note warn" style="margin-top:20px">
+    <b>落地前置门禁：</b>项目已因 <code>AutoFilmed</code> 在 icons 中不存在而编译失败（<code>SettingsSection.kt</code> 注释在案）。新增 <code>IconNameExistenceTest</code>：扫描源码所有 <code>Icons.*.Filled.&lt;Name&gt;</code>，对照<b>实际解析版本</b>的 jar 校验类名。⚠️ 注意：依赖是 <code>material-icons-extended</code> 无版本号，由 <code>compose-bom:2024.02.00</code> 决定（名义 1.6.1）；注释里写的 1.7.8 未经实证，Phase 0 先用 <code>gradlew :app:dependencies</code> 对账。
+  </div>
+</section>
+
+<!-- 07 焦点演示 -->
+<section id="s7">
+  <div class="kicker">07 · Focus State</div>
+  <h2>焦点态：可玩对比</h2>
+  <p class="lead">用键盘 <kbd>↑</kbd> <kbd>↓</kbd>（或点下方按钮）在两个列表间移动焦点。左边是现状，右边是本方案。差别不在"好不好看"，而在<strong>电视上看不看得见、老设备卡不卡</strong>。</p>
+
+  <div class="focus-demo">
+    <div class="fd old">
+      <h4>现状 · 玻璃 + 发光 + 放大 1.10</h4>
+      <div class="cap">半透明容器、青色外发光、文字变主色、整卡缩放</div>
+      <div class="flist" id="fl-old" tabindex="0" role="listbox" aria-label="现状焦点样式演示">
+        <div class="fitem on"><span class="cv">01</span><span class="tx"><b>难舍难分</b><small>李明珂 · 04:12</small></span></div>
+        <div class="fitem"><span class="cv">02</span><span class="tx"><b>爱在深秋</b><small>谭咏麟 · 04:01</small></span></div>
+        <div class="fitem"><span class="cv">03</span><span class="tx"><b>漫步人生路</b><small>邓丽君 · 03:36</small></span></div>
+        <div class="fitem"><span class="cv">04</span><span class="tx"><b>海阔天空</b><small>Beyond · 05:23</small></span></div>
+      </div>
+      <div class="fd-ctl"><button class="mini-btn" data-move="old" data-dir="-1">▲ 上</button><button class="mini-btn" data-move="old" data-dir="1">▼ 下</button><span style="font-size:12.5px;color:var(--meta)">缩放使相邻卡片重叠、文字重采样</span></div>
+    </div>
+    <div class="fd new">
+      <h4>新稿 · 色阶 + 描边 + 指示条，不缩放</h4>
+      <div class="cap"><code>surface2</code> 实底（v1.11 删 surface3，E62）· 3dp 主色内描边 · 左侧 3dp 指示条 · 文字不变色</div>
+      <div class="flist" id="fl-new" tabindex="0" role="listbox" aria-label="新稿焦点样式演示">
+        <div class="fitem on"><span class="cv">01</span><span class="tx"><b>难舍难分</b><small>李明珂 · 04:12</small></span></div>
+        <div class="fitem sel"><span class="cv">02</span><span class="tx"><b>爱在深秋</b><small>谭咏麟 · 04:01</small></span></div>
+        <div class="fitem"><span class="cv">03</span><span class="tx"><b>漫步人生路</b><small>邓丽君 · 03:36</small></span></div>
+        <div class="fitem"><span class="cv">04</span><span class="tx"><b>海阔天空</b><small>Beyond · 05:23</small></span></div>
+      </div>
+      <div class="fd-ctl"><button class="mini-btn" data-move="new" data-dir="-1">▲ 上</button><button class="mini-btn" data-move="new" data-dir="1">▼ 下</button><span style="font-size:12.5px;color:var(--meta)">第 2 项 = 选中但未聚焦（描边 + 主色文字）</span></div>
+    </div>
+  </div>
+
+  <h3>为什么要把缩放关掉</h3>
+  <table>
+    <thead><tr><th style="width:170px">通道</th><th>现状问题</th><th>新方案</th></tr></thead>
+    <tbody>
+      <tr><td><b>文字清晰度</b></td><td>Compose 的 scale 走 <code>graphicsLayer</code>，非整数缩放会对文字位图重采样——1080p 电视放大 1.08 后小字发糊，正好抵消"TV 字号 +6sp"挣来的可读性</td><td>不缩放 → 零重采样</td></tr>
+      <tr><td><b>性能</b></td><td>缩放动画期间每帧重绘变换层及其父容器；发光靠多层 alpha 叠加</td><td>描边是一次静态 <code>drawBehind</code>，无变换、无离屏</td></tr>
+      <tr><td><b>布局稳定</b></td><td>1.12 缩放导致相邻卡片视觉重叠（<code>BrowseTokens</code> 已妥协到 1.06）</td><td>指示条用 <code>drawBehind</code> 画，不占布局宽度</td></tr>
+      <tr><td><b>可访问性</b></td><td>只靠"放大 + 变主色"，色弱用户在偏色面板上分不清"选中"与"聚焦"</td><td>形状（描边/指示条）+ 明度（色阶）双通道</td></tr>
+    </tbody>
+  </table>
+  <div class="note" style="margin-top:16px">
+    <b>不硬来。</b>新增设置项「焦点强调」<b>两档</b>（<code>OUTLINE</code> 3dp 环 / <code>OUTLINE_AND_SCALE</code> 1.08 + 7dp 柔光带；v1.11 删 1.02 中间档与 <code>highlightEnabled</code> 独立开关，E61），是<b>唯一运行时开关</b>（<code>uiStyle</code> 双轨已取消，E41）；默认档先在 Phase 0 真机原型确认（E42）。⛔ 不设"关"档 —— 焦点环默认 3dp 是远距可视的真机结论（E13）。<code>FocusableSurface</code> 的 145 个调用点签名不变，只改内部默认值来源。
+  </div>
+</section>
+
+<!-- 08 IA -->
+<section id="s8">
+  <div class="kicker">08 · Information Architecture</div>
+  <h2>按功能重排区块</h2>
+  <p class="lead">判据只有一条：<strong>浏览域做 tab，播放态做常驻胶囊，工具收进托盘</strong>。「正在播放」和「播放队列」不是与"首页/曲库"平级的域，它们不该占导航位。</p>
+
+  <div class="ia">
+    <div>
+      <h4 style="color:var(--danger)">BEFORE</h4>
+      <div class="tree"><span class="h">TV 顶部导航</span>
+├─ 首页  <span class="h">正在播放</span>  曲库  我的  <span class="h">播放队列</span>  设置    <span style="opacity:.6">← 右侧无按钮（v1.1 误记「更多 ♫」）</span>
+<span class="d">  └ 6 个文字项（首页 / 正在播放 / 曲库 / 我的 / 播放队列 / 设置），到设置要按 6 次；右侧无按钮</span>
+
+<span class="h">首页（9 个区块，欢迎+统计合块）</span>
+├─ 欢迎标题 <span class="d">← 与顶栏 logo 重复</span>
+├─ 统计卡 ×4 <span class="d">← 不可点，占首屏 25%</span>
+├─ 当前播放卡
+├─ 快捷操作 ×3 <span class="d">📂 🔍 🔃 ← 与导航重复</span>
+├─ 最新添加 / 最近播放
+├─ <span class="d">随心听</span> / <span class="d">智能电台</span> <span class="d">← 语义重复</span>
+├─ 收藏
+└─ 天气卡 <span class="d">← 沉到最后</span>
+
+<span class="h">曲库（8 tab）</span>
+├─ <span class="d">搜索</span> 发现 专辑 艺术家 歌曲 风格 年代 电台
+└─ 右上<span class="d">又一个搜索框</span>
+
+<span class="h">播放页（16 个控件挤两行）</span>
+├─ 底部行：队列快切 ⏮ ▶ ⏭ 模式 <span class="a">频谱 K歌 MTV</span>
+└─ 歌词上方：内嵌 本地 在线 缓存 高亮 A+ 定时 音量
+   <span class="d">└ 需 horizontalScroll，音质入口曾被裁掉</span>
+
+<span class="h">详情页</span>
+└─ <span class="d">仅 2 个动作</span>（播放全部 / 加入队列）
+   <span class="d">└ 无批量下载、无批量加歌单</span>
+
+<span class="h">设置</span>
+└─ 12 分区平铺 <span class="d">← 无分组、无检索</span></div>
+    </div>
+    <div>
+      <h4 style="color:var(--ok)">AFTER</h4>
+      <div class="tree"><span class="h">TV 顶部导航</span>
+├─ [♪ NAS Music]  首页 · 曲库 · 我的 · 设置
+├─ <span class="a">[封面 正在播放的歌 ▸]</span> <span class="a">常驻播放胶囊</span>
+└─ [⌕ 搜索] [☰ 队列]  <span class="a">图标动作（全局 ⌕ → 弹层复用 SearchTab 主体 + 历史 store）</span>
+   <span class="a">→ 顶栏 4 项，D-Pad 最多 4 跳；播放 1 跳可达</span>
+   <span class="a">→ 手机横屏右侧另保留 OrientationToggleButton（AppRoot.kt:725，TV 不显示；E57）</span>
+
+<span class="h">首页（6 个区块）</span>
+├─ 已连接 · 我的NAS · Jellyfin <span class="a">Label 级一行</span>
+├─ <span class="a">Hero 继续播放</span>（封面+进度+播放/队列 ｜ 天气+天气电台）
+├─ 最近播放 / 最新添加 / 我的收藏 <span class="a">确定性先行</span>
+├─ 为你推荐（智能电台 ∪ 随心听，保留“换一批”）<span class="a">探索殿后</span>
+└─ 1386 专辑 · 1960 艺术家 · 34085 歌曲 <span class="a">底部细体一行</span>
+   <span class="a">→ 首屏可直控动作 0 → ≥1；开机→出声约 2 → 1 跳（E36）</span>
+
+<span class="h">曲库（5 tab）</span>
+├─ 专辑 艺术家 歌曲 发现 电台
+├─ 浏览 tab 辅助：排序 + A–Z 索引 + <span class="a">[▶ 播放全部]（工具行最右，该页唯一实底）</span>
+└─ 搜索 = 顶栏全局 ⌕（弹层复用 SearchTab）+ 遥控器直输
+   <span class="d">⛔ 六维度筛选不进 tab 行</span> <span class="a">→ 原地留在「发现」内</span>
+   <span class="a">v1.11 只删不增：搜索/风格/年代三 tab 直接移除，不做「分类」双栏（E63/E64）</span>
+
+<span class="h">播放页（三层，布局同现状位）</span>
+├─ <span class="a">左栏（现状位）：T1 行首 [♫ 快切·QueueMusic 原图标]（播放控制左侧）⏮▶⏭ + T2 模式 [频谱][K歌][MTV]</span>
+├─ <span class="a">收藏 = 封面上方标题行现状位 + 下载紧邻（图标化）；FLAC/NAS = 封面下方「信息+来源」行现状位（E21）</span>
+├─ <span class="a">写真 = 封面点击唯一入口（左栏按钮已删，v1.5 裁决 ①）</span>
+├─ T3 参数：右栏右对齐；chip 首位 = 当前源名（内嵌 ▾），下拉列全 4 源、不可用置灰（裁决 ④）；<span class="a">v1.11：不新增均衡器 / ⋯（E64）</span>
+└─ 进度条：常态无圆球；聚焦 = 圆球出现 + ←/→ ±15s；<span class="a">竖屏隐藏模式按钮（裁决 ⑦）</span>
+
+<span class="h">详情页（补动作，不是减）</span>
+├─ <span class="a">主动作 播放全部</span>（实底，去 alpha 0.85）
+├─ <span class="a">次动作 下载全部 · 队列 · 加歌单</span>（描边）
+└─ 行内长按菜单（I3 · 加速路径，行内按钮保留 → README 附录 G）
+
+<span class="h">设置（3 组，不做检索）</span>
+├─ 播放体验：通用·播放·歌词K歌·视觉效果·照片墙
+├─ 内容与来源：音乐来源·下载·缓存
+├─ 系统与维护：网络高级·数据·关于·日志
+└─ <span class="a">网盘 / 推送到 NAS 并入「设置 → 音乐来源」；侧栏不加「搜索设置」（v1.11，E67）</span></div>
+    </div>
+  </div>
+
+  <div class="note" style="margin-top:20px">
+    <b>为什么安全：</b><code>Screen</code> 枚举 16 个页面一个不删，只改导航呈现；<code>SettingsSection</code> 的注释明确写着「本项目没有持久化分区顺序，也没有任何测试断言 entries 的顺序 ⇒ 插入与重排安全」，加分组只需加一个 <code>group</code> 字段。唯一必须同步的是 <code>AppRoot</code> 的 <code>navBackHandler</code>（三层 BACK 体系）。
+  </div>
+</section>
+
+<!-- 09 逐屏对比 -->
+<section id="s9">
+  <div class="kicker">09 · Screen-by-screen</div>
+  <h2>逐屏前后对比</h2>
+  <div class="mtop">
+    <p style="color:var(--meta);font-size:14.5px">切换查看两套方案。所有 mock 均按真实代码结构绘制（顶栏项数、tab 数、按钮数、区块顺序）。</p>
+    <div class="seg" role="group" aria-label="前后切换">
+      <button data-v="old">现状（玻璃 + 发光）</button>
+      <button class="on" data-v="new">新稿（扁平）</button>
+    </div>
+  </div>
+
+  <div class="frames">
+
+    <!-- 首页 -->
+    <figure>
+      <div class="tv">
+        <!-- OLD -->
+        <div class="screen old gradbg">
+          <div class="n"><span class="lg">♫</span><span class="bl">NAS Music</span>
+            <span class="items"><i>首页</i><i class="on">正在播放</i><i>曲库</i><i>我的</i><i>播放队列</i><i>设置</i></span></div>
+          <div class="body">
+            <div>
+              <div style="font-size:2.6em;font-weight:800">NAS Music TV</div>
+              <div style="font-size:1.1em;color:var(--meta)">我的NAS · Jellyfin · 已连接</div>
+            </div>
+            <div class="cards">
+              <div class="glass" style="flex:1;padding:1em 1.2em"><div style="font-size:2em;font-weight:800">1386</div><div style="font-size:.95em;color:var(--meta)">专辑</div></div>
+              <div class="glass" style="flex:1;padding:1em 1.2em"><div style="font-size:2em;font-weight:800">1960</div><div style="font-size:.95em;color:var(--meta)">艺术家</div></div>
+              <div class="glass" style="flex:1;padding:1em 1.2em"><div style="font-size:2em;font-weight:800">34085</div><div style="font-size:.95em;color:var(--meta)">歌曲</div></div>
+              <div class="glass" style="flex:1;padding:1em 1.2em"><div style="font-size:2em;font-weight:800">142</div><div style="font-size:.95em;color:var(--meta)">收藏</div></div>
+            </div>
+            <div class="glass" style="padding:1.1em 1.4em;display:flex;align-items:center;gap:1.2em">
+              <div style="width:4.4em;height:4.4em;border-radius:.5em;background:linear-gradient(135deg,#2A3A52,#1E2D42)"></div>
+              <div style="flex:1"><div style="font-size:1.3em;font-weight:700">难舍难分</div><div style="font-size:1em;color:var(--meta)">李明珂 · 00:13 / 04:12</div></div>
+              <span class="pill pri">正在播放 ▶</span>
+            </div>
+            <div class="cards">
+              <div class="glass" style="padding:.9em 1.2em;font-size:1.15em">📂 曲库</div>
+              <div class="glass" style="padding:.9em 1.2em;font-size:1.15em">🔍 搜索</div>
+              <div class="glass" style="padding:.9em 1.2em;font-size:1.15em">🔃 播放队列</div>
+            </div>
+            <div class="rowt">最新添加 <small>(8)</small></div>
+            <div class="cards">
+              <div class="cd sm w"><div class="im">♪</div><div class="ti">难舍难分</div><div class="su">李明珂</div></div>
+              <div class="cd sm w"><div class="im">♪</div><div class="ti">爱在深秋</div><div class="su">谭咏麟</div></div>
+              <div class="cd sm w"><div class="im">♪</div><div class="ti">Plaisir d'Amour</div><div class="su">Andree</div></div>
+              <div class="cd sm w"><div class="im">♪</div><div class="ti">漫步人生路</div><div class="su">邓丽君</div></div>
+            </div>
+          </div>
+        </div>
+        <!-- NEW -->
+        <div class="screen new">
+          <div class="n"><span class="lg">♫</span><span class="bl">NAS Music</span>
+            <span class="items"><i class="on">首页</i><i>曲库</i><i>我的</i><i>设置</i>
+              <span class="pill gho" style="font-size:.82em">▸ 难舍难分</span>
+              <svg class="ic" style="width:1.7em;height:1.7em;color:var(--pri)" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg>
+              <svg class="ic" style="width:1.7em;height:1.7em;color:var(--meta)" viewBox="0 0 24 24"><path d="M4 7h11"/><path d="M4 12h11"/><path d="M4 17h7"/><path d="M18 9v9"/><path d="M15 15l3 3 3-3"/></svg>
+            </span></div>
+          <div class="body" style="gap:.85em">
+            <div style="font-size:.95em;color:var(--meta);letter-spacing:.6px">已连接 · 我的NAS · JELLYFIN</div>
+            <div class="flat" style="padding:1em;display:flex;gap:1.4em;align-items:center">
+              <div style="width:6.4em;height:6.4em;border-radius:.55em;background:linear-gradient(135deg,#2A3A52,#1E2D42);flex:none;display:grid;place-items:center;color:var(--line-strong);font-size:2em">♪</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:1.9em;font-weight:800">难舍难分 <span style="font-size:.5em;color:var(--meta);font-weight:400">继续播放</span></div>
+                <div style="font-size:1.05em;color:var(--meta)">李明珂 · 00:13 / 04:12</div>
+                <div class="bar" style="margin:.7em 0 1em"><i style="width:6%"></i><u style="width:12%"></u></div>
+                <div style="display:flex;gap:.8em;align-items:center">
+                  <span class="pbtn">▶ 播放</span><span class="obtn">＋ 队列</span>
+                </div>
+              </div>
+              <div style="width:14em;flex:none;border-left:1px solid var(--line);padding-left:1.4em">
+                <div style="display:flex;align-items:center;gap:.7em;font-size:1.7em;font-weight:800">
+                  <svg class="ic" style="width:1.6em;height:1.6em;color:var(--warn)" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/></svg>21°</div>
+                <div style="font-size:1em;color:var(--meta)">晴 · 舒适 · 适合轻音乐</div>
+                <div style="margin-top:.9em"><span class="obtn" style="font-size:.95em">天气电台</span></div>
+              </div>
+            </div>
+            <div class="rowt">最近播放 <small>确定性先行</small></div>
+            <div class="cards">
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">爱在深秋</div><div class="su">谭咏麟</div></div>
+              <div class="cd sm w flat2 focus" style="padding:.6em"><div class="im">♪</div><div class="ti">Plaisir d'Amour</div><div class="su">Andree</div></div>
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">漫步人生路</div><div class="su">邓丽君</div></div>
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">风清扬</div><div class="su">周杰伦</div></div>
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">偏偏喜欢你</div><div class="su">陈百强</div></div>
+            </div>
+            <div class="rowt">最新添加</div>
+            <div class="cards">
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">千千阕歌</div><div class="su">陈慧嫻</div></div>
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">朋友</div><div class="su">谭咏麟</div></div>
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">沉默是金</div><div class="su">张国荣</div></div>
+            </div>
+            <div class="rowt">我的收藏</div>
+            <div class="cards">
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">水手</div><div class="su">郑智化</div></div>
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">海阔天空</div><div class="su">Beyond</div></div>
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">光辉岁月</div><div class="su">Beyond</div></div>
+            </div>
+            <div class="rowt">为你推荐 <small>末位 · 待裁决 E-1</small><span class="more">换一批 ⟳</span></div>
+            <div class="cards">
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">千千阕歌</div><div class="su">陈慧嫻</div></div>
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">朋友</div><div class="su">谭咏麟</div></div>
+              <div class="cd sm w flat2" style="padding:.6em"><div class="im">♪</div><div class="ti">沉默是金</div><div class="su">张国荣</div></div>
+            <div style="display:flex;gap:1.4em;font-size:1.02em;color:var(--meta)">
+              <span style="font-weight:700;color:var(--ink)">1386 专辑</span>·<span style="font-weight:700;color:var(--ink)">1960 艺术家</span>·<span style="font-weight:700;color:var(--ink)">34085 歌曲</span>·<span style="font-weight:700;color:var(--ink)">142 收藏</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>首页</b><span>统计卡 → 底部一行文本；当前播放 + 天气 → Hero；快捷行删除 · 顺序改为确定性先行（Hero → 最近播放 → 最新添加 → 收藏）、为你推荐殿后 · 首屏可直控动作 0 → ≥1（E36）</span></figcaption>
+    </figure>
+
+    <!-- 播放页 -->
+    <figure>
+      <div class="tv">
+        <div class="screen old gradbg">
+          <div class="n"><span class="lg">♫</span><span class="bl">NAS Music</span>
+            <span class="items"><i>首页</i><i class="on">正在播放</i><i>曲库</i><i>我的</i><i>播放队列</i><i>设置</i></span></div>
+          <div class="body" style="flex-direction:row;gap:2em">
+            <div style="width:34%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1em">
+              <div style="width:11em;height:11em;border-radius:50%;background:radial-gradient(circle at 50% 50%,#2A3A52 30%,#1E2D42 31%);box-shadow:0 0 3em rgba(45,212,191,.4);display:grid;place-items:center;font-size:1.6em">♪</div>
+              <div style="display:flex;gap:.7em;flex-wrap:wrap;justify-content:center">
+                <span class="glass" style="padding:.4em 1em;font-size:1em">内嵌</span>
+                <span class="glass" style="padding:.4em 1em;font-size:1em">本地</span>
+                <span class="glass" style="padding:.4em 1em;font-size:1em">在线</span>
+                <span class="glass" style="padding:.4em 1em;font-size:1em">音质</span>
+                <span class="glass" style="padding:.4em 1em;font-size:1em">音量</span>
+              </div>
+            </div>
+            <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+              <div class="lyric"><div>好歌经百般的扫描</div><div>难舍难分</div><div class="kar">愿爱火 依然得温存</div><div>莫取笑</div></div>
+              <div style="display:flex;gap:.45em;margin-bottom:1.1em;flex-wrap:nowrap;overflow:hidden;font-size:.95em">
+                <span class="glass" style="padding:.35em .8em">内嵌</span><span class="glass" style="padding:.35em .8em">本地</span><span class="glass" style="padding:.35em .8em;color:var(--pri)">在线</span><span class="glass" style="padding:.35em .8em">缓存</span><span class="glass" style="padding:.35em .8em">逐字</span><span class="glass" style="padding:.35em .8em">A+</span><span class="glass" style="padding:.35em .8em">定时</span><span class="glass" style="padding:.35em .8em">🔊</span>
+                <span style="color:var(--danger);font-size:.9em;align-self:center">⋯ 需横向滚动</span>
+              </div>
+              <div class="bar" style="background:linear-gradient(90deg,#2DD4BF,#60A5FA);height:.5em"><i style="width:35%;background:#fff;opacity:.5"></i></div>
+              <div style="display:flex;gap:.6em;margin-top:1.1em;flex-wrap:nowrap;align-items:center;overflow:hidden">
+                <span class="glass" style="width:2.4em;height:2.4em;border-radius:50%;display:grid;place-items:center">⏮</span>
+                <span class="glass glowbtn" style="width:3em;height:3em;border-radius:50%;display:grid;place-items:center;font-size:1.2em">▶</span>
+                <span class="glass" style="width:2.4em;height:2.4em;border-radius:50%;display:grid;place-items:center">⏭</span>
+                <span class="glass" style="padding:.5em .8em">🔁</span>
+                <span class="glass" style="padding:.5em .9em;color:var(--pri)">频谱</span>
+                <span class="glass" style="padding:.5em .9em;color:var(--pri)">K歌</span>
+                <span class="glass" style="padding:.5em .9em;color:var(--pri)">MTV</span>
+                <span style="color:var(--warn);font-size:.9em">← 模式与参数同权重挤两行</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="screen new">
+          <div class="n"><span class="lg">♫</span><span class="bl">NAS Music</span>
+            <span class="items"><i>首页</i><i>曲库</i><i>我的</i><i>设置</i><span class="pill pri" style="font-size:.82em">▸ 正在播放</span><svg class="ic" style="width:1.7em;height:1.7em;color:var(--meta)" viewBox="0 0 24 24"><path d="M4 7h11"/><path d="M4 12h11"/><path d="M4 17h7"/><path d="M18 9v9"/><path d="M15 15l3 3 3-3"/></svg></span></div>
+          <div class="body" style="flex-direction:row;gap:2em">
+            <div style="width:32%;display:flex;flex-direction:column;gap:.45em;justify-content:center">
+              <div style="display:flex;gap:.6em;align-items:center;flex-wrap:nowrap">
+                <span style="font-weight:700;font-size:1.05em;white-space:nowrap">难舍难分</span>
+                <span class="obtn" style="font-size:.95em;padding:.4em .55em" title="收藏（现状位：封面上方）"><svg class="ic" style="width:1.2em;height:1.2em" viewBox="0 0 24 24"><path d="M12 20s-7-4.6-7-9.4A3.6 3.6 0 0 1 12 8a3.6 3.6 0 0 1 7 2.6C19 15.4 12 20 12 20Z"/></svg></span>
+                <span class="obtn" style="font-size:.95em;padding:.4em .55em" title="下载（新增）"><svg class="ic" style="width:1.2em;height:1.2em" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg></span>
+              </div>
+              <div style="font-size:.72em;color:var(--meta);text-align:center">难忘经典 · 专辑名</div>
+              <div style="aspect-ratio:1;width:60%;margin:0 auto;border-radius:.9em;background:linear-gradient(135deg,#2A3A52,#1E2D42);border:1px solid var(--line);display:grid;place-items:center;font-size:2em;color:var(--line-strong)">♪</div>
+              <div style="font-size:.72em;color:var(--meta);text-align:center">封面 · ↑↓ 切样式</div>
+              <div style="font-size:.72em;color:var(--meta);text-align:center">艺术家 · 李明珂</div>
+              <div style="display:flex;gap:.5em;align-items:center;flex-wrap:nowrap">
+                <span class="obtn" style="font-size:.85em;padding:.3em .5em" title="信息面板">ℹ</span>
+                <span class="obtn" style="font-size:.85em;padding:.3em .5em;white-space:nowrap">重新解析</span>
+                <span class="pill gho2" style="font-size:.9em">NAS</span><span class="pill gho" style="font-size:.9em">♪ FLAC</span>
+              </div>
+              <div style="border-top:1px solid var(--line);padding-top:.7em;display:flex;gap:.45em;align-items:center;flex-wrap:nowrap">
+                <span class="obtn" style="font-size:.95em;padding:.4em .5em;color:var(--pri);border-color:var(--pri);white-space:nowrap" title="队列快切（半圆拨盘 · 原图标 QueueMusic · 播放控制左侧现状行首）"><svg style="width:1.25em;height:1.25em;fill:currentColor;stroke:none" viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></svg></span>
+                <span class="flat" style="width:2.1em;height:2.1em;border-radius:50%;display:grid;place-items:center">⏮</span>
+                <span style="width:2.7em;height:2.7em;border-radius:50%;background:var(--pri);color:var(--s0);display:grid;place-items:center;font-size:1.15em;font-weight:800">▶</span>
+                <span class="flat" style="width:2.1em;height:2.1em;border-radius:50%;display:grid;place-items:center">⏭</span>
+                <span class="flat" style="width:2.1em;height:2.1em;border-radius:50%;display:grid;place-items:center;color:var(--meta)"><svg class="ic" style="width:1.2em;height:1.2em" viewBox="0 0 24 24"><path d="M4 12V8h13l-3.2-3.2"/><path d="M20 12v4H7l3.2 3.2"/></svg></span>
+              </div>
+              <div style="display:flex;gap:.45em;align-items:center;flex-wrap:nowrap">
+                <span class="pill gho" style="font-size:.85em;white-space:nowrap"><svg class="ic" style="width:1em;height:1em;vertical-align:-.15em" viewBox="0 0 24 24"><rect x="9.5" y="3" width="5" height="10" rx="2.5"/><path d="M6 11a6 6 0 0 0 12 0"/><path d="M12 17v4M9 21h6"/></svg> K 歌</span>
+                <span class="pill gho" style="font-size:.85em;white-space:nowrap"><svg class="ic" style="width:1em;height:1em;vertical-align:-.15em" viewBox="0 0 24 24"><path d="M3 18 8 6l5 12"/><path d="M5.8 14h6.4"/><path d="M16 18V10"/><path d="M20 18v-5a2 2 0 0 0-4 0"/></svg> 频谱</span>
+                <span class="pill gho" style="font-size:.85em;white-space:nowrap"><svg class="ic" style="width:1em;height:1em;vertical-align:-.15em" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 11h18"/><path d="M8 7l-2 4M14 7l-2 4"/></svg> MTV</span>
+              </div>
+              <div style="display:flex;gap:.4em;align-items:center;flex-wrap:nowrap">
+              </div>
+            </div>
+            <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+              <div style="display:flex;gap:.5em;flex-wrap:nowrap;font-size:.95em;margin-bottom:1em;justify-content:flex-end">
+                <span class="obtn" style="font-size:.9em;color:var(--pri);border-color:var(--pri)">内嵌 ▾</span><span class="obtn" style="font-size:.9em;color:var(--pri);border-color:var(--pri)">逐字</span><span class="obtn" style="font-size:.9em">A+</span><span class="obtn" style="font-size:.9em">定时</span><span class="obtn" style="font-size:.9em">均衡器</span><span class="obtn" style="font-size:.9em">⋯</span>
+              </div>
+              <div class="lyric"><div>好歌经百般的扫描</div><div>难舍难分</div><div class="cur">愿爱火 依然得温存</div><div>莫取笑</div></div>
+              <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:.95em;color:var(--meta);margin-top:1.4em"><span>00:13</span><span style="color:var(--pri)">←/→ ±15s</span><span>04:12</span></div>
+              <div class="bar" style="margin-top:.4em"><i style="width:6%"></i><u style="width:14%"></u></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>正在播放（v1.7）</b><span>T1 行首 = 队列快切<b>半圆拨盘</b>（<b>原图标 QueueMusic</b>，播放控制按钮左侧现状行首）；收藏在<b>封面上方标题行</b>现状位、新增下载紧邻（均图标无文字）；FLAC/NAS 徽标回<b>封面下方「信息 + 来源」行</b>现状位（E21）；写真 = <b>封面点击唯一入口</b>；歌词工具行<b>右对齐</b>，来源 chip 显示当前源、下拉全 4 源（不可用置灰）；进度条常态无圆球、聚焦时圆球出现 + ←/→ ±15s</span></figcaption>
+    </figure>
+
+    <!-- 曲库 -->
+    <figure>
+      <div class="tv">
+        <div class="screen old gradbg">
+          <div class="n"><span class="lg">♫</span><span class="bl">NAS Music</span>
+            <span class="items"><i>首页</i><i>正在播放</i><i class="on">曲库</i><i>我的</i><i>播放队列</i><i>设置</i></span></div>
+          <div class="body">
+            <div style="display:flex;align-items:center;gap:1.6em">
+              <div style="font-size:3em;font-weight:800">曲库</div>
+              <div style="display:flex;gap:1.3em;font-size:1.3em;font-weight:700"><span style="color:var(--meta)">搜索</span><span style="color:var(--meta)">发现</span><span style="color:var(--meta)">专辑</span><span class="glass" style="padding:.3em 1em;color:var(--pri)">艺术家</span><span style="color:var(--meta)">歌曲</span><span style="color:var(--meta)">风格</span><span style="color:var(--meta)">年代</span><span style="color:var(--meta)">电台</span></div>
+              <span class="glass" style="margin-left:auto;padding:.5em 1.4em;color:var(--meta);font-size:1.15em">🔍 搜索歌曲、专辑…</span>
+            </div>
+            <div style="font-size:2em;font-weight:700">艺术家 <span style="color:var(--meta);font-size:.6em;font-weight:400">(1960)</span></div>
+            <div style="font-size:1.8em;color:var(--pri);font-weight:800">H</div>
+            <div class="cards">
+              <div class="cd"><div class="im" style="border-radius:1.2em">♪</div><div class="ti" style="text-align:center;font-size:1.2em">海草舞</div></div>
+              <div class="cd"><div class="im" style="border-radius:1.2em;box-shadow:0 0 1.8em rgba(45,212,191,.6)">♪</div><div class="ti" style="text-align:center;font-size:1.2em">海海人生</div></div>
+              <div class="cd"><div class="im" style="border-radius:1.2em">♪</div><div class="ti" style="text-align:center;font-size:1.2em">海来阿木</div></div>
+              <div class="cd"><div class="im" style="border-radius:1.2em">♪</div><div class="ti" style="text-align:center;font-size:1.2em">Hailee…</div></div>
+              <div class="cd"><div class="im" style="border-radius:1.2em">♪</div><div class="ti" style="text-align:center;font-size:1.2em">海伦</div></div>
+              <div class="cd"><div class="im" style="border-radius:1.2em">♪</div><div class="ti" style="text-align:center;font-size:1.2em">海鸣威</div></div>
+            </div>
+            <div style="position:absolute;right:1.4em;top:14em;font-size:.85em;color:var(--meta);line-height:1.5;text-align:center">A<br>B<br>C<br>D<br>E<br>F<br>G<br><span style="color:var(--pri)">H</span><br>I<br>J<br>K<br>L</div>
+          </div>
+        </div>
+        <div class="screen new">
+          <div class="n"><span class="lg">♫</span><span class="bl">NAS Music</span>
+            <span class="items"><i>首页</i><i class="on">曲库</i><i>我的</i><i>设置</i>
+              <span class="pill gho" style="font-size:.82em">▸ 难舍难分</span>
+              <svg class="ic" style="width:1.7em;height:1.7em;color:var(--pri)" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg>
+              <svg class="ic" style="width:1.7em;height:1.7em;color:var(--meta)" viewBox="0 0 24 24"><path d="M4 7h11"/><path d="M4 12h11"/><path d="M4 17h7"/><path d="M18 9v9"/><path d="M15 15l3 3 3-3"/></svg></span></div>
+          <div class="body">
+            <div class="tab"><i>专辑</i><i class="on">艺术家</i><i>歌曲</i><i>分类</i><i>发现</i><i>电台</i>
+              <span style="margin-left:auto;display:flex;gap:.9em;align-items:center">
+                <span style="font-size:.72em;color:var(--meta)">排序：拼音 ▾</span>
+                <span class="pill gho2" style="font-size:.72em">数量 ▾</span>
+                <span class="pbtn" style="font-size:.72em">▶ 播放全部</span>
+              </span></div>
+            <div style="display:flex;align-items:baseline;gap:1em"><span style="font-size:1.5em;font-weight:700">H</span><span style="font-size:1em;color:var(--meta)">1960 位艺术家 · 按拼音排序</span></div>
+            <div class="cards">
+              <div class="cd flat" style="padding:.7em"><div class="im">♪</div><div class="ti">海草舞</div><div class="su">12 首</div></div>
+              <div class="cd flat focus" style="padding:.7em"><div class="im">♪</div><div class="ti">海海人生</div><div class="su">8 首</div></div>
+              <div class="cd flat" style="padding:.7em"><div class="im">♪</div><div class="ti">海来阿木</div><div class="su">34 首</div></div>
+              <div class="cd flat" style="padding:.7em"><div class="im">♪</div><div class="ti">Hailee Steinfeld</div><div class="su">6 首</div></div>
+              <div class="cd flat" style="padding:.7em"><div class="im">♪</div><div class="ti">海伦</div><div class="su">15 首</div></div>
+              <div class="cd flat" style="padding:.7em"><div class="im">♪</div><div class="ti">海鸣威</div><div class="su">21 首</div></div>
+            </div>
+            <div style="position:absolute;right:1.1em;top:12em;width:2.4em;background:var(--s1);border:1px solid var(--line);border-radius:.6em;padding:.5em 0;font-size:.9em;text-align:center;line-height:1.75;color:var(--meta)">
+              A<br>B<br>C<br>D<br>E<br>F<br>G<br><b style="background:var(--pri);color:var(--s0);border-radius:.3em">H</b><br>I<br>J<br>K<br>L
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>曲库</b><span>8 tab → <b>5 tab</b>（v1.11 只删不增：去「搜索」「风格」「年代」，不做「分类」双栏，E63）；去掉页面大标题与重复搜索框;<b>六维度筛选原地留在「发现」</b>,不挑到 tab 行;浏览 tab 只用同源的排序 + A–Z，<b>播放全部保留常驻</b>（工具行最右，该页唯一实底）；A–Z 索引 12dp 小点 → 24dp 宽面板</span></figcaption>
+    </figure>
+
+    <!-- 详情 -->
+    <figure>
+      <div class="tv">
+        <div class="screen old gradbg">
+          <div class="n"><span class="lg">♫</span><span class="bl">NAS Music</span>
+            <span class="items"><i>首页</i><i>正在播放</i><i class="on">曲库</i><i>我的</i><i>播放队列</i><i>设置</i></span></div>
+          <div class="body">
+            <div style="display:flex;align-items:center;gap:1.4em">
+              <div style="width:6em;height:6em;border-radius:1em;background:linear-gradient(135deg,#2A3A52,#1E2D42);box-shadow:0 0 2em rgba(45,212,191,.35)"></div>
+              <div><div style="font-size:2.2em;font-weight:800">难舍难分</div><div style="font-size:1.1em;color:var(--meta)">李明珂 · 16 首 · 2018 · FLAC</div></div>
+              <div style="margin-left:auto;display:flex;gap:.8em;font-size:1.15em;align-items:center">
+                <span class="glass" style="padding:.5em 1.4em;color:var(--meta)">← 返回</span>
+                <span class="glass glowbtn" style="padding:.5em 1.4em;color:var(--pri)">▶ 播放全部</span>
+                <span class="glass" style="padding:.5em 1.4em">⤴ 加入队列</span>
+                <span style="color:var(--danger);font-size:.9em">← 就这 2 个动作</span>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:.5em">
+              <div class="lrow glass"><span class="ix">1</span><span class="tt">难舍难分</span><span class="du">04:12</span></div>
+              <div class="lrow glass"><span class="ix">2</span><span class="tt">讲不出再见</span><span class="du">04:42</span></div>
+              <div class="lrow glass"><span class="ix">3</span><span class="tt">水中花</span><span class="du">04:16</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="screen new">
+          <div class="n"><span class="lg">♫</span><span class="bl">NAS Music</span>
+            <span class="items"><i>首页</i><i class="on">曲库</i><i>我的</i><i>设置</i><span class="pill gho" style="font-size:.82em">▸ 难舍难分</span></span></div>
+          <div class="body" style="gap:1em">
+            <div class="flat" style="padding:1.3em;display:flex;align-items:center;gap:1.4em">
+              <div style="width:7.4em;height:7.4em;border-radius:.7em;background:linear-gradient(135deg,#2A3A52,#1E2D42);border:1px solid var(--line);flex:none;display:grid;place-items:center;color:var(--line-strong);font-size:2em">♪</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-size:2.1em;font-weight:800">难舍难分</div>
+                <div style="font-size:1.1em;color:var(--meta)">李明珂 · 2018 · FLAC · 16 首 · 62 分钟</div>
+                <div style="display:flex;gap:.8em;margin-top:1em;align-items:center">
+                  <span class="pbtn"><svg class="ic" style="width:1.2em;height:1.2em" viewBox="0 0 24 24"><polygon class="f" points="7,4 20,12 7,20"/></svg>播放全部</span>
+                  <span class="obtn"><svg class="ic" style="width:1.2em;height:1.2em" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M4 19h16"/></svg>下载全部</span>
+                  <span class="obtn"><svg class="ic" style="width:1.2em;height:1.2em" viewBox="0 0 24 24"><path d="M4 7h11"/><path d="M4 12h11"/><path d="M4 17h7"/><path d="M18 9v9"/><path d="M15 15l3 3 3-3"/></svg>加入队列</span>
+                  <span class="obtn"><svg class="ic" style="width:1.2em;height:1.2em" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>添加到歌单</span>
+                </div>
+              </div>
+              <div style="border-left:1px solid var(--line);padding-left:1.2em;display:flex;flex-direction:column;gap:.7em;align-items:center">
+                <span class="ibtn"><svg class="ic" style="width:1.4em;height:1.4em" viewBox="0 0 24 24"><path d="M4 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></span>
+                <span class="ibtn"><svg class="ic" style="width:1.4em;height:1.4em" viewBox="0 0 24 24"><path d="M4 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></span>
+                <span class="ibtn focus" style="border-color:var(--pri);color:var(--pri)"><svg class="ic" style="width:1.4em;height:1.4em" viewBox="0 0 24 24"><circle class="f" cx="6" cy="12" r="1.8"/><circle class="f" cx="12" cy="12" r="1.8"/><circle class="f" cx="18" cy="12" r="1.8"/></svg></span>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:.4em">
+              <div class="lrow flat2 focus"><span class="ix">1</span><span class="tt">难舍难分</span><span class="du">FLAC · 04:12</span></div>
+              <div class="lrow flat2"><span class="ix">2</span><span class="tt">讲不出再见</span><span class="du">FLAC · 04:42</span></div>
+              <div class="lrow flat2"><span class="ix">3</span><span class="tt">水中花</span><span class="du">320k · 04:16</span></div>
+              <div class="lrow flat2"><span class="ix">4</span><span class="tt">无言感激</span><span class="du">320k · 05:02</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>专辑详情</b><span>真问题不是"按钮太多"而是<b>批量动作缺失</b>:现状只有播放全部 / 加入队列两个,16 首歌要逐首点下载。新稿补次动作「下载全部 / 添加到歌单」;两个半透明实底按钮(<code>Primary α0.85</code> / <code>Surface α0.7</code>)改实底 + 描边;竖横两套布局合并为一个 <code>DetailActionRow</code>；行内动作保留 + 长按 = 加速菜单（可行性评估见 README 附录 G）</span></figcaption>
+    </figure>
+
+    <!-- 设置 -->
+    <figure>
+      <div class="tv">
+        <div class="screen old gradbg">
+          <div class="n"><span class="lg">♫</span><span class="bl">NAS Music</span>
+            <span class="items"><i>首页</i><i>正在播放</i><i>曲库</i><i>我的</i><i>播放队列</i><i class="on">设置</i></span></div>
+          <div class="body" style="flex-direction:row;gap:1.8em">
+            <div class="glass" style="width:20%;padding:.9em;display:flex;flex-direction:column;gap:.4em">
+              <div style="display:flex;align-items:center;gap:.6em;font-size:1.5em;font-weight:800;padding:.3em .5em">⚙ 设置</div>
+              <div class="glass" style="padding:.6em .8em;color:var(--pri);font-size:1.1em">⚙ 通用</div>
+              <div style="padding:.6em .8em;font-size:1.1em;color:var(--meta)">♫ 播放</div>
+              <div style="padding:.6em .8em;font-size:1.1em;color:var(--meta)">⤓ 下载</div>
+              <div style="padding:.6em .8em;font-size:1.1em;color:var(--meta)">≡ 服务器</div>
+              <div style="padding:.6em .8em;font-size:1.1em;color:var(--meta)">🌐 网络</div>
+              <div style="padding:.6em .8em;font-size:1.1em;color:var(--meta)">🔗 更多</div>
+              <div style="padding:.6em .8em;font-size:1.1em;color:var(--meta)">📊 统计</div>
+              <div style="padding:.6em .8em;font-size:1.1em;color:var(--meta)">🎤 K歌</div>
+              <div style="padding:.6em .8em;font-size:1.1em;color:var(--meta)">✨ 特效</div>
+              <div style="padding:.6em .8em;font-size:1.1em;color:var(--meta)">🖼 照片墙</div>
+              <div style="padding:.6em .8em;font-size:1.1em;color:var(--meta)">⚠ 日志</div>
+            </div>
+            <div style="flex:1">
+              <div style="font-size:1.9em;color:var(--pri);font-weight:700">通用</div>
+              <div style="font-size:1.4em;font-weight:700;margin-top:.6em">语言</div>
+              <div style="font-size:1.05em;color:var(--meta)">选择应用界面语言</div>
+              <div style="display:flex;gap:.8em;margin-top:.9em;font-size:1.15em">
+                <span class="glass" style="padding:.5em 2.4em;color:var(--pri)">跟随系统</span><span style="padding:.5em 2.4em">中文</span><span style="padding:.5em 2.4em">English</span>
+              </div>
+              <div class="glass" style="margin-top:1em;padding:.9em 1.2em;display:flex;align-items:center"><div style="flex:1"><div style="font-size:1.25em;font-weight:700">暗色主题</div><div style="font-size:1em;color:var(--meta)">使用深色背景保护视力</div></div><span style="color:var(--pri);font-size:1.3em">✓ 开启</span></div>
+              <div class="glass" style="margin-top:.8em;padding:.9em 1.2em;display:flex;align-items:center"><div style="flex:1"><div style="font-size:1.25em;font-weight:700">界面动画</div><div style="font-size:1em;color:var(--meta)">页面切换和焦点动画</div></div><span style="color:var(--pri);font-size:1.3em">✓ 开启</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="screen new">
+          <div class="n"><span class="lg">♫</span><span class="bl">NAS Music</span>
+            <span class="items"><i>首页</i><i>曲库</i><i>我的</i><i class="on">设置</i><span class="pill gho" style="font-size:.82em">▸ 难舍难分</span></span></div>
+          <div class="body" style="flex-direction:row;gap:1.6em">
+            <div class="flat" style="width:22%;padding:.8em;display:flex;flex-direction:column;gap:.25em">
+              <div style="display:flex;align-items:center;gap:.6em;padding:.3em .5em .6em;border-bottom:1px solid var(--line)">
+                <span style="font-size:1.4em;font-weight:800">设置</span>
+                <span style="margin-left:auto;color:var(--meta)"><svg class="ic" style="width:1.4em;height:1.4em" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg></span>
+              </div>
+              <div class="grp">播放体验</div>
+              <div class="it on">通用</div><div class="it">播放</div><div class="it">歌词与 K 歌</div><div class="it">视觉效果</div><div class="it">照片墙</div>
+              <div class="grp">内容与来源</div>
+              <div class="it">音乐来源</div><div class="it">下载</div><div class="it">缓存</div>
+              <div class="grp">系统与维护</div>
+              <div class="it">网络高级</div><div class="it">数据</div><div class="it">关于</div><div class="it">日志</div>
+            </div>
+            <div style="flex:1">
+              <div style="font-size:1.7em;font-weight:800">通用</div>
+              <div style="font-size:.95em;color:var(--meta);letter-spacing:.5px;margin-top:.2em">播放体验 · 12 项</div>
+              <div class="flat" style="margin-top:1em;padding:.5em;display:flex;flex-direction:column;gap:.25em">
+                <div style="font-size:.95em;color:var(--meta);letter-spacing:.6px;padding:.7em 1.1em .2em">语言</div>
+                <div style="display:flex;gap:.7em;padding:0 1.1em .8em">
+                  <span class="pill gho" style="font-size:.95em">跟随系统</span><span class="pill gho2" style="font-size:.95em">中文</span><span class="pill gho2" style="font-size:.95em">English</span>
+                </div>
+                <div class="setrow flat2"><span class="lb">暗色主题<small>使用深色背景保护视力</small></span><span class="sw2 on"></span></div>
+                <div class="setrow flat2 focus"><span class="lb">焦点强调<small>描边（默认）/ 描边+缩放 1.08（含 7dp 柔光带）；v1.11 两档</small></span><span class="pill gho" style="font-size:.9em">描边</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption><b>设置</b><span>12 分区平铺 → 3 组（v1.11：<b>不做</b>侧栏顶部搜索，E67）；侧栏 240 → 264dp；开关态去掉「✓ 开启」文字符号，改真开关；新增「焦点强调」一项（唯一运行时开关，两档；<code>uiStyle</code> 双轨取消，E41；动画开关不做，删死键 <code>animationsEnabled</code>，E43/E66）</span></figcaption>
+    </figure>
+
+    <!-- 手机竖屏 -->
+    <figure>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(236px,1fr));gap:24px">
+        <div>
+          <div class="ph">
+            <div class="screen old" style="background:linear-gradient(180deg,#0C1222,#0A1020)">
+              <div class="ptop"><span style="width:2.4em;height:2.4em;border-radius:.5em;background:var(--pri);color:var(--s0);display:grid;place-items:center;font-weight:800">♫</span><span class="tl">NAS Music</span><span class="rt"><span>🔍</span><span>⚙</span><span>⟲</span></span></div>
+              <div class="pbody">
+                <div style="font-size:2.2em;font-weight:800">NAS Music TV</div>
+                <div style="font-size:1em;color:var(--meta)">我的NAS · Jellyfin</div>
+                <div class="cards">
+                  <div class="glass" style="flex:1;padding:.7em;text-align:center"><div style="font-size:1.5em;font-weight:800">1386</div><div style="font-size:.8em;color:var(--meta)">专辑</div></div>
+                  <div class="glass" style="flex:1;padding:.7em;text-align:center"><div style="font-size:1.5em;font-weight:800">1960</div><div style="font-size:.8em;color:var(--meta)">艺术家</div></div>
+                </div>
+                <div class="cards">
+                  <div class="glass" style="flex:1;padding:.7em;text-align:center"><div style="font-size:1.5em;font-weight:800">34085</div><div style="font-size:.8em;color:var(--meta)">歌曲</div></div>
+                  <div class="glass" style="flex:1;padding:.7em;text-align:center"><div style="font-size:1.5em;font-weight:800">142</div><div style="font-size:.8em;color:var(--meta)">收藏</div></div>
+                </div>
+                <div class="rowt">最新添加 <small>(8)</small></div>
+                <div class="cards">
+                  <div class="cd"><div class="im">♪</div><div class="ti">难舍难分</div></div>
+                  <div class="cd"><div class="im">♪</div><div class="ti">爱在深秋</div></div>
+                  <div class="cd"><div class="im">♪</div><div class="ti">漫步人生路</div></div>
+                </div>
+              </div>
+              <div class="mini"><span class="pp"><i></i></span><span class="im"></span><span class="tt">难舍难分<small>李明珂</small></span><span style="color:var(--pri);font-size:1.5em">▶</span></div>
+              <div class="pnav"><i class="on" style="color:var(--pri)">⌂</i><i>♬</i><i>▶</i><i>☰</i><i>◐</i></div>
+            </div>
+            <div class="screen new">
+              <div class="ptop"><span class="tl">首页</span><span class="rt">
+                <svg class="ic" style="width:1.5em;height:1.5em" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/></svg>
+                <svg class="ic" style="width:1.5em;height:1.5em" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6 7.4 7.4M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg>
+                <svg class="ic" style="width:1.5em;height:1.5em" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="2"/><path d="M11 18h2"/></svg></span></div>
+              <div class="pbody">
+                <div style="font-size:.9em;color:var(--meta);letter-spacing:.6px">已连接 · JELLYFIN</div>
+                <div class="flat" style="padding:1em;display:flex;gap:1em;align-items:center">
+                  <span style="width:4.4em;height:4.4em;border-radius:.5em;background:linear-gradient(135deg,#2A3A52,#1E2D42);flex:none"></span>
+                  <span style="flex:1;min-width:0"><span style="display:block;font-size:1.4em;font-weight:800">难舍难分</span><span style="display:block;font-size:.95em;color:var(--meta)">李明珂 · 00:13</span></span>
+                  <span style="width:2.6em;height:2.6em;border-radius:50%;background:var(--pri);color:var(--s0);display:grid;place-items:center;font-weight:800">▶</span>
+                </div>
+                <div class="rowt">最近播放</div>
+                <div class="lrow flat2"><span class="ix">1</span><span class="tt">风清扬</span><span class="du">04:30</span></div>
+                <div class="lrow flat2"><span class="ix">2</span><span class="tt">偏偏喜欢你</span><span class="du">03:58</span></div>
+                <div class="rowt">最新添加</div>
+                <div class="cards">
+                  <div class="cd flat2" style="padding:.5em"><div class="im">♪</div><div class="ti">难舍难分</div></div>
+                  <div class="cd flat2" style="padding:.5em"><div class="im">♪</div><div class="ti">爱在深秋</div></div>
+                  <div class="cd flat2" style="padding:.5em"><div class="im">♪</div><div class="ti">漫步人生路</div></div>
+                </div>
+                <div class="rowt">我的收藏</div>
+                <div class="cards">
+                  <div class="cd flat2" style="padding:.5em"><div class="im">♪</div><div class="ti">千千阕歌</div></div>
+                  <div class="cd flat2" style="padding:.5em"><div class="im">♪</div><div class="ti">朋友</div></div>
+                </div>
+                <div class="rowt">为你推荐 <small>末位 · 待裁决 E-1</small><span class="more">换一批</span></div>
+                <div class="cards">
+                  <div class="cd flat2" style="padding:.5em"><div class="im">♪</div><div class="ti">爱在深秋</div></div>
+                  <div class="cd flat2 focus" style="padding:.5em"><div class="im">♪</div><div class="ti">Plaisir</div></div>
+                  <div class="cd flat2" style="padding:.5em"><div class="im">♪</div><div class="ti">漫步人生路</div></div>
+                </div>
+              </div>
+              <div class="mini"><span class="pp"><i></i></span><span class="im"></span><span class="tt">难舍难分<small>李明珂</small></span><span style="color:var(--pri)"><svg class="ic" style="width:1.8em;height:1.8em" viewBox="0 0 24 24"><polygon class="f" points="7,4 20,12 7,20"/></svg></span><span style="color:var(--meta)"><svg class="ic" style="width:1.8em;height:1.8em" viewBox="0 0 24 24"><path d="M4 7h11"/><path d="M4 12h11"/><path d="M4 17h7"/><path d="M18 9v9"/><path d="M15 15l3 3 3-3"/></svg></span></div>
+              <div class="pnav">
+                <i class="on"><svg class="ic" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4v-9Z"/></svg></i>
+                <i><svg class="ic" viewBox="0 0 24 24"><path d="M4 5h5l2 2h9v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M3 10h18"/></svg></i>
+                <i><svg class="ic" viewBox="0 0 24 24"><polygon class="f" points="7,4 20,12 7,20"/></svg></i>
+                <i><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h11"/><path d="M4 12h11"/><path d="M4 17h7"/><path d="M18 9v9"/><path d="M15 15l3 3 3-3"/></svg></i>
+                <i><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></i>
+              </div>
+            </div>
+          </div>
+          <figcaption><b>手机竖屏首页</b><span>顶栏「Logo+应用名」→ 页面标题；符号图标 → 矢量；MiniPlayer 进度线移到顶部</span></figcaption>
+        </div>
+        <div>
+          <div class="ph">
+            <div class="screen old gradbg">
+              <div class="ptop"><span class="tl">难舍难分</span><span class="rt"><span>✕</span></span></div>
+              <div class="pbody" style="align-items:center;justify-content:center;gap:1.4em">
+                <div style="width:12em;height:12em;border-radius:50%;background:radial-gradient(circle,#2A3A52 32%,#1E2D42 33%);box-shadow:0 0 2.4em rgba(45,212,191,.45);display:grid;place-items:center;font-size:2em">♪</div>
+                <div class="lyric" style="font-size:1.3em;text-align:center"><div>好歌经百般的扫描</div><div class="kar">难舍难分</div><div>愿爱火 依然得温存</div></div>
+                <div style="width:100%"><div class="bar" style="background:linear-gradient(90deg,#2DD4BF,#60A5FA);height:.5em"><i style="width:34%;background:#fff;opacity:.5"></i></div></div>
+                <div style="display:flex;gap:.7em;flex-wrap:wrap;justify-content:center;font-size:1em">
+                  <span class="glass" style="padding:.4em .8em">🔁</span><span class="glass" style="padding:.4em .8em">🎤</span><span class="glass" style="padding:.4em .8em">🎬</span><span class="glass" style="padding:.4em .8em">🖼</span><span class="glass" style="padding:.4em .8em">Aa</span><span class="glass" style="padding:.4em .8em">⋯</span>
+                </div>
+              </div>
+            </div>
+            <div class="screen new">
+              <div class="ptop"><span class="tl">正在播放</span><span class="rt">
+                <svg class="ic" style="width:1.5em;height:1.5em" viewBox="0 0 24 24"><path d="M6 4v16"/><path d="M10 8l0 8 8-4-8-4Z"/></svg>
+                <svg class="ic" style="width:1.5em;height:1.5em" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></div>
+              <div class="pbody" style="align-items:center;justify-content:center;gap:1.4em">
+                <div style="width:12em;height:12em;border-radius:.9em;background:linear-gradient(135deg,#2A3A52,#1E2D42);border:1px solid var(--line);display:grid;place-items:center;font-size:2.4em;color:var(--line-strong)">♪</div>
+                <div class="lyric" style="font-size:1.3em;text-align:center"><div>好歌经百般的扫描</div><div class="cur">难舍难分</div><div>愿爱火 依然得温存</div></div>
+                <div style="width:100%">
+                  <div class="bar"><i style="width:34%"></i><u style="width:12%"></u></div>
+                  <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:.85em;color:var(--meta);margin-top:.4em"><span>01:24</span><span>04:12</span></div>
+                </div>
+                <div style="display:flex;gap:1.1em;align-items:center">
+                  <span class="ibtn">⏮</span>
+                  <span style="width:3.4em;height:3.4em;border-radius:50%;background:var(--pri);color:var(--s0);display:grid;place-items:center;font-size:1.5em;font-weight:800">▶</span>
+                  <span class="ibtn">⏭</span>
+                </div>
+                <div style="display:flex;gap:.6em;flex-wrap:wrap;justify-content:center;font-size:.95em">
+                  <span class="obtn" style="font-size:.9em">音质</span><span class="obtn" style="font-size:.9em">重新解析</span><span class="obtn" style="font-size:.9em">定时</span><span class="obtn" style="font-size:.9em">音量</span>
+                  <span style="color:var(--meta);font-size:.8em;align-self:center">竖屏不列模式按钮（v1.5 裁决 ⑦ · K歌/频谱/MTV 在「⋯ 更多」兼底，主用横屏/TV）</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <figcaption><b>手机竖屏播放页</b><span>黑胶外发光 → 封面圆角 + hairline；当前行黄字 → 主色（浅色主题下黄字白底不可读）；chips 只留参数（音质/重新解析/定时/音量），K歌等模式按钮竖屏不显示（裁决 ⑦，主用横屏/TV）</span></figcaption>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<!-- 10 交互优化 -->
+<section id="s10">
+  <div class="kicker">10 · Interaction</div>
+  <h2>交互优化 10 项</h2>
+  <table>
+    <thead><tr><th style="width:52px">#</th><th style="width:130px">项</th><th>现状</th><th>方案</th><th style="width:210px">理由</th></tr></thead>
+    <tbody>
+      <tr><td class="num">I1</td><td><b>焦点视觉</b></td><td>放大 + 变主色</td><td>描边 + 指示条 + 色阶，缩放可选</td><td>见 §07 四条论证</td></tr>
+      <tr><td class="num">I2</td><td><b>焦点记忆</b></td><td>进页面焦点落默认位</td><td>每页记录上次 <code>FocusRequester</code>，返回恢复；跨区块用 <code>focusGroup</code> 显式声明顺序</td><td>遥控器来回切页"每次重新找"是最累的点</td></tr>
+      <tr><td class="num">I3</td><td><b>长按语义</b></td><td>现状承诺了但没兑现：曲库提示行写着「长按 菜单」，曲库行从未实现；唯一实现是网盘页（长按 = 更多）</td><td>长按确定 = <b>上下文菜单</b>（歌曲行：收藏/队列/歌单/下载/音质；卡片：播放全部/加入队列）；<b>加速路径，行内按钮保留为保底</b>（评估见 README 附录 G）</td><td>提示文案已承诺该手势，实现 = 兑现；真机验收通过才允许删行内按钮</td></tr>
+      <tr><td class="num">I4</td><td><b>进度 seek</b></td><td><code>focusable</code> + ±15s 固定步进（<code>PlayerControls.kt:145–168</code>）；手机拖拽；聚焦有圆球 + 光晕</td><td>沿用 ±15s 步进不改机制；扁平化只把圆球改为<b>聚焦时显现</b>（§09）；无 30s 加速</td><td>代码只有 ±15s —— 初稿"±10s + 长按3秒后30s加速"是虚构（E23）</td></tr>
+      <tr><td class="num">I5</td><td><b>异步反馈</b></td><td>部分操作静默</td><td>&gt;150ms 给骨架屏（<code>Shimmer</code> 已有）；<code>TransientMessageBar</code> 统一位置与时长（普通 2s / 错误 4s）</td><td>TV 上"点了没反应"会被理解成卡死而反复按</td></tr>
+      <tr><td class="num">I6</td><td><b>三态规范</b></td><td>组件已有但用法不一</td><td><b>空态必须带 1 个行动按钮</b>；错误态必须带重试；列表加载给骨架不给转圈</td><td>空态只写"暂无数据"等于把问题推回用户</td></tr>
+      <tr><td class="num">I7</td><td><b>触控热区</b></td><td>部分小按钮不足下限</td><td>一律 <code>portraitTouchTarget(landscape)</code>（竖屏 56 Compose dp ≈ 46 物理 dp），<code>audit_small_touch_target.py</code> 接 CI</td><td><code>conventions-adaptive-ui.md</code> §6.1 已有口径；⛔ 44dp 是 Android dp，不能直接写 Compose dp</td></tr>
+      <tr><td class="num">I8</td><td><b>返回栈</b></td><td><code>queueOrigin</code> / <code>detailOrigin</code> 已实现回来源</td><td>推广到 Equalizer / PlayStats / QuickPickStats / Netdisk / PlaylistManagement / MetadataCleanup / ServerConnect</td><td>这些页 BACK 现在落回首页，用户要重新导航回去</td></tr>
+      <tr><td class="num">I9</td><td><b>搜索唯一入口</b></td><td>3 个入口</td><td>只留右上 + 遥控器直输；搜索页保留最近 10 条与跨源开关可视化</td><td>少入口 = 少心智</td></tr>
+      <tr><td class="num">I10</td><td><b>无障碍</b></td><td><code>LocalHighContrast</code> 已读但仅 <b>2 处</b>消费（<code>BrowseComponents.kt:145/150</code>）</td><td>高对比下 <code>hairline→hairlineStrong</code>、描边加宽、取消 alpha 容器；矢量图标补 <code>contentDescription</code></td><td>符号转图标后语义自然可得，顺手收益</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 11 落地计划 -->
+<section id="s11">
+  <div class="kicker">11 · Rollout</div>
+  <h2>落地计划：7 个 Phase（0–6），约 20–25 人日（v1.11 确认）</h2>
+  <p class="lead">一个 Phase 一个提交，Conventional Commits + 中文描述，先本地提交、推送另行确认。<b>开关作用域（v1.10，E41）：</b>token 替换、渐变与半透明容器去向<b>均不做运行时双轨</b>（<code>object</code> 常量运行时切不回，回滚靠 <code>git revert</code> 单域提交 + 截图基线）；<code>uiStyle</code> 双轨已取消，运行时只保留「焦点强调」一个设置（<b>两档</b>，v1.11，E61）。</p>
+
+  <div class="tl">
+    <div class="ph2"><h4>Phase 0 · 基线与脚手架 <span class="when">1.0 天</span></h4>
+      <p>新增 <code>focusEmphasis</code> 偏好（默认 <code>OUTLINE</code>，Phase 0 真机原型确认）与 <code>LocalFocusEmphasis</code>（用 <code>compositionLocalOf</code>，理由同 <code>LocalHighContrast</code> 的 L18 注释）。新增 <code>FlatTokens.kt</code>；<code>NasPalette</code> 追加 <code>hairline #3A4F6B / #AAB9CC</code>、<code>hairlineStrong</code>（<span class="tag pri" style="font-size:10px">v1.11</span> 删 <code>surface3</code>，焦点态用 <code>surface2</code> 实底 + 主色描边，E62），<code>ThemeContrastTest</code> 深/浅断言<b>前移</b>到此（替换 Border「装饰不设门槛」口径，E40）。重拍 16 页 × 3 形态视觉基线（电视由所有者拍摄、手机 <code>adb screencap</code>；存 <code>docs/snapshot/v2.40-flat/</code>，E69）。立门禁：<code>FlatTokenLiteralGateTest</code>（含多行/具名参数与焦点色覆盖）、zh/en strings key 对齐；<code>IconNameExistenceTest</code> 取消（不存在图标是编译错误）；偏好备份补 <code>focusEmphasis</code> 可空解析；删除死偏好 <code>animationsEnabled</code>（E66）。</p></div>
+    <div class="ph2"><h4>Phase 1 · 全局 token 替换 <span class="when">2.0 天 · 无区块重排</span></h4>
+      <p>圆角 16→5（265 处）、间距 26→8（非栅格 102 处：6=39、10=26、14=19、18=18；E51）、动效 17→3（含 5 种 <code>tween</code> 含 120 与 7 种命名常量；E33）、图标位 74→0（文案符白名单）、排版角色层（<code>FlatType</code> 须包 <code>FontSize.*()</code> 与 <code>LocalFontAdjustment</code>）、控制层去发光/渐变/半透明容器（卡片改实底）。每域一个提交，每域跑门禁。<b>验收：</b>不做运行时双轨 —— 先截基线 → 一次替换 → 逐页比对，差异归类；回滚靠 <code>git revert</code> 单域提交。</p></div>
+    <div class="ph2"><h4>Phase 2 · 焦点与控件态 <span class="when">3.0 天（E44 补 247 处焦点色参数）</span></h4>
+      <p><code>FocusableSurface</code> 内部改默认值来源（签名不变，145 个调用点不动）；新增 <code>Modifier.flatFocusBar()</code>（<code>drawBehind</code>，不占布局）；设置项「焦点强调」<b>两档</b>接入（v1.11 删 1.02 中间档与 <code>highlightEnabled</code> 独立开关，E61）；高对比度打通；逐页清理显式 <code>focusedScale</code> 传参 + <b>126 处 <code>focusedContainerColor=</code> / 121 处 <code>focusedContentColor=</code> / 3 处直接 <code>focusRing</code></b>（<code>UnifiedSongRow.kt:325/681/731</code>）+ tv-material 自带焦点面；同步更新 <code>FocusIndicatorContractTest</code> 的 <b>39 个 <code>@Test</code></b>（E49）。</p></div>
+    <div class="ph2"><h4>Phase 3 · 区块重排 <span class="when">3.5 天</span></h4>
+      <p>按风险从低到高:顶部导航(4 项 + 播放胶囊)→ 首页(Hero 合并 + 统计降级)→ 曲库(<b>8 → 5 tab，只删不增</b>；六维度筛选<b>留在发现</b>,搜索收敛为顶栏全局弹层，复用 SearchTab 主体 + 抽 SearchHistoryStore，E47/E63)→ 播放页（T1/T2 左栏、T3 右对齐；频谱/K歌/MTV 常驻，写真走封面点击唯一入口）→ 详情页（补批量动作）。每步过 B1 硬规则,同步核对 <code>navBackHandler</code>。</p></div>
+    <div class="ph2"><h4>Phase 4 · 我的 / 队列 / 连接 <span class="when">1.5 天</span></h4>
+      <p>设置侧栏分组（<code>SettingsSection</code> 加 <code>group</code> 字段）+ 加宽（<span class="tag pri" style="font-size:10px">v1.11</span> 不做「搜索设置」，E67）；我的页 3 tab + 计数芯片（网盘 / 推送到 NAS <b>并入「设置 → 音乐来源」</b>，E67；下载数据源已存在，接线即可，E48；先出 Screen × 三形态可达性矩阵）；队列长按菜单；连接页后端类型卡片化。</p></div>
+    <div class="ph2"><h4>Phase 5 · 全局搜索弹层 + 浅色同步 + 对比度 + 性能实测 <span class="when">2.0 天</span></h4>
+      <p>抽 <code>SearchHistoryStore</code> 并把全局搜索弹层接到顶栏 ⌕（per-tab 过滤取消，E65）；<code>hairline</code> / <code>hairlineStrong</code> 深/浅断言已在 Phase 0 过 <code>ThemeContrastTest</code>（E40；无 <code>surface3</code>，E62）；本阶段复跑并做两套色板 × 高对比度脚本化全量对比度审计；<b>创维 5.1.1 基准机</b>实测 <code>dumpsys gfxinfo framestats</code> 与过度绘制可视化，结果写进 <code>docs/technical-overview.md</code> §10.N；三形态全页面截图复核（E69）。</p></div>
+    <div class="ph2"><h4>Phase 6 · 真机回归与收口 <span class="when">1.5 天</span></h4>
+      <p>走 §12 验证清单；决定「焦点强调」默认档；更新 CHANGELOG（每版一行）+ technical-overview；复跑 <code>check_docs_links.py</code>（⚠️ 当前有 <b>30 条</b>存量死链，E50）与 <code>check_doc_parity.py</code>（当前 0 差异；新目录入库后须同步 <code>feat/e51-private</code>）。</p></div>
+  </div>
+
+  <h3>里程碑与版本</h3>
+  <table>
+    <thead><tr><th>里程碑</th><th>内容</th><th style="width:80px">人日</th><th style="width:110px">建议版本</th></tr></thead>
+    <tbody>
+      <tr><td><b>M1</b></td><td>Phase 0 + 1（风格层）</td><td class="num">3.0</td><td>v2.40.0</td></tr>
+      <tr><td><b>M2</b></td><td>Phase 2（焦点与控件态）</td><td class="num">3.0</td><td>v2.40.0</td></tr>
+      <tr><td><b>M3</b></td><td>Phase 3（区块重排）</td><td class="num">3.5</td><td>v2.40.1</td></tr>
+      <tr><td><b>M4</b></td><td>Phase 4 + 5（我的/队列/连接 + 搜索弹层/浅色/性能）</td><td class="num">3.5</td><td>v2.40.1</td></tr>
+      <tr><td><b>M5</b></td><td>Phase 6 收口 + 灰度</td><td class="num">1.5</td><td>v2.40.2</td></tr>
+      <tr><td colspan="2"><b>合计</b></td><td class="num"><b>约 20–25</b></td><td></td></tr>
+    </tbody>
+  </table>
+  <div class="note" style="margin-top:16px">
+    <b>版本口径：</b>改了实际代码就升版本号（Phase 之间连续改动也各自升号，不沿用"同一轮修复不单独升号"的旧口径）；本方案文档本身是纯文档动作，不升号。
+    <br>✅ <b>v1.11 确认（E68）</b>：所有者已确认按 <b>20–25 人日</b>执行（原 12.5 偏低：焦点面显式色参数 247 处、tv-material 自带焦点面、搜索历史 store、48 张基线截图均未计入，E60）；原裁剪清单作废。
+    <br>⚠️ M1/M2 同属 <code>v2.40.0</code>（无独立灰度版本，"M1 后先出一版"不成立，E58）。
+  </div>
+</section>
+
+<!-- 12 风险与门禁 -->
+<section id="s12">
+  <div class="kicker">12 · Risk &amp; Gate</div>
+  <h2>风险、回滚与验证</h2>
+
+  <div class="grid g2">
+    <div>
+      <h4 style="color:var(--danger)">风险与缓解</h4>
+      <table>
+        <thead><tr><th>风险</th><th style="width:52px">等级</th><th>缓解</th></tr></thead>
+        <tbody>
+          <tr><td>TV 视觉回归（用户已习惯现风格）</td><td><span class="tag wa">中</span></td><td>「焦点强调」两档 + token 层 <code>git revert</code>；M1/M2 同属 v2.40.0</td></tr>
+          <tr><td>间距归并导致局部拥挤</td><td><span class="tag">低</span></td><td>归并有升有降（6→8、10→12、14→16 变大，18→16 变小；padding 归并同样移动内容）；18→16 的 18 处逐个目测，紧行查裁切</td></tr>
+          <tr><td>图标名在 icons 中不存在（注释称 1.7.8，<b>版本未实证</b>）</td><td><span class="tag wa">中</span></td><td><b>编译器已拦截</b>（<code>AutoFilmed</code> 实证编译失败）；<code>IconNameExistenceTest</code> 取消，仅 <code>AutoMirrored</code> Phase 0 人工实证</td></tr>
+          <tr><td>去掉缩放后焦点不够显眼</td><td><span class="tag wa">中</span></td><td>描边 + 指示条 + 色阶三通道；<code>OUTLINE_AND_SCALE</code> 档保留 7dp 柔光带 + 1.08 缩放；默认档待真机原型（E42）</td></tr>
+          <tr><td>区块重排触碰返回栈</td><td><span class="tag wa">中</span></td><td>不删 <code>Screen</code> 枚举；每步单独回归 BACK</td></tr>
+          <tr><td>浅色下新色阶对比不足</td><td><span class="tag wa">中</span></td><td>浅色 hairline <code>#AAB9CC</code>（2.00/1.68/1.83）；<code>ThemeContrastTest</code> 断言<b>前移到 Phase 0</b>（E40；无 <code>surface3</code>，E62）</td></tr>
+          <tr><td>与私有分支文档不一致</td><td><span class="tag">低</span></td><td>收口复跑 <code>check_doc_parity.py</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h4 style="color:var(--ok)">自动化门禁</h4>
+      <table>
+        <thead><tr><th>门禁</th><th>实现</th></tr></thead>
+        <tbody>
+          <tr><td>裸字面量</td><td><code>FlatTokenLiteralGateTest</code>（扫 <code>ui/**</code> 含多行/具名参数；白名单 = 独立文件；排除 <code>percent = 50</code>；另含显式焦点色覆盖 126/121/3 扫描）</td></tr>
+          <tr><td>图标名存在性</td><td>❌ 不设门禁：不存在的 <code>Icons.*</code> 是编译错误（<code>AutoFilmed</code> 实证）；<code>AutoMirrored</code> Phase 0 人工实证</td></tr>
+          <tr><td>文本内符号</td><td><code>NoSymbolGlyphInTextTest</code>（<b>图标位符号 0</b> + 文案排版符源文件白名单，扫 Kotlin 字符串 + <code>strings.xml</code>，E52）</td></tr>
+          <tr><td>资源键对齐</td><td>zh/en <code>strings.xml</code> 键集一致（现状 1731/1731；新增）</td></tr>
+          <tr><td>触控热区</td><td><code>scripts/audit_small_touch_target.py</code>（已有）</td></tr>
+          <tr><td>对比度</td><td><code>ThemeContrastTest</code>（已有；Phase 0 起扩 hairline 深/浅断言，替换 Border「装饰不设门槛」口径）</td></tr>
+          <tr><td>文档死链 / 双分支</td><td><code>check_docs_links.py</code> / <code>check_doc_parity.py</code>（已有；当前死链 30 条存量，E50）</td></tr>
+        </tbody>
+      </table>
+      <div class="note warn" style="margin-top:16px">
+        <b>真机收口原则。</b>TV 侧（创维 5.1.1 基准机 + 一台新电视）需逐项走查：16 页方向键全遍历无焦点丢失、关灯与反光两种条件下三态可辨、滚动帧率不低于现状、进出 K歌/MTV/舞台/写真无黑屏残影、BACK 三层体系正确、中英 × 深浅 × 高对比四组合、字号 ±3 档无裁切。<b>未观察到的项一律记为「待观察」，不判定为通过。</b>
+      </div>
+    </div>
+  </div>
+
+  <h3>性能收益的机制论证（须实测，不凭推断判定）</h3>
+  <table>
+    <thead><tr><th>改动</th><th>省掉的开销</th></tr></thead>
+    <tbody>
+      <tr><td>移除 <code>coverGlow</code> 径向渐变、页面纵向渐变</td><td>每次绘制少 1–2 次 <code>Brush</code> 求值与全屏填充；渐变填充在低端 GPU 上远慢于纯色</td></tr>
+      <tr><td>移除 <code>VinylCover</code> 自绘阴影</td><td>少 N 层全屏半透明填充（overdraw）</td></tr>
+      <tr><td>卡片容器 <code>Surface.copy(alpha=0.5f)</code> → 实底</td><td>少一次混合阶段</td></tr>
+      <tr><td>焦点 <code>scale</code> 动画 → 静态描边</td><td><b>无 graphicsLayer 变换、无文字重采样、无父容器连带重绘</b>；焦点切换从"每帧动画"变"一次状态切换"</td></tr>
+      <tr><td>动效时长 17 种 → 三档 90/150/220</td><td>动画帧数减少（焦点类 250→150 约 40%）</td></tr>
+    </tbody>
+  </table>
+  <p style="color:var(--meta);font-size:14px;margin-top:12px">测量方法：<code>adb shell dumpsys gfxinfo com.nasmusic.tv framestats</code>（切页 / 切焦点两个场景）+ 开发者选项「GPU 呈现模式分析」「调试 GPU 过度绘制」截图。验收：焦点切换与首页滚动 jank 率<b>不高于现状</b>；若某项改动导致回归，回退该项并记录。</p>
+</section>
+
+<!-- 13 勘误 -->
+<section id="s13">
+  <div class="kicker">13 · Errata</div>
+  <h2>勘误记录（v1.0 → v1.10）</h2>
+  <p class="lead">v1.1 所有者审阅 2 处；v1.2 逐条复核 11 处；v1.3 花叔设计分布复核 2+4 处；v1.4 逐屏回放 E16–E17；v1.5 二轮回放 7 条裁决；v1.6 三轮回放 E19–E20；v1.7 四轮回放 E21–E22；v1.8 全文复审 E23–E25（I4 虚构方案 + 本页规范/计划过期值）；v1.9 第二轮全文复审 E26–E32（README 正文残留 + 本页对应同步）；v1.10 第三轮独立复核 E33–E60（全部数字按当前代码重测、开关作用域收口、三档焦点 + 柔光带、浅色新 token、死偏好、焦点面清单、本页同步）；<b>v1.11 所有者裁决 E61–E69</b>（焦点收成两档并删 highlightEnabled、删 surface3、人日确认 20–25、网盘/推送并入「设置 → 音乐来源」、曲库只删不增 5 tab、设置不做搜索设置、删 animationsEnabled 死偏好、搜索只留全局弹层、截图归属确定）。全部列在这里而不是悄悄改掉。</p>
+  <table>
+    <thead><tr><th style="width:52px">#</th><th style="width:210px">初稿说法</th><th>核实结果</th><th style="width:210px">修正</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">E1</td>
+        <td><b>把「语种 / 纯音乐 / 情怀 / 主题」做成浏览 tab 行右侧筛选条，并把「风格 / 年代」并入「发现」维度 chip</b></td>
+        <td>❌ <b>不同源</b>。<code>data/model/BrowseDimension</code> 的 <code>Option.keywords</code> 是拼搜索词打<b>网络音乐</b>（<code>DiscoverTab</code> 类注释："网络音乐多维度筛选"）；而 <code>GenresTab(genres: List&lt;Genre&gt;)</code> / <code>YearsTab(years: List&lt;Int&gt;)</code> 读<b>曲库元数据字段</b>。合并等于把网络关键词过滤套到 NAS 列表上 ⇒ <b>数据层改动</b>，不是 UI 改动。</td>
+        <td>六维度<b>留在发现 tab</b>（现状结构不动）；浏览 tab 辅助改为同源的<b>排序 + A–Z 索引</b>；仅合并同属元数据管道的「风格 + 年代」为「分类」双栏；新增原则 07</td>
+      </tr>
+      <tr>
+        <td class="num">E2</td>
+        <td><b>把播放页按钮归为"14 个等权按钮 → 3 主控件 + 工具托盘"；P6 写「详情页 14 个等权按钮」</b></td>
+        <td>❌ <b>两处错</b>：① <code>AlbumDetailScreen</code> / <code>ArtistDetailScreen</code> 实测<b>只有 2 个动作按钮</b>（播放全部 / 加入队列），<code>strings.xml</code> 里根本不存在"下载全部""取消下载" —— 该条是从截图脉补、未核实；② 频谱 / K歌 / MTV 实际在 <code>ControlButtonsRow</code> 里以 <code>VocalToggleButton</code> <b>常驻</b>，是产品招牌，收进托盘 = 把卖点藏起来。</td>
+        <td>P6 重写为"播放页 16 个控件挤两行、模式与参数混排"；新增 §5.5（T1 传输 / <b>T2 模式常驻</b> / T3 参数）；§5.6 详情页改为"<b>补</b>批量动作"；度量表重写</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 style="margin-top:30px">v1.1 → v1.2（第二轮复核，11 处）</h3>
+  <table>
+    <thead><tr><th style="width:52px">#</th><th style="width:250px">v1.1 说法</th><th>核实结果</th><th style="width:230px">修正</th></tr></thead>
+    <tbody>
+      <tr><td class="num">E3</td><td><b>顶栏「6 项 + 右上「更多 ♫」」</b></td><td>❌ <b>不存在</b>。<code>AppRoot.kt</code> 顶栏只有品牌块 + 6 个 <code>NavItem</code> + 手机横屏方向切换；<code>np_more</code> 只属于<b>播放页</b>。</td><td>删掉该行；明确<b>不新增全局「⋯」</b>；本页图标图同步改</td></tr>
+      <tr><td class="num">E4</td><td><b>I3「长按确定 = 返回（AppRoot 注释在案）」，且理由写"14 个平铺按钮"</b></td><td>❌ 全仓 <code>onLongClick</code> 仅 <code>NetdiskScreen:386</code> 一处，默认 <code>null</code>；"14 个按钮"是 E2 已推翻的说法却残在 I3。</td><td>改为"长按未被占用，是<b>新增</b>语义"，并补例外清单</td></tr>
+      <tr><td class="num">E5</td><td><b>我的页"右侧 4 个快捷链接"、"播放统计移到 设置 → 数据"</b></td><td>❌ 快捷链接是<b>顶部一行</b>；播放统计<b>早就在</b> <code>DataSettingsSection:219</code>，该"变更"是空操作。</td><td>重写；"下载"tab 标为需新接数据源</td></tr>
+      <tr><td class="num">E6</td><td><b><code>hairline #33465F</code> "≈ 1.9:1"；<code>surface3 #24344B</code> 当焦点层</b></td><td>❌ 实算 <b>1.70:1</b>（未到自定 1.8）；<code>#24344B/surface1</code> 仅 <b>1.30:1</b>，与 <code>surface2</code> 差 1.11 ⇒ 看不出"聚焦"。</td><td>改 <code>#3A4F6B</code>（1.95）/ <code>#2E4462</code>（1.65）；描边门槛与前景 3:1 拆开界定</td></tr>
+      <tr><td class="num">E7</td><td><b>圆角映射表：50/24/20/18/16 → 15；6/5/4/3/2/1 → 68</b></td><td>❌ 实算 <b>35</b> 与 <b>65</b>，全表合计 248 ≠ 实测 <b>265</b>。</td><td>补算式与合计行（35/78/84/65/3 = 265）</td></tr>
+      <tr><td class="num">E8</td><td><b>动效"5 种 → 3 档"，只改 <code>animationDurationMs</code></b></td><td>❌ 另有 <code>tween(200/150/220/160)</code> 与命名常量 260/220/180/300/900/1000/1200 ⇒ <b>16 种</b>。</td><td>改 16 → 3；给持续型动画白名单</td></tr>
+      <tr><td class="num">E9</td><td><b>"实测值"里混着注释口径：1,228 个颜色点、图标 32、padding "24 种"</b></td><td>❌ 实测算：<b>1,380</b> / <b>36</b> / <b>26 种</b>（多行调用漏扫，14 实为 19）。</td><td>换成可复跑值；Phase 0 固化成 <code>audit_ui_token_drift.py</code></td></tr>
+      <tr><td class="num">E10</td><td><b>全文引用 "icons 1.7.8"</b></td><td>❌ 依赖无版本号，由 <code>compose-bom:2024.02.00</code> 决定（名义 1.6.1）；1.7.8 只来自一句代码注释。</td><td>改为先 <code>gradlew :app:dependencies</code> 对账再写进文档</td></tr>
+      <tr><td class="num">E11</td><td><b>"所有改动都包在 <code>uiStyle</code> 开关里" + "CLASSIC 时逐像素一致" + 1.5 人日</b></td><td>❌ 自相矛盾：<code>object FlatShape/FlatSpace</code> 是编译期常量，运行时切不回去；硬做双轨要把 265+499+130 处全写两套。</td><td>开关只包风险项（焦点/渐变/容器）；人日 <b>9.5 → 12.5</b></td></tr>
+      <tr><td class="num">E12</td><td><b>符号图标 "111 处 → 0"</b></td><td>❌ 111 里掺了面包屑 <code>→</code>、步骤号 <code>①②</code>、减号 <code>−</code> —— 按"0"设门禁会终身误报。</td><td>拆成图标位 <b>74</b> 处 → 0，文案符白名单保留</td></tr>
+      <tr><td class="num">E13</td><td><b>焦点环"3dp"→"2dp"，理由是老设备性能</b></td><td>❌ 焦点环是<b>双层</b>（3dp 实心 + 7dp 柔光带 @α0.26）；且降到 2dp <b>直接推翻真机结论</b>：<code>FocusIndicator.kt:78</code> 原注释"TV 远距离观看，2dp 太弱"。</td><td>保持 3dp；柔光带降为可关档位；验收记"待观察"</td></tr>
+    </tbody>
+  </table>
+
+  <h3 style="margin-top:30px">v1.2 → v1.3（分布复核：2 处事实 + 4 处调整）</h3>
+  <table>
+    <thead><tr><th style="width:52px">#</th><th style="width:250px">v1.2 说法</th><th>核实结果</th><th style="width:230px">修正</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">E14</td>
+        <td><b>AFTER 图画着 [⋯]，与 §5.2 “不新增全局 ⋯” 的裁决矛盾；曲库 mockup 是 ⌕ ☰、首页 mockup 是 ☰ ⋯，两图互相矛盾，三处都缺搜索位</b></td>
+        <td>❌ <b>初稿遗留未同步</b>：v1.2 只改了 §5.2 表格没同步图示；首页 Hero 还多画了规格里没有的「⋯ 工具」按钮。</td>
+        <td>图示统一为 <b>[封面 ▸] [⌕] [☰]</b>；Hero 删「⋯ 工具」（规格只有 播放/队列 两个动作）</td>
+      </tr>
+      <tr>
+        <td class="num">E15</td>
+        <td><b>§5.2 标题“2 图标动作”</b></td>
+        <td>表格实际只剩队列 1 个图标动作；补全局搜索后应为“右侧常驻 3 项”。</td>
+        <td>标题改写；新增全局 ⌕ 搜索行</td>
+      </tr>
+    </tbody>
+  </table>
+  <p style="font-size:14px;color:var(--meta);margin-top:14px">同轮分布调整（v1.3，非错误，理由见 README 附录 F）：首页<b>为你推荐殿后</b>（确定性先行）；曲库工具行补 <b>[▶ 播放全部]</b>；详情页 L1/L2 改<b>主动作/次动作</b>；三条贯穿规则成文（README §5.0）。</p>
+  <h3 style="margin-top:30px">v1.3 → v1.4（所有者逐屏回放，2 处）</h3>
+  <table>
+    <thead><tr><th style="width:52px">#</th><th style="width:250px">v1.3 说法</th><th>核实结果</th><th style="width:230px">修正</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="num">E16</td>
+        <td><b>播放页示意图：T1/T2 画进右栏、T3 画成左对齐、左栏残留「内嵌/本地」chips、T2 多画「写真」chip</b></td>
+        <td>❌ <b>四处与现状/规格矛盾</b>：① <code>ControlButtonsRow</code>（T1+频谱/K歌/MTV）现状就在左栏封面下（<code>NowPlayingScreen.kt:499</code>）；② T3 行现状即右对齐（<code>:552</code> <code>CenterEnd</code>）；③「内嵌/本地」是<b>歌词来源</b>，规格本就收成 T3 单入口，与"歌曲来源"画在一起造成误会；④ 写真已有"点击封面 + 左栏按钮"两个入口，T2 chip 是第三个重复入口。</td>
+        <td>布局图回归现状位；T2 去写真；T3 右对齐；左栏删歌词来源 chips（歌曲来源 = 信息行徽标）；写真入口收敛为两个（所有者裁决）</td>
+      </tr>
+      <tr>
+        <td class="num">E17</td>
+        <td><b>I3「长按语义现状完全没用」</b></td>
+        <td>❌ <b>不准</b>：<code>library_remote_hint</code>（<code>strings.xml:57</code>，曲库页展示中）早已承诺「长按 菜单」，只是曲库行从未实现；唯一实现是网盘页长按 = 更多。</td>
+        <td>I3 重写为"兑现既有承诺"；新增 README 附录 G 可行性评估：长按 = 加速路径、行内按钮保留保底、真机验收通过才允许删按钮</td>
+      </tr>
+    </tbody>
+  </table>
+  <p style="font-size:14px;color:var(--meta);margin-top:14px">v1.4 同轮规格新增（非勘误）：进度条<b>焦点表达 = 操作件出现</b>（常态无圆球、聚焦圆球出现 + ←/→ ±15s，现状 <code>PlayerControls.kt:138–171</code> 已有 seek 通道）；写真入口收敛；附录 G 长按评估。</p>
+  <p style="font-size:14px;color:var(--meta);margin-top:14px">v1.5（二轮回放，7 条裁决，非勘误、详见 README 附录 D）：写真入口收敛为<b>封面点击唯一</b>（左栏按钮删）；动作按钮<b>图标化</b>；徽标<b>去中文注解</b>（FLAC / NAS）；歌词来源 chip 显示<b>当前源名 + 下拉全 4 源</b>（不可用置灰）；<b>均衡器</b>独立页面已实证（EqualizerScreen，BACK 来源记忆待办）；<b>半圆快选拨盘</b>必须展示（E18：v1.4 原型画丢了）；<b>竖屏不显示</b> K歌/频谱/MTV 等模式按钮。</p>
+
+  <p style="font-size:14px;color:var(--meta);margin-top:14px">v1.6（三轮回放，2 处图示位置回归现状，README 附录 D E19–E20）：收藏在<b>封面上方标题行</b>现状位（CoverColumn 首行）+ 新增下载紧邻；队列快切半圆拨盘回<b>播放控制按钮左侧</b>（ControlButtonsRow 行首）；v1.5 原型的"封面下方动作行"废除。</p>
+
+  <p style="font-size:14px;color:var(--meta);margin-top:14px">v1.7（四轮回放，E21–E22）：FLAC/NAS 徽标回<b>封面下方「信息 + 来源」行</b>现状位（标题行只留 标题+♡+⬇）；快切改回<b>原图标 QueueMusic</b>；v1.6 原型里被误认为按钮的带圆点弧形 = 半圆拨盘<b>弹层示意</b>，已明确标注为非按钮。</p>
+
+  <p style="font-size:14px;color:var(--meta);margin-top:14px">v1.8（全文复审，E23–E25）：README §6-I4「±10s + 长按3秒30s加速」<b>虚构</b>（代码只有 ±15s，E23），已改正；本页 §01-P2/P3、§06、§07 焦点档、§10-I4/I7/I10、§11 全部 Phase 天数与人日、§12 门禁 —— 自 v1.2 起<b>未同步的过期值</b>已逐节对齐 README v1.8（E25）；勘误页时序修正（v1.3→v1.4 表归位）。</p>
+  <p style="font-size:14px;color:var(--meta);margin-top:14px">v1.9（第二轮全文复审，E26–E32，README 正文 + 本页对应）：§04 焦点 enum <b>去掉"关"档</b>（E26）；§06 字号档 6→<b>4</b>、曲库标题归曲库页 39sp（E31）；§01-P8 <code>SettingsTile</code> 18→<b>19</b>、首页区块 <b>10→9</b>（E30）；§09 风险表 icons 版本<b>未实证</b>加注（E29）。本页 P8 / 三条硬规则 / 首页区块 / 风险表 4 处同步。</p>
+  <p style="font-size:14px;color:var(--meta);margin-top:10px">v1.10（第三轮独立复核，E33–E60，详见 README 附录 D）：全部计数按当前代码重测（<code>NasMusicColors</code> 1,466、<code>FocusableSurface</code> 145 调用、动效 17 种、图标位 72 处 <code>Icons.*</code>、设置 47/25/17/31、<code>FocusIndicatorContractTest</code> 39 个 <code>@Test</code>、死链 30 条）；<code>uiStyle</code> 双轨<b>取消</b>。v1.11（所有者裁决，E61–E69）：「焦点强调」<b>收成两档</b>（删 1.02 中间档与 <code>highlightEnabled</code> 独立开关）；<b>删 <code>surface3</code></b>，焦点态 = <code>surface2</code> 实底 + 主色描边，浅色 token 只留 <code>hairline #AAB9CC</code>；<code>animationsEnabled</code> 死偏好<b>直接删除</b>；网盘/推送<b>并入「设置 → 音乐来源」</b>、设置<b>不做</b>搜索设置；曲库 <b>8 → 5 tab 只删不增</b>；搜索只留全局弹层；人日<b>确认 20–25</b>。本页：首页/设置/竖屏 mock、IA 树、落地计划、里程碑、风险表、门禁表、性能表、色板与文案同步。</p>
+
+  <div class="note" style="margin-top:18px">
+    <b>方法论补记(含 v1.2)。</b>E2 暴露的不是一个错字,而是"从截图推背代码"的习惯;v1.2 又挖出同类 4 条(E3/E4/E5/E13)与 5 条"把注释、名义版本当实测"(E9/E10/E11/E12 + E6 的对比度没跑算法)。因此追加两条写作约束:<b>1 数字必须附算法</b>(grep 命令 / 脚本名,给不出就写"待实测");<b>2 对比度、颜色、版本号一律跑一遍再写</b>。E1 则把“合并判据”从主观的语义相近，换成了可验证的数据管道同源。v1.3 的教训是另一类：<b>图和文要一起改</b> —— v1.2 修了表格没同步图示，同一份文档内部自相矛盾（E14）；从本版起，改正文必须同步核对本页原型图与 IA 树。</div>
+</section>
+
+</main>
+</div>
+</div>
+</div>
+
+<script>
+(function(){
+  // 前后切换
+  var seg = document.querySelectorAll('.seg button');
+  seg.forEach(function(b){ b.addEventListener('click', function(){
+    seg.forEach(function(x){ x.classList.remove('on'); });
+    b.classList.add('on');
+    document.body.setAttribute('data-view', b.getAttribute('data-v'));
+  });});
+
+  // 焦点演示
+  function move(which, dir){
+    var list = document.getElementById('fl-'+which);
+    if(!list) return;
+    var items = [].slice.call(list.querySelectorAll('.fitem'));
+    var i = items.findIndex(function(el){ return el.classList.contains('on'); });
+    if(i < 0) i = 0;
+    items[i].classList.remove('on');
+    var n = (i + dir + items.length) % items.length;
+    items[n].classList.add('on');
+  }
+  document.querySelectorAll('[data-move]').forEach(function(b){
+    b.addEventListener('click', function(){ move(b.getAttribute('data-move'), parseInt(b.getAttribute('data-dir'),10)); });
+  });
+  ['old','new'].forEach(function(k){
+    var list = document.getElementById('fl-'+k);
+    if(!list) return;
+    list.addEventListener('keydown', function(e){
+      if(e.key==='ArrowDown'){ e.preventDefault(); move(k, 1); }
+      if(e.key==='ArrowUp'){ e.preventDefault(); move(k, -1); }
+    });
+  });
+  // 点击也能移焦点
+  document.querySelectorAll('.flist').forEach(function(list){
+    var k = list.id.replace('fl-','');
+    list.addEventListener('click', function(e){
+      var it = e.target.closest('.fitem'); if(!it) return;
+      list.querySelectorAll('.fitem').forEach(function(x){ x.classList.remove('on'); });
+      it.classList.add('on');
+    });
+  });
+
+  // TOC 高亮
+  var links = [].slice.call(document.querySelectorAll('.toc a'));
+  var secs = links.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  function spy(){
+    var y = window.scrollY + 120, idx = 0;
+    for(var i=0;i<secs.length;i++){ if(secs[i] && secs[i].offsetTop <= y) idx = i; }
+    links.forEach(function(a,i){ a.classList.toggle('on', i===idx); });
+  }
+  window.addEventListener('scroll', spy, {passive:true});
+  window.addEventListener('resize', spy);
+  spy();
+})();
+</script>
+</body>
+</html>
