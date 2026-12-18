@@ -34,6 +34,7 @@ import com.nasmusic.tv.visualizer.renderers.WorldGlobeRenderer
 import com.nasmusic.tv.visualizer.photo.PhotoRenderer
 import com.nasmusic.tv.visualizer.highway.HighwayRenderer
 import com.nasmusic.tv.visualizer.arcade.ArcadeRenderer
+import com.nasmusic.tv.visualizer.forest.ForestCabinRenderer
 import com.nasmusic.tv.visualizer.lighthouse.LighthouseRenderer
 import com.nasmusic.tv.visualizer.qianli.QianliRenderStyle
 import com.nasmusic.tv.visualizer.rain.RainOnGlassRenderer
@@ -148,6 +149,9 @@ object VisualizerRendererFactory {
         // E58「午夜窗雨」：原生 Canvas 2D（5 类离屏位图合成），零外部资产 ⇒ ⛔ 不收 Context。
         // ⛔ D1=A：无编译期开关，公开构建直接带它（工厂只加这一条 when 分支）。
         VisualizerTheme.RAIN_ON_GLASS -> RainOnGlassRenderer()
+        // E59「林溪木屋」：View 型（GLSurfaceView + 原生 OpenGL ES 3.0），无编译期开关（公开效果）。
+        // ⚠️ 传 Context（GLSurfaceView 构造需要）；渲染器内部只持有 applicationContext。
+        VisualizerTheme.FOREST_CABIN -> ForestCabinRenderer(context)
     }
 
     /**

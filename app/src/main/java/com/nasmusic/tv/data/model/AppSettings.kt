@@ -634,6 +634,24 @@ enum class VisualizerTheme(
      * 公开包默认带它。
      */
     RAIN_ON_GLASS(R.string.visualizer_theme_rain_on_glass, "午夜窗雨", Tier.ADV, "58", needsParticleBudget = false),
+
+    /**
+     * E59「林溪木屋」：胡桃木圆底座上的微缩溪畔木屋（三维微缩立体模型）。
+     *
+     * 视觉：溪流 / 池塘、水车、板岩屋顶、石烟囱、森林、睡莲、栈桥、划艇、炊烟、花粉。
+     * 全部贴图运行时程序化烘焙，零外部资产；原生 OpenGL ES 3.0 前向渲染（View 型）。
+     *
+     * 频谱映射（12 条，全在 `forest/ForestCabinAudioMap` 的纯 Kotlin 里）：低频→波幅/窗光，
+     * 中频→流速/树摆，高频→波光/花粉，节拍→窗光脉冲 + 涟漪环，`sectionEnergy`→炊烟/天光；
+     * 频谱 64 柱→溪面顺流漂移的光纹（本效果的「频谱本体」）。静音时 12 条全部归零 ⇒ 原型基线。
+     *
+     * ## 归 [Tier.ADV] + `needsParticleBudget = false`
+     * 花粉 150 / 炊烟 18 / 涟漪 4 环都是固定池，⛔ 不读 `ctx.quality.maxParticles`；
+     * 负担来自几何与填充率，由自建 5 档阶梯（`ForestCabinQuality`）降级 ⇒ 三档画质全部可选。
+     *
+     * 编号 `"59"`：E58「午夜窗雨」占 `"58"`。
+     */
+    FOREST_CABIN(R.string.visualizer_theme_forest_cabin, "林溪木屋", Tier.ADV, "59", needsParticleBudget = false),
     ;
 
     /** 效果分级：决定画质档位可用性 */

@@ -260,14 +260,15 @@ android {
         applicationId = "com.nasmusic.tv"
         minSdk = 22
         targetSdk = 34
-        // versionCode 口径：= 185 + 次版本号（... / 2.39.48→233 / 2.39.49→234 / 2.39.50→235 / 2.39.51→236 / 2.39.52→237）。
+        // versionCode 口径：= 185 + 次版本号（... / 2.39.51→236 / 2.39.52→237 / 2.39.53→238 / 2.39.54→239）。
         // ⛔ 修复已有功能的问题不升号（所有者 2026-12-06 明示）；本轮按所有者 2026-12-14 要求升号。
         // ⭐ 同一个问题反复修补不升号：艺术家头像链路的多轮修订全部合入 v2.39.40。
         // ⭐ 新增效果按 patch 递增（同 2.39.14「生态地球」/ 2.39.18「街机合集」/ 2.39.43「灯塔」）。
         // ⭐ v2.39.51：沉浸播放页写真模式（P0：写真舞台 + 扩展底 + 轮播，方案见 docs/archive/沉浸式播放页写真模式开发方案.md）。
         // ⭐ v2.39.52：v2.39.50 / v2.39.51 审阅修复 —— 写真状态机（空结果不再卡黑屏、切歌不再错图）、暖橙歌词接线、死代码清理（详见 docs/technical-overview.md §10.447）。
-        versionCode = 237
-        versionName = "2.39.52"
+        // ⭐ v2.39.53：新增可视化效果 E59「林溪木屋」（三维微缩溪畔木屋 + 12 条频谱映射）。
+        versionCode = 239
+        versionName = "2.39.54"
 
         // 洛雪宿主的引擎测试依赖 native 库，只能在设备上跑（见文件末尾 androidTestImplementation 注释）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

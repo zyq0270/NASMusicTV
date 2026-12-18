@@ -1,0 +1,110 @@
+package com.nasmusic.tv.visualizer.forest
+
+import com.nasmusic.tv.data.model.VisualizerTheme
+import com.nasmusic.tv.visualizer.VisualizerRenderer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * E59 接线门禁：枚举 / 工厂（主源 + 覆盖层）/ 中英字符串 / 效果名册 四处一致（方案 §10.2–§10.5）。
+ */
+class ForestCabinThemeWiringTest {
+
+    private fun findFile(rel: String): File {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        repeat(6) {
+            val d = dir ?: return@repeat
+            val a = File(d, rel)
+            if (a.isFile) return a
+            val b = File(d, "app/$rel")
+            if (b.isFile) return b
+            dir = d.parentFile
+        }
+        error("找不到 $rel")
+    }
+
+    @Test
+    fun `枚举字段符合方案`() {
+        val t = VisualizerTheme.FOREST_CABIN
+        assertEquals("林溪木屋", t.displayName)
+        assertEquals(VisualizerTheme.Tier.ADV, t.tier)
+        assertEquals("59", t.ordinalLabel)
+        assertFalse(t.needsParticleBudget)
+        // ordinalLabel 全枚举唯一
+        val dup = VisualizerTheme.entries.groupBy { it.ordinalLabel }.filter { it.value.size > 1 }
+        assertTrue("ordinalLabel 重复: ${dup.keys}", dup.isEmpty())
+    }
+
+    @Test
+    fun `渲染器实现接口并覆盖 renderFps`() {
+        assertTrue(VisualizerRenderer::class.java.isAssignableFrom(ForestCabinRenderer::class.java))
+        val m = ForestCabinRenderer::class.java.getDeclaredMethod("renderFps")
+        assertNotNull(m)
+        assertEquals(Float::class.javaPrimitiveType, m.returnType)
+    }
+
+    @Test
+    fun `中英字符串同时存在`() {
+        val zh = findFile("src/main/res/values/strings.xml").readText()
+        val en = findFile("src/main/res/values-en/strings.xml").readText()
+        assertTrue(zh.contains("<string name=\"visualizer_theme_forest_cabin\">林溪木屋</string>"))
+        assertTrue(en.contains("<string name=\"visualizer_theme_forest_cabin\">Creekside Cabin</string>"))
+    }
+
+    @Test
+    fun `主工厂与覆盖层工厂都有分支`() {
+        val main = findFile("src/main/java/com/nasmusic/tv/visualizer/VisualizerRendererFactory.kt").readText()
+        assertTrue(main.contains("VisualizerTheme.FOREST_CABIN -> ForestCabinRenderer(context)"))
+        assertTrue(main.contains("import com.nasmusic.tv.visualizer.forest.ForestCabinRenderer"))
+        val overlay = findFile("src/e51-overlay/ovl/app/src/main/java/com/nasmusic/tv/visualizer/VisualizerRendererFactory.kt")
+        if (overlay.isFile) {
+            val o = overlay.readText()
+            assertTrue("覆盖层工厂缺 FOREST_CABIN 分支", o.contains("VisualizerTheme.FOREST_CABIN -> ForestCabinRenderer(context)"))
+            assertTrue("覆盖层工厂缺 import", o.contains("import com.nasmusic.tv.visualizer.forest.ForestCabinRenderer"))
+        }
+    }
+
+    @Test
+    fun `原型 HTML 原样内置且渲染器走 WebView`() {
+        val doc = findFile("docs/森林溪畔小木屋-threejs.html")
+        val asset = findFile("src/main/assets/forest_cabin/index.html")
+        assertTrue("assets 缺少原型页面", asset.isFile)
+        assertTrue("原型页面与 assets 必须逐字节一致", doc.readBytes().contentEquals(asset.readBytes()))
+        val src = findFile("src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinRenderer.kt").readText()
+        assertTrue("渲染器必须走 WebView 完整移植", src.contains("ForestCabinWebView(context, appContext)"))
+    }
+
+    @Test
+    fun `首帧淡入消黑屏且背景色不透明`() {
+        val src = findFile("src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinWebView.kt").readText()
+        // 背景必须是 8 位 ARGB（⛔ 6 位 0xRRGGBB = alpha 0 全透明 ⇒ 首帧前露黑底）。
+        assertTrue("背景色必须带不透明 alpha 通道", src.contains("setBackgroundColor(0xFF88B4C5.toInt())"))
+        assertTrue("首帧前须隐藏 WebView", src.contains("alpha = 0f"))
+        assertTrue("就绪后须淡入", src.contains("animate().alpha(1f)"))
+        assertTrue("须有 READY 超时兜底防永久黑屏", src.contains("READY_FALLBACK_MS"))
+    }
+
+    @Test
+    fun `桥接层实现方案3-2极慢镜头环绕`() {
+        val src = findFile("src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinWebView.kt").readText()
+        // 原型 autoRotate=false 不自动转，环绕必须由桥接经 setView 驱动（方案 §3.2 常量）。
+        assertTrue("须调 setView 驱动环绕", src.contains("D.setView(px, py, pz, tx, ty, tz)"))
+        assertTrue("方位周期须为 90 s", src.contains("azT:90"))
+        assertTrue("仰角周期须为 67 s", src.contains("elT:67"))
+        assertTrue("方位振幅须为 0.10", src.contains("azAmp:0.10"))
+        assertTrue("能量微推须为 0.02", src.contains("energyPush:0.02"))
+        assertTrue("须逐帧调用 orbit", src.contains("orbit(S.t, a.energy)"))
+    }
+
+    @Test
+    fun `效果名册收录 E59`() {
+        val list = findFile("docs/visualizer-effects-list.md").readText()
+        assertTrue(list.contains("| E59 | FOREST_CABIN | 林溪木屋 |"))
+        assertTrue(list.contains("| E58 | RAIN_ON_GLASS | 午夜窗雨 |"))
+        assertTrue(list.contains("共 **33** 个效果"))
+    }
+}

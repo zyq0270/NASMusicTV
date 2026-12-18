@@ -1,14 +1,14 @@
 # 可视化效果列表
 
-> **版本**：v2.39.43（versionCode 228）
-> **更新日期**：2026-12-07
+> **版本**：v2.39.54（versionCode 239）
+> **更新日期**：2026-12-18
 > **来源**：`app/src/main/java/com/nasmusic/tv/data/model/AppSettings.kt` — `VisualizerTheme` 枚举
 
-共 **31** 个效果，分三档。档位只决定「在哪种画质下可选」：
+> 共 **33** 个效果，分三档。档位只决定「在哪种画质下可选」：
 
 - **BASIC** —— 三档画质全可用。
 - **ADV** —— 逐项门控：看该效果**是否真的读取** `ctx.quality.maxParticles`（枚举第 4 参 `needsParticleBudget`），
-  不按 tier 一刀切 ⇒ 19 套里 18 套三档全可用，仅 `E14 节拍烟花` 在 LOW 档被挡。
+  不按 tier 一刀切 ⇒ 21 套里 20 套三档全可用，仅 `E14 节拍烟花` 在 LOW 档被挡。
 - **ULTRA** —— `supports()` 要求 `allowFramebuffer`，该字段只有 `HIGH` 为 `true` ⇒ MEDIUM / LOW 一律不提供。
 
 增删历史、实现细节、真机验收记录见 `docs/technical-overview.md` §10。
@@ -27,7 +27,7 @@
 | E38 | VINTAGE_TV | 怀旧 |
 | E43 | SEASIDE | 海边 |
 
-## ADV 档（19 套）
+## ADV 档（21 套）
 
 | 序号 | 枚举键 | 显示名 |
 |---|---|---|
@@ -50,6 +50,8 @@
 | E52 | HIGHWAY | 旷野公路 ⚠️ |
 | E53 | LYRICS_STAGE | 歌词舞台 |
 | E55 | ARCADE_GAMES | 街机合集 |
+| E58 | RAIN_ON_GLASS | 午夜窗雨 |
+| E59 | FOREST_CABIN | 林溪木屋 |
 
 > ⚠️ **`E51 像素城市` / `E52 旷野公路` 只存在于带变体开关的构建**：受编译期开关
 > `BuildConfig.LOFI_CITY_ENABLED`（Gradle 属性 `lofi.city`）/ `BuildConfig.HIGHWAY_ENABLED`
@@ -59,7 +61,7 @@
 >
 > ⭐ **`E55 街机合集` 已在 v2.39.18 起公开**：所有者 2026-11-10 裁定「魂斗罗应当是公开的、在 main 分支下的」
 > ⇒ 实现、图集与测试全部入 `main`，编译期开关 `BuildConfig.ARCADE_ENABLED`（`arcade.enabled`）**缺省 true**
-> ⇒ 公开版**可选 = 29 套**（= 31 − E51 − E52）。要裁掉它就把 `arcade.enabled` 显式写成 `false`。
+> ⇒ 公开版**可选 = 31 套**（= 33 − E51 − E52）。要裁掉它就把 `arcade.enabled` 显式写成 `false`。
 >
 > `E55 街机合集`：唯一**单文件运行时整合**的效果（`visualizer/arcade/`），256×240 逻辑分辨率、
 > 一次 `glDrawArrays` 画完全场景，绘制路径零分配；自动玩 bot 驱动、无需遥控操作即可自行推进。
@@ -80,6 +82,18 @@
 > ⭐ **2026-11-06 定稿**（上游 `shan-shui-inf`，MIT）：默认路径 = 上游**绢白纸底 + 线描 + 单一世界空间 +
 > 恒速 + 整幅 multiply**；远山按所有者裁定改成**半透明墨晕**（不再是白）；
 > 画面**无限连续**（只裁不重置）。方案与验收细节已归档 ⇒ `docs/archive/shan-shui-inf-porting-plan.md`。
+
+> `E58 午夜窗雨` 是原生 Canvas 2D 效果（5 类离屏位图合成），零外部资产；
+> 渲染器不读 `ctx.quality.maxParticles` ⇒ `needsParticleBudget = false` ⇒ 三档画质全部可选。
+> 编号 `"58"`。
+>
+> `E59 林溪木屋` 是原型 HTML 的 WebView 完整移植（`assets/forest_cabin/index.html`，与原型逐字节相同）：
+> 胡桃木圆底座上的溪畔木屋 —— 溪流 / 池塘 / 水车 / 板岩屋顶 / 石烟囱 / 森林 / 睡莲 / 栈桥 / 划艇 / 炊烟 / 花粉，
+> 全部贴图运行时程序化烘焙，零外部资产。频谱 12 条增量调制：低频→波幅/窗光，中频→流速/树摆，
+> 高频→波光/花粉，节拍→窗光脉冲 + 涟漪环，`sectionEnergy`→炊烟/天光；64 柱频谱→溪面顺流漂移的光纹。
+> 花粉 150 / 炊烟 18 / 涟漪 4 环为固定池，不读 `ctx.quality.maxParticles` ⇒ `needsParticleBudget = false`；
+> 音频经 JS 桥驱动时间流速 / 灯光 / 天光，场景本体一行未改；按所有者裁决「先完全移植、不考虑电视」。
+> 编号 `"59"`。
 
 ## ULTRA 档（3 套）
 
@@ -111,7 +125,7 @@
 ## 门控的三个特殊项（容易漏）
 
 1. **E39 照片墙是唯一有「列表级」门控的效果**：`VisualizerTheme.selectable(photoWallAvailable)` 在三个照片来源
-   开关全关时把 `PHOTO_WALL` 从列表里过滤掉（指示器不显示、左右键也切不到）。其余 28 套恒在列表里（受画质档约束）。
+   开关全关时把 `PHOTO_WALL` 从列表里过滤掉（指示器不显示、左右键也切不到）。其余 30 套恒在列表里（受画质档约束）。
    （E51/E52 的过滤是**编译期**决定的 `publishable()`，不是运行时 `selectable()`，不属本节口径。
    E55 自 v2.39.18 起**默认在列表里**，只有显式 `arcade.enabled=false` 才被编译期过滤掉。）
 2. **E14 节拍烟花**：ADV 档里唯一 `needsParticleBudget = true` 且非 ULTRA 的效果 ⇒ `LOW.maxParticles = 0` 时被

@@ -77,8 +77,9 @@ class VisualizerThemeTest {
         // 2026-11-08 新增 E54「生态地球」⇒ 27 → 28；2026-11-10 新增「街机合集」（占位号 55）⇒ 28 → 29。
         // 2026-11-30 新增 E56「磁带」⇒ 29 → 30。
         // 2026-12-05 新增 E57「灯塔」（Tier.ULTRA，占位号 "57"）⇒ 30 → 31。
+        // 2026-12-10 新增 E58「午夜窗雨」⇒ 31 → 32；2026-12-18 新增 E59「林溪木屋」⇒ 32 → 33。
         // ⛔ 与 lofi.city / arcade.enabled 开关无关：枚举恒声明，只有 selectable() 会过滤。
-        assertEquals(32, VisualizerTheme.entries.size)
+        assertEquals(33, VisualizerTheme.entries.size)
     }
 
     @Test
@@ -88,8 +89,9 @@ class VisualizerThemeTest {
         // 过滤掉的那三项）；每个开关各自在开时补回 1。E56「磁带」/ E57「灯塔」无开关 ⇒ 恒在列表里。
         // ⭐ arcade.enabled 自 v2.39.18 起**缺省 true**（E55 已公开入仓）⇒ 本机与 CI 的实际值是 **28**。
         // （本用例照片墙是开着的 ⇒ 不触发列表级门控。）
-        assertEquals(29 + lofiInList + highwayInList + arcadeInList, selectable.size)
-        assertEquals(29 + lofiInList + highwayInList + arcadeInList, selectable.distinct().size)
+        // 2026-12-18：E58 / E59 无开关 ⇒ 基线 29 → 30。
+        assertEquals(30 + lofiInList + highwayInList + arcadeInList, selectable.size)
+        assertEquals(30 + lofiInList + highwayInList + arcadeInList, selectable.distinct().size)
         assertTrue(selectable.contains(VisualizerTheme.PHOTO_WALL))
     }
 
@@ -120,9 +122,9 @@ class VisualizerThemeTest {
             listOf(VisualizerTheme.PHOTO_WALL),
             on.filter { it !in off.toSet() }
         )
-        // 关：27 项（31 − 照片墙 − 三个开关项）；开：28 项（31 − 三个开关项）。开关各自在开时补回 1。
-        assertEquals(28 + lofiInList + highwayInList + arcadeInList, off.size)
-        assertEquals(29 + lofiInList + highwayInList + arcadeInList, on.size)
+        // 关：29 项（33 − 照片墙 − 三个开关项）；开：30 项（33 − 三个开关项）。开关各自在开时补回 1。
+        assertEquals(29 + lofiInList + highwayInList + arcadeInList, off.size)
+        assertEquals(30 + lofiInList + highwayInList + arcadeInList, on.size)
     }
 
     @Test
@@ -132,7 +134,7 @@ class VisualizerThemeTest {
         // 「街机合集」取占位号 "55"，E56「磁带」取 "56"，E57「灯塔」取 "57"，不再与 E43「海边」重号。
         // ⚠️ E18「反馈残像」("18")、E24「心跳」("24") 与 E23「歌词点阵」("23") 已于 2026-11-07 下线
         //    ⇒ 随主题一同消失，存活主题的 `ordinalLabel` **一个都没动**（它们是稳定的展示编号，不是序号）。
-        assertEquals(32, labels.distinct().size)
+        assertEquals(33, labels.distinct().size)
     }
 
     @Test
@@ -140,7 +142,7 @@ class VisualizerThemeTest {
         val names = VisualizerTheme.entries.map { it.displayName }
         assertTrue(names.none { it.isBlank() })
         // 「千里江山」「生态地球」「磁带」「灯塔」都是唯一显示名 ⇒ 31 个互异。
-        assertEquals(32, names.distinct().size)
+        assertEquals(33, names.distinct().size)
     }
 
     @Test

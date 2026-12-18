@@ -30532,3 +30532,65 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **测试补丁（2026-12-17）**：`PhotoCarouselControllerTest.u20` 原断言写死 3 步回绕，但 `buildCarouselQueue(A3+B2)` 实为 5 张 ⇒ 断言失败后跳过 `exitAndFlush`，独立 scope 的计时协程泄漏、`runTest` 清理阶段 `advanceUntilIdleOr` 死循环（本机实测卡死 20 分钟、worker CPU 打满）。修法：断言按 `showing.queue.size` 算步数；控制器作用域改用 `TestScope.backgroundScope`（同一调度器驱动虚拟时间、测试结束无论成败自动取消，不参与子协程等待）。实测 9 用例全绿（0.15s）。
 
 **验证**：`PhotoCarouselControllerTest` 9/9 全绿；`compileDebugKotlin` 通过；release 包 versionCode 237 / 2.39.52。
+
+### 10.460 E59「林溪木屋」频谱效果（v2.39.53 / versionCode 238，2026-12-18）
+
+**方案**：`docs/森林溪畔小木屋-频谱效果开发方案.md`（v1.6）；**原型**：`docs/森林溪畔小木屋-threejs.html`（three.js r187 单文件）。
+
+**落点**：新包 `app/src/main/java/com/nasmusic/tv/visualizer/forest/`（12 个源文件 + `glsl/ForestCabinGlsl.kt`）：
+
+| 文件 | 职责 |
+|---|---|
+| `ForestCabinRenderer.kt` | `VisualizerRenderer` 实现；View 型旁路；`renderFps()` 返回 GL 线程自测值 |
+| `ForestCabinGLSurfaceView.kt` | GLES 3.0、EGL `(8,8,8,0,24,0)`、`holder.setFixedSize` 像素预算、焦点让出、钉档开关 `nasmusic_fc_level` |
+| `ForestCabinScene.kt` | GL 线程：pass 编排、12 条音频增益应用、`glFenceSync` 帧时、5 档自适应、阴影 FBO |
+| `ForestCabinAudioMap.kt` | 12 条增量调制 + 一阶包络 + `beat` 0.45 s 指数衰减 + 静音锚（纯 Kotlin） |
+| `ForestCabinParams.kt` | 原型常量表（相机/灯光/水面/木屋/材质/场景/大气/动画频率） |
+| `ForestCabinQuality.kt` | 5 档阶梯 + 像素预算公式 + 自适应阈值（>30 ms 降档、<21 ms 连续 180 帧升档） |
+| `ForestCabinBakes.kt` | 22 张程序化贴图（18 类）运行时 `Canvas` 烘焙 + mulberry32 复刻 |
+| `ForestCabinGeometry.kt` | `Mat4` + `MeshBuilder` + 地形/底座/黄铜环/木屋/水车/树/道具/草/溪/池/天空球网格生成 |
+| `ForestCabinMeshes.kt` | program 编译、VBO/IBO 上传、纹理上传（mipmap） |
+| `ForestCabinWater.kt` | 64×1 R8 频谱条纹理（LOW 档 32 柱两两平均后铺满 64 纹素）+ 4 环涟漪池 |
+| `ForestCabinGlow.kt` | 灯晕/涟漪全屏 quad、花粉 150 点（seed 919）顶点 |
+| `glsl/ForestCabinGlsl.kt` | 11 个 program 源码拼接（GLSL ES 3.00） |
+
+**集成**：`VisualizerTheme.FOREST_CABIN`（编号 `"59"`、`Tier.ADV`、`needsParticleBudget = false`、中文「林溪木屋」/ 英文 `Creekside Cabin`）；主工厂与 E51 覆盖层工厂各加一条分支；中英字符串同步；`VisualizerThemeTest` 计数 32→33、可选基线 +1。
+
+**渲染管线**：天空球（深度关）→ 阴影深度 FBO（1024²/768²/512²，3×3 PCF）→ 不透明（地形/底座/黄铜/树/道具/木屋木作/石/自发光/水车/草）→ 水面（池塘→溪流，`depthWrite=false`，采样 `uBars` 频谱条 + 阴影 + 天空等距柱状环境）→ 泡沫涟漪 → 加法灯晕 → 炊烟 18 精灵 → 花粉 GL_POINTS → 上下柔化暗角。天空与灯晕只做 `srgb()`、不做 ACES（对应原型 `toneMapped:false`）。
+
+**频谱映射（12 条，全增量，静音逐位 0）**：`bassRaw`→波幅/窗光；`mid`→溪流流速/树摆；`treble`→波光/花粉；`pulse`→水车转速；`beat`→窗光脉冲 + 涟漪环；`energy`→相机微推；`sectionEnergy`→炊烟/天光；64 柱 `spectrum`→溪面顺流漂移的 64 条光纹（`1.0 - smoothstep(0.12, 0.5, cell)` 软边 + `shoreMask`）。
+
+**验证**：
+- `:app:compileDebugKotlin` 通过；`ForestCabin*` 9 个测试类 44 例 + `VisualizerThemeTest`(15) / `VisualizerThemeStringsGateTest`(3) / `EffectFurnitureGateTest`(7) / `ParticleBudgetGateTest` 全绿（69/69，0 失败）。
+- 离线 GLSL：`node tools/forest/check_glsl.mjs`（headless Edge WebGL2 / SwiftShader）**11/11** compile + link 通过（导出目录 `app/build/forest-shaders/`）。
+- Release：`NASMusicTV-release-v2-39-53.apk`（238 / 2.39.53）。
+
+**与方案的有意偏离 / 已知差距（如实登记）**：
+1. **program 数 11 而非 10**：暗角（§3.3 的最后一条全屏 quad）单列 `vignette` program，未塞进其他 program。
+2. **贴图未打图集**（§6.2）：22 张源图各自建纹理（`GLUtils.texImage2D` → RGBA8 + mipmap），未做「建筑图集 / 精灵图集」两张 shelf 图集 ⇒ 木作/石作/窗光批次间多若干次 `glBindTexture`；贴图内存按 HIGH 估算略高于 §6.3。
+3. **烘焙同步执行**（§6.4）：在 `onSurfaceCreated`（GL 线程）一次性 `ForestCabinBakes.bake(tier)`，未做后台线程 + 256² 快速首帧 + 按档缓存；进入效果时 HIGH 档首帧有一次性烘焙耗时。
+4. **纹理色彩空间**：顶点色在 CPU 端做 `pow(c, 2.2)` 转线性；贴图按 RGBA8 上传、着色器内不额外解码（与 §5.4 的 `GL_SRGB8_ALPHA8` 口径不同，木纹/叶卡略亮）。
+5. **点光**：不透明批次在片元里逐像素算 5 盏点光（方案 §5.3 原为顶点着色器 Gouraud）；靠 5 档阶梯与像素预算兜底，电视端帧率待真机标定（§12.2 D2）。
+6. 阴影/水面/天空/草/花粉/涟漪等全部按方案 §9.1 表落地；`renderScale` 仅作用于主画布。
+
+**测试**：`ForestCabinParamsTest` / `ForestCabinAudioMapTest` / `ForestCabinQualityGateTest` / `ForestCabinGeometryTest` / `ForestCabinShaderDumpTest` / `ForestCabinShaderHardeningGateTest` / `ForestCabinUniformUploadGateTest` / `ForestCabinBakesTest`（Robolectric）/ `ForestCabinThemeWiringTest`。
+
+
+### 10.461 E59 同版本二次裁决：改为原型 WebView 完整移植（v2.39.54，2026-12-18）
+
+- **背景**：§10.460 的原生 GLES 重写版出包后，所有者对照真机截图指出画面与原型差距过大，裁决「别重写了，先完全移植，不考虑电视」。
+- **落地**：`app/src/main/assets/forest_cabin/index.html` 与 `docs/森林溪畔小木屋-threejs.html` **逐字节相同**（881,930 B）；`ForestCabinRenderer` 改为 View 型 WebView 宿主，three.js 场景 / 材质 / 程序化贴图 / 阴影 / 水面 shader 全部是原型原件，零重画。
+- **音频桥**：`ForestCabinWebView.kt` 每 100 ms 把 `AudioFrame`（bassRaw / mid / treble / energy / sectionEnergy / beat / 64 柱 spectrum）以 JSON 推给页面；页面内一段注入脚本只调 `__DIORAMA__.setTime(t)` 的时间流速、太阳强度与灯光脉冲，⛔ 不改场景图、不替换任何材质。
+- **取舍**：按所有者裁决不再考虑电视 WebView 首帧黑屏（E41 的历史结论）与降级阶梯；原 GLES 源码保留在包内但**不再被工厂使用**，相关单测仅守护那段 dormant 代码。
+- **回归**：`ForestCabin*` 测试全绿（含新增「原型 HTML 与 assets 逐字节一致」断言）；`versionCode=239` / `versionName=2.39.54`。
+
+### 10.462 E59 WebView 版两处补齐：首帧淡入消黑屏 + 极慢镜头环绕（v2.39.54 同版本补丁，2026-12-18）
+
+- **背景**：v2.39.54 真机（手机）验证可显示，但所有者反馈两点：① 打开效果有一段黑屏；② 未自动旋转。同版本补丁修复，⛔ 版本号不变（修复类改动口径）。
+- **黑屏根因**：`ForestCabinWebView` 原 `setBackgroundColor(0xA7CEDC.toInt())` 是 6 位 `0xRRGGBB` ⇒ alpha=0 全透明；而原型 body 背景是 `#88b4c5`。three.js 首帧（解析 881 KB + 建场景 + 编 shader）期间 canvas 尚未 clear ⇒ 透出黑底。
+  - **修复**：背景色改为不透明 `0xFF88B4C5`；WebView 初始 `alpha=0f`，`__READY__` 检测通过后淡入 350 ms；带 5 s 兜底超时（`READY_FALLBACK_MS`）防低端机 READY 迟到导致永久隐藏。`stop()` 清理兜底 runnable。
+- **未旋转根因**：原型 `OrbitControls.autoRotate=false` 且应用代码从不开启 ⇒ 原型画面本身静止；§3.2 要求的极慢环绕此前只在废弃的 GLES 版（`ForestCabinScene.kt`）实现，WebView 桥接版遗漏。
+  - **修复**：桥接 JS 在 `tick()` 里逐帧调 `D.setView(...)` 驱动环绕，常量逐值照抄 `ForestCabinParams`：方位 `0.86+0.10·sin(2πt/90)`、仰角 `0.47+0.015·sin(2πt/67)`、距离 `31.15·(1−0.02·energy)`、目标固定 `(0.08,1.49,0.1)`；球坐标 `dir=(sin az·cos el, sin el, cos az·cos el)`，`pos=target+dir·dist`。⛔ 不改场景图、不替换材质（`pause()` 只停时间推进，原型自绘循环照常跑）。
+  - **已知偏差**：`cameraDrift` 在 WebView 路线无关闭开关（原型无此接口）；竖屏 `PORTRAIT_PRESETS` 的 fov/距离适配本补丁未接入，固定用横屏常量。
+- **守卫**：`ForestCabinThemeWiringTest` 新增两条不变式断言（背景须带 alpha + 淡入链路齐备；环绕常量 + 逐帧 `orbit` 调用），防回归。
+- **验证状态**：源码落盘 + 字节级自查全绿；⛔ 编译/真机验证由所有者另行执行（本次未编译，其他进程正在开发）。
