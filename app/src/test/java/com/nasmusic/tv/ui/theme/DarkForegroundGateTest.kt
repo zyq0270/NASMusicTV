@@ -19,7 +19,8 @@ import java.io.File
  * 判据：
  * 1. 全 UI 不得出现 `contentColor = …On( Primary | Danger | Warning )` —— 透明底前景
  *    应直接用 `Primary` / `Danger` / `Warning` 本身（深色下是亮色）；
- * 2. `color =` 用 `OnPrimary` 只允许出现在「文字压在 Primary 实底上」的白名单站点（4 处，与原型 `--onpri on --pri` 一致）；
+ * 2. `color =` 用 `OnPrimary` 只允许出现在「文字压在 Primary 实底上」的白名单站点
+ *    （扁平化后品牌方块已迁到 AppRoot / PhoneTopBar，HomeScreen 不再算站点）；
  * 3. 负自检：把一行违规样本喂给同一条正则必须命中。
  */
 class DarkForegroundGateTest {
@@ -55,7 +56,6 @@ class DarkForegroundGateTest {
     private val onPrimaryOnSolidFill = mapOf(
         "components/AppRoot.kt" to 1,                          // TV 顶栏品牌 ♪ 方块（Primary 底）
         "components/PhoneTopBar.kt" to 1,                       // 竖屏顶栏品牌 ♪ 方块（Primary 底）
-        "screens/HomeScreen.kt" to 1,                           // 首页（旧）品牌方块
         "components/playlist/UnifiedPlaylistCard.kt" to 1,      // 歌单卡数量角标（Primary 0.95 底）
         "screens/library/browse/BrowseComponents.kt" to 1,      // 封面角标 CoverCountBadge（Primary 0.95 底）
         "screens/ServerConnectScreen.kt" to 1,                  // 连接页服务器图标（72dp Primary 底）
@@ -69,7 +69,6 @@ class DarkForegroundGateTest {
         for (rel in listOf(
             "components/AppRoot.kt",
             "components/PhoneTopBar.kt",
-            "screens/HomeScreen.kt",
             "screens/ServerConnectScreen.kt",
             "screens/SettingsScreen.kt",
             "screens/settings/SettingsSectionList.kt",

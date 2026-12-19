@@ -30606,3 +30606,16 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - **工具链**：`scripts/audit_ui_token_drift.py` 新增 `json_row(key, row)` 按 key 分别解包（`symbols_xml` 四元组 vs 其余五元组），JSON 同时输出完整 `raw` 与剥注释后的截断 `code`，修复 `--json` 在出现图标符号时抛 `ValueError` 的潜伏缺陷。
 - **门禁**：新增 `SecondRoundFixGateTest` 的 16 条用例（每条为不变式谓词 + 同谓词负向自证），覆盖 19 项中的 16 条源码判据（E59 三条时序项合并为一条）；刷白名单/字符串一致性与既有门禁不动。
 - **验证状态**：本轮只做静态源码复核与只读脚本复现，⛔ 未跑 Gradle、未操作设备；构建与真机验证按项目约定由所有者执行。
+
+### 10.464 单测全绿收尾：10 项门禁/测试自身缺陷修复（v2.40.3 同版本三次补丁，2026-12-19，版本号不升）
+
+- **基准**：所有者跑 `testDebugUnitTest` 报 4062 tests / 10 failed（`compileDebugKotlin` 已过，Coil API 问题彻底解决）。逐条从 UTF-8 测试 XML 还原控制台乱码后定位：10 项全是门禁/测试自身或环境问题，无一为本轮源码功能回归。修复后复跑：**4062 tests / 0 failures / 0 errors / 1 skipped**。
+- **Python 解释器查找**（`GiteePrimaryGateTest` / `PrivateOverlayDriftGateTest`）：两处 `pythonCommand()` 原只试 `python` / `python3`；gradle test worker 继承的 PATH 与交互窗口不同，`python` 常命中 WindowsApps 商店占位符（返回非 0）⇒ 候选首位加 `py`（`C:\Windows\py.exe` 恒定存在），CI 无 `py` 时回落原候选。用 `py` 实测两脚本 37 + 3 例全 OK。⛔ 不改成「找不到就静默跳过」以免削弱门禁。
+- **门禁谓词失配**（`NetworkCoverResearchGateTest`）：判据仍写旧签名 `buildEndpointFallbackOrder(baseUrl)`，§10.463 的 M3 已改带 `coverPurpose = true` ⇒ 同步新签名并补负向自证（旧无参调用须判负）。
+- **region 起始签名**（`TvNowPlayingFeedbackGateTest`）：`region()` 用注释「可聚焦的封面容器」当起点，但 `src()` 先经 `SourceText.stripComments()` 剥注释 ⇒ 签名恒不存在；改用剥注释后仍唯一的代码签名 `onClick = onToggleImmersive,`。教训：region 签名必须取自剥注释后的文本。
+- **过时白名单**（`DarkForegroundGateTest` ×2）：白名单臆想 `screens/HomeScreen.kt` 有 1 处 OnPrimary，但写门禁时 HomeScreen 从无 OnPrimary（品牌方块早已迁到 AppRoot / PhoneTopBar，HomeScreen 里 Primary 只作进度条底）⇒ 从白名单与检查列表删除该条目并同步 KDoc；实测全 UI On* 前景 7 处与新白名单一致。
+- **测试实现缺陷**（`PhotoLyricsWordGateTest` ×2）：① alpha 精确比较 `assertEquals(0.5f, alpha, 1e-4f)` 撞上 Compose `Color` 的 8bit 量化（0.5×255=127.5→128/255≈0.50196）⇒ 容差放宽到 `1f / 255f`；② `highlightMode` 透传负自检只 `replaceFirst`（实际 8 处命中，去掉 1 处仍 ≥2）⇒ 改全量 `replace` 并加「残留数 = 0」断言。
+- **写反的期望**（`NetworkCoverQueryTest`）：用例名「不配对或嵌套括号不剥离」、实现也按设计原样保留混配括号，但断言写成已剥离 ⇒ 期望改回 `"听海 (Live）"` 保留原样。
+- **字素簇切分去 JDK 依赖**（`ShortTitleForCapsuleTest` + `ShortTitleForCapsule.kt`）：JBR 25 实测 `BreakIterator` 已正确合并 ZWJ / regional indicator，但 gradle test worker daemon 用老 JDK/ICU 会切裂家庭 emoji（实际只取到 👨）。⛔ 不放宽测试，改为弃用 `BreakIterator`、自实现 UAX #29 简化簇边界 `graphemeClusterEnds()`（code point 起簇 + 组合音标/VS/keycap/肤色并入 + ZWJ 连后一个 code point + RI 两两配对），任何 JVM 行为一致，同时修掉老设备（API 22）上真实存在的歌名切裂。Java 等价实现 7 组用例全 OK。
+- **Kotlin 类型差异坑**：首版 `when (Character.getType(cp)) { Character.NON_SPACING_MARK, ... -> }` 编译报 `Incompatible types 'Int' and 'Byte'` ×3 —— Java 的 `Character.NON_SPACING_MARK/COMBINING_SPACING_MARK/ENCLOSING_MARK` 是 `byte` 常量（Kotlin 为 `Byte`），`Character.getType()` 返回 `int`（Kotlin 为 `Int`），Kotlin 无隐式数值拓宽；Java 等价实现会自动提升故验证通过也抓不住。修法：三个常量先 `.toInt()` 存局部 `val` 再比较。⛔ 教训：用 Java 等价实现验 Kotlin 逻辑只能验算法、验不出 Kotlin 类型系统差异；涉及 Java 平台常量须先确认 Kotlin 映射类型。
+- **验证状态**：源码/测试落盘 + 字节级自查全绿（8 文件全 LF、括号配平、9 项判据复算 PASS、`git diff --check` 0）；单测由所有者复跑确认 4062/0/0。assembleRelease 与真机验证仍由所有者执行。

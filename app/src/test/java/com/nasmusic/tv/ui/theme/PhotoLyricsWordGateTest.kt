@@ -71,8 +71,9 @@ class PhotoLyricsWordGateTest {
             alpha = accent.alpha,
         )
         assertFalse("护栏空转：旧提亮色对比度也应 < 3", contrastRatio(accent, oldSung) >= 3f)
-        // alpha 不得被丢弃
-        assertEquals(0.5f, photoSungColor(accent.copy(alpha = 0.5f)).alpha, 1e-4f)
+        // alpha 不得被丢弃。Compose Color 把分量量化到 8bit（0.5*255=127.5→128/255≈0.50196），
+        // 故容差须覆盖 1/255，不能用 1e-4 的精确比较。
+        assertEquals(0.5f, photoSungColor(accent.copy(alpha = 0.5f)).alpha, 1f / 255f)
     }
 
     @Test
@@ -93,8 +94,11 @@ class PhotoLyricsWordGateTest {
         assertTrue("竖屏沉浸歌词须存在", np.contains("private fun PortraitImmersiveLyrics("))
         assertTrue("highlightMode = highlightMode 透传点不足（实际 ${highlightPassCount(np)}，至少 2）",
             highlightPassCount(np) >= 2)
-        // 负自检：去掉一处透传后同一判据必须判负
-        val mutated = np.replaceFirst(Regex("highlightMode\\s*=\\s*highlightMode"), "highlightMode = mode")
-        assertFalse("护栏空转：少一处透传仍判正", highlightPassCount(mutated) >= 2)
+        // 负自检：把透传点全部去掉后同一判据必须判负。
+        // ⚠️ 不能只 replaceFirst —— 当前源码有多处（横屏/竖屏/各分支）命中，
+        //    去掉一处还剩若干处，判据仍 ≥ 2 就会误报「护栏空转」。
+        val mutated = np.replace(Regex("highlightMode\\s*=\\s*highlightMode"), "highlightMode = mode")
+        assertEquals("负向样本仍残留透传点", 0, highlightPassCount(mutated))
+        assertFalse("护栏空转：去掉透传后仍判正", highlightPassCount(mutated) >= 2)
     }
 }

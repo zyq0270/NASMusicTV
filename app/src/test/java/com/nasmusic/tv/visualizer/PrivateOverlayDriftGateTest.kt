@@ -42,9 +42,13 @@ class PrivateOverlayDriftGateTest {
         return null
     }
 
-    /** 能用的 python 解释器（Windows 是 `python`，CI 是 `python3`） */
+    /**
+     * 能用的 python 解释器。`py`（系统 launcher，C:\Windows 下恒定存在）优先——
+     * test worker 的 PATH 里 `python` 常命中 WindowsApps 商店占位符而返回非 0；
+     * CI 无 `py`，回落到 `python` / `python3`。
+     */
     private fun pythonCommand(): String? {
-        for (cmd in listOf("python", "python3")) {
+        for (cmd in listOf("py", "python", "python3")) {
             try {
                 val p = ProcessBuilder(cmd, "--version").redirectErrorStream(true).start()
                 if (p.waitFor(20, TimeUnit.SECONDS) && p.exitValue() == 0) return cmd

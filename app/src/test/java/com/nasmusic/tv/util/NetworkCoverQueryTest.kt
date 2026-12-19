@@ -66,7 +66,8 @@ class NetworkCoverQueryTest {
     @Test
     fun `不配对或嵌套括号不剥离`() {
         assertEquals("听海 (Live", stripTrailingBracketNotes("听海 (Live"))
-        assertEquals("听海 (Live", stripTrailingBracketNotes("听海 (Live）"))
+        // 混配（半角开 + 全角闭）属不配对，按设计原样保留（旧期望误写成已剥离）
+        assertEquals("听海 (Live）", stripTrailingBracketNotes("听海 (Live）"))
         assertEquals("听海 (Live (2024))", stripTrailingBracketNotes("听海 (Live (2024))"))
     }
 

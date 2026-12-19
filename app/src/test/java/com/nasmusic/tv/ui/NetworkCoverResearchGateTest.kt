@@ -87,8 +87,11 @@ class NetworkCoverResearchGateTest {
             region.contains("firstOrNull { !it.coverUrl.isNullOrBlank() }"),
         )
         assertFalse("不得再看首条结果（第一条没 pic 就判无）", region.contains("items.firstOrNull()?.coverUrl"))
-        // 审查 H3：searchCoverUrl 必须逐端点找 pic（不能只试首个非空端点就返回）
-        assertTrue("searchCoverUrl 须逐端点遍历", region.contains("buildEndpointFallbackOrder(baseUrl)"))
+        // 审查 H3：searchCoverUrl 必须逐端点找 pic（不能只试首个非空端点就返回）。
+        // 第二轮 M3：封面检索走独立健康桶 ⇒ 新签名带 coverPurpose = true（旧的无参调用已废弃）。
+        val hasCoverEndpointOrder = { s: String -> s.contains("buildEndpointFallbackOrder(baseUrl, coverPurpose = true)") }
+        assertTrue("searchCoverUrl 须逐端点遍历且封面走独立健康桶", hasCoverEndpointOrder(region))
+        assertFalse("负自检：旧无参端点排序须判负", hasCoverEndpointOrder("buildEndpointFallbackOrder(baseUrl)"))
         assertTrue("searchCoverUrl 须逐端点调 searchWithEndpoint", region.contains("searchWithEndpoint(keyword, endpoint)"))
     }
 }

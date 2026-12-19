@@ -55,7 +55,8 @@ class TvNowPlayingFeedbackGateTest {
         val np = src("ui/screens/NowPlayingScreen.kt")
         assertFalse("外框不得再是 300+40dp（焦点环会比封面大一圈）",
             np.contains(".size(300.dp + 40.dp)"))
-        val cover = region(np, "可聚焦的封面容器", "Spacer(modifier = Modifier.height(12.dp))")
+        // ⚠️ src() 先剥注释，起始签名必须是剥后仍在的代码：onClick = onToggleImmersive
+        val cover = region(np, "onClick = onToggleImmersive,", "Spacer(modifier = Modifier.height(12.dp))")
         assertTrue("可聚焦外框须与封面同尺寸 300dp",
             cover.contains("modifier = Modifier.size(300.dp),"))
         assertTrue("内层容器须 fillMaxSize 铺满外框（不再用 Center 居中造成偏移）",

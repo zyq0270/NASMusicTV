@@ -218,9 +218,14 @@ class GiteePrimaryGateTest {
         return null
     }
 
-    /** Windows 用 python，CI runner 常用 python3。 */
+    /**
+     * Windows 候选顺序：`py`（系统 launcher，永远在 C:\Windows 下）、`python`、
+     * `python3`。gradle test worker 继承的 PATH 常与交互窗口不同——`python` 可能
+     * 命中 WindowsApps 商店占位符（返回非 0），故把 `py` 放在首位兜底。
+     * CI runner 一般只有 `python3`。
+     */
     private fun pythonCommand(): String? {
-        for (command in listOf("python", "python3")) {
+        for (command in listOf("py", "python", "python3")) {
             try {
                 val process = ProcessBuilder(command, "--version").redirectErrorStream(true).start()
                 if (process.waitFor(20, TimeUnit.SECONDS) && process.exitValue() == 0) return command
