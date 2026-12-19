@@ -1,5 +1,6 @@
 package com.nasmusic.tv.ui.components.common
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
 import coil.request.ImageRequest
 import com.nasmusic.tv.ui.theme.NasMusicColors
 
@@ -58,10 +60,22 @@ fun CoverImage(
                     .build(),
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                // L2（第二轮）：URL 非空但加载失败时也要走与空 URL 相同的音乐符号兜底，
-                // 否则列表里只剩 SurfaceVariant 灰块，与 KDoc 承诺不一致。
-                error = { CoverFallbackGlyph(size) },
+                // 源码级核实（coil-compose 2.5.0 / AsyncImageKt 的 MethodParameters）：
+                // `error` 形参是 Painter?（传 lambda 会报 Painter? expected）；
+                // 可自定义渲染的是 `onState: @Composable (AsyncImagePainter.State) -> Unit`，
+                // ⛔ 不叫 content（另一重载的参数名是 onLoading/onSuccess/onError）。
+                onState = { state ->
+                    when (state) {
+                        is AsyncImagePainter.State.Error,
+                        is AsyncImagePainter.State.Empty -> CoverFallbackGlyph(size)
+                        else -> Image(
+                            painter = state.painter,
+                            contentDescription = contentDescription,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                },
             )
         } else {
             CoverFallbackGlyph(size)
