@@ -30604,5 +30604,5 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - **UI**：`DownloadsTabContent` 新增 `favoriteIds` 入参（来自 `mergedFavorites`），不再硬编码 `isFavorited=false`；`PlaylistCard` / `PlaylistActionButton` 补 `shouldShowFocusVisuals()` 门控；`ServerConnectScreen` 删除从未被调用的 `onBaseUrlChange` 死参数，地址确认与后端类型切换均清 `testStatus`；竖屏来源下拉注册 `RegisterDialogBackHandler`；首页删除从未被消费的 `onPlayAlbum` / `onNavigateToLibrary` / `onNavigateToSearch` 回调；`CoverImage` 给 `AsyncImage` 加 `error` 分支，复用音乐符号占位。
 - **E59 WebView**：`BRIDGE_JS.applyQuality()` 之后追加 resize 监听重放当前档位（原型 `V1()` 的无条件 `setPixelRatio(min(dpr,2))` 会把降档冲掉）；`injected=true` 移入 `evaluateJavascript(BRIDGE_JS)` 回调，避免 audioPump 早于桥接定义调用；READY 轮询改为 Runnable 自行 `postDelayed`（`READY_MAX_ATTEMPTS=60`），不再依赖 evaluateJavascript 回调；`fadeIn()` 未 attach 时限次重试（`FADE_RETRY_MAX=10`）并新增 `onAttachedToWindow()` 主动触发。
 - **工具链**：`scripts/audit_ui_token_drift.py` 新增 `json_row(key, row)` 按 key 分别解包（`symbols_xml` 四元组 vs 其余五元组），JSON 同时输出完整 `raw` 与剥注释后的截断 `code`，修复 `--json` 在出现图标符号时抛 `ValueError` 的潜伏缺陷。
-- **门禁**：新增 `SecondRoundFixGateTest`（每条约等不变式谓词 + 同谓词负向自证），覆盖 19 项中的 17 条源码判据；刷白名单/字符串一致性与既有门禁不动。
+- **门禁**：新增 `SecondRoundFixGateTest` 的 16 条用例（每条为不变式谓词 + 同谓词负向自证），覆盖 19 项中的 16 条源码判据（E59 三条时序项合并为一条）；刷白名单/字符串一致性与既有门禁不动。
 - **验证状态**：本轮只做静态源码复核与只读脚本复现，⛔ 未跑 Gradle、未操作设备；构建与真机验证按项目约定由所有者执行。
