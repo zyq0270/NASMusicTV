@@ -31,7 +31,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,7 +96,8 @@ fun HomeScreen(
     durationMs: Long = 0L,
     onPlaySong: (Song) -> Unit,
     onOpenAlbumDetail: (Album) -> Unit,
-    onNavigateToQueue: () -> Unit = {},
+    /** Hero 播放：确保当前歌曲在播（不替换队列）并进入播放页；队列入口已在顶栏/底部迷你条 */
+    onPlayCurrent: () -> Unit = {},
     onNavigateToNowPlaying: () -> Unit = {},
     onPlayAllRecent: () -> Unit = {},
     onNavigateToWeatherRadio: () -> Unit = {},
@@ -153,8 +153,7 @@ fun HomeScreen(
                 weatherError = weatherError,
                 progressMs = progressMs,
                 durationMs = durationMs,
-                onPlay = { if (currentSong != null) onPlaySong(currentSong) else onNavigateToNowPlaying() },
-                onQueue = onNavigateToQueue,
+                onPlay = { if (currentSong != null) onPlayCurrent() else onNavigateToNowPlaying() },
                 onWeatherRadio = onNavigateToWeatherRadio,
             )
         }
@@ -291,7 +290,7 @@ private fun HomeStatusLine(
     )
 }
 
-/** Hero：120dp 封面 + 歌名/艺术家 + 播放/队列 + 右侧天气与天气电台。 */
+/** Hero：120dp 封面 + 歌名/艺术家 + 播放 + 右侧天气与天气电台（队列入口不在此块）。 */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun HomeHeroSection(
@@ -303,10 +302,9 @@ private fun HomeHeroSection(
     progressMs: androidx.compose.runtime.State<Long>? = null,
     durationMs: Long = 0L,
     onPlay: () -> Unit,
-    onQueue: () -> Unit,
     onWeatherRadio: () -> Unit,
 ) {
-    // 竖屏英雄区：播放 / 队列 只留图标（文字会折行，2026-12-19 真机反馈）；其它形态保持图标+文字
+    // 竖屏英雄区：播放 只留图标（文字会折行，2026-12-19 真机反馈）；其它形态保持图标+文字
     val isPhonePortrait = LocalUiMode.current == UiMode.PhonePortrait
     Row(
         modifier = Modifier
@@ -355,12 +353,6 @@ private fun HomeHeroSection(
                         tint = NasMusicColors.Primary,
                         onClick = onPlay,
                     )
-                    HeroIconAction(
-                        icon = Icons.Filled.QueueMusic,
-                        contentDescription = stringResource(R.string.nav_queue),
-                        tint = NasMusicColors.TextSecondary,
-                        onClick = onQueue,
-                    )
                 } else {
                 FocusableSurface(onClick = onPlay, shape = FlatShape.sm, contentColor = NasMusicColors.Primary) {
                     Row(
@@ -377,25 +369,6 @@ private fun HomeHeroSection(
                         Text(
                             text = stringResource(R.string.player_play),
                             color = NasMusicColors.Primary,
-                            fontSize = FontSize.body(),
-                        )
-                    }
-                }
-                FocusableSurface(onClick = onQueue, shape = FlatShape.sm, contentColor = NasMusicColors.TextSecondary) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.QueueMusic,
-                            contentDescription = null,
-                            tint = NasMusicColors.TextSecondary,
-                            modifier = Modifier.size(FlatIconSize.medium),
-                        )
-                        Spacer(modifier = Modifier.width(FlatSpace.s1))
-                        Text(
-                            text = stringResource(R.string.nav_queue),
-                            color = NasMusicColors.TextSecondary,
                             fontSize = FontSize.body(),
                         )
                     }

@@ -19,9 +19,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -241,8 +243,9 @@ fun PhotoLyricsTheme(
  *  - Empty 稳态通常一闪而过：确认无图后 AppRoot 会自动回落 COVER 并记录
  *    songsWithoutPhotos（见下方「原决策已被覆盖」段）。
  *
- * 焦点条款（方案 I1）：进场即 `requestFocus()`。没有它，PHOTO 档的 D-Pad ↑/↓
- * 会落到别的节点上 ⇒ 样式切换失效（相对 COVER/VINYL 是行为回退）。
+ * 焦点条款（方案 I1）：进场即请求焦点，带回退重试（[RequestFocusOnLaunchWithRetry]）。
+ * 单次 `requestFocus()` 在首帧（尤其从持久化恢复 PHOTO 档的首次组合）会抛异常被吞 ⇒
+ * 焦点落空 ⇒ D-Pad ↑/↓ 落到别的节点上，样式切换失效（真机反馈 2026-12-19）。
  *
  * 切样式手势（与 VinylCoverStage 同款链，真机反馈 2026-12-13 补）：
  * D-Pad ↑/↓ 与上下滑动都切样式（上滑→next、下滑→previous，阈值复用
@@ -286,14 +289,13 @@ fun PhotoPortraitStage(
     val density = LocalDensity.current
     var dragAccum by remember { mutableFloatStateOf(0f) }
 
-    // 焦点（I1）：节点可能尚未布局 ⇒ 包一层 try；下一帧由布局完成后的重组兜住
-    LaunchedEffect(Unit) {
-        try {
-            focusRequester.requestFocus()
-        } catch (_: Exception) {
-            // 忽略：尚未 attach 到窗口时会抛，进入下一帧再来
-        }
-    }
+    var stageFocused by remember { mutableStateOf(false) }
+
+    // 焦点（I1）：节点首帧可能尚未 attach / 布局 ⇒ 逐帧重试直到真正拿到焦点，之后不抢回
+    RequestFocusOnLaunchWithRetry(
+        focusRequester = focusRequester,
+        isFocused = { stageFocused },
+    )
 
     // 日志（方案 §12.8 tag = PhotoStage）：真机排查「有图 / 占位 / 第几张 / 是否在播」靠这一行
     LaunchedEffect(visiblePhoto?.url, photoCarousel, isPlaying) {
@@ -308,6 +310,7 @@ fun PhotoPortraitStage(
         modifier = modifier
             .fillMaxSize()
             .focusRequester(focusRequester)
+            .onFocusChanged { stageFocused = it.isFocused }
             .focusable()
             .clickable(
                 interactionSource = interaction,

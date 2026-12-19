@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -477,7 +478,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawVinylSheen(radi
  * @param onSwitchStyle 切换回调（调用方写回 Activity 状态）
  * @param onExit 点击退出沉浸
  * @param focusRequester 外部焦点请求器；进入沉浸页时由调用方 request
- * @param requestFocusOnLaunch 是否在进入组合时主动请求焦点
+ * @param requestFocusOnLaunch 是否在进入组合时主动请求焦点（逐帧重试，直到真的拿到焦点）
  */
 @Composable
 fun VinylCoverStage(
@@ -498,20 +499,19 @@ fun VinylCoverStage(
     val internalFocusRequester = remember { FocusRequester() }
     val activeFocusRequester = focusRequester ?: internalFocusRequester
     var dragAccum by remember { mutableFloatStateOf(0f) }
+    var stageFocused by remember { mutableStateOf(false) }
 
-    if (requestFocusOnLaunch) {
-        LaunchedEffect(Unit) {
-            try {
-                activeFocusRequester.requestFocus()
-            } catch (_: Exception) {
-                // 节点可能尚未布局，下一帧会重试
-            }
-        }
-    }
+    // 进场焦点（I1）：单次 requestFocus() 在首帧会抛异常被吞 ⇒ 逐帧重试直到拿到焦点
+    RequestFocusOnLaunchWithRetry(
+        focusRequester = activeFocusRequester,
+        isFocused = { stageFocused },
+        enabled = requestFocusOnLaunch,
+    )
 
     BoxWithConstraints(
         modifier = modifier
             .focusRequester(activeFocusRequester)
+            .onFocusChanged { stageFocused = it.isFocused }
             .clickable(
                 interactionSource = interaction,
                 // ⛔ 不加 ripple：整块封面上的水波纹观感差（与 FocusableSurface 同口径）

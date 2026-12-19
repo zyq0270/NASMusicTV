@@ -79,7 +79,11 @@ internal fun HomeBranch(
                             }
                         },
                         onOpenAlbumDetail = { album -> viewModel.openAlbumDetail(album) },
-                        onNavigateToQueue = { viewModel.navVM.navigateTo(Screen.Queue) },
+                        // Hero 播放：确保当前歌曲在播并进入播放页（不替换队列；无当前曲时仅跳页）
+                        onPlayCurrent = {
+                            viewModel.playerVM.ensurePlaying()
+                            viewModel.navVM.navigateTo(Screen.NowPlaying)
+                        },
                         onNavigateToNowPlaying = { viewModel.navVM.navigateTo(Screen.NowPlaying) },
                         onNavigateToWeatherRadio = { viewModel.navVM.navigateTo(Screen.WeatherRadio) },
                         onPlayAllRecent = {

@@ -344,6 +344,33 @@ class PlayerViewModel(
     }
 
     /**
+     * 「确保当前歌曲在播」——给首页 Hero 播放按钮这类**播放**语义入口用（与 [playPause]
+     * 的暂停切换不同）：
+     * - 当前已暂停 ⇒ 恢复；
+     * - 已经在播（含缓冲中）⇒ 空操作，不会把正在播的歌切成暂停；
+     * - URL 为空 / 播放器 IDLE 或 ENDED（恢复队列未起播、直链过期、播完停在末尾）⇒
+     *   走 [resolveAndPlayCurrentSong] 重新解析并起播。
+     */
+    fun ensurePlaying() {
+        if (!playerManager.isPlayerReady()) {
+            showMessage?.invoke(getApplication<Application>().getString(R.string.player_not_ready))
+            return
+        }
+        val song = playerState.value.currentSong ?: return
+        if (song.streamUrl.isNullOrBlank()) {
+            resolveAndPlayCurrentSong(song)
+            return
+        }
+        if (playerManager.isPlayerInactive()) {
+            resolveAndPlayCurrentSong(song)
+            return
+        }
+        if (!playerManager.wantsToPlay.value) {
+            playerManager.resume()
+        }
+    }
+
+    /**
      * 只暂停、不切换（E56「磁带」PAUSE 键）。
      *
      * ⚠️ 与 [playPause] 语义不同：后者是幂等切换，在已暂停时按会重新播放；
