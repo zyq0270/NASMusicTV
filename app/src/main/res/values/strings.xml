@@ -780,6 +780,7 @@
     <string name="playlist_import_history_sub">%1$d 首</string>
     <string name="playlist_enrich_done">补全完成：命中 %1$d 首，未命中 %2$d 首</string>
     <string name="playlist_enrich_button">补全</string>
+    <string name="playlist_enrich_running">补全中…</string>
     <string name="playlist_enrich_progress">补全中 %1$d/%2$d · 命中 %3$d</string>
     <string name="playlist_import_badge">导入</string>
     <string name="playlist_stub_badge">待补全</string>

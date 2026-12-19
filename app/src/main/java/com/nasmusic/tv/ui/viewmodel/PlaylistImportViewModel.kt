@@ -296,6 +296,8 @@ class PlaylistImportViewModel(
      * 并发 4 + 同 id 去重（播放触发与手动补全共用同一 inFlight 守卫防重入）。
      */
     fun enrichPlaylist(playlistId: String) {
+        // 同一歌单正在补全时忽略重复点击（否则起第二个协程、进度互相覆盖）
+        if (_enrichProgress.value?.playlistId == playlistId) return
         viewModelScope.launch(Dispatchers.IO) {
             val playlist = prefs.getLocalPlaylists().firstOrNull { it.id == playlistId }
                 ?: return@launch
@@ -303,31 +305,42 @@ class PlaylistImportViewModel(
                 .filter { it.id.startsWith(PlaylistParsers.IMPORTED_ID_PREFIX) }
             if (stubs.isEmpty()) return@launch
 
-            var processed = 0
-            var enriched = 0
+            // 并发 4（Semaphore 限流）+ 原子计数：原实现用 forEach 串行 await，
+            // 信号量形同虚设，首条网络请求超时就会长时间停在 0/N。
+            val processed = java.util.concurrent.atomic.AtomicInteger(0)
+            val enriched = java.util.concurrent.atomic.AtomicInteger(0)
             _enrichProgress.value = EnrichProgress(playlistId, 0, stubs.size, 0)
             try {
-                stubs.forEach { stub ->
-                    if (!enrichInFlight.add(stub.id)) return@forEach // 播放链路正在补全，跳过
-                    try {
-                        enrichSemaphore.withPermit {
-                            runCatching { enricher.enrichAndPersist(playlistId, stub) }
-                                .onSuccess { ok ->
-                                    if (ok) {
-                                        enriched++
-                                        // 升级成功 → 失效标记作废（streamUrl 已指向可用资源）
-                                        runCatching { prefs.clearSongUnreachable(stub.id) }
-                                    }
-                                }
-                                .onFailure { e ->
-                                    e.rethrowIfCancellation()
-                                    AppLog.w("PlaylistImportViewModel", "enrich '${stub.title}' failed: ${e.message}")
-                                }
+                kotlinx.coroutines.coroutineScope {
+                    stubs.forEach { stub ->
+                        if (!enrichInFlight.add(stub.id)) {
+                            // 播放链路正在补全，跳过（仍计入 processed，避免进度永远到不了 total）
+                            val p = processed.incrementAndGet()
+                            _enrichProgress.value = EnrichProgress(playlistId, p, stubs.size, enriched.get())
+                            return@forEach
                         }
-                    } finally {
-                        enrichInFlight.remove(stub.id)
-                        processed++
-                        _enrichProgress.value = EnrichProgress(playlistId, processed, stubs.size, enriched)
+                        launch {
+                            try {
+                                enrichSemaphore.withPermit {
+                                    runCatching { enricher.enrichAndPersist(playlistId, stub) }
+                                        .onSuccess { ok ->
+                                            if (ok) {
+                                                enriched.incrementAndGet()
+                                                // 升级成功 → 失效标记作废（streamUrl 已指向可用资源）
+                                                runCatching { prefs.clearSongUnreachable(stub.id) }
+                                            }
+                                        }
+                                        .onFailure { e ->
+                                            e.rethrowIfCancellation()
+                                            AppLog.w("PlaylistImportViewModel", "enrich '${stub.title}' failed: ${e.message}")
+                                        }
+                                }
+                            } finally {
+                                enrichInFlight.remove(stub.id)
+                                val p = processed.incrementAndGet()
+                                _enrichProgress.value = EnrichProgress(playlistId, p, stubs.size, enriched.get())
+                            }
+                        }
                     }
                 }
             } finally {
@@ -335,7 +348,7 @@ class PlaylistImportViewModel(
                 _importMessage.value = BackupMessage(
                     appCtx.getString(
                         R.string.playlist_enrich_done,
-                        enriched, stubs.size - enriched
+                        enriched.get(), stubs.size - enriched.get()
                     )
                 )
                 _enrichProgress.value = null

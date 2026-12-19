@@ -72,6 +72,8 @@ internal fun MineBranch(
                     // 歌单导入（阶段5）：URL 失效标记 / 补全进度（「我的」页徽标与按钮数据源）
                     val songReachability by viewModel.playlistImportVM.songReachability.collectAsState(initial = emptyMap())
                     val enrichProgress by viewModel.playlistImportVM.enrichProgress.collectAsState(initial = null)
+                    // 补全/导入结果消息：此前只在 SettingsBranch 消费，导致「我的」页点补全后看不到任何结果
+                    val playlistImportMessage by viewModel.playlistImportVM.importMessage.collectAsState(initial = null)
                     MineScreen(
                         favoriteSongsState = favoriteSongsState,
                         networkFavoriteSongs = networkFavoriteSongs,
@@ -133,7 +135,9 @@ internal fun MineBranch(
                         // 歌单导入（阶段5）
                         songReachability = songReachability,
                         enrichProgress = enrichProgress,
-                        onEnrichPlaylist = { playlistId -> viewModel.playlistImportVM.enrichPlaylist(playlistId) }
+                        onEnrichPlaylist = { playlistId -> viewModel.playlistImportVM.enrichPlaylist(playlistId) },
+                        playlistImportMessage = playlistImportMessage,
+                        onConsumePlaylistImportMessage = { viewModel.playlistImportVM.consumeImportMessage() }
                     )
         FocusableSurface(
             onClick = { viewModel.navVM.navigateTo(Screen.MetadataCleanup) },

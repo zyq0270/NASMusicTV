@@ -232,6 +232,24 @@ class PlaylistParserTest {
     }
 
     @Test
+    fun `txt multi space separates title and artist`() {
+        val p = TextPlaylistParser()
+        assertEquals("Stand By Me" to "梅艳芳", p.splitLine("Stand By Me  梅艳芳"))
+        assertEquals("沉默是金" to "张国荣 / 许冠杰", p.splitLine("沉默是金  张国荣 / 许冠杰"))
+        // 全角空格（连续 ≥2）同样作为分隔符
+        assertEquals("海阔天空" to "Beyond", p.splitLine("海阔天空\u3000\u3000Beyond"))
+        // 单个空格不切分（避免误拆英文歌名）
+        assertEquals("Stand By Me" to "", p.splitLine("Stand By Me"))
+        // 符号分隔符优先于空白；空白优先于逗号（title 含逗号不被逗号规则切坏）
+        assertEquals("海阔天空" to "Beyond  黄家驹", p.splitLine("海阔天空 - Beyond  黄家驹"))
+        assertEquals("Hello, World" to "Artist", p.splitLine("Hello, World  Artist"))
+        // 走完整 parse：序号 + 空格分隔
+        val entries = p.parse("1. 光辉岁月  Beyond\n2. 海阔天空  黄家驹", "a.txt")
+        assertEquals(listOf("光辉岁月", "海阔天空"), entries.map { it.title })
+        assertEquals(listOf("Beyond", "黄家驹"), entries.map { it.artist })
+    }
+
+    @Test
     fun `txt long dash em en and double hyphen`() {
         assertEquals("海阔天空" to "Beyond",
             TextPlaylistParser().splitLine("海阔天空 — Beyond"))

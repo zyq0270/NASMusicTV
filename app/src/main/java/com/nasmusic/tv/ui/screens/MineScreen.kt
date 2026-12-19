@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import com.nasmusic.tv.R
 import com.nasmusic.tv.backend.download.model.DownloadState
 import com.nasmusic.tv.backend.download.model.downloadKey
 import com.nasmusic.tv.backend.playlist.PlaylistParsers
+import com.nasmusic.tv.data.model.BackupMessage
 import com.nasmusic.tv.data.model.LocalPlaylist
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.data.model.UiState
@@ -66,6 +68,7 @@ import com.nasmusic.tv.ui.components.flatFocusBar
 import com.nasmusic.tv.ui.components.flatSelectedUnderline
 import com.nasmusic.tv.ui.components.focusRing
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
+import com.nasmusic.tv.ui.components.TransientMessageBar
 import com.nasmusic.tv.ui.components.common.ActionBar
 import com.nasmusic.tv.ui.components.song.SongRowMode
 import com.nasmusic.tv.ui.components.song.UnifiedSongRow
@@ -137,7 +140,10 @@ fun MineScreen(
     // 歌单导入（阶段5，docs/archive/playlist-import-feature-plan.md §4.5/§5.3）
     songReachability: Map<String, AppPreferences.ReachabilityEntry> = emptyMap(),
     enrichProgress: EnrichProgress? = null,
-    onEnrichPlaylist: (String) -> Unit = {}
+    onEnrichPlaylist: (String) -> Unit = {},
+    // 补全/导入结果消息（此前仅设置页消费，「我的」页点补全后无任何完成反馈）
+    playlistImportMessage: BackupMessage? = null,
+    onConsumePlaylistImportMessage: (() -> Unit)? = null
 ) {
     // 收藏合并（本地 + 网络，按 id 去重）
     val favoriteSongsList = favoriteSongsState.dataOrNull() ?: emptyList()
@@ -199,6 +205,19 @@ fun MineScreen(
         // tab 行底部 1px hairline（原型 .tabs）
         Spacer(modifier = Modifier.fillMaxWidth().height(1.dp).background(NasMusicColors.Hairline))
         Spacer(modifier = Modifier.height(FlatSpace.s3))
+        // 补全/导入结果瞬态提示（4s 自动消费，与设置页同口径）
+        val importMsg = playlistImportMessage
+        if (importMsg != null) {
+            LaunchedEffect(importMsg) {
+                kotlinx.coroutines.delay(4000)
+                onConsumePlaylistImportMessage?.invoke()
+            }
+            TransientMessageBar(
+                message = importMsg.text,
+                containerColor = if (importMsg.isError) NasMusicColors.Danger.copy(alpha = 0.9f) else NasMusicColors.Surface,
+            )
+            Spacer(modifier = Modifier.height(FlatSpace.s2))
+        }
         when (activeTab) {
             MineTab.FAVORITES -> FavoritesTabContent(
                 songs = mergedFavorites,
@@ -1035,13 +1054,17 @@ private fun PlaylistCard(
                     color = NasMusicColors.TextPrimary,
                     onClick = onRename
                 )
-                // 「补全」按钮（§5.3）：stub 歌曲存在时手动触发补全
+                // 「补全」按钮（§5.3）：stub 歌曲存在时手动触发补全；补全中改为「补全中…」并禁用重复点击
                 if (stubCount > 0) {
                     Spacer(modifier = Modifier.width(10.dp))
+                    val enriching = enrichProgress != null && enrichProgress.playlistId == playlist.id
                     PlaylistActionButton(
-                        text = stringResource(R.string.playlist_enrich_button),
+                        text = stringResource(
+                            if (enriching) R.string.playlist_enrich_running else R.string.playlist_enrich_button
+                        ),
                         color = NasMusicColors.Primary,
-                        onClick = onEnrich
+                        onClick = onEnrich,
+                        enabled = !enriching,
                     )
                 }
                 Spacer(modifier = Modifier.width(10.dp))
@@ -1122,7 +1145,8 @@ private fun PlaylistCard(
 private fun PlaylistActionButton(
     text: String,
     color: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    enabled: Boolean = true
 ) {
     var isFocused by remember { mutableStateOf(false) }
     // M4（第二轮）：与同页 UnifiedSongRow 同口径，触摸设备不显示粘滞焦点。
@@ -1133,14 +1157,18 @@ private fun PlaylistActionButton(
             .background(Color.Transparent, FlatShape.xs)
             .focusRing(shape = FlatShape.xs, color = NasMusicColors.FocusRing, visible = focusVisible)
             .onFocusChanged { isFocused = it.isFocused }
-            .focusable()
-            .clickable { onClick() },
+            .focusable(enabled = enabled)
+            .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             fontSize = FontSize.button(),
-            color = if (focusVisible) color else color.copy(alpha = 0.75f),
+            color = when {
+                !enabled -> color.copy(alpha = 0.45f)
+                focusVisible -> color
+                else -> color.copy(alpha = 0.75f)
+            },
             modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3)
         )
     }

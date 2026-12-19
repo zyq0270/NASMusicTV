@@ -430,34 +430,33 @@ class MainActivity : ComponentActivity() {
                                     //    释放可达数百 ms~1s+，若清理留在主线程，scrim 会被重组队列卡住）。
                                     showExitConfirm.value = false
                                     val app = application as NasMusicApp
-                                    // ② 重清理全部移出确认路径：IO 协程等 disconnect（HTTP 注销，
-                                    //    进程反正要死，限时收紧到 500ms），再回主线程做一次
-                                    //    release + stopService + finishAffinity + killProcess。
+                                    // ② 退出关键路径 ⛔ 不得 await 任何可能阻塞的网络调用。
+                                    //    历史缺陷（v2.39.37 引入）：先 `withTimeout(500) { disconnect() }`
+                                    //    再回主线程 finishAffinity —— 而 disconnect 内部的 adapter.logout()
+                                    //    是同步 OkHttp execute()（Jellyfin 读超时 120s，且 logout 内部
+                                    //    catch 所有异常），withTimeout 无法中断非挂起阻塞调用 ⇒ 退出被
+                                    //    推迟到 logout 返回，真机表现「点确定后弹窗消失但应用长时间不退出」。
+                                    //    现在本地清理 + finish + kill 全在主线程顺序完成；后端注销只在
+                                    //    applicationScope 里 best-effort（进程反正立即结束，连接随进程关闭）。
                                     //    幂等说明：playerManager.release() / stopService 与 onDestroy
                                     //    兜底块重复调用无副作用（release 置空字段、stopService 空转）。
-                                    lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                    runCatching { app.playerManager.release() }
+                                        .onFailure { AppLog.w("MainActivity", "exit: playerManager.release failed: ${it.javaClass.simpleName}: ${it.message}") }
+                                    runCatching { stopService(Intent(this@MainActivity, PlaybackService::class.java)) }
+                                        .onFailure { AppLog.w("MainActivity", "exit: stopService failed: ${it.javaClass.simpleName}: ${it.message}") }
+                                    finishAffinity()
+                                    // best-effort 异步注销：不等待、不依赖 Activity 生命周期
+                                    app.applicationScope.launch {
                                         try {
-                                            kotlinx.coroutines.withTimeout(500) {
-                                                app.backendRegistry.disconnect()
-                                            }
+                                            app.backendRegistry.disconnect()
                                             AppLog.d("MainActivity", "exit: backend disconnected")
-                                        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                                            AppLog.w("MainActivity", "exit: disconnect timeout (500ms), exiting anyway")
+                                        } catch (e: kotlinx.coroutines.CancellationException) {
+                                            throw e
                                         } catch (e: Exception) {
                                             AppLog.w("MainActivity", "exit: disconnect failed", e)
-                                        } finally {
-                                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                                                // 释放播放器资源（Handler/listener/均衡器/Demucs ONNX 会话）
-                                                runCatching { app.playerManager.release() }
-                                                    .onFailure { AppLog.w("MainActivity", "exit: playerManager.release failed: ${it.javaClass.simpleName}: ${it.message}") }
-                                                // 停止播放服务（触发 onDestroy：ExoPlayer / MediaSession 释放）
-                                                runCatching { stopService(Intent(this@MainActivity, PlaybackService::class.java)) }
-                                                    .onFailure { AppLog.w("MainActivity", "exit: stopService failed: ${it.javaClass.simpleName}: ${it.message}") }
-                                                finishAffinity()
-                                                android.os.Process.killProcess(android.os.Process.myPid())
-                                            }
                                         }
                                     }
+                                    android.os.Process.killProcess(android.os.Process.myPid())
                                 },
                                 onDismiss = { showExitConfirm.value = false }
                             )

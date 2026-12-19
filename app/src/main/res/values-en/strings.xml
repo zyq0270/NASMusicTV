@@ -1375,6 +1375,7 @@
     <string name="playlist_import_history_sub">%1$d songs</string>
     <string name="playlist_enrich_done">Enrichment complete: %1$d matched, %2$d unmatched</string>
     <string name="playlist_enrich_button">Enrich</string>
+    <string name="playlist_enrich_running">Enriching…</string>
     <string name="playlist_enrich_progress">Enriching %1$d/%2$d · %3$d matched</string>
     <string name="playlist_import_badge">Imported</string>
     <string name="playlist_stub_badge">Pending</string>

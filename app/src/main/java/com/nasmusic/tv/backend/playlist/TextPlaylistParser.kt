@@ -5,7 +5,8 @@ package com.nasmusic.tv.backend.playlist
  *
  * 设计：docs/archive/playlist-import-feature-plan.md §4.1.7
  * 行级格式：`[序号] [title] [分隔符 artist]`
- * - 分隔符按优先级取第一个匹配：Tab > " - " > " — " > " – " > " -- " > " :: " > 冒号(带前后空格) > 逗号(带前后空格, title>8字符)
+ * - 分隔符按优先级取第一个匹配：Tab > " - " > " — " > " – " > " -- " > " :: " > 冒号(带前后空格) > 连续 ≥2 空白(半角/全角) > 逗号(带前后空格, title>8字符)
+ * - 连续 ≥2 个空白（如 `Stand By Me  梅艳芳`）作为分隔符，兼容「歌名  歌手」自编 txt；单个空格不切分，避免误拆英文歌名
  * - 单短横 `-`（无空格环绕）不作为分隔符，避免误识别 `U2-1`
  * - 只切第一个分隔符，右侧整体作为 artist（artist 可为空）
  * - 注释：`#`/`//` 开头；空行跳过；编号 `1.` `1、` `1)` `①` `（1）` 剥离
@@ -102,7 +103,7 @@ class TextPlaylistParser : PlaylistParser, PlaylistNameProvider {
 
     /**
      * 按优先级返回 (分隔符起始下标, 分隔符长度)；无匹配返回 null。
-     * 优先级（§4.1.7 (1)）：Tab > " - " > " — " > " – " > " -- " > " :: " > 冒号(带前后空格) > 逗号(半/全角, title>8字符)
+     * 优先级（§4.1.7 (1)）：Tab > " - " > " — " > " – " > " -- " > " :: " > 冒号(带前后空格) > 连续 ≥2 空白 > 逗号(半/全角, title>8字符)
      * 注意：按优先级顺序尝试第一个能匹配的分隔符（与出现位置无关）。
      */
     internal fun findSplitter(s: String): Pair<Int, Int>? {
@@ -114,6 +115,15 @@ class TextPlaylistParser : PlaylistParser, PlaylistNameProvider {
         for (sym in spacedSymbols) {
             val idx = s.indexOf(sym)
             if (idx >= 0) return idx to sym.length
+        }
+
+        // 连续 ≥2 空白（半角空格 / 全角空格）：自编 txt「歌名  歌手」格式。
+        // 放在符号分隔符之后、逗号之前：既让 `Hello, World  Artist` 正确按空白切，
+        // 又保留 `海阔天空 - Beyond` 的符号优先；单个空格不切分（`Stand By Me` 不拆）。
+        val multiSpace = Regex("[ \\u3000]{2,}").find(s)
+        if (multiSpace != null) {
+            val titleLen = s.substring(0, multiSpace.range.first).trim().length
+            if (titleLen > 0) return multiSpace.range.first to multiSpace.value.length
         }
 
         // 逗号（优先级 8）：半角/全角均可，不带空格要求；仅当 title 段 > 8 字符时启用（§4.1.7 (1)）
