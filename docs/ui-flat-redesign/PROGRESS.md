@@ -160,3 +160,19 @@
 - 2026-12-19：全量 `testDebugUnitTest`：**4014 例，0 失败 / 1 跳过**（含 `PhotoLyricsWordGateTest` 3 例、`PortraitHeroIconGateTest` 3 例）。首次全量跑时 `PrivateOverlayDriftGateTest` 报了覆盖层 `VisualizerStage.kt` 与私有分支漂移（上一轮同步私有分支改了源码、覆盖层未跟）→ 跑 `python scripts/sync_private_overlay.py` 同步后全绿。
 - 2026-12-19：`assembleRelease -Plofi.city=true` 成功（4m46s）；产物 `app/build/outputs/apk/release/NASMusicTV-release-v2-40-3.apk`（versionCode 243 / versionName 2.40.3）。
 - 真机复验待所有者：写真模式切换逐字后歌词应能逐字推进（未唱暖橙 → 已唱提亮橙）；手机竖屏首页 Hero 播放/队列只显示图标不折行，TV/横屏仍为图标+文字。
+
+## 真机反馈修复轮 4（不升版本号，同归 v2.40.3 · 2026-12-19）
+
+> 所有者 2026-12-19 指示：这类小修改不要升级版本号 ⇒ 本轮改完仍为 versionCode 243 / v2.40.3。
+
+### 反馈 · 「重新搜索歌词与封面」只搜到歌词，张惠妹的歌封面没搜到
+
+- 根因 1：封面联动写在 `switchLyricsSource` 的 `if (source == NETWORK && lyrics != null && !song.isNetworkSong)` 分支里 —— 歌词候选耗尽（返回 null）或抛错时根本不搜封面，还会把 `_networkCoverUrl` 清成 null；网络歌曲被 `!song.isNetworkSong` 挡掉。
+- 根因 2：封面检索只有 Meting 端点一条链，且 `MetingApiService.searchCoverUrl` 只看**首条**结果的 `pic`（首条没 pic 即判无）。
+- 修复：
+  - `switchLyricsSource` 把封面联动提到歌词 try/catch **之后**，不再依赖 `lyrics != null`；`NETWORK` 分支一律 `searchNetworkCover(song)`（成功才覆盖 `_networkCoverUrl`，不再清空）；非 NETWORK 分支仍清空。
+  - 新增 `MainViewModel.searchNetworkCover(song)` + 纯函数 `util/NetworkCoverQuery.networkCoverQueryVariants`：Meting（原样 / 主艺人 / 去括号标题变体）→ iTunes `searchTrack`（同变体）→ iTunes `searchAlbum`（专辑 + 主艺人）。
+  - `loadLyricsForCurrentSong` 两处自动搜封面也统一走 `searchNetworkCover`。
+  - `MetingApiService.searchCoverUrl` 改为 `items.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl`。
+- 门禁：`NetworkCoverResearchGateTest`（3 例：解耦 + 负自检、多级兜底、Meting 取首个带封面结果）、`util/NetworkCoverQueryTest`（6 例纯函数单测）。
+- 2026-12-19：全量 `testDebugUnitTest`：**4023 例，0 失败 / 1 跳过**（含本轮新门禁 3 例 + 纯函数单测 6 例）；`audit_ui_token_drift.py` 无新增违规。

@@ -734,7 +734,8 @@ class MetingApiService(
         if (title.isBlank() && artist.isBlank()) return null
         val keyword = if (artist.isNotBlank()) "$title $artist" else title
         val items = searchViaEndpoints(keyword)
-        return items.firstOrNull()?.coverUrl
+        // 首项没有 pic 时不要直接判无：Meting 部分源的搜索结果里只有部分条目带封面
+        return items.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl
     }
 
     /**

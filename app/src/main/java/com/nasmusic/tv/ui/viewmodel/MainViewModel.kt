@@ -5144,7 +5144,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                         _lyricsAvailability.value = availability.copy(cached = lyrics)
                         // 自动搜索封面（如果本地无旁路封面且无后端封面）
                         if (getCoverCandidates(song).isEmpty()) {
-                            val networkCover = nasMusicApp.networkMusicManager.searchCoverUrl(song.title, song.artist)
+                            val networkCover = searchNetworkCover(song)
                             if (networkCover != null) {
                                 _networkCoverUrl.value = networkCover
                             }
@@ -5204,7 +5204,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
 
                 // 4. 无封面时自动搜索网络封面（所有源歌曲通用）
                 if (getCoverCandidates(song).isEmpty()) {
-                    val networkCover = nasMusicApp.networkMusicManager.searchCoverUrl(song.title, song.artist)
+                    val networkCover = searchNetworkCover(song)
                     if (networkCover != null) {
                         _networkCoverUrl.value = networkCover
                         AppLog.d("NASMusic", "loadLyrics: auto-search cover found: ${networkCover.take(60)}")
@@ -5445,33 +5445,85 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                 val lyrics = lyricsManager.getLyricsFromSource(song, source, networkLyricsCandidateIndex)
                 _currentLyrics.value = lyrics
                 AppLog.d("NASMusic", "switchLyricsSource: source=${lyrics?.source}, lines=${lyrics?.lines?.size}")
-
-                // 联动网络封面：切换到在线歌词时获取，切回内嵌时清除
-                if (source == LyricsSource.NETWORK && lyrics != null && !song.isNetworkSong) {
-                    val networkCover = nasMusicApp.networkMusicManager.searchCoverUrl(song.title, song.artist)
-                    _networkCoverUrl.value = networkCover
-                    AppLog.d("NASMusic", "switchLyricsSource: 网络封面=${networkCover?.take(60)}")
-                } else {
-                    // 切回内嵌/本地文件来源，清除网络封面
-                    _networkCoverUrl.value = null
-                }
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
                 AppLog.e("NASMusic", "switchLyricsSource failed", e)
                 showError(getApplication<Application>().getString(R.string.switch_lyrics_source_error, e.message?.take(50)))
             }
+
+            // 联动网络封面（2026-12-19 真机反馈「重新搜索歌词与封面」只搜到歌词）：
+            // 与歌词结果**解耦** —— 歌词没搜到 / 抛错也照搜；网络歌曲同样补搜
+            // （type=1 搜索源没 picUrl）。切回内嵌/本地时才清除网络封面。
+            if (source == LyricsSource.NETWORK) {
+                searchNetworkCover(song)?.let { url ->
+                    _networkCoverUrl.value = url
+                    AppLog.d("NASMusic", "switchLyricsSource: 网络封面=${url.take(60)}")
+                }
+            } else {
+                // 切回内嵌/本地文件来源，清除网络封面
+                _networkCoverUrl.value = null
+            }
         }
+    }
+
+    /**
+     * 网络封面检索链（按标题 + 歌手；2026-12-19 真机反馈新增）。
+     *
+     * 原唯一链路 `networkMusicManager.searchCoverUrl(title, artist)` 只有 Meting 端点一种来源，
+     * 端点不可用 / 关键词不中时直接 null（真机反馈：张惠妹的歌搜不到封面）。现改成逐级尝试：
+     * 1. Meting 端点链（pic 可用）；
+     * 2. 标题 + 主艺人名（[ArtistSplitter] 取第一个，"张惠妹 / 某人" → "张惠妹"）；
+     * 3. 标题去括号后缀（"听海 (Live)" → "听海"）再试；
+     * 4. iTunes Search API `searchTrack`（Meting 端点全挂时的兜底）；
+     * 5. iTunes 按专辑名 `searchAlbum`（专辑名 + 主艺人）。
+     *
+     * 任何一级抛异常都吞掉并继续下一级（CancellationException 除外）。全部不中返回 null。
+     */
+    private suspend fun searchNetworkCover(song: Song): String? {
+        val queries = com.nasmusic.tv.util.networkCoverQueryVariants(song.title, song.artist)
+        if (queries.isEmpty()) return null
+
+        val meting = nasMusicApp.networkMusicManager
+        val itunes = nasMusicApp.itunesCoverSearcher
+        for ((title, artist) in queries) {
+            try {
+                meting.searchCoverUrl(title, artist)?.takeIf { it.isNotBlank() }?.let { return it }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.w("NASMusic", "searchNetworkCover meting failed: ${e.message?.take(60)}")
+            }
+        }
+        for ((title, artist) in queries) {
+            try {
+                itunes.searchTrack(title, artist)?.takeIf { it.isNotBlank() }?.let { return it }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.w("NASMusic", "searchNetworkCover itunes failed: ${e.message?.take(60)}")
+            }
+        }
+        if (song.album.isNotBlank()) {
+            val leadArtist = ArtistSplitter.split(song.artist).firstOrNull()?.trim().orEmpty()
+            try {
+                itunes.searchAlbum(song.album.trim(), leadArtist.ifBlank { song.artist.trim() })
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { return it }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.w("NASMusic", "searchNetworkCover itunes album failed: ${e.message?.take(60)}")
+            }
+        }
+        return null
     }
 
     /**
      * 重新搜索歌词与封面（真机反馈 2026-12-19）。
      *
      * 旧 UI 是 4 个平铺的来源 chip，再点一次「在线」会递增候选索引并重搜网络封面；
-     * 改成单个「歌词来源 ▾」下拉后，这个入口没了。现在在下拉里给一个显式动作：
-     * 走既有的在线通道：
+     * 改成单个「歌词来源 ▾」下拉后，这个入口没了。现在在下拉里给一个显式动作，走在线通道：
      * - 当前已是网络歌词 → `switchLyricsSource(NETWORK)` 递增候选索引（换下一份候选歌词）
      * - 当前不是网络歌词 → 首次网络搜歌词
-     * - 两种情况都联动重搜网络封面
+     * - 封面与歌词解耦：无论歌词有没有搜到，都走 [searchNetworkCover] 的兜底链重搜封面
+     *   （2026-12-19 真机反馈：先前只在“歌词非空”时才封面搜索，结果只搜到歌词）。
      */
     fun researchLyricsAndCover() {
         if (playerVM.playerState.value.currentSong == null) return
