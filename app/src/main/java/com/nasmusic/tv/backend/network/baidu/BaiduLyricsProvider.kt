@@ -2,6 +2,7 @@ package com.nasmusic.tv.backend.network.baidu
 
 import com.nasmusic.tv.util.AppLog
 import com.nasmusic.tv.util.readBodyLimited
+import com.nasmusic.tv.util.rethrowIfCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -29,19 +30,33 @@ class BaiduLyricsProvider(
      */
     suspend fun getLyrics(fsId: Long, title: String, artist: String?, path: String?): String? =
         withContext(Dispatchers.IO) {
-            // 1. 侧车 LRC
-            path?.let { findSidecarLrc(it) }?.let { return@withContext it }
-            // 2. 内嵌 ID3 USLT
-            extractEmbeddedLyrics(fsId)?.let { return@withContext it }
-            // 3. 上层 fallback
-            null
+            try {
+                // 1. 侧车 LRC
+                path?.let { findSidecarLrc(it) }?.let { return@withContext it }
+                // 2. 内嵌 ID3 USLT
+                extractEmbeddedLyrics(fsId)?.let { return@withContext it }
+                // 3. 上层 fallback
+                null
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.w(TAG, "getLyrics failed for fsId=$fsId: ${e.message?.take(80)}")
+                null
+            }
         }
 
     /** 查找同目录同名 .lrc 文件并下载文本 */
     private suspend fun findSidecarLrc(songPath: String): String? {
         val parentDir = songPath.substringBeforeLast('/').ifEmpty { "/" }
         val basename = songPath.substringAfterLast('/').substringBeforeLast('.')
-        val dirResult = api.listDir(parentDir, limit = BaiduNetdiskConfig.PAGE_SIZE)
+        // ⚠️ listDir 网络失败会抛 IOException（V5-N03 契约）—— 这里吞掉降级为 null，
+        // 让 getLyrics 继续走内嵌 USLT / 上层网络匹配，不得把异常抛给上层协程。
+        val dirResult = try {
+            api.listDir(parentDir, limit = BaiduNetdiskConfig.PAGE_SIZE)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            AppLog.w(TAG, "findSidecarLrc listDir failed dir=$parentDir: ${e.message?.take(80)}")
+            return null
+        }
         val lrcFile = dirResult.files.firstOrNull {
             !it.isDir &&
                 it.serverFilename.substringBeforeLast('.').equals(basename, ignoreCase = true) &&
@@ -61,7 +76,13 @@ class BaiduLyricsProvider(
      * 因截断静默回退网络匹配（匹配到的常是错版本/纯文本）。
      */
     private suspend fun extractEmbeddedLyrics(fsId: Long): String? {
-        val metas = api.fileMetas(listOf(fsId))
+        val metas = try {
+            api.fileMetas(listOf(fsId))
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            AppLog.w(TAG, "extractEmbeddedLyrics fileMetas failed fsId=$fsId: ${e.message?.take(80)}")
+            return null
+        }
         val meta = metas.firstOrNull() ?: return null
         val dlink = meta.dlink ?: return null
         val authorizedUrl = ensureAccessToken(dlink) ?: return null

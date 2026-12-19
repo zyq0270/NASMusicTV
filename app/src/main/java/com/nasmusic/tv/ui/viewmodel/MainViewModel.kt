@@ -3722,6 +3722,20 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
     private var coverResolveJob: kotlinx.coroutines.Job? = null
     private var artistCoverResolveJob: kotlinx.coroutines.Job? = null
 
+    /**
+     * 封面解析协程的兜底异常处理器（2026-12-19）。
+     *
+     * 解析链会调用百度网盘接口（侧车封面 `listDir`），网络超时会抛 `IOException`。
+     * 这两个 launch 此前没有任何 try/catch，异常从 `viewModelScope.launch`
+     * （`Dispatchers.Main.immediate`）冒出 ⇒ 主线程未捕获异常 ⇒ 进程直接退出
+     * （真机两次 `E|CRASH` 的根因，见 docs/technical-overview.md §10.466）。
+     * 用 handler 接住并记日志：单次封面解析失败只降级，不再崩进程。
+     */
+    private val coverResolveExceptionHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+        if (e is kotlinx.coroutines.CancellationException) return@CoroutineExceptionHandler
+        AppLog.e("NASMusic", "cover resolve failed: ${e.message?.take(80)}", e)
+    }
+
     // ⛔ `resolvedAlbumCovers` / `resolvedArtistCovers` 声明已移至**类顶部**
     // （v2.39.3 补丁：构造期 null 委托 NPE 修复，R8 lambda 合并可绕过 constructorReady
     // 守卫，理由见类顶部注释）。⛔ 勿挪回本处。
@@ -3765,7 +3779,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         //   resolvedAlbumCovers 不增长 → UI 一直无封面。）
         if (coverResolveJob?.isActive == true) return
 
-        coverResolveJob = viewModelScope.launch {
+        coverResolveJob = viewModelScope.launch(coverResolveExceptionHandler) {
             // P1a（方案 §3.3 G1）：封面匹配的**输入**也必须按源可见性过滤 ——
             // `_songsPaging.value.songs` 是**未过滤的原始 NAS 库存**，百度索引也不能在
             // 百度关源时继续参与匹配（否则被关掉的源会经封面「回流」到同名条目）。
@@ -3830,7 +3844,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         if (pending.isEmpty() && p4OnlyCandidates.isEmpty()) return
         // 已有解析在跑 → 不取消（避免重复触发时打断）
         if (artistCoverResolveJob?.isActive == true) return
-        artistCoverResolveJob = viewModelScope.launch {
+        artistCoverResolveJob = viewModelScope.launch(coverResolveExceptionHandler) {
             val before = resolvedArtistCovers.size
             for (artist in pending) {
                 artistCoverAttempts[artist.id] = (artistCoverAttempts[artist.id] ?: 0) + 1

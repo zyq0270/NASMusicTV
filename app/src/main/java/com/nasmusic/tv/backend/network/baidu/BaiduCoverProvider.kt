@@ -1,6 +1,7 @@
 package com.nasmusic.tv.backend.network.baidu
 
 import com.nasmusic.tv.util.AppLog
+import com.nasmusic.tv.util.rethrowIfCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -27,29 +28,56 @@ class BaiduCoverProvider(
 
     suspend fun getCover(fsId: Long, title: String, artist: String?, path: String?): String? =
         withContext(Dispatchers.IO) {
-            // 1. 侧车封面
-            path?.let { findSidecarCover(it) }?.let { return@withContext it }
-            // 2. 内嵌 APIC
-            extractEmbeddedCover(fsId)?.let { return@withContext it }
-            // 3. 上层 fallback
-            null
+            try {
+                // 1. 侧车封面
+                path?.let { findSidecarCover(it) }?.let { return@withContext it }
+                // 2. 内嵌 APIC
+                extractEmbeddedCover(fsId)?.let { return@withContext it }
+                // 3. 上层 fallback
+                null
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.w(TAG, "getCover failed for fsId=$fsId: ${e.message?.take(80)}")
+                null
+            }
         }
 
     /** 仅找同目录侧车封面图（不取 APIC）。专辑级封面链路第 1 步用。 */
     suspend fun findSidecarCoverOnly(songPath: String?): String? =
         if (songPath.isNullOrBlank()) null else withContext(Dispatchers.IO) {
-            findSidecarCover(songPath)
+            try {
+                findSidecarCover(songPath)
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.w(TAG, "findSidecarCoverOnly failed: ${e.message?.take(80)}")
+                null
+            }
         }
 
     /** 仅取内嵌 ID3 APIC 帧封面（不找侧车）。专辑级封面链路第 4 步（取第一首 baidu 歌）用。 */
     suspend fun extractApicOnly(fsId: Long?): String? =
         if (fsId == null) null else withContext(Dispatchers.IO) {
-            extractEmbeddedCover(fsId)
+            try {
+                extractEmbeddedCover(fsId)
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.w(TAG, "extractApicOnly failed for fsId=$fsId: ${e.message?.take(80)}")
+                null
+            }
         }
 
     private suspend fun findSidecarCover(songPath: String): String? {
         val parentDir = songPath.substringBeforeLast('/').ifEmpty { "/" }
-        val dirResult = api.listDir(parentDir, limit = BaiduNetdiskConfig.PAGE_SIZE)
+        // ⚠️ listDir 网络失败会抛 IOException（V5-N03 契约，见 BaiduPanApi.executeWithErrno）。
+        // 这里必须吞掉并降级为 null —— 调用方 AlbumCoverResolver 跑在 viewModelScope 协程里，
+        // 上抛会变成主线程未捕获异常直接崩进程（2026-12-19 真机两次 E|CRASH 的根因）。
+        val dirResult = try {
+            api.listDir(parentDir, limit = BaiduNetdiskConfig.PAGE_SIZE)
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            AppLog.w(TAG, "findSidecarCover listDir failed dir=$parentDir: ${e.message?.take(80)}")
+            return null
+        }
         val coverFile = dirResult.files.firstOrNull {
             !it.isDir &&
                 it.category == BaiduNetdiskConfig.CATEGORY_IMAGE &&
@@ -64,7 +92,13 @@ class BaiduCoverProvider(
 
     /** 内嵌 APIC：Range 请求文件头部，解析 APIC 帧，返回 data: URI */
     private suspend fun extractEmbeddedCover(fsId: Long): String? {
-        val metas = api.fileMetas(listOf(fsId))
+        val metas = try {
+            api.fileMetas(listOf(fsId))
+        } catch (e: Exception) {
+            e.rethrowIfCancellation()
+            AppLog.w(TAG, "extractEmbeddedCover fileMetas failed fsId=$fsId: ${e.message?.take(80)}")
+            return null
+        }
         val meta = metas.firstOrNull()
         val fileSize = meta?.size ?: return null
         // 2026-09-25 审查修复（内嵌封面链路静默 403）：裸 dlink 不带 access_token，
