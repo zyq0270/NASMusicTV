@@ -1,12 +1,15 @@
 package com.nasmusic.tv.ui.components.common
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,7 +21,6 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
-import coil.compose.AsyncImagePainter
 import coil.request.ImageRequest
 import com.nasmusic.tv.ui.theme.NasMusicColors
 
@@ -44,6 +46,13 @@ fun CoverImage(
     modifier: Modifier = Modifier
 ) {
     val shape = RoundedCornerShape(cornerRadius)
+    // L2（第二轮）：URL 非空但加载失败时也要显示音乐符号。
+    // 源码级核实（coil-compose 2.5.0 / AsyncImageKt 的 MethodParameters）：
+    // - `error` 形参是 Painter?，⛔ 不是 @Composable lambda；
+    // - `onLoading/onSuccess/onError` 是**非 composable** 回调，只能翻状态；
+    // - `onState` 重载同样不是 composable 上下文，不能在其中调 CoverFallbackGlyph。
+    // 因此由回调翻状态，真正的 ♪ 交给下面独立的 Box 覆盖层绘制。
+    var loadFailed by remember(coverUrl) { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -60,23 +69,14 @@ fun CoverImage(
                     .build(),
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
-                // 源码级核实（coil-compose 2.5.0 / AsyncImageKt 的 MethodParameters）：
-                // `error` 形参是 Painter?（传 lambda 会报 Painter? expected）；
-                // 可自定义渲染的是 `onState: @Composable (AsyncImagePainter.State) -> Unit`，
-                // ⛔ 不叫 content（另一重载的参数名是 onLoading/onSuccess/onError）。
-                onState = { state ->
-                    when (state) {
-                        is AsyncImagePainter.State.Error,
-                        is AsyncImagePainter.State.Empty -> CoverFallbackGlyph(size)
-                        else -> Image(
-                            painter = state.painter,
-                            contentDescription = contentDescription,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                        )
-                    }
-                },
+                contentScale = ContentScale.Crop,
+                onLoading = { _ -> loadFailed = false },
+                onSuccess = { _ -> loadFailed = false },
+                onError = { _ -> loadFailed = true },
             )
+            if (loadFailed) {
+                CoverFallbackGlyph(size)
+            }
         } else {
             CoverFallbackGlyph(size)
         }

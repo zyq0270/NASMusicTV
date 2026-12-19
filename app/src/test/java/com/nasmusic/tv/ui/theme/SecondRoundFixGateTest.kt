@@ -223,12 +223,14 @@ class SecondRoundFixGateTest {
     @Test
     fun `L2 封面加载失败必须回退音乐符号`() {
         val code = kt("ui/components/common/CoverImage.kt")
-        // Coil 2.5.0 源码级核实：error 是 Painter?，可自定义 Composable 渲染的重载参数名是 onState。
+        // Coil 2.5.0 源码级核实：error 是 Painter?；onLoading/onSuccess/onError 与非 composable
+        // 的 onState 回调都只能翻状态，♪ 必须由组合上下文里的独立 Box 覆盖层绘制。
         val predicate = { s: String ->
-            s.contains("onState = { state ->") &&
-                s.contains("is AsyncImagePainter.State.Error") &&
+            s.contains("onError = { _ -> loadFailed = true }") &&
+                s.contains("onSuccess = { _ -> loadFailed = false }") &&
+                s.contains("if (loadFailed) {") &&
                 s.contains("private fun CoverFallbackGlyph(") &&
-                !s.contains("error = {")
+                !s.contains("error = {") && !s.contains("onState = {")
         }
         assertTrue("CoverImage 只有空 URL 分支有 ♪，加载失败仍是灰块", predicate(code))
         assertFalse("负向自证失败：无 error 分支样本被误判为已修复",
