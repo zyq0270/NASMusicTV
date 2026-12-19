@@ -762,6 +762,8 @@ fun NowPlayingScreen(
                                 isPlaying = actualPlaying,
                                 fontSizeMultiplier = lyricsFontScale,
                                 onSeekToLine = onSeek,
+                                // 与竖屏一致：长按才 seek，直接滑动只浏览歌词（2026-12-19 真机反馈）
+                                longPressSeekEnabled = true,
                                 // 沉浸态背景是整页模糊封面 ⇒ 渐隐遮罩**必须透明**，
                                 // 否则歌词上下各出现一块黑渐变（实测反馈 2026-12-12：
                                 // 「歌词后面有个渐变的背景块」）；普通态沿用主题遮罩。
@@ -2757,7 +2759,8 @@ private fun PortraitMenuItem(label: String, onClick: () -> Unit) {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun PortraitNowPlayingBar(
-    onQueue: () -> Unit,
+    /** 队列半圆快选拨盘（不再跳队列页） */
+    onQuickSelect: () -> Unit,
     onPrev: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
@@ -2771,8 +2774,8 @@ fun PortraitNowPlayingBar(
     ) {
         PortraitBarButton(
             icon = Icons.Filled.QueueMusic,
-            contentDescription = stringResource(R.string.nav_queue),
-            onClick = onQueue,
+            contentDescription = stringResource(R.string.qp_button_label),
+            onClick = onQuickSelect,
         )
         PortraitBarButton(
             icon = Icons.Filled.SkipPrevious,

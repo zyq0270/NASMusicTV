@@ -162,7 +162,8 @@ class QuickPickGateTest {
     @Test
     fun `G12 队列拨盘按选中下标播放且重复项 key 含下标`() {
         val s = src("com/nasmusic/tv/ui/components/branches/NowPlayingBranch.kt")
-        val queueDial = s.substringAfter("if (showQueueDial && playerState.queue.isNotEmpty())")
+        // 2026-12-19：拨盘状态提升为 AppRoot 持有的共享 QueueDialState（竖屏底栏首键也打开它）
+        val queueDial = s.substringAfter("if (queueDialState.visible && playerState.queue.isNotEmpty())")
             .substringBefore("dPadMode = isTV")
         assertTrue("队列拨盘仍按 id/title 反查首个重复项", !queueDial.contains("indexOfFirst"))
         assertTrue("队列拨盘确认回调未直接使用选中下标", queueDial.contains("onConfirm = { index"))

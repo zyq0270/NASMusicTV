@@ -210,14 +210,8 @@ fun HomeScreen(
                 }
             }
         }
-        // 为你推荐（随心听 / 智能电台两子行，D2 保留不合并）
+        // 随心听 / 智能电台（各自带标题；不再套「为你推荐」空壳标题，2026-12-19 反馈）
         if (randomSongs.isNotEmpty() || (onLoadSmartRadio != null && smartRadioBatch.isNotEmpty())) {
-            item(key = "for_you_header") {
-                SectionHeader(
-                    title = stringResource(R.string.home_for_you),
-                    count = randomSongs.size + smartRadioBatch.size
-                )
-            }
             if (randomSongs.isNotEmpty()) {
                 item(key = "shuffle_play_header") {
                     SectionHeader(

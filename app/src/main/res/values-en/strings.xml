@@ -40,7 +40,6 @@
     <string name="library_radio">Radio</string>
     <string name="home_ready">Ready</string>
     <string name="home_connected_format">Connected · %1$s</string>
-    <string name="home_for_you">For You</string>
     <string name="home_stats_summary">%1$s %2$d · %3$s %4$d · %5$s %6$d · %7$s %8$d</string>
     <string name="home_album_count">Albums</string>
     <string name="home_song_count">Songs</string>

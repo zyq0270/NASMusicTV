@@ -1,13 +1,12 @@
 package com.nasmusic.tv.ui.components.branches
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import com.nasmusic.tv.ui.components.QueueDialState
 import com.nasmusic.tv.ui.components.picker.ArcDialDialog
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.nasmusic.tv.data.model.Song
@@ -56,8 +55,12 @@ internal fun NowPlayingBranch(
     settings: com.nasmusic.tv.data.model.AppSettings,
     showMv: Boolean,
     mvState: com.nasmusic.tv.ui.viewmodel.MvAvailability?,
-    isConnected: Boolean
+    isConnected: Boolean,
+    /** 队列半圆快选拨盘的共享状态（AppRoot 持有，横屏/竖屏两处按钮共用） */
+    queueDialState: QueueDialState
 ) {
+                    // 离开播放页时收起拨盘，避免下次回来弹窗仍在
+                    DisposableEffect(Unit) { onDispose { queueDialState.dismiss() } }
                     val lyrics by viewModel.currentLyrics.collectAsState(initial = null)
                     val lyricsAvailability by viewModel.lyricsAvailability.collectAsState(initial = com.nasmusic.tv.data.model.LyricsAvailability())
                     val lyricsHighlightMode by viewModel.lyricsHighlightMode.collectAsState(initial = com.nasmusic.tv.data.model.LyricsHighlightMode.LINE_BY_LINE)
@@ -111,10 +114,8 @@ internal fun NowPlayingBranch(
                         // 全部参数）重新求值；由叶子自己读 .value，重组范围就只剩那条进度线。
                         val progressState = viewModel.playerVM.progress.collectAsState(initial = 0L)
                         val duration by viewModel.playerVM.duration.collectAsState(initial = 0L)
-                        // 队列快速切歌：本分支持有弹窗状态，队列取自 playerState
+                        // 队列快速切歌：拨盘状态由 AppRoot 持有（竖屏底栏首键也要打开同一个拨盘）
                         val playerState by viewModel.playerVM.playerState.collectAsState()
-                        var showQueueDial by remember { mutableStateOf(false) }
-                        var queueDialIndex by remember { mutableIntStateOf(0) }
                         NowPlayingScreen(
                             currentSong = currentSong,
                             isPlaying = isPlaying,
@@ -147,8 +148,7 @@ internal fun NowPlayingBranch(
                             onTogglePlayMode = { viewModel.playerVM.togglePlayMode() },
                             showQuickSwitchButton = playerState.queue.isNotEmpty(),
                             onOpenQuickSwitch = {
-                                queueDialIndex = playerState.currentIndex
-                                showQueueDial = true
+                                queueDialState.open(playerState.currentIndex)
                             },
                             // === KARAOKE 人声消除 ===
                             vocalRemovalEnabled = vocalRemovalEnabled,
@@ -220,17 +220,17 @@ internal fun NowPlayingBranch(
                         )
 
                         // 队列快速切歌拨盘：纯队列顺序，不读任何热度统计
-                        if (showQueueDial && playerState.queue.isNotEmpty()) {
+                        if (queueDialState.visible && playerState.queue.isNotEmpty()) {
                             ArcDialDialog(
                                 items = playerState.queue,
-                                selectedIndex = queueDialIndex.coerceIn(0, playerState.queue.size - 1),
-                                onSelectedIndexChange = { queueDialIndex = it },
+                                selectedIndex = queueDialState.selectedIndex.coerceIn(0, playerState.queue.size - 1),
+                                onSelectedIndexChange = { queueDialState.selectedIndex = it },
                                 onConfirm = { index, _ ->
                                     if (index in playerState.queue.indices) {
                                         viewModel.playerVM.resolveAndPlayByIndex(index)
                                     }
                                 },
-                                onDismiss = { showQueueDial = false },
+                                onDismiss = { queueDialState.dismiss() },
                                 label = { it.title },
                                 key = { index, song -> "$index:${song.id}:${song.title}" },
                                 dPadMode = isTV

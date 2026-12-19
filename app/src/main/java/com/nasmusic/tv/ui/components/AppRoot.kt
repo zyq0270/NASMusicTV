@@ -180,6 +180,8 @@ fun AppRoot(
 
     // 加入歌单弹窗目标歌曲（提升到 AppRoot 顶层，供 Library / 专辑详情 / 艺术家详情 共用）
     var pickerSong by remember { mutableStateOf<Song?>(null) }
+    // 队列「半圆快选」拨盘共享状态：横屏按钮在 NowPlayingBranch、竖屏底栏在 AppRoot，两处共用
+    val queueDialState = remember { QueueDialState() }
     // 天气 API Key
     // 百度网盘状态（设置页网盘分区）
     // K 歌页面显隐（切 Tab 时保持，退出 K 歌页时清除）
@@ -448,7 +450,8 @@ fun AppRoot(
                             settings = settings,
                             showMv = showMv,
                             mvState = mvState,
-                            isConnected = isConnected
+                            isConnected = isConnected,
+                            queueDialState = queueDialState
                         )
                     }
                     // 沉浸播放页是纯黑画布（封面下沿渐黑 + 歌词区纯黑）⇒ 强制深色调色板，
@@ -549,7 +552,8 @@ fun AppRoot(
             if (currentScreen == Screen.NowPlaying) {
                 // v1.12 E76：竖屏播放页不显示 MiniPlayer，底部导航上方渲染五键播放栏
                 PortraitNowPlayingBar(
-                    onQueue = { viewModel.navVM.navigateTo(Screen.Queue) },
+                    // 竖屏播放页首键 = 队列半圆快选拨盘（不再跳队列页，2026-12-19 反馈）
+                    onQuickSelect = { queueDialState.open(viewModel.playerVM.playerState.value.currentIndex) },
                     onPrev = { viewModel.playerVM.previous() },
                     onPlayPause = { viewModel.playerVM.playPause() },
                     onNext = { viewModel.playerVM.next() },

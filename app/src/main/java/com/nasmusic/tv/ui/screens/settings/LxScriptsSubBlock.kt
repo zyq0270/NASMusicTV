@@ -106,6 +106,8 @@ internal fun LxScriptsSubBlock(
     val engineOk = state.engineAvailable != false
     // Meting 关掉 ⇒ 整块视觉置灰；⛔ 仍可编辑（用户可以先配好脚本，再开 Meting / 洛雪）
     val dimmed = !state.metingEnabled
+    // 子脚本开关/验证受「启用洛雪取链」总开关联动：总开关关闭时子项无效并置灰（2026-12-19 反馈）
+    val scriptsEnabled = engineOk && state.lxEnabled && state.metingEnabled
     val lineColor = NasMusicColors.Border
 
     Box(
@@ -186,14 +188,12 @@ internal fun LxScriptsSubBlock(
             if (state.scripts.isEmpty()) {
                 SettingsHint(stringResource(R.string.lx_no_scripts))
             } else {
-                state.scripts.forEach { view ->
-                    LxScriptRow(
-                        view = view,
-                        engineOk = engineOk,
-                        now = state.now,
-                        actions = actions,
-                    )
-                }
+                LxScriptsChildList(
+                    scripts = state.scripts,
+                    scriptsEnabled = scriptsEnabled,
+                    now = state.now,
+                    actions = actions,
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -246,10 +246,54 @@ internal fun SettingsSubGroupLabel(text: String) {
     )
 }
 
+/**
+ * 「洛雪脚本」的下一级列表：再缩进一级 + 左侧次级竖线，层级一眼可见（2026-12-19 反馈）。
+ * 总开关关闭时整块置灰（行内验证按钮 / 开关同时禁用）。
+ */
+@Composable
+private fun LxScriptsChildList(
+    scripts: List<LxScriptView>,
+    scriptsEnabled: Boolean,
+    now: Long,
+    actions: LxSubBlockActions,
+) {
+    // 颜色在组合期取好：drawBehind 的绘制 lambda 不是 @Composable 上下文
+    val childLineColor = NasMusicColors.Border.copy(alpha = if (scriptsEnabled) 0.6f else 0.25f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .drawBehind {
+                val stroke = 2.dp.toPx()
+                drawLine(
+                    color = childLineColor,
+                    start = Offset(stroke / 2f, 0f),
+                    end = Offset(stroke / 2f, size.height),
+                    strokeWidth = stroke,
+                )
+            }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = FlatSpace.s4)
+                .alpha(if (scriptsEnabled) 1f else 0.6f),
+        ) {
+            scripts.forEach { view ->
+                LxScriptRow(
+                    view = view,
+                    enabled = scriptsEnabled,
+                    now = now,
+                    actions = actions,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun LxScriptRow(
     view: LxScriptView,
-    engineOk: Boolean,
+    enabled: Boolean,
     now: Long,
     actions: LxSubBlockActions,
 ) {
@@ -269,11 +313,11 @@ private fun LxScriptRow(
             modifier = Modifier.fillMaxWidth().padding(top = FlatSpace.s1),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // 焦点环保持默认开启：电视遥控器落到行标题时必须有可见反馈
             FocusableSurface(
                 onClick = { expanded = !expanded },
                 modifier = Modifier.weight(1f),
                 contentColor = NasMusicColors.TextPrimary,
-                showFocusBorder = false,
             ) {
                 Column(modifier = Modifier.padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s2)) {
                     Text(title, color = NasMusicColors.TextPrimary, fontSize = FontSize.button())
@@ -297,16 +341,17 @@ private fun LxScriptRow(
                     }
                 }
             }
+            val rowEnabled = enabled && !view.running
             LxSmallButton(
                 label = verifyLabel(view),
-                enabled = engineOk && !view.running,
+                enabled = rowEnabled,
                 onClick = { actions.onVerify(view.entry.id) },
             )
             Spacer(modifier = Modifier.width(10.dp))
             LxSmallSwitch(
                 label = view.entry.name,
                 checked = view.entry.enabled,
-                enabled = engineOk && !view.running,
+                enabled = rowEnabled,
                 onClick = { actions.onToggleScript(view.entry.id, !view.entry.enabled) },
             )
         }
@@ -499,7 +544,6 @@ private fun LxSmallButton(label: String, enabled: Boolean, onClick: () -> Unit) 
             .height(portraitTouchTarget(36.dp))
             .semantics { contentDescription = label },
         shape = SettingsTokens.chipShape,
-        showFocusBorder = false,
     ) {
         Box(
             modifier = Modifier.padding(horizontal = FlatSpace.s3),
