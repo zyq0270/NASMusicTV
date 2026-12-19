@@ -2,6 +2,9 @@ package com.nasmusic.tv.ui.screens.settings
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 设置区尺寸与动效令牌（方案 §4.7）。
@@ -15,23 +18,23 @@ import androidx.compose.ui.unit.dp
  * 这些字面量"，令牌自身是唯一例外，靠这份点名清单豁免）。
  */
 internal object SettingsTokens {
-    val cardShape = RoundedCornerShape(18.dp)
-    val rowShape = RoundedCornerShape(12.dp)
-    val chipShape = RoundedCornerShape(10.dp)
+    val cardShape = FlatShape.md
+    val rowShape = FlatShape.sm
+    val chipShape = FlatShape.sm
     // 开关（§5.2，用户 2026-10-18 选定参考图中间那款）：轨道与滑块都是**完全圆端**，
     // 故半径 = 各自高度的一半；改高度必须同时改半径，否则不再是 stadium。
     val switchTrackShape = RoundedCornerShape(percent = 50)
     val switchThumbShape = RoundedCornerShape(percent = 50)
 
-    val rowHPadding = 20.dp
-    val rowVPadding = 16.dp
-    val chipHPadding = 18.dp
-    val chipVPadding = 10.dp
+    val rowHPadding = FlatSpace.s5
+    val rowVPadding = FlatSpace.s4
+    val chipHPadding = FlatSpace.s4
+    val chipVPadding = FlatSpace.s3
 
     val rowGap = 8.dp            // 卡内行间距
-    val chipGap = 10.dp          // 同一行芯片之间（SettingsChipRow 用，§4.8）
-    val cardGap = 16.dp          // 卡与卡间距（= SettingsGroupCard 的 bottom padding）
-    val cardInnerHPadding = 10.dp
+    val chipGap = FlatSpace.s3   // 同一行芯片之间（SettingsChipRow 用，§4.8）
+    val cardGap = FlatSpace.s4   // 卡与卡间距（= SettingsGroupCard 的 bottom padding）
+    val cardInnerHPadding = FlatSpace.s3
 
     // ↓ 开关几何：结构比例照抄参考图（滑块宽 = 轨道 50%、高 = 67%、描边 = 高的 3%），
     //   绝对尺寸由 TV 字号地板反推，推导过程与偏离记录见 §5.2
@@ -54,5 +57,5 @@ internal object SettingsTokens {
     val focusScaleDisabled = 1f  // 置灰不放大（有这条才不需要 Style-exempt，见 G7-A 判据）
     val pressScaleRow = 0.98f
     val pressScaleChip = 0.96f
-    const val animMs = 220
+    const val animMs = FlatMotion.STANDARD
 }

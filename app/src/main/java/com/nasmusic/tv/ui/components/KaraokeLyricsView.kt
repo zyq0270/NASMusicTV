@@ -35,6 +35,7 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.delay
 import kotlin.math.pow
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * KARAOKE 模式专用歌词视图
@@ -87,7 +88,7 @@ private fun KaraokeLyricsViewInner(
     val progressMs = progressMsState.value
     if (lyrics == null || lyrics.isEmpty) {
         Column(
-            modifier = modifier.fillMaxWidth().padding(24.dp),
+            modifier = modifier.fillMaxWidth().padding(FlatSpace.s5),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -141,7 +142,7 @@ private fun KaraokeLyricsViewInner(
         ?: ((lyrics.lines[currentIndex].time) + 3000L)
 
     Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 72.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = FlatSpace.s8),
         horizontalAlignment = Alignment.Start
     ) {
         // 手机紧凑模式使用更小字号，保证两行歌词在窄屏上都能放下

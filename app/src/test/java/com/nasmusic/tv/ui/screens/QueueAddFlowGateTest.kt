@@ -72,21 +72,14 @@ class QueueAddFlowGateTest {
         val artist = flatten(source("ui/screens/ArtistDetailScreen.kt"))
         assertTrue("歌手页批量按钮没走只增不删入口", artist.contains("onClick = { onAddSongsToQueue(songs) }"))
         val mine = flatten(source("ui/screens/MineScreen.kt"))
+        // v1.12：我的页 3 tab（收藏/歌单/下载），收藏与下载工具行保留批量加入队列（只增不删）
         assertTrue(
-            "「我的」收藏 pane 没走只增不删入口",
-            mine.contains("onAddAllToQueue = { onAddSongsToQueue(mergedFavorites) }")
+            "「我的」收藏/下载 tab 没走只增不删入口",
+            mine.contains("onClick = { onAddSongsToQueue(songs) }")
         )
-        // 「我的」的两个批量入口分别使用收藏合并结果与歌曲列表；
-        // 只要求都走只增不删入口，不要求两处实参是同一个片段。
-        val addArguments = Regex("""onAddSongsToQueue\(\s*([^)]*?)\s*\)""")
-            .findAll(mine)
-            .map { it.groupValues[1].trim() }
-            .toList()
-        assertEquals("「我的」应恰好有两处批量加入入口", 2, addArguments.size)
-        assertEquals(
-            "「我的」批量加入实参必须是收藏合并结果与歌曲列表",
-            setOf("mergedFavorites", "songs"),
-            addArguments.toSet()
+        assertTrue(
+            "MineScreen 必须保留 onAddSongsToQueue 参数",
+            mine.contains("onAddSongsToQueue: (List<Song>) -> Unit")
         )
     }
 

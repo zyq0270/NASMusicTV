@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +37,9 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /** 音量单次步进（0–100 的 5%） */
 private const val VOLUME_STEP_PCT = 5
@@ -112,13 +114,9 @@ fun VolumeControl(
                     }
                 } else false
             },
-            shape = RoundedCornerShape(6.dp),
-            focusedScale = 1.05f,
-            animationDurationMs = 150,
-            containerColor = NasMusicColors.Surface.copy(alpha = 0.8f),
-            focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.28f),
+            shape = FlatShape.xs,
+            animationDurationMs = FlatMotion.QUICK,
             contentColor = NasMusicColors.TextPrimary,
-            focusedContentColor = NasMusicColors.Primary,
             pressedScale = 0.97f,
             focusBorderColor = NasMusicColors.FocusRing.copy(alpha = 0.7f)
         ) {
@@ -136,7 +134,7 @@ fun VolumeControl(
             Row(
                 modifier = modifier,
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)
             ) {
                 VolumeStepButton(text = "-") {
                     applyStep(-VOLUME_STEP_PCT)
@@ -154,13 +152,9 @@ fun VolumeControl(
             FocusableSurface(
                 onClick = { expanded = true },
                 modifier = modifier,
-                shape = RoundedCornerShape(6.dp),
-                focusedScale = 1.05f,
-                animationDurationMs = 150,
-                containerColor = NasMusicColors.Surface.copy(alpha = 0.8f),
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.28f),
+                shape = FlatShape.xs,
+                animationDurationMs = FlatMotion.QUICK,
                 contentColor = NasMusicColors.TextPrimary,
-                focusedContentColor = NasMusicColors.Primary,
                 pressedScale = 0.97f,
                 focusBorderColor = NasMusicColors.FocusRing.copy(alpha = 0.7f)
             ) {
@@ -181,12 +175,12 @@ private fun VolumeChipContent(
 ) {
     if (expanded) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)
             ) {
                 Text(
                     text = "-",
@@ -202,7 +196,7 @@ private fun VolumeChipContent(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
-                    VolumeFillBar(volume = volume, modifier = Modifier.fillMaxWidth().padding(top = 3.dp))
+                    VolumeFillBar(volume = volume, modifier = Modifier.fillMaxWidth().padding(top = FlatSpace.s1))
                 }
                 Text(
                     text = "+",
@@ -217,7 +211,7 @@ private fun VolumeChipContent(
                     color = NasMusicColors.TextSecondary,
                     fontSize = FontSize.small(),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 3.dp)
+                    modifier = Modifier.padding(top = FlatSpace.s1)
                 )
             }
         }
@@ -226,7 +220,7 @@ private fun VolumeChipContent(
             text = stringResource(R.string.nowplaying_volume) + " $percent%",
             color = NasMusicColors.TextPrimary,
             fontSize = FontSize.small(),
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
         )
     }
 }
@@ -242,18 +236,14 @@ private fun VolumeCenterSurface(
     FocusableSurface(
         onClick = onClick,
         modifier = Modifier.height(portraitTouchTarget(40.dp)),
-        shape = RoundedCornerShape(6.dp),
-        focusedScale = 1.03f,
-        animationDurationMs = 150,
-        containerColor = NasMusicColors.Surface.copy(alpha = 0.7f),
-        focusedContainerColor = NasMusicColors.Surface.copy(alpha = 0.9f),
+        shape = FlatShape.xs,
+        animationDurationMs = FlatMotion.QUICK,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.TextPrimary,
         pressedScale = 0.98f,
         showFocusBorder = false
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s1),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -262,7 +252,7 @@ private fun VolumeCenterSurface(
                 fontSize = FontSize.button(),
                 fontWeight = FontWeight.Bold
             )
-            VolumeFillBar(volume = volume, modifier = Modifier.width(64.dp).padding(top = 2.dp))
+            VolumeFillBar(volume = volume, modifier = Modifier.width(64.dp).padding(top = FlatSpace.s1))
         }
     }
 }
@@ -274,13 +264,9 @@ private fun VolumeStepButton(text: String, onClick: () -> Unit) {
     FocusableSurface(
         onClick = onClick,
         modifier = Modifier.size(portraitTouchTarget(44.dp)),
-        shape = RoundedCornerShape(6.dp),
-        focusedScale = 1.08f,
-        animationDurationMs = 150,
-        containerColor = NasMusicColors.Surface,
+        shape = FlatShape.xs,
+        animationDurationMs = FlatMotion.QUICK,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
-        focusedContentColor = NasMusicColors.Primary,
         pressedScale = 0.95f,
         focusBorderColor = NasMusicColors.FocusRing.copy(alpha = 0.6f)
     ) {
@@ -301,14 +287,14 @@ private fun VolumeFillBar(volume: Float, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .height(4.dp)
-            .clip(RoundedCornerShape(2.dp))
+            .clip(FlatShape.xs)
             .background(NasMusicColors.SurfaceVariant)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth(volume.coerceIn(0f, 1f))
                 .height(4.dp)
-                .background(NasMusicColors.Primary, RoundedCornerShape(2.dp))
+                .background(NasMusicColors.Primary, FlatShape.xs)
         )
     }
 }

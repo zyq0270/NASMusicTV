@@ -20,8 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,10 +43,14 @@ import com.nasmusic.tv.data.model.PlayMode
 import com.nasmusic.tv.data.model.VisualizerTheme
 import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
+import com.nasmusic.tv.ui.components.flatSelectedUnderline
 import com.nasmusic.tv.ui.components.adaptiveColumns
 import com.nasmusic.tv.ui.components.portraitTouchTarget
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * R-2 拆分：设置页共享组件（原 SettingsScreen.kt 私有组件迁出并放开可见性）。
@@ -61,7 +65,7 @@ internal fun SectionTitle(text: String) {
         text = text,
         color = NasMusicColors.Primary,
         fontSize = FontSize.subtitle(),
-        modifier = Modifier.padding(bottom = 12.dp, start = 4.dp)
+        modifier = Modifier.padding(bottom = FlatSpace.s3, start = FlatSpace.s1)
     )
 }
 
@@ -83,17 +87,17 @@ internal fun SettingsGroupCard(
             .fillMaxWidth()
             .padding(bottom = SettingsTokens.cardGap)
             .clip(SettingsTokens.cardShape)
-            .background(NasMusicColors.Surface.copy(alpha = 0.45f))
-            .border(1.dp, NasMusicColors.Border, SettingsTokens.cardShape)
+            .background(NasMusicColors.Surface)
+            .border(1.dp, NasMusicColors.Hairline, SettingsTokens.cardShape)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = FlatSpace.s4, end = FlatSpace.s4, top = FlatSpace.s4, bottom = FlatSpace.s2),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .width(3.dp).height(14.dp)
-                    .background(NasMusicColors.Primary, RoundedCornerShape(2.dp))
+                    .background(NasMusicColors.Primary, FlatShape.xs)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
@@ -108,7 +112,7 @@ internal fun SettingsGroupCard(
                 text = description,
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.small(),
-                modifier = Modifier.padding(start = 27.dp, end = 16.dp, bottom = 6.dp)
+                modifier = Modifier.padding(start = FlatSpace.s5, end = FlatSpace.s4, bottom = FlatSpace.s2)
             )
         }
         Column(
@@ -153,35 +157,14 @@ internal fun SettingsTile(
     val accent = if (danger) NasMusicColors.Warning else NasMusicColors.Primary
     FocusableSurface(
         onClick = { if (enabled) onClick() },
-        modifier = modifier.padding(vertical = if (chip) 0.dp else 4.dp),
+        modifier = modifier.padding(vertical = if (chip) 0.dp else FlatSpace.s1),
         shape = if (chip) SettingsTokens.chipShape else SettingsTokens.rowShape,
-        focusedScale = when {
-            !enabled -> SettingsTokens.focusScaleDisabled
-            chip -> SettingsTokens.focusScaleChip
-            else -> SettingsTokens.focusScaleRow
-        },
         pressedScale = if (chip) SettingsTokens.pressScaleChip else SettingsTokens.pressScaleRow,
         animationDurationMs = SettingsTokens.animMs,
-        containerColor = when {
-            !enabled -> NasMusicColors.Surface.copy(alpha = 0.5f)
-            selected -> accent.copy(alpha = 0.18f)
-            else -> NasMusicColors.Surface
-        },
         contentColor = when {
             !enabled -> NasMusicColors.TextSecondary
             selected -> accent
             danger -> NasMusicColors.Warning
-            else -> NasMusicColors.TextPrimary
-        },
-        focusedContainerColor = when {
-            !enabled -> NasMusicColors.SurfaceVariant
-            selected -> accent.copy(alpha = 0.3f)
-            danger -> accent.copy(alpha = 0.18f)
-            else -> NasMusicColors.Primary.copy(alpha = 0.15f)
-        },
-        focusedContentColor = when {
-            !enabled -> NasMusicColors.TextSecondary
-            danger -> accent
             else -> NasMusicColors.TextPrimary
         },
         focusBorderColor = NasMusicColors.FocusRing.copy(alpha = 0.6f),
@@ -268,7 +251,7 @@ internal fun SwitchTrack(checked: Boolean, enabled: Boolean = true) {
             fontSize = FontSize.caption(),
             modifier = Modifier
                 .align(if (checked) Alignment.CenterEnd else Alignment.CenterStart)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = FlatSpace.s2),
         )
         val travel by animateDpAsState(
             targetValue = if (checked) 0.dp else SettingsTokens.switchThumbTravel,
@@ -336,7 +319,7 @@ internal fun SettingsHint(text: String, modifier: Modifier = Modifier) {
         text = text,
         color = NasMusicColors.TextSecondary,
         fontSize = FontSize.small(),
-        modifier = modifier.padding(start = 4.dp, bottom = 8.dp),
+        modifier = modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2),
     )
 }
 
@@ -358,7 +341,7 @@ internal fun PlayModeSelector(
             text = stringResource(R.string.settings_play_mode),
             color = NasMusicColors.TextPrimary,
             fontSize = FontSize.button(),
-            modifier = Modifier.padding(start = 4.dp, top = 8.dp)
+            modifier = Modifier.padding(start = FlatSpace.s1, top = FlatSpace.s2)
         )
         SettingsHint(description)
         // v2.39.0 真机反馈：竖屏 407dp 一行放不下 4 枚「默认播放模式」芯片，第 4 枚被挤没
@@ -414,6 +397,7 @@ internal fun SettingActionButton(
      * 它们此前与普通按钮毫无差别，用户看不出"点下去会没东西"。
      */
     danger: Boolean = false,
+    selected: Boolean = false,
 ) {
     SettingsTile(
         onClick = onClick,
@@ -422,6 +406,14 @@ internal fun SettingActionButton(
         danger = danger,
     ) {
         SettingsTileBody(label = label, description = description) {
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = stringResource(R.string.cd_action_selected),
+                    tint = NasMusicColors.Primary,
+                    modifier = Modifier.size(FlatIconSize.medium)
+                )
+            }
             if (trailing == Trail.Arrow) {
                 Text(
                     text = "›",
@@ -443,14 +435,14 @@ internal fun BackupFileRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = FlatSpace.s1),
         verticalAlignment = Alignment.CenterVertically
     ) {
         SettingsTile(
             onClick = onRestore,
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 12.dp),
+                .padding(end = FlatSpace.s3),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth()
@@ -494,7 +486,7 @@ internal fun BackupFileRow(
                     color = NasMusicColors.Warning,
                     fontSize = FontSize.body(),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxSize().padding(vertical = 20.dp)
+                    modifier = Modifier.fillMaxSize().padding(vertical = FlatSpace.s5)
                 )
             }
         }
@@ -583,7 +575,7 @@ private fun SettingsLabelValueRow(
             fontSize = valueFontSize,
             fontWeight = valueWeight,
             textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            modifier = Modifier.weight(1.5f).padding(start = 16.dp)
+            modifier = Modifier.weight(1.5f).padding(start = FlatSpace.s4)
         )
     }
 }
@@ -660,7 +652,9 @@ internal fun SettingsChip(
 ) {
     SettingsTile(
         onClick = onClick,
-        modifier = modifier.height(portraitTouchTarget(48.dp)),
+        modifier = modifier.height(portraitTouchTarget(48.dp))
+            // 选中 = 主色文字 + 2dp 下划线（FINAL-SPEC §3.3，chip 左右内缩 12dp）
+            .flatSelectedUnderline(selected, NasMusicColors.Primary, horizontalInset = 12.dp),
         selected = selected,
         chip = true,
     ) {
@@ -752,11 +746,11 @@ internal fun SettingsInfoRow(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(
-            start = SettingsTokens.rowHPadding + if (indent) 16.dp else 0.dp,
+            start = SettingsTokens.rowHPadding + if (indent) FlatSpace.s4 else 0.dp,
             end = SettingsTokens.rowHPadding,
         )
     ) {
-        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Box(modifier = Modifier.fillMaxWidth().padding(vertical = FlatSpace.s1)) {
             SettingsLabelValueRow(
                 label = label,
                 value = value,
@@ -770,7 +764,7 @@ internal fun SettingsInfoRow(
                 text = description,
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.caption(),
-                modifier = Modifier.padding(bottom = 4.dp)
+                modifier = Modifier.padding(bottom = FlatSpace.s1)
             )
         }
     }

@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,11 +20,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.ui.components.FocusableSurface
+import com.nasmusic.tv.ui.theme.FlatIconSize
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 居中加载动画 + 可选文字
@@ -71,12 +78,13 @@ fun ErrorDisplay(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(FlatSpace.s3)
         ) {
-            Text(
-                text = "⚠",
-                color = NasMusicColors.Warning,
-                fontSize = FontSize.display()
+            Icon(
+                imageVector = Icons.Filled.Warning,
+                contentDescription = null,
+                tint = NasMusicColors.Warning,
+                modifier = Modifier.size(FlatIconSize.large)
             )
             Text(
                 text = resolvedMessage,
@@ -87,19 +95,15 @@ fun ErrorDisplay(
             if (onRetry != null) {
                 FocusableSurface(
                     onClick = onRetry,
-                    shape = RoundedCornerShape(8.dp),
-                    focusedScale = 1.08f,
-                    animationDurationMs = 150,
-                    containerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
-                    focusedContainerColor = NasMusicColors.Primary,
-                    contentColor = NasMusicColors.OnPrimary,
-                    focusedContentColor = NasMusicColors.OnPrimary
-                ) {
+                    shape = FlatShape.sm,
+                    animationDurationMs = FlatMotion.QUICK,
+                    contentColor = NasMusicColors.Primary,
+                    ) {
                     Text(
                         text = stringResource(R.string.list_retry),
-                        color = NasMusicColors.OnPrimary,
+                        color = NasMusicColors.Primary,
                         fontSize = FontSize.button(),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
                     )
                 }
             }
@@ -125,12 +129,13 @@ fun EmptyState(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(FlatSpace.s3)
         ) {
-            Text(
-                text = "📭",
-                color = NasMusicColors.TextSecondary,
-                fontSize = FontSize.display()
+            Icon(
+                imageVector = Icons.Filled.Inbox,
+                contentDescription = null,
+                tint = NasMusicColors.TextSecondary,
+                modifier = Modifier.size(FlatIconSize.large)
             )
             Text(
                 text = resolvedMessage,
@@ -141,19 +146,15 @@ fun EmptyState(
             if (actionText != null && onAction != null) {
                 FocusableSurface(
                     onClick = onAction,
-                    shape = RoundedCornerShape(8.dp),
-                    focusedScale = 1.08f,
-                    animationDurationMs = 150,
-                    containerColor = NasMusicColors.Surface.copy(alpha = 0.7f),
-                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+                    shape = FlatShape.sm,
+                    animationDurationMs = FlatMotion.QUICK,
                     contentColor = NasMusicColors.TextPrimary,
-                    focusedContentColor = NasMusicColors.Primary
-                ) {
+                    ) {
                     Text(
                         text = actionText,
                         color = NasMusicColors.TextPrimary,
                         fontSize = FontSize.button(),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
                     )
                 }
             }

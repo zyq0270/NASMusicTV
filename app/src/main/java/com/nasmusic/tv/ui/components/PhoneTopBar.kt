@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -45,6 +44,9 @@ import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.theme.ScreenOrientationPref
 import kotlin.math.cos
 import kotlin.math.sin
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 竖屏顶部栏（v2.36.0，方案 §4.0 / §8.6）。
@@ -75,13 +77,13 @@ fun PhoneTopBar(
             .statusBarsPadding()
             .displayCutoutPadding()
             .height(56.dp)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = FlatSpace.s4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(32.dp)
-                .background(NasMusicColors.Primary, RoundedCornerShape(8.dp)),
+                .background(NasMusicColors.Primary, FlatShape.sm),
             contentAlignment = Alignment.Center
         ) {
             Text(text = "\u266A", color = NasMusicColors.OnPrimary, fontSize = FontSize.button())
@@ -97,7 +99,7 @@ fun PhoneTopBar(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
         ) {
             // 搜索：与现状 HomeBranch / NowPlayingBranch 的「搜索」按钮行为一致
             // v2.36.2：图标 20dp → 28dp（与横竖屏切换、底部导航放大后的观感一致）
@@ -313,15 +315,11 @@ private fun PhoneTopBarIconButton(
         modifier = modifier
             .size(PHONE_TOUCH_TARGET)
             .semantics { this.contentDescription = contentDescription },
-        shape = RoundedCornerShape(8.dp),
-        containerColor = Color.Transparent,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+        shape = FlatShape.sm,
         // P2-34：手机触摸没有焦点边框，按下高亮是唯一的"已响应"视觉反馈
         pressedContainerColor = NasMusicColors.Primary.copy(alpha = 0.35f),
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary,
-        focusedScale = 1.08f,
-        animationDurationMs = 150,
+        animationDurationMs = FlatMotion.QUICK,
         pressedScale = 0.94f,
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

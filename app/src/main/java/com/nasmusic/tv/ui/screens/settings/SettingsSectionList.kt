@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.Composable
@@ -28,6 +27,9 @@ import com.nasmusic.tv.R
 import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 竖屏设置页 **一级**：分区列表（v2.36.0，方案 §4.6）。
@@ -44,24 +46,24 @@ internal fun SettingsSectionList(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(FlatSpace.s2),
     ) {
         item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = FlatSpace.s2)
             ) {
                 Box(
                     modifier = Modifier.size(32.dp).background(
                         NasMusicColors.Primary,
-                        shape = RoundedCornerShape(8.dp)
+                        shape = FlatShape.sm
                     ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Settings,
                         contentDescription = null,
-                        tint = NasMusicColors.TextPrimary,
+                        tint = NasMusicColors.OnPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -77,19 +79,15 @@ internal fun SettingsSectionList(
             FocusableSurface(
                 onClick = { onPick(section) },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                focusedScale = 1.02f,
-                animationDurationMs = 200,
-                containerColor = NasMusicColors.Surface,
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.22f),
+                shape = FlatShape.md,
+                animationDurationMs = FlatMotion.STANDARD,
                 contentColor = NasMusicColors.TextPrimary,
-                focusedContentColor = NasMusicColors.Primary,
                 pressedScale = 0.98f,
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
+                        .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s4),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -133,28 +131,24 @@ internal fun SettingsSectionBackHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 12.dp),
+            .padding(bottom = FlatSpace.s3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FocusableSurface(
             onClick = onBack,
-            shape = RoundedCornerShape(8.dp),
-            containerColor = NasMusicColors.Surface,
-            focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+            shape = FlatShape.sm,
             contentColor = NasMusicColors.TextPrimary,
-            focusedContentColor = NasMusicColors.Primary,
-            focusedScale = 1.08f,
-            animationDurationMs = 200,
+            animationDurationMs = FlatMotion.STANDARD,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "\u2190",
                     color = NasMusicColors.TextPrimary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(end = 6.dp)
+                    modifier = Modifier.padding(end = FlatSpace.s2)
                 )
                 Text(
                     text = stringResource(R.string.settings_section_back),

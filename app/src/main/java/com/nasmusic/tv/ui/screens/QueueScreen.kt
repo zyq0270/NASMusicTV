@@ -8,7 +8,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -51,6 +56,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +74,8 @@ import com.nasmusic.tv.ui.LocalListBackHandler
 import com.nasmusic.tv.ui.components.ConfirmDialog
 import com.nasmusic.tv.ui.components.CoverCarousel
 import com.nasmusic.tv.ui.components.FocusableSurface
+import com.nasmusic.tv.ui.components.flatFocusBar
+import com.nasmusic.tv.ui.components.focusRing
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.components.PHONE_TOUCH_TARGET
 import com.nasmusic.tv.ui.components.portraitTouchTarget
@@ -79,6 +87,10 @@ import com.nasmusic.tv.ui.theme.UiMode
 import com.nasmusic.tv.util.TimeUtils
 import com.nasmusic.tv.ui.components.common.SourceBadge
 import kotlinx.coroutines.launch
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 播放队列屏幕
@@ -168,11 +180,11 @@ fun QueueScreen(
             modifier = Modifier
                 .width(340.dp)
                 .fillMaxHeight()
-                .padding(end = 24.dp)
-                .clip(RoundedCornerShape(20.dp))
+                .padding(end = FlatSpace.s5)
+                .clip(FlatShape.lg)
                 .background(NasMusicColors.Surface)
                 .verticalScroll(rememberScrollState())
-                .padding(24.dp),
+                .padding(FlatSpace.s5),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 专辑封面（使用 CoverCarousel 支持多候选自动 fallback）
@@ -180,7 +192,7 @@ fun QueueScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(FlatShape.lg)
                     .background(NasMusicColors.SurfaceVariant)
             ) {
                 key(coverCandidates) {
@@ -216,43 +228,20 @@ fun QueueScreen(
             ) {
                 MiniIconButton(onClick = onPrevious, icon = Icons.Filled.SkipPrevious, contentDescription = "Previous")
                 Spacer(modifier = Modifier.width(12.dp))
-                var isPlayPauseFocused by remember { mutableStateOf(false) }
-                val ppAnimScale = remember { Animatable(1f) }
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .scale(ppAnimScale.value)
-                        .clip(CircleShape)
-                        .background(
-                            // 聚焦时整体变亮（Primary → PrimaryBright），与其他页主按钮一致
-                            if (isPlayPauseFocused) NasMusicColors.PrimaryBright
-                            else NasMusicColors.Primary,
-                            shape = CircleShape
-                        )
-                        .border(
-                            width = if (isPlayPauseFocused) 3.dp else 0.dp,
-                            color = if (isPlayPauseFocused) NasMusicColors.FocusRing else Color.Transparent,
-                            shape = CircleShape
-                        )
-                        .onFocusChanged { state ->
-                            isPlayPauseFocused = state.isFocused
-                            scope.launch {
-                                ppAnimScale.animateTo(
-                                    if (isPlayPauseFocused) 1.15f else 1f,
-                                    tween(200)
-                                )
-                            }
-                        }
-                        .focusable()
-                        .clickable { onPlayPause() },
-                    contentAlignment = Alignment.Center
+                FocusableSurface(
+                    onClick = onPlayPause,
+                    modifier = Modifier.size(56.dp),
+                    shape = CircleShape,
+                    contentColor = NasMusicColors.Primary
                 ) {
-                    Icon(imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        // 实底为 Primary / PrimaryBright → 前景必须用 OnPrimary
-                        tint = NasMusicColors.OnPrimary,
-                        modifier = Modifier.size(28.dp)
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            tint = LocalFocusableContentColor.current,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 MiniIconButton(onClick = onNext, icon = Icons.Filled.SkipNext, contentDescription = "Next")
@@ -272,7 +261,7 @@ fun QueueScreen(
             onRemoveSong = onRemoveSong,
             onClearQueue = requestClearQueue,
             onMoveItem = onMoveItem,
-            modifier = Modifier.fillMaxWidth().weight(1f).padding(start = 8.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f).padding(start = FlatSpace.s2),
         )
     }
     QueueClearConfirmDialog(showClearConfirm, onClearConfirm, onClearDismiss)
@@ -284,6 +273,7 @@ fun QueueScreen(
  * 竖屏（[isPhonePortrait]）：行尾 3 个操作按钮（↑ / ↓ / ✕）收敛为 1 个 **⋮ 菜单**
  * （方案 §4.5 / D8：不用长按，用显式按钮）。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QueueListPane(
     queue: List<Song>,
@@ -304,7 +294,23 @@ private fun QueueListPane(
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(text = stringResource(R.string.queue_title), color = NasMusicColors.TextPrimary, fontSize = if (isPhonePortrait) FontSize.title() else FontSize.displayLarge())
             Spacer(modifier = Modifier.weight(1f))
-            Text(text = stringResource(R.string.queue_song_count, queue.size), color = NasMusicColors.TextSecondary, fontSize = FontSize.button())
+            // 副标题：`N 首 · 总时长 X`（FINAL-SPEC §4.6 / 原型 queue 模板）
+            val totalSec = queue.sumOf { it.durationMs } / 1000
+            val subText = if (queue.isEmpty()) {
+                stringResource(R.string.queue_song_count, queue.size)
+            } else {
+                val durationText = if (totalSec >= 3600) {
+                    stringResource(R.string.queue_total_duration_hm, (totalSec / 3600).toInt(), ((totalSec % 3600) / 60).toInt())
+                } else {
+                    stringResource(R.string.queue_total_duration_m, (totalSec / 60).coerceAtLeast(1).toInt())
+                }
+                stringResource(R.string.queue_song_count_duration, queue.size, durationText)
+            }
+            Text(
+                text = subText,
+                color = NasMusicColors.TextSecondary,
+                fontSize = FontSize.button()
+            )
             if (queue.isNotEmpty()) {
                 Spacer(modifier = Modifier.width(if (isPhonePortrait) 12.dp else 24.dp))
                 QueueActionButton(text = stringResource(R.string.queue_clear), onClick = onClearQueue, icon = null)
@@ -335,35 +341,19 @@ private fun QueueListPane(
                     // 外层 Box(focusGroup) 承载背景/边框/缩放，onFocusChanged 用 hasFocus 追踪子树焦点
                     // 内部 Row 用兄弟级排列：左侧歌曲内容(clickable) + 右侧操作按钮
                     var isRowFocused by remember { mutableStateOf(false) }
-                    val animScale = remember { Animatable(1f) }
-                    val scope = rememberCoroutineScope()
 
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusGroup()
-                            .scale(animScale.value)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(
-                                color = if (isRowFocused || isCurrent) NasMusicColors.Primary.copy(alpha = 0.2f) else NasMusicColors.Surface.copy(alpha = 0.5f)
-                            )
-                            .border(
-                                width = if (isRowFocused) 2.dp else 0.dp,
-                                color = if (isRowFocused) NasMusicColors.FocusRing.copy(alpha = 0.6f) else Color.Transparent,
-                                shape = RoundedCornerShape(6.dp)
-                            )
-                            .onFocusChanged { state ->
-                                isRowFocused = state.hasFocus
-                                scope.launch {
-                                    animScale.animateTo(
-                                        if (isRowFocused) 1.02f else 1f,
-                                        tween(200)
-                                    )
-                                }
-                            }
+                            .clip(FlatShape.xs)
+                            .background(Color.Transparent)
+                            .onFocusChanged { state -> isRowFocused = state.hasFocus }
+                            .flatFocusBar(visible = isRowFocused, color = NasMusicColors.FocusRing)
+                            .focusRing(shape = FlatShape.xs, color = NasMusicColors.FocusRing, visible = isRowFocused)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().height(if (isPhonePortrait) 72.dp else 100.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().height(if (isPhonePortrait) 72.dp else 100.dp).padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             // 左侧可聚焦+可点击区域（点击播放歌曲）
@@ -371,7 +361,11 @@ private fun QueueListPane(
                                 modifier = Modifier
                                     .weight(1f)
                                     .then(if (index == 0) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
-                                    .clickable { onPlaySong(index) },
+                                    // v1.12：长按 OK = 上下文菜单（加速路径）；行内按钮保留保底
+                                    .combinedClickable(
+                                        onClick = { onPlaySong(index) },
+                                        onLongClick = { menuIndex = index },
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -400,14 +394,14 @@ private fun QueueListPane(
                             } else {
                                 if (index > 0) {
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    MoveButton(text = "↑", onClick = { onMoveItem(index, index - 1) })
+                                    MoveButton(icon = Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.cd_action_move_up), onClick = { onMoveItem(index, index - 1) })
                                 }
                                 if (index < queue.lastIndex) {
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    MoveButton(text = "↓", onClick = { onMoveItem(index, index + 1) })
+                                    MoveButton(icon = Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.cd_action_move_down), onClick = { onMoveItem(index, index + 1) })
                                 }
                                 Spacer(modifier = Modifier.width(4.dp))
-                                MoveButton(text = "✕", onClick = { onRemoveSong(index) })
+                                MoveButton(icon = Icons.Filled.Close, contentDescription = stringResource(R.string.cd_action_delete), onClick = { onRemoveSong(index) })
                             }
                         }
                     }
@@ -435,22 +429,18 @@ private fun QueueListPane(
  * 竖屏队列行 ⋮ 按钮：**[PHONE_TOUCH_TARGET]（56 Compose dp ≈ 45.9 物理 dp ≥ 44）**。
  *
  * ⚠️ 早期写成 48dp 并注释「44dp+ 触摸目标」属物理/Compose 口径混用（方案 §2.7 / P0-26）。
- * 队列行 `height(72.dp).padding(vertical = 8.dp)` → 内容高恰好 56dp，按钮填满即达上限。
+ * 队列行 `height(72.dp).padding(vertical = FlatSpace.s2)` → 内容高恰好 56dp，按钮填满即达上限。
  */
 @Composable
 private fun PortraitRowMenuButton(onClick: () -> Unit) {
     FocusableSurface(
         onClick = onClick,
         modifier = Modifier.size(PHONE_TOUCH_TARGET),
-        shape = RoundedCornerShape(8.dp),
-        containerColor = Color.Transparent,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+        shape = FlatShape.sm,
         // P2-34：手机触摸没有焦点边框，按下高亮是唯一的"已响应"视觉反馈
         pressedContainerColor = NasMusicColors.Primary.copy(alpha = 0.35f),
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary,
-        focusedScale = 1.06f,
-        animationDurationMs = 150,
+        animationDurationMs = FlatMotion.QUICK,
         pressedScale = 0.94f,
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -486,7 +476,7 @@ private fun QueueItemActionMenu(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .background(NasMusicColors.Surface)
-                .padding(vertical = 12.dp),
+                .padding(vertical = FlatSpace.s3),
         ) {
             QueueMenuItem(stringResource(R.string.queue_action_play_now), onPlayNow)
             if (canMoveUp) QueueMenuItem(stringResource(R.string.queue_action_move_up), onMoveUp)
@@ -501,19 +491,15 @@ private fun QueueMenuItem(label: String, onClick: () -> Unit) {
     FocusableSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(0.dp),
-        focusedScale = 1.0f,
-        animationDurationMs = 120,
-        containerColor = Color.Transparent,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.18f),
+        shape = FlatShape.none,
+        animationDurationMs = FlatMotion.QUICK,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary,
     ) {
         Text(
             text = label,
             color = LocalFocusableContentColor.current,
             fontSize = FontSize.body(),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s4),
         )
     }
 }
@@ -531,15 +517,15 @@ private fun PortraitQueueHeader(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(FlatShape.md)
             .background(NasMusicColors.Surface)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = FlatSpace.s3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(FlatShape.xs)
                 .background(NasMusicColors.SurfaceVariant)
         ) {
             key(coverCandidates) {
@@ -580,57 +566,36 @@ private fun PortraitQueueHeader(
 fun QueueActionButton(text: String, onClick: () -> Unit, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     FocusableSurface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        focusedScale = 1.08f,
-        animationDurationMs = 250,
-        containerColor = NasMusicColors.Surface,
+        shape = FlatShape.lg,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContainerColor = NasMusicColors.Danger.copy(alpha = 0.85f),
-        focusedContentColor = NasMusicColors.OnDanger,
         pressedScale = 0.95f
     ) {
-        Text(text = text, color = LocalFocusableContentColor.current, fontSize = FontSize.button(), modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+        Text(text = text, color = LocalFocusableContentColor.current, fontSize = FontSize.button(), modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3))
     }
 }
 
 @Composable
-private fun MoveButton(text: String, onClick: () -> Unit) {
+private fun MoveButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
     // 使用 Box + focusable + clickable 替代 FocusableSurface，确保在 focusGroup 内可独立聚焦
     var isFocused by remember { mutableStateOf(false) }
-    val animScale = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
 
     Box(
         modifier = Modifier
             .widthIn(min = 48.dp)
-            .scale(animScale.value)
-            .clip(RoundedCornerShape(6.dp))
-            .background(
-                color = if (isFocused) NasMusicColors.Primary.copy(alpha = 0.3f) else NasMusicColors.SurfaceVariant
-            )
-            .border(
-                width = if (isFocused) 2.dp else 0.dp,
-                color = if (isFocused) NasMusicColors.FocusRing else Color.Transparent,
-                shape = RoundedCornerShape(6.dp)
-            )
-            .onFocusChanged { state ->
-                isFocused = state.isFocused
-                scope.launch {
-                    animScale.animateTo(
-                        if (isFocused) 1.1f else 1f,
-                        tween(150)
-                    )
-                }
-            }
+            .background(Color.Transparent, FlatShape.xs)
+            .onFocusChanged { state -> isFocused = state.isFocused }
             .focusable()
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .focusRing(shape = FlatShape.xs, color = NasMusicColors.FocusRing, visible = isFocused)
+            .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            fontSize = FontSize.button(),
-            color = if (isFocused) NasMusicColors.Primary else NasMusicColors.TextPrimary
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (isFocused) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+            modifier = Modifier.size(FlatIconSize.medium)
         )
     }
 }
@@ -642,12 +607,8 @@ fun MiniIconButton(onClick: () -> Unit, icon: androidx.compose.ui.graphics.vecto
         // 竖屏下 44dp 只有 36.1 物理 dp ❌ → 走 §2.7 换算抬到 56dp（TV/横屏保持 44dp，B1）
         modifier = Modifier.size(portraitTouchTarget(44.dp)),
         shape = CircleShape,
-        focusedScale = 1.15f,
-        animationDurationMs = 250,
-        containerColor = NasMusicColors.SurfaceVariant,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
-        focusedContentColor = NasMusicColors.TextPrimary,
         pressedScale = 0.90f
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

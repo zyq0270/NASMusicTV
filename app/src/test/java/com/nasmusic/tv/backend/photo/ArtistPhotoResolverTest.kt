@@ -251,7 +251,9 @@ class ArtistPhotoResolverTest {
         // ⛔ 绝不把 A 的 id 配 B 的名字
         assertEquals(2, adapter.photoCalls.size)
         assertTrue(adapter.photoCalls.all { it.first == null })
-        assertEquals(listOf("周杰伦", "杨瑞代"), adapter.photoCalls.map { it.second })
+        // 两位艺人是并发解析的（Dispatchers.IO + 真实 HTTP 桩）⇒ 后端调用先后顺序不确定，
+        // 这里只断言「调用了哪两个名字」（集合口径），顺序由上面 groups 的 awaitAll 保序断言守。
+        assertEquals(setOf("周杰伦", "杨瑞代"), adapter.photoCalls.map { it.second }.toSet())
     }
 
     @Test

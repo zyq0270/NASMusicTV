@@ -10,6 +10,7 @@ class HistoryPrefs internal constructor(private val prefs: AppPreferences) {
     val playCounts = prefs.playCounts
 
     suspend fun recordSearch(query: String) = prefs.recordSearch(query)
+    suspend fun clearSearchHistory() = prefs.clearSearchHistory()
     suspend fun recordPlayWithSong(song: com.nasmusic.tv.data.model.Song) = prefs.recordPlayWithSong(song)
     suspend fun addPlayRecord(record: com.nasmusic.tv.data.model.PlayRecord) = prefs.addPlayRecord(record)
     suspend fun getPlayRecords(): List<com.nasmusic.tv.data.model.PlayRecord> = prefs.getPlayRecords()

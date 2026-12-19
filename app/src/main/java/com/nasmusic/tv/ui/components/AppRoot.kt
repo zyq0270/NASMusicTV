@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,7 +41,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -73,6 +74,7 @@ import com.nasmusic.tv.ui.screens.LibraryTab
 import com.nasmusic.tv.ui.screens.MineScreen
 
 import com.nasmusic.tv.ui.screens.NowPlayingScreen
+import com.nasmusic.tv.ui.screens.PortraitNowPlayingBar
 import com.nasmusic.tv.ui.screens.PlaylistManagementScreen
 import com.nasmusic.tv.ui.screens.PlaylistPickerDialog
 import com.nasmusic.tv.ui.screens.QueueScreen
@@ -95,6 +97,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nasmusic.tv.ui.screens.library.MetadataCleanupScreen
 import com.nasmusic.tv.ui.viewmodel.MetadataCleanupViewModel
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -128,6 +134,10 @@ fun AppRoot(
     val queueOriginScreen by viewModel.navVM.queueOrigin.collectAsState(initial = null)
     // G7-01：详情页来源（首页卡 / 播放页歌手名 / 曲库都可能进入详情）
     val detailOriginScreen by viewModel.navVM.detailOrigin.collectAsState(initial = null)
+    // v1.12 D3：均衡器来源记忆（设置 / 播放页 → BACK 回来源，缺省回设置）
+    val equalizerOriginScreen by viewModel.navVM.equalizerOrigin.collectAsState(initial = null)
+    // v1.12：全局搜索弹层（顶栏 ⌕ / 键盘 /）与当前查询词
+    val globalSearchOpen by viewModel.globalSearchOpen.collectAsState(initial = false)
     // M38：顶层**只订 currentSong**。原先整体收集 playerState（queue / currentIndex /
     // currentSong 三元组），而 AppRoot 只用得到 currentSong ⇒ 往队列里加一首歌、播完一首换
     // currentIndex，都会驱动整棵 UI 树（导航栏 + 各 Screen 分支）重组。三元组本身仍保持
@@ -268,7 +278,7 @@ fun AppRoot(
     val navBackHandler = LocalNavigateBackHandler.current
     LaunchedEffect(
         currentScreen, isImmersiveMode.value, showMv, showKaraoke, showVisualizer,
-        settingsSection, queueOriginScreen, detailOriginScreen
+        settingsSection, queueOriginScreen, detailOriginScreen, equalizerOriginScreen
     ) {
         // C-2 修正说明：初版审查把 when/if-else 分支里的 {{ ... }} 误判为 no-op（lambda 内 lambda）。
         // 实测编译行为：when/if 分支的 { } 按“块”解析，{{ X }} = 块 + 尾部 lambda 表达式，
@@ -294,6 +304,12 @@ fun AppRoot(
             viewModel.navVM.clearDetailOrigin()
         }
         val closeSettingsSection: () -> Unit = { viewModel.navVM.closeSettingsSection() }
+        // v1.12 D3：均衡器 BACK 回进入前页面（无来源回设置），消费后清除
+        val backFromEqualizer: () -> Unit = {
+            val origin = equalizerOriginScreen
+            viewModel.navVM.clearEqualizerOrigin()
+            if (origin != null) viewModel.navVM.navigateTo(origin) else navSettings()
+        }
         val handler: (() -> Unit)? = when {
             isImmersiveMode.value -> exitImmersive
             // 全屏可视化舞台：BACK 退出舞台，而非应用退出确认
@@ -312,7 +328,7 @@ fun AppRoot(
             // ── 设置域子页面：BACK 返回设置主菜单（入口唯一：SettingsBranch）──
             // 修复：均衡器/播放统计此前落入 else 回首页，遥控器返回键无法回到设置
             currentScreen == Screen.ServerConnect -> navSettings
-            currentScreen == Screen.Equalizer -> navSettings
+            currentScreen == Screen.Equalizer -> backFromEqualizer
             currentScreen == Screen.PlayStats -> navSettings
             currentScreen == Screen.QuickPickStats -> navSettings
             // ── "我的"域子页面：BACK 返回我的页（网盘 / 服务端歌单入口唯一：MineBranch）──
@@ -343,9 +359,8 @@ fun AppRoot(
                         orientationScope.launch { viewModel.prefs.display.setScreenOrientation(next) }
                     },
                     onNavigateToSearch = {
-                        // 与 HomeBranch / NowPlayingBranch 的「搜索」按钮行为一致
-                        viewModel.selectLibraryTab(LibraryTab.SEARCH)
-                        viewModel.navVM.navigateTo(Screen.Library)
+                        // v1.12 E73：唯一搜索入口 = 全局搜索弹层
+                        viewModel.openGlobalSearch()
                     },
                     onNavigateToSettings = {
                         // v2.36.1：设置入口从底部导航（PhoneNavBar）上移到顶栏齿轮按钮，
@@ -363,6 +378,11 @@ fun AppRoot(
                 TvTopNavBar(
                     currentScreen = currentScreen,
                     onNavigate = { viewModel.navVM.navigateTo(it) },
+                    // v1.12：顶栏 4 项 + 右侧胶囊 / 搜索 / 队列（FINAL-SPEC §4.1 / E73）
+                    onOpenSearch = { viewModel.openGlobalSearch() },
+                    onOpenQueue = { viewModel.navVM.navigateTo(Screen.Queue) },
+                    onOpenNowPlaying = { viewModel.navVM.navigateTo(Screen.NowPlaying) },
+                    nowPlayingTitle = currentSong?.title,
                     // ⚠️ 仅手机横屏下发方向按钮：横屏走 TV 布局后 PhoneTopBar 不再渲染，
                     // 若不补一个，用户从竖屏切进横屏后就再也切不回竖屏（只能靠系统旋转）。
                     // ⛔ 显式判 PhoneLandscape 而非 `!= PhonePortrait` —— 后者会让 TV 也长出按钮。
@@ -526,6 +546,17 @@ fun AppRoot(
             // M38：currentSong 是 `by` 委托属性（collectAsState 的 State 委托），
             // 直接传参过不了智能转换（"Smart cast to 'Song' is impossible"）⇒ 先取本地 val。
             val miniPlayerSong = currentSong
+            if (currentScreen == Screen.NowPlaying) {
+                // v1.12 E76：竖屏播放页不显示 MiniPlayer，底部导航上方渲染五键播放栏
+                PortraitNowPlayingBar(
+                    onQueue = { viewModel.navVM.navigateTo(Screen.Queue) },
+                    onPrev = { viewModel.playerVM.previous() },
+                    onPlayPause = { viewModel.playerVM.playPause() },
+                    onNext = { viewModel.playerVM.next() },
+                    onMode = { viewModel.playerVM.togglePlayMode() },
+                    isPlaying = wantsToPlay,
+                )
+            }
             if (currentScreen != Screen.NowPlaying && miniPlayerSong != null) {
                 // 播放页自身即播放器，不重复显示 MiniPlayer
                 MiniPlayer(
@@ -573,6 +604,22 @@ fun AppRoot(
             onDismiss = { pickerSong = null }
         )
     }
+
+    // v1.12 全局搜索弹层（唯一搜索入口，FINAL-SPEC §4.18 / E73）
+    val searchHistoryItems by viewModel.searchHistory.collectAsState(initial = emptyList())
+    val enabledSearchSources by viewModel.searchVM.enabledSearchSources.collectAsState()
+    val libraryQuery by viewModel.librarySearchKeyword.collectAsState()
+    GlobalSearchDialog(
+        open = globalSearchOpen,
+        initialQuery = libraryQuery,
+        sources = enabledSearchSources,
+        history = searchHistoryItems,
+        onToggleSource = { source -> viewModel.searchVM.toggleSearchSource(source) },
+        onEnableAllSources = { viewModel.searchVM.enableAllSearchSources() },
+        onSubmit = { query -> viewModel.submitGlobalSearch(query) },
+        onClearHistory = { viewModel.clearSearchHistory() },
+        onDismiss = { viewModel.closeGlobalSearch() },
+    )
 
     // v2.35.0 多码率：单曲下载的码率选择面板（探测到多档可用时由 DownloadViewModel 弹出）
     val qpState by viewModel.downloadVM.qualityPicker.collectAsState()
@@ -645,6 +692,10 @@ private fun TvTopNavBar(
     showOrientationToggle: Boolean = false,
     orientationPref: String = ScreenOrientationPref.AUTO,
     onToggleOrientation: () -> Unit = {},
+    onOpenSearch: () -> Unit = {},
+    onOpenQueue: () -> Unit = {},
+    onOpenNowPlaying: () -> Unit = {},
+    nowPlayingTitle: String? = null,
 ) {
     // 播放页把**下**内边距收窄到 4dp：见上方「顶部空挡」表 —— 该页正文紧贴导航行，
     // 其余页面保持 16dp（它们头部自带标题行，不需要贴这么近）。
@@ -653,11 +704,11 @@ private fun TvTopNavBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = bottomPadding),
+            .padding(start = FlatSpace.s5, end = FlatSpace.s5, top = FlatSpace.s4, bottom = bottomPadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
-            modifier = Modifier.padding(end = 16.dp),
+            modifier = Modifier.padding(end = FlatSpace.s4),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -666,11 +717,11 @@ private fun TvTopNavBar(
                     .height(36.dp)
                     .background(
                         NasMusicColors.Primary,
-                        RoundedCornerShape(8.dp)
+                        FlatShape.sm
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text(text = "\u266A", color = NasMusicColors.TextPrimary, fontSize = FontSize.subtitle())
+                Text(text = "\u266A", color = NasMusicColors.OnPrimary, fontSize = FontSize.subtitle())
             }
             Spacer(modifier = Modifier.width(12.dp))
             Text(text = "NAS Music", color = NasMusicColors.TextPrimary, fontSize = FontSize.subtitle())
@@ -692,11 +743,6 @@ private fun TvTopNavBar(
                     onClick = { onNavigate(Screen.Home) }
                 )
                 NavItem(
-                    label = stringResource(R.string.nav_now_playing),
-                    selected = currentScreen == Screen.NowPlaying,
-                    onClick = { onNavigate(Screen.NowPlaying) }
-                )
-                NavItem(
                     label = stringResource(R.string.nav_library),
                     selected = currentScreen == Screen.Library,
                     onClick = { onNavigate(Screen.Library) }
@@ -707,16 +753,53 @@ private fun TvTopNavBar(
                     onClick = { onNavigate(Screen.Mine) }
                 )
                 NavItem(
-                    label = stringResource(R.string.nav_queue),
-                    selected = currentScreen == Screen.Queue,
-                    onClick = { onNavigate(Screen.Queue) }
-                )
-                NavItem(
                     label = stringResource(R.string.nav_settings),
                     selected = currentScreen == Screen.Settings,
                     onClick = { onNavigate(Screen.Settings) }
                 )
             }
+        }
+
+        // 右侧常驻 3 项：播放胶囊 / 搜索 / 队列（FINAL-SPEC §4.1 / §5.6）
+        Spacer(modifier = Modifier.width(FlatSpace.s3))
+        FocusableSurface(
+            onClick = onOpenNowPlaying,
+            shape = FlatShape.pill,
+            contentColor = NasMusicColors.TextSecondary,
+        ) {
+            Text(
+                text = nowPlayingTitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.nav_now_playing),
+                color = LocalFocusableContentColor.current,
+                fontSize = FontSize.small(),
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+            )
+        }
+        Spacer(modifier = Modifier.width(FlatSpace.s2))
+        FocusableSurface(
+            onClick = onOpenSearch,
+            shape = FlatShape.sm,
+            contentColor = NasMusicColors.TextSecondary,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Search,
+                contentDescription = stringResource(R.string.common_search),
+                tint = LocalFocusableContentColor.current,
+                modifier = Modifier.padding(FlatSpace.s2).size(FlatIconSize.medium),
+            )
+        }
+        Spacer(modifier = Modifier.width(FlatSpace.s2))
+        FocusableSurface(
+            onClick = onOpenQueue,
+            shape = FlatShape.sm,
+            contentColor = NasMusicColors.TextSecondary,
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.QueueMusic,
+                contentDescription = stringResource(R.string.nav_queue),
+                tint = LocalFocusableContentColor.current,
+                modifier = Modifier.padding(FlatSpace.s2).size(FlatIconSize.medium),
+            )
         }
 
         // 仅手机横屏：右上角方向切换（与竖屏 PhoneTopBar 的按钮位置一致）
@@ -741,20 +824,17 @@ private fun NavItem(
     FocusableSurface(
         onClick = onClick,
         modifier = modifier
-            .padding(horizontal = 4.dp)
-            .defaultMinSize(minHeight = 48.dp),
-        shape = RoundedCornerShape(10.dp),
-        focusedScale = 1.12f,
-        animationDurationMs = 250,
-        containerColor = Color.Transparent,
-        focusedContainerColor = if (selected) NasMusicColors.Primary.copy(alpha = 0.3f)
-                                else NasMusicColors.Primary.copy(alpha = 0.2f),
+            .padding(horizontal = FlatSpace.s1)
+            .defaultMinSize(minHeight = 48.dp)
+            // 选中 = 主色文字 + 底部 2dp 下划线（原型 topnav `.nav-i.on::after`）
+            .flatSelectedUnderline(selected, NasMusicColors.Primary),
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary,
         pressedScale = 0.96f
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(

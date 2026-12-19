@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -28,6 +27,9 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.RegisterDialogBackHandler
 import com.nasmusic.tv.ui.components.portraitTouchTarget
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 启动连接提示对话框
@@ -55,8 +57,8 @@ fun ConnectPromptDialog(
         Column(
             modifier = Modifier
                 .then(responsiveDialogSize(480.dp, scrollable = true))
-                .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                .padding(32.dp),
+                .background(NasMusicColors.Surface, FlatShape.lg)
+                .padding(FlatSpace.s6),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -78,7 +80,7 @@ fun ConnectPromptDialog(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s4, Alignment.CenterHorizontally)
             ) {
                 DialogButton(
                     label = stringResource(R.string.common_cancel),
@@ -111,14 +113,9 @@ private fun DialogButton(
             .width(140.dp)
             // 52dp 在竖屏只有 42.6 物理 dp ❌ → §2.7 换算抬到 56dp（TV/横屏保持 52dp，B1）
             .height(portraitTouchTarget(52.dp)),
-        shape = RoundedCornerShape(10.dp),
-        focusedScale = 1.08f,
-        animationDurationMs = 150,
-        containerColor = if (isPrimary) NasMusicColors.Primary else NasMusicColors.SurfaceVariant,
-        focusedContainerColor = if (isPrimary) NasMusicColors.Primary.copy(alpha = 0.85f)
-                                else NasMusicColors.Primary.copy(alpha = 0.25f),
-        contentColor = if (isPrimary) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
-        focusedContentColor = if (isPrimary) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.QUICK,
+        contentColor = if (isPrimary) NasMusicColors.Primary else NasMusicColors.TextPrimary,
         pressedScale = 0.95f,
         focusRequester = focusRequester,
         requestFocusOnLaunch = requestFocusOnLaunch
@@ -129,7 +126,7 @@ private fun DialogButton(
         ) {
             Text(
                 text = label,
-                color = if (isPrimary) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
+                color = if (isPrimary) NasMusicColors.Primary else NasMusicColors.TextPrimary,
                 fontSize = FontSize.button(),
                 fontWeight = FontWeight.Bold
             )

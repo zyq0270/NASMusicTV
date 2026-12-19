@@ -1,5 +1,11 @@
 package com.nasmusic.tv.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -27,9 +34,11 @@ import com.nasmusic.tv.data.cache.CacheLimitsSnapshot
 import com.nasmusic.tv.data.cache.CacheSize
 import com.nasmusic.tv.data.model.AppSettings
 import com.nasmusic.tv.data.model.OfflinePolicy
+import com.nasmusic.tv.ui.theme.FlatShape
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.delay
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /** 缓存分区状态 */
 data class CacheSettingsState(
@@ -121,6 +130,41 @@ internal fun CacheSettingsSection(
     }
     Column {
         SectionTitle(stringResource(R.string.settings_cache))
+        // v1.12：缓存页顶部 4 个统计卡（总占用 / 封面 / 歌词 / 剩余；无数据显示 —）
+        val hasSnapshot = snapshot.isNotEmpty()
+        val totalBytes = snapshot.values.sumOf { it.bytes }
+        val coverBytes = CacheInventory.entries
+            .filter { it.dir.contains("cover") || it.dir == "image_cache" || it.clearVia == "clearCoverCache" }
+            .sumOf { snapshot[it]?.bytes ?: 0L }
+        val lyricsBytes = CacheInventory.entries
+            .filter { it.dir.contains("lyric") || it.clearVia == "clearLyricsCache" }
+            .sumOf { snapshot[it]?.bytes ?: 0L }
+        val dash = "—"
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = FlatSpace.s3),
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+        ) {
+            CacheStatCard(
+                label = stringResource(R.string.settings_cache_stat_total),
+                value = if (hasSnapshot) formatBytes(totalBytes) else dash,
+                modifier = Modifier.weight(1f),
+            )
+            CacheStatCard(
+                label = stringResource(R.string.settings_cache_stat_cover),
+                value = if (hasSnapshot) formatBytes(coverBytes) else dash,
+                modifier = Modifier.weight(1f),
+            )
+            CacheStatCard(
+                label = stringResource(R.string.settings_cache_stat_lyrics),
+                value = if (hasSnapshot) formatBytes(lyricsBytes) else dash,
+                modifier = Modifier.weight(1f),
+            )
+            CacheStatCard(
+                label = stringResource(R.string.settings_cache_stat_free),
+                value = if (state.availableBytes > 0L) formatBytes(state.availableBytes) else dash,
+                modifier = Modifier.weight(1f),
+            )
+        }
         // 卡① 缓存策略（原歌词 tab 的歌词/封面缓存开关）
         SettingsGroupCard(title = stringResource(R.string.settings_group_cache_policy)) {
             SettingSwitch(label = stringResource(R.string.settings_cache_lyrics), description = stringResource(R.string.settings_cache_lyrics_desc), checked = state.settings.cacheLyrics, onClick = { actions.onToggleCacheLyrics(!state.settings.cacheLyrics) })
@@ -275,7 +319,7 @@ internal fun CacheSettingsSection(
                 text = stringResource(R.string.settings_netdisk_index_desc, state.baiduIndexScanned),
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.body(),
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2)
             )
             SettingActionButton(
                 label = stringResource(R.string.settings_baidu_index_clear),
@@ -296,4 +340,24 @@ private fun cacheGroupLabel(group: CacheGroup): Int = when (group) {
     CacheGroup.INDEX_DB -> R.string.settings_cache_group_index_db
     CacheGroup.MEDIA_MODEL -> R.string.settings_cache_group_media_model
     CacheGroup.APP_DATA -> R.string.settings_cache_group_app_data
+}
+
+
+/** 缓存统计卡（容器：surface1 + 1px hairline + FlatShape.md）。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun CacheStatCard(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .background(NasMusicColors.Surface, FlatShape.md)
+            .border(1.dp, NasMusicColors.Hairline, FlatShape.md)
+            .padding(FlatSpace.s3),
+    ) {
+        Text(text = label, color = NasMusicColors.TextSecondary, fontSize = FontSize.caption())
+        Text(text = value, color = NasMusicColors.TextPrimary, fontSize = FontSize.subtitle())
+    }
 }

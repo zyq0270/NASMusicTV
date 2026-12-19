@@ -249,7 +249,7 @@ try {
 //    动物摆位抛 ReferenceError，被业务代码的 catch 吞成「加载失败，已跳过」
 //    ⇒ 页面不报错、树能出来、**动物一只都没有**。
 //    ⇒ 这里从**源页面**动态抽导入名，逐个核对产物里有没有定义。
-const srcHtml = fs.readFileSync(path.join(ROOT, 'docs', 'globe-present.html'), 'utf8');
+const srcHtml = fs.readFileSync(path.join(ROOT, 'docs', 'archive', 'globe-present.html'), 'utf8');
 const importNames = [];
 for (const m of srcHtml.matchAll(/^\s*import\s+(?:\*\s+as\s+(\w+)|\{([^}]*)\})\s+from/gm)) {
   if (m[1]) { importNames.push(m[1]); continue; }

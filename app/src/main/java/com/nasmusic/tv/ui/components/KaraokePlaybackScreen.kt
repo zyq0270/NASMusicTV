@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
@@ -80,6 +81,10 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicBrushes
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.withContext
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * KARAOKE 全屏播放页面
@@ -218,11 +223,11 @@ fun KaraokePlaybackScreen(
                     .align(Alignment.TopEnd)
                     // 必须先于同 Box 中后声明的全屏背景/遮罩绘制，否则会被盖住
                     .zIndex(10f)
-                    .padding(24.dp)
+                    .padding(FlatSpace.s5)
                     .size(80.dp)
                     .alpha(if (controlsVisible) 1f else 0f)
-                    .background(Color(0xCC000000), RoundedCornerShape(8.dp))
-                    .padding(4.dp)
+                    .background(Color(0xCC000000), FlatShape.sm)
+                    .padding(FlatSpace.s1)
             )
         }
 
@@ -231,10 +236,10 @@ fun KaraokePlaybackScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 64.dp)
+                    .padding(top = FlatSpace.s8)
                     .zIndex(10f)
-                    .background(Color(0xDD000000), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                    .background(Color(0xDD000000), FlatShape.md)
+                    .padding(horizontal = FlatSpace.s5, vertical = FlatSpace.s4),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -266,10 +271,10 @@ fun KaraokePlaybackScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 64.dp)
+                    .padding(top = FlatSpace.s8)
                     .zIndex(10f)
-                    .background(Color(0xDD331111), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                    .background(Color(0xDD331111), FlatShape.md)
+                    .padding(horizontal = FlatSpace.s5, vertical = FlatSpace.s4),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -291,10 +296,10 @@ fun KaraokePlaybackScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 64.dp)
+                    .padding(top = FlatSpace.s8)
                     .zIndex(10f)
-                    .background(Color(0xDD113311), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                    .background(Color(0xDD113311), FlatShape.md)
+                    .padding(horizontal = FlatSpace.s5, vertical = FlatSpace.s4),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -362,12 +367,12 @@ fun KaraokePlaybackScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(32.dp),
+                .padding(FlatSpace.s6),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 上部：歌曲信息
             Column(
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = FlatSpace.s2),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -396,7 +401,7 @@ fun KaraokePlaybackScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0x66000000), RoundedCornerShape(12.dp))
+                    .background(Color(0x66000000), FlatShape.md)
             ) {
                 KaraokeLyricsView(
                     lyrics = lyrics,
@@ -404,7 +409,7 @@ fun KaraokePlaybackScreen(
                     isPlaying = actualPlaying,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 36.dp)
+                        .padding(vertical = FlatSpace.s6)
                 )
                 // 进度细线：背景轨道 + 渐变填充，贴半透明框下沿（下沿上方留 8dp 间距）——
                 // M26：进度比例在 KaraokeProgressLine 内部读取，本层不读 ⇒ 1Hz 只重组这一条线
@@ -423,7 +428,7 @@ fun KaraokePlaybackScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(start = 32.dp, end = 32.dp, bottom = 20.dp)
+                .padding(start = FlatSpace.s6, end = FlatSpace.s6, bottom = FlatSpace.s5)
                 .onFocusChanged { if (it.hasFocus) activateControls() }
                 .alpha(controlsAlpha),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -518,11 +523,12 @@ fun KaraokePlaybackScreen(
                 KaraokeSettingButton(
                     label = stringResource(R.string.karaoke_quality_label),
                     value = when {
-                        !modelDownloaded -> "🔒"
+                        !modelDownloaded -> ""
                         isSeparating -> stringResource(R.string.karaoke_converting)
                         isHighQualityMode -> stringResource(R.string.karaoke_high_quality)
                         else -> stringResource(R.string.karaoke_fast)
                     },
+                    locked = !modelDownloaded,
                     isModified = isHighQualityMode,
                     onClick = {
                         activateControls()
@@ -622,23 +628,23 @@ private fun KaraokeProgressLine(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
             .height(2.dp)
     ) {
         // 轨道底色
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(1.dp))
-                .background(NasMusicColors.SurfaceVariant.copy(alpha = 0.6f))
+                .clip(FlatShape.xs)
+                .background(NasMusicColors.Hairline)
         )
         // 渐变进度填充
         Box(
             modifier = Modifier
                 .fillMaxWidth(karaokeProgress)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(1.dp))
-                .background(NasMusicBrushes.progressBar)
+                .clip(FlatShape.xs)
+                .background(NasMusicColors.Primary)
         )
     }
 }
@@ -664,13 +670,8 @@ private fun MiniIconButton(
             .size(buttonSize)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         shape = RoundedCornerShape(50),
-        focusedScale = 1.12f,
-        animationDurationMs = 200,
-        containerColor = if (primary) NasMusicColors.Primary else NasMusicColors.Surface,
-        // 主按钮聚焦时整体变亮；普通按钮 Surface → 青色 0.3f
-        focusedContainerColor = if (primary) NasMusicColors.PrimaryBright else NasMusicColors.Primary.copy(alpha = 0.3f),
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = if (primary) NasMusicColors.TextPrimary else NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.TextPrimary,
         pressedScale = 0.92f,
         focusBorderColor = NasMusicColors.FocusRing
     ) {
@@ -698,6 +699,7 @@ private fun MiniIconButton(
 private fun KaraokeSettingButton(
     label: String,
     value: String,
+    locked: Boolean = false,
     isModified: Boolean,
     focusRequester: FocusRequester? = null,
     onClick: () -> Unit
@@ -706,13 +708,9 @@ private fun KaraokeSettingButton(
         onClick = onClick,
         focusRequester = focusRequester,
         modifier = Modifier.size(width = 84.dp, height = 56.dp),
-        shape = RoundedCornerShape(12.dp),
-        focusedScale = 1.08f,
-        animationDurationMs = 200,
-        containerColor = if (isModified) NasMusicColors.Primary.copy(alpha = 0.25f) else NasMusicColors.Surface,
-        focusedContainerColor = if (isModified) NasMusicColors.Primary.copy(alpha = 0.4f) else NasMusicColors.Primary.copy(alpha = 0.3f),
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.TextPrimary,
         pressedScale = 0.92f,
         focusBorderColor = NasMusicColors.FocusRing
     ) {
@@ -728,13 +726,22 @@ private fun KaraokeSettingButton(
                 color = if (isModified) NasMusicColors.Primary else LocalFocusableContentColor.current
             )
             Spacer(Modifier.height(2.dp))
-            Text(
-                text = value,
-                fontSize = FontSize.small(),
-                fontWeight = FontWeight.Bold,
-                color = NasMusicColors.TextPrimary,
-                maxLines = 1
-            )
+            if (locked) {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = stringResource(R.string.cd_action_locked),
+                    tint = NasMusicColors.TextSecondary,
+                    modifier = Modifier.size(FlatIconSize.small)
+                )
+            } else {
+                Text(
+                    text = value,
+                    fontSize = FontSize.small(),
+                    fontWeight = FontWeight.Bold,
+                    color = NasMusicColors.TextPrimary,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -824,8 +831,8 @@ private fun <T> KaraokeStepPickerDialog(
         Column(
             modifier = Modifier
                 .width(420.dp)
-                .padding(24.dp)
-                .background(NasMusicColors.Background, RoundedCornerShape(16.dp))
+                .padding(FlatSpace.s5)
+                .background(NasMusicColors.Background, FlatShape.lg)
                 .focusProperties { canFocus = false }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -842,7 +849,7 @@ private fun <T> KaraokeStepPickerDialog(
             // 吞键本身不让焦点回环，配上无高亮的节点就是"卡死"观感。
             Column(
                 modifier = Modifier
-                    .padding(24.dp)
+                    .padding(FlatSpace.s5)
                     .focusGroup()
                     .focusProperties {
                         exit = { FocusRequester.Cancel }
@@ -861,7 +868,7 @@ private fun <T> KaraokeStepPickerDialog(
                 // 选项区域：左右箭头（TV 上不可聚焦的装饰，仅触摸可点）+ 当前档位值
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s4, Alignment.CenterHorizontally)
                 ) {
                     // 左箭头
                     FocusableSurface(
@@ -870,12 +877,8 @@ private fun <T> KaraokeStepPickerDialog(
                             .size(48.dp)
                             .focusProperties { canFocus = false },
                         shape = RoundedCornerShape(50),
-                        focusedScale = 1.1f,
-                        animationDurationMs = 200,
-                        containerColor = NasMusicColors.Surface,
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+                        animationDurationMs = FlatMotion.STANDARD,
                         contentColor = NasMusicColors.TextPrimary,
-                        focusedContentColor = NasMusicColors.TextPrimary,
                         pressedScale = 0.9f,
                         focusBorderColor = NasMusicColors.FocusRing
                     ) {
@@ -908,13 +911,9 @@ private fun <T> KaraokeStepPickerDialog(
                                     else -> false
                                 }
                             },
-                        shape = RoundedCornerShape(12.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 200,
-                        containerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.4f),
+                        shape = FlatShape.md,
+                        animationDurationMs = FlatMotion.STANDARD,
                         contentColor = NasMusicColors.TextPrimary,
-                        focusedContentColor = NasMusicColors.TextPrimary,
                         pressedScale = 0.95f,
                         focusBorderColor = NasMusicColors.FocusRing
                     ) {
@@ -935,12 +934,8 @@ private fun <T> KaraokeStepPickerDialog(
                             .size(48.dp)
                             .focusProperties { canFocus = false },
                         shape = RoundedCornerShape(50),
-                        focusedScale = 1.1f,
-                        animationDurationMs = 200,
-                        containerColor = NasMusicColors.Surface,
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+                        animationDurationMs = FlatMotion.STANDARD,
                         contentColor = NasMusicColors.TextPrimary,
-                        focusedContentColor = NasMusicColors.TextPrimary,
                         pressedScale = 0.9f,
                         focusBorderColor = NasMusicColors.FocusRing
                     ) {
@@ -955,7 +950,7 @@ private fun <T> KaraokeStepPickerDialog(
                 // 重置 + 确定按钮：上下左右全部钉在弹窗内（越界回环），
                 // 上面 Column 的 focusGroup + exit 只作后备
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s5),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FocusableSurface(
@@ -971,13 +966,9 @@ private fun <T> KaraokeStepPickerDialog(
                                 left = confirmFocus
                                 right = confirmFocus
                             },
-                        shape = RoundedCornerShape(8.dp),
-                        focusedScale = 1.05f,
-                        animationDurationMs = 200,
-                        containerColor = NasMusicColors.Surface,
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+                        shape = FlatShape.sm,
+                        animationDurationMs = FlatMotion.STANDARD,
                         contentColor = NasMusicColors.TextPrimary,
-                        focusedContentColor = NasMusicColors.TextPrimary,
                         pressedScale = 0.95f,
                         focusBorderColor = NasMusicColors.FocusRing
                     ) {
@@ -998,13 +989,9 @@ private fun <T> KaraokeStepPickerDialog(
                                 left = resetFocus
                                 right = resetFocus
                             },
-                        shape = RoundedCornerShape(8.dp),
-                        focusedScale = 1.05f,
-                        animationDurationMs = 200,
-                        containerColor = NasMusicColors.Primary,
-                        focusedContainerColor = NasMusicColors.Primary,
-                        contentColor = NasMusicColors.OnPrimary,
-                        focusedContentColor = NasMusicColors.OnPrimary,
+                        shape = FlatShape.sm,
+                        animationDurationMs = FlatMotion.STANDARD,
+                        contentColor = NasMusicColors.Primary,
                         pressedScale = 0.95f,
                         focusBorderColor = NasMusicColors.FocusRing
                     ) {

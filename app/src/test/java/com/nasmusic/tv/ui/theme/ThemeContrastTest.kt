@@ -62,9 +62,12 @@ class ThemeContrastTest {
         // 非文本：焦点环
         PairSpec("FocusRing / Background（非文本）", { it.focusRing }, { it.background }, 3.0),
         PairSpec("FocusRing / Surface（非文本）", { it.focusRing }, { it.surface }, 3.0),
-        // 装饰性描边：浅色下 FocusableSurface 白卡靠它补层级，但方案不设门槛
-        PairSpec("Border / Background（装饰，仅登记）", { it.border }, { it.background }, null),
-        PairSpec("Border / Surface（装饰，仅登记）", { it.border }, { it.surface }, null),
+        // 扁平化新增描边（方案 §4.1 / E40：深/浅各自都要过）
+        PairSpec("Hairline / Surface（描边）", { it.hairline }, { it.surface }, 1.8),
+        PairSpec("Hairline / SurfaceVariant（描边）", { it.hairline }, { it.surfaceVariant }, 1.6),
+        PairSpec("Hairline / Background（描边）", { it.hairline }, { it.background }, 1.6),
+        PairSpec("HairlineStrong / Surface", { it.hairlineStrong }, { it.surface }, 2.0),
+        // ⛔ 已替换原 Border「装饰，仅登记」两行 —— hairline 必须设门槛
     )
 
     @Test

@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -54,6 +53,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.delay
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /** 日志分区状态（运行期事实，不落盘、不进备份） */
 data class LogsSettingsState(
@@ -115,7 +116,7 @@ internal fun LogsSettingsSection(
             text = stringResource(R.string.settings_logs_desc),
             color = NasMusicColors.TextSecondary,
             fontSize = FontSize.button(),
-            modifier = Modifier.padding(bottom = 16.dp, start = 4.dp)
+            modifier = Modifier.padding(bottom = FlatSpace.s4, start = FlatSpace.s1)
         )
         SettingsGroupCard(
             title = stringResource(R.string.settings_group_runtime_logs),
@@ -131,13 +132,13 @@ internal fun LogsSettingsSection(
                 ),
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.small(),
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2)
             )
             Text(
                 text = stringResource(R.string.settings_logs_level_title),
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.small(),
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2)
             )
             // 单选芯片组而不是下拉菜单：TV 上 D-Pad 的菜单焦点是已知坑，
             // 「单选档位」在本项目里统一走 SettingsChipRow（与时长档、画面适配同一原语）。
@@ -188,7 +189,7 @@ internal fun LogsSettingsSection(
                         text = stringResource(R.string.settings_logs_empty),
                         color = NasMusicColors.TextSecondary,
                         fontSize = FontSize.body(),
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                        modifier = Modifier.padding(start = FlatSpace.s1, top = FlatSpace.s1)
                     )
                 }
                 visibleEntries.isEmpty() -> {
@@ -196,7 +197,7 @@ internal fun LogsSettingsSection(
                         text = stringResource(R.string.settings_logs_empty_filtered),
                         color = NasMusicColors.TextSecondary,
                         fontSize = FontSize.body(),
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                        modifier = Modifier.padding(start = FlatSpace.s1, top = FlatSpace.s1)
                     )
                 }
                 // ⚠️ **日志行直接铺进本分区的 Column**（2026-11-12 电视实测后回退 M44 的写法）
@@ -312,7 +313,7 @@ private fun LogEntryRow(entry: LogEntry, onOpen: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                .padding(start = FlatSpace.s2, end = FlatSpace.s2, top = FlatSpace.s2, bottom = FlatSpace.s2)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -399,9 +400,9 @@ private fun LogDetailDialog(entry: LogEntry, onDismiss: () -> Unit) {
                 // 竖屏 `responsiveDialogSize` 自带 80% 屏高；TV / 横屏该函数只返回 width
                 // ⇒ 必须自己兜一条高度上限，否则长堆栈直接顶出屏幕（真机反馈 ②）。
                 .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.82f).dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(FlatShape.lg)
                 .background(NasMusicColors.Surface)
-                .padding(20.dp)
+                .padding(FlatSpace.s5)
                 // ⚠️ 必须用 onPreviewKeyEvent（不是 onKeyEvent）：预览阶段**先于**子节点派发，
                 //    焦点芯片就算吞了方向键也拦不住翻页。onKeyEvent 依赖冒泡，
                 //    一旦哪个子组件消费掉 UP/DOWN 就彻底滚不动（真机「显示不全」的典型形态）。
@@ -496,7 +497,7 @@ private fun LogDetailDialog(entry: LogEntry, onDismiss: () -> Unit) {
                 )
             }
             Spacer(modifier = Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
                 SettingsChip(
                     label = stringResource(R.string.settings_logs_detail_copy),
                     selected = false,

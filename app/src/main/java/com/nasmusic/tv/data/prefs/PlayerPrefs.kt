@@ -38,6 +38,5 @@ class PlayerPrefs internal constructor(private val prefs: AppPreferences) {
     suspend fun setAutoPlayNext(enabled: Boolean) = prefs.setAutoPlayNext(enabled)
     suspend fun setAutoReplaceShortTrack(enabled: Boolean) = prefs.setAutoReplaceShortTrack(enabled)
     suspend fun setDefaultPlayMode(mode: PlayMode) = prefs.setDefaultPlayMode(mode)
-    suspend fun setAnimationsEnabled(enabled: Boolean) = prefs.setAnimationsEnabled(enabled)
     suspend fun setThemeMode(mode: ThemeMode) = prefs.setThemeMode(mode)
 }

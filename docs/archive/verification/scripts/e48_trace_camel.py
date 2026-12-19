@@ -22,7 +22,7 @@
 用法：python docs/archive/verification/scripts/e48_trace_camel.py [--h 128] [--eps 1.0]
         [--ref logs_temp/e48_ref_camel.png] [--write] [--scratch logs_temp]
      `--write` 才把点表写进 `docs/archive/e48-desert-smoke-preview.html` 的标记区（幂等整段替换）。
-     归档：… > docs/archive/verification/results/e48_trace_final.txt 2>&1
+     归档：… > verification/results/e48_trace_final.txt 2>&1
 """
 import argparse
 import contextlib

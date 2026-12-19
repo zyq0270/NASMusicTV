@@ -74,7 +74,9 @@ class ThemeBackupCompatTest {
     }
 
     @Test
-    fun `缺 themeMode 字段不得抛异常`() {
+    fun `旧备份含已删除的 animationsEnabled 字段时忽略它且缺 themeMode 不抛异常`() {
+        // ui-flat-redesign §2.7：`animationsEnabled` 已从 AppSettings 删除（死偏好）。
+        // 旧备份仍带该字段 ⇒ Gson 默认宽容跳过未知键，解析必须成功且主题迁移不受影响。
         val data = backupGson.fromJson(
             """{"version":3,"appSettings":{"darkTheme":false,"animationsEnabled":true}}""",
             AppPreferences.BackupData::class.java
@@ -83,6 +85,10 @@ class ThemeBackupCompatTest {
         assertNotNull("appSettings 必须被解析出来", settings!!)
         assertNull(settings.themeMode)
         assertEquals(ThemeMode.LIGHT, resolveThemeMode(settings.themeMode, settings.darkTheme))
+        assertTrue(
+            "已删除的 animationsEnabled 不得再写回新备份，json=${backupGson.toJson(settings)}",
+            !backupGson.toJson(settings).contains("animationsEnabled")
+        )
     }
 
     /**

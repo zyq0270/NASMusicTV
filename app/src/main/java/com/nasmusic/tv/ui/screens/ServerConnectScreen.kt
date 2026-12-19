@@ -22,9 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -67,6 +67,10 @@ import com.nasmusic.tv.ui.theme.UiMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 private enum class InputField {
     BASE_URL, USERNAME, PASSWORD, API_TOKEN, ACCESS_CODE
@@ -219,10 +223,10 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                     }
                 )
                 .heightIn(max = 900.dp)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(FlatShape.lg)
                 .background(NasMusicColors.Surface)
                 .verticalScroll(rememberScrollState())
-                .padding(40.dp),
+                .padding(FlatSpace.s6),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 顶部：标题区（左）+ 手机扫码填入二维码（右，常驻显示）
@@ -238,14 +242,14 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                             .size(72.dp)
                             .background(
                                 NasMusicColors.Primary,
-                                RoundedCornerShape(20.dp)
+                                FlatShape.lg
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Storage,
                             contentDescription = null,
-                            tint = NasMusicColors.TextPrimary,
+                            tint = NasMusicColors.OnPrimary,
                             modifier = Modifier.size(36.dp)
                         )
                     }
@@ -298,9 +302,9 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                         .fillMaxWidth()
                         .background(
                             NasMusicColors.Primary.copy(alpha = 0.2f),
-                            RoundedCornerShape(12.dp)
+                            FlatShape.md
                         )
-                        .padding(20.dp),
+                        .padding(FlatSpace.s5),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // 状态指示点
@@ -309,7 +313,7 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                             .size(12.dp)
                             .background(
                                 NasMusicColors.Primary,
-                                RoundedCornerShape(6.dp)
+                                FlatShape.xs
                             )
                     )
                     Spacer(modifier = Modifier.width(16.dp))
@@ -327,26 +331,23 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                             )
                         }
                     }
-                    // 断开按钮
+                    // 断开按钮（扁平化：透明底 + 危险色文字；⛔ 不再用 OnDanger——它是危险色实底上的前景，
+                    // 深色下是 #0C1222 近黑，压在半透明底上就是「看不清」）
                     FocusableSurface(
                         onClick = {
                             onDisconnect()
                             statusMessage = context.getString(R.string.server_disconnected)
                         },
-                        shape = RoundedCornerShape(12.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 150,
-                        containerColor = NasMusicColors.Danger,
-                        contentColor = NasMusicColors.OnDanger,
-                        focusedContainerColor = NasMusicColors.Danger.copy(alpha = 0.85f),
-                        focusedContentColor = NasMusicColors.OnDanger,
+                        shape = FlatShape.md,
+                        animationDurationMs = FlatMotion.QUICK,
+                        contentColor = NasMusicColors.Danger,
                         pressedScale = 0.95f
                     ) {
                         Text(
                             text = stringResource(R.string.server_disconnect),
                             color = LocalFocusableContentColor.current,
                             fontSize = FontSize.button(),
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                            modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
                         )
                     }
                 }
@@ -361,42 +362,54 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                 fontSize = FontSize.subtitle(),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 12.dp)
+                    .padding(bottom = FlatSpace.s3)
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TypeCard(
-                    text = "Jellyfin",
-                    selected = backendType == ServerConfig.TYPE_JELLYFIN,
-                    onClick = { backendType = ServerConfig.TYPE_JELLYFIN },
-                    modifier = Modifier.weight(1f)
-                )
-                TypeCard(
-                    text = "Navidrome",
-                    selected = backendType == ServerConfig.TYPE_NAVIDROME,
-                    onClick = { backendType = ServerConfig.TYPE_NAVIDROME },
-                    modifier = Modifier.weight(1f)
-                )
-                TypeCard(
-                    text = "Subsonic",
-                    selected = backendType == ServerConfig.TYPE_SUBSONIC,
-                    onClick = { backendType = ServerConfig.TYPE_SUBSONIC },
-                    modifier = Modifier.weight(1f)
-                )
-                TypeCard(
-                    text = stringResource(R.string.server_connect_type_daoliyu),
-                    selected = backendType == ServerConfig.TYPE_DAOLIYU,
-                    onClick = { backendType = ServerConfig.TYPE_DAOLIYU },
-                    modifier = Modifier.weight(1f)
-                )
-                TypeCard(
-                    text = stringResource(R.string.server_connect_type_feiniu),
-                    selected = backendType == ServerConfig.TYPE_FEINIU,
-                    onClick = { backendType = ServerConfig.TYPE_FEINIU },
-                    modifier = Modifier.weight(1f)
-                )
+            // v1.12：5 张后端卡（纯扁平，无底/无框；选中 = 主色名称 + 勾选；焦点 3dp 环）。
+            // 竖屏紧凑型：2 列、高 46dp，只保留图标 + 名称（隐藏说明文字）。
+            val backendCards = listOf(
+                Triple(ServerConfig.TYPE_JELLYFIN, "Jellyfin", R.string.server_desc_jellyfin),
+                Triple(ServerConfig.TYPE_NAVIDROME, "Navidrome", R.string.server_desc_navidrome),
+                Triple(ServerConfig.TYPE_SUBSONIC, "Subsonic", R.string.server_desc_subsonic),
+                Triple(ServerConfig.TYPE_DAOLIYU, stringResource(R.string.server_connect_type_daoliyu), R.string.server_desc_daoliyu),
+                Triple(ServerConfig.TYPE_FEINIU, stringResource(R.string.server_connect_type_feiniu), R.string.server_desc_feiniu),
+            )
+            if (isPhonePortrait) {
+                Column(verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)) {
+                    backendCards.chunked(2).forEach { rowCards ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)
+                        ) {
+                            rowCards.forEach { (type, label, descRes) ->
+                                TypeCard(
+                                    text = label,
+                                    description = stringResource(descRes),
+                                    selected = backendType == type,
+                                    compact = true,
+                                    onClick = { backendType = type },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (rowCards.size == 1) Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)
+                ) {
+                    backendCards.forEach { (type, label, descRes) ->
+                        TypeCard(
+                            text = label,
+                            description = stringResource(descRes),
+                            selected = backendType == type,
+                            compact = false,
+                            onClick = { backendType = type },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -508,7 +521,7 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                     text = statusMessage,
                     color = NasMusicColors.TextSecondary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    modifier = Modifier.padding(bottom = FlatSpace.s3)
                 )
             }
 
@@ -533,20 +546,16 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                         onConnect(config)
                     }
                 },
-                shape = RoundedCornerShape(14.dp),
-                focusedScale = 1.08f,
-                animationDurationMs = 150,
-                containerColor = NasMusicColors.Primary,
-                contentColor = NasMusicColors.OnPrimary,
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
-                focusedContentColor = NasMusicColors.OnPrimary,
+                shape = FlatShape.md,
+                animationDurationMs = FlatMotion.QUICK,
+                contentColor = NasMusicColors.Primary,
                 pressedScale = 0.95f
             ) {
                 Text(
                     text = if (isConnecting) stringResource(R.string.server_connecting) else stringResource(R.string.server_connect_action),
                     color = LocalFocusableContentColor.current,
                     fontSize = FontSize.subtitle(),
-                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp)
+                    modifier = Modifier.padding(horizontal = FlatSpace.s6, vertical = FlatSpace.s4)
                 )
             }
 
@@ -629,44 +638,57 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
 @Composable
 private fun TypeCard(
     text: String,
+    description: String = "",
     selected: Boolean,
+    compact: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var isFocused by remember { mutableStateOf(false) }
-    val animScale = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
     FocusableSurface(
         onClick = onClick,
-        modifier = modifier
-            .border(
-                width = if (isFocused) 2.dp else if (selected) 2.dp else 0.dp,
-                color = if (isFocused) NasMusicColors.FocusRing
-                        else if (selected) NasMusicColors.Primary
-                        else Color.Transparent,
-                shape = RoundedCornerShape(12.dp)
-            ),
-        shape = RoundedCornerShape(12.dp),
-        focusedScale = 1.08f,
-        animationDurationMs = 150,
-        containerColor = if (selected) NasMusicColors.Primary else NasMusicColors.Surface,
-                    contentColor = if (selected) NasMusicColors.TextPrimary else NasMusicColors.TextPrimary,
-                    focusedContainerColor = if (selected) NasMusicColors.Primary else NasMusicColors.Primary.copy(alpha = 0.3f),
-                    focusedContentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-                    pressedContainerColor = NasMusicColors.SurfaceVariant,
-                    pressedContentColor = NasMusicColors.TextPrimary,
-                    pressedScale = 0.96f,
-                    focusBorderColor = NasMusicColors.FocusRing
-                ) {
-        Text(
-            text = text,
-            color = LocalFocusableContentColor.current,
-            fontSize = FontSize.subtitle(),
-            textAlign = TextAlign.Center,
+        modifier = modifier.height(if (compact) 46.dp else 72.dp),
+        shape = FlatShape.sm,
+        animationDurationMs = FlatMotion.QUICK,
+        contentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+    ) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-        )
+                .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Storage,
+                contentDescription = null,
+                tint = if (selected) NasMusicColors.Primary else NasMusicColors.TextSecondary,
+                modifier = Modifier.size(FlatIconSize.medium),
+            )
+            Spacer(modifier = Modifier.width(FlatSpace.s2))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = text,
+                    color = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                    fontSize = FontSize.button(),
+                    maxLines = 1,
+                )
+                if (!compact && description.isNotBlank()) {
+                    Text(
+                        text = description,
+                        color = NasMusicColors.TextSecondary,
+                        fontSize = FontSize.caption(),
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = stringResource(R.string.cd_action_selected),
+                    tint = NasMusicColors.Primary,
+                    modifier = Modifier.size(FlatIconSize.medium),
+                )
+            }
+        }
     }
 }
 
@@ -685,7 +707,7 @@ private fun FormField(
             text = label,
             color = NasMusicColors.TextPrimary,
             fontSize = FontSize.button(),
-            modifier = Modifier.padding(bottom = 8.dp)
+            modifier = Modifier.padding(bottom = FlatSpace.s2)
         )
 
         FocusableSurface(
@@ -693,13 +715,9 @@ private fun FormField(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
-            shape = RoundedCornerShape(12.dp),
-            focusedScale = 1.05f,
-            animationDurationMs = 150,
-            containerColor = NasMusicColors.SurfaceVariant,
+            shape = FlatShape.md,
+            animationDurationMs = FlatMotion.QUICK,
             contentColor = NasMusicColors.TextPrimary,
-            focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
-            focusedContentColor = NasMusicColors.TextPrimary,
             pressedScale = 0.96f
         ) {
             Box(
@@ -712,7 +730,7 @@ private fun FormField(
                            else value.text,
                     color = LocalFocusableContentColor.current,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                    modifier = Modifier.padding(horizontal = FlatSpace.s4)
                 )
             }
         }
@@ -721,7 +739,7 @@ private fun FormField(
             text = stringResource(R.string.server_press_ok_edit),
             color = NasMusicColors.TextSecondary,
             fontSize = FontSize.body(),
-            modifier = Modifier.padding(top = 6.dp, start = 4.dp)
+            modifier = Modifier.padding(top = FlatSpace.s2, start = FlatSpace.s1)
         )
     }
 }
@@ -746,17 +764,13 @@ FocusableSurface(
             .border(
                 width = if (isFocused) 2.dp else 0.dp,
                 color = if (isFocused) NasMusicColors.FocusRing else Color.Transparent,
-                shape = RoundedCornerShape(12.dp)
+                shape = FlatShape.md
             ),
-        shape = RoundedCornerShape(12.dp),
-        focusedScale = 1.05f,
-        animationDurationMs = 150,
-        containerColor = NasMusicColors.Primary,
-        focusedContainerColor = NasMusicColors.Primary,
-        contentColor = if (isTesting) NasMusicColors.OnPrimary.copy(alpha = 0.7f) else NasMusicColors.OnPrimary,
-        focusedContentColor = NasMusicColors.OnPrimary,
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.QUICK,
+        contentColor = if (isTesting) NasMusicColors.Primary.copy(alpha = 0.7f) else NasMusicColors.Primary,
         pressedContainerColor = NasMusicColors.Primary.copy(alpha = 0.8f),
-        pressedContentColor = NasMusicColors.OnPrimary,
+        pressedContentColor = NasMusicColors.Primary,
         pressedScale = 0.96f,
         focusBorderColor = NasMusicColors.FocusRing
     ) {
@@ -789,12 +803,12 @@ private fun ServerAddressField(
                 text = stringResource(R.string.server_address),
                 color = NasMusicColors.TextPrimary,
             fontSize = FontSize.button(),
-            modifier = Modifier.padding(bottom = 8.dp)
+            modifier = Modifier.padding(bottom = FlatSpace.s2)
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 输入框
@@ -804,13 +818,9 @@ private fun ServerAddressField(
                     .weight(1f)
                     .widthIn(min = 0.dp)
                     .height(56.dp),
-                shape = RoundedCornerShape(12.dp),
-                focusedScale = 1.02f,
-                animationDurationMs = 150,
-                containerColor = NasMusicColors.SurfaceVariant,
+                shape = FlatShape.md,
+                animationDurationMs = FlatMotion.QUICK,
                 contentColor = NasMusicColors.TextPrimary,
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
-                focusedContentColor = NasMusicColors.TextPrimary,
                 pressedScale = 0.96f
             ) {
                 Box(
@@ -826,7 +836,7 @@ private fun ServerAddressField(
                         } else baseUrl.text,
                         color = LocalFocusableContentColor.current,
                         fontSize = FontSize.button(),
-                        modifier = Modifier.padding(horizontal = 16.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s4)
                     )
                 }
             }
@@ -843,7 +853,7 @@ private fun ServerAddressField(
             text = stringResource(R.string.server_press_ok_edit),
             color = NasMusicColors.TextSecondary,
             fontSize = FontSize.body(),
-            modifier = Modifier.padding(top = 6.dp, start = 4.dp)
+            modifier = Modifier.padding(top = FlatSpace.s2, start = FlatSpace.s1)
         )
 
         // 测试状态显示

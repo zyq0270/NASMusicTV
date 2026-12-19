@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +49,9 @@ import com.nasmusic.tv.util.LinkUtils
 import com.nasmusic.tv.util.QrCodeGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 百度网盘设备码授权对话框
@@ -119,8 +121,8 @@ fun BaiduAuthDialog(
                     .then(responsiveDialogSize(600.dp))
                     .heightIn(max = 760.dp)
                     .verticalScroll(rememberScrollState())
-                    .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                    .padding(28.dp),
+                    .background(NasMusicColors.Surface, FlatShape.lg)
+                    .padding(FlatSpace.s6),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -161,20 +163,16 @@ fun BaiduAuthDialog(
                         // 验证 URL：可点击直接打开浏览器（手机端便捷操作；TV 上无浏览器则无响应）
                         FocusableSurface(
                             onClick = { LinkUtils.openInBrowser(context, deviceCode.verificationUrl) },
-                            shape = RoundedCornerShape(6.dp),
-                            focusedScale = 1.05f,
-                            animationDurationMs = 150,
-                            containerColor = NasMusicColors.Primary.copy(alpha = 0.08f),
-                            focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+                            shape = FlatShape.xs,
+                            animationDurationMs = FlatMotion.QUICK,
                             contentColor = NasMusicColors.Primary,
-                            focusedContentColor = NasMusicColors.TextPrimary
-                        ) {
+                            ) {
                             Text(
                                 text = deviceCode.verificationUrl,
                                 color = NasMusicColors.Primary,
                                 fontSize = FontSize.body(),
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
                             )
                         }
                         Spacer(modifier = Modifier.height(12.dp))
@@ -198,18 +196,14 @@ fun BaiduAuthDialog(
                             Spacer(modifier = Modifier.width(12.dp))
                             FocusableSurface(
                                 onClick = { LinkUtils.copyToClipboard(context, context.getString(R.string.baidu_device_code_label), deviceCode.userCode) },
-                                shape = RoundedCornerShape(8.dp),
-                                focusedScale = 1.08f,
-                                animationDurationMs = 120,
-                                containerColor = NasMusicColors.Primary,
-                                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
-                                contentColor = NasMusicColors.OnPrimary,
-                                focusedContentColor = NasMusicColors.OnPrimary
-                            ) {
+                                shape = FlatShape.sm,
+                                animationDurationMs = FlatMotion.QUICK,
+                                contentColor = NasMusicColors.Primary,
+                                ) {
                                 Text(
                                     text = stringResource(R.string.netdisk_auth_copy),
                                     fontSize = FontSize.body(),
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                    modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s1)
                                 )
                             }
                         }
@@ -281,21 +275,17 @@ fun BaiduAuthDialog(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
                     FocusableSurface(
                         onClick = { onCancel() },
                         modifier = Modifier
                             .width(140.dp)
                             // 44dp 在竖屏只有 36.1 物理 dp ❌ → §2.7 换算抬到 56dp
                             .height(portraitTouchTarget(44.dp)),
-                        shape = RoundedCornerShape(8.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 120,
-                        containerColor = NasMusicColors.SurfaceVariant,
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
+                        shape = FlatShape.sm,
+                        animationDurationMs = FlatMotion.QUICK,
                         contentColor = NasMusicColors.TextPrimary,
-                        focusedContentColor = NasMusicColors.OnPrimary
-                    ) {
+                        ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                             Text(text = stringResource(R.string.common_cancel), color = LocalFocusableContentColor.current, fontSize = FontSize.button())
                         }

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +39,9 @@ import com.nasmusic.tv.backend.network.QualityScope
 import com.nasmusic.tv.backend.network.QualityTiers
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 播放器音质选择面板（多码率方案 §5.1）。
@@ -99,8 +101,8 @@ fun QualityPickerDialog(
                     .width(panelWidth)
                     .heightIn(max = maxPanelHeight)
                     .verticalScroll(rememberScrollState())
-                    .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                    .padding(24.dp)
+                    .background(NasMusicColors.Surface, FlatShape.lg)
+                    .padding(FlatSpace.s5)
             ) {
                 Text(
                     text = stringResource(R.string.settings_quality_tier),
@@ -158,7 +160,7 @@ fun QualityPickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3, Alignment.End)
                 ) {
                     QualityDialogButton(
                         label = stringResource(R.string.common_cancel),
@@ -193,21 +195,16 @@ internal fun QualityOptionRow(
     FocusableSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        focusedScale = 1.02f,
-        animationDurationMs = 200,
-        containerColor = if (selected) NasMusicColors.Primary.copy(alpha = 0.18f)
-                         else NasMusicColors.SurfaceVariant,
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.28f),
-        focusedContentColor = NasMusicColors.TextPrimary,
         pressedScale = 0.98f,
         focusBorderColor = NasMusicColors.FocusRing.copy(alpha = 0.6f)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
+                .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s4),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -251,22 +248,16 @@ internal fun QualityDialogButton(
         modifier = Modifier
             .widthIn(min = 96.dp)
             .alpha(if (enabled) 1f else 0.35f),
-        shape = RoundedCornerShape(10.dp),
-        focusedScale = 1.04f,
-        animationDurationMs = 200,
-        containerColor = if (primary) NasMusicColors.Primary.copy(alpha = 0.85f)
-                         else NasMusicColors.SurfaceVariant,
-        contentColor = if (primary) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
-        focusedContainerColor = if (primary) NasMusicColors.Primary
-                                else NasMusicColors.Primary.copy(alpha = 0.25f),
-        focusedContentColor = if (primary) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.STANDARD,
+        contentColor = if (primary) NasMusicColors.Primary else NasMusicColors.TextPrimary,
         pressedScale = 0.97f,
         focusBorderColor = NasMusicColors.FocusRing.copy(alpha = 0.6f)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 14.dp),
+                .padding(horizontal = FlatSpace.s5, vertical = FlatSpace.s4),
             contentAlignment = Alignment.Center
         ) {
             Text(text = label, fontSize = FontSize.button())

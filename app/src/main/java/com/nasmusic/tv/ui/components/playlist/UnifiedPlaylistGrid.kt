@@ -17,6 +17,7 @@ import com.nasmusic.tv.data.model.Playlist
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 统一歌单网格/横排组件
@@ -43,13 +44,13 @@ fun UnifiedPlaylistGrid(
             text = header,
             color = NasMusicColors.TextPrimary,
             fontSize = FontSize.button(),
-            modifier = modifier.padding(bottom = 4.dp)
+            modifier = modifier.padding(bottom = FlatSpace.s1)
         )
     }
 
     LazyRow(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)
     ) {
         items(playlists, key = { it.first.id }) { (playlist, songs) ->
             UnifiedPlaylistCard(

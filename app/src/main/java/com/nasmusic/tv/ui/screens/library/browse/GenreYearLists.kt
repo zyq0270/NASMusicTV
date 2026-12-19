@@ -34,6 +34,7 @@ import com.nasmusic.tv.ui.components.adaptiveColumns
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.launch
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /** 流派网格 Tab（原 LibraryScreen GenresTab，逻辑逐行搬迁） */
 @Composable
@@ -91,7 +92,7 @@ internal fun GenresTab(
                 text = stringResource(R.string.library_no_genres),
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(top = 24.dp)
+                modifier = Modifier.padding(top = FlatSpace.s5)
             )
         } else {
             LazyVerticalGrid(
@@ -118,7 +119,7 @@ internal fun GenresTab(
                         focusRequester = if (index == 0) firstItemFocusRequester else null
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(FlatSpace.s4),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
@@ -149,13 +150,13 @@ internal fun GenresTab(
                             ),
                             color = NasMusicColors.TextPrimary,
                             fontSize = FontSize.subtitle(),
-                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                            modifier = Modifier.padding(top = FlatSpace.s3, bottom = FlatSpace.s1)
                         )
                     }
                     itemsIndexed(searchResults, key = { idx, song -> "s_${idx}_${song.id}" }) { _, song ->
                         MediaCardShell(onClick = { onPlaySong?.invoke(song) }) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(FlatSpace.s3),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
@@ -238,7 +239,7 @@ internal fun YearsTab(
                 text = stringResource(R.string.library_no_years),
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(top = 24.dp)
+                modifier = Modifier.padding(top = FlatSpace.s5)
             )
         } else {
             LazyVerticalGrid(
@@ -266,7 +267,7 @@ internal fun YearsTab(
                         focusRequester = if (index == 0) firstItemFocusRequester else null
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(FlatSpace.s4),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
@@ -295,13 +296,13 @@ internal fun YearsTab(
                             ),
                             color = NasMusicColors.TextPrimary,
                             fontSize = FontSize.subtitle(),
-                            modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                            modifier = Modifier.padding(top = FlatSpace.s3, bottom = FlatSpace.s1)
                         )
                     }
                     itemsIndexed(searchResults, key = { idx, song -> "s_${idx}_${song.id}" }) { _, song ->
                         MediaCardShell(onClick = { onPlaySong?.invoke(song) }) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                modifier = Modifier.fillMaxWidth().padding(FlatSpace.s3),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(

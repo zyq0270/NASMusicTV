@@ -40,6 +40,13 @@ class NavigationViewModel(app: Application) : AndroidViewModel(app) {
     private val _detailOrigin = MutableStateFlow<Screen?>(null)
     val detailOrigin: StateFlow<Screen?> = _detailOrigin.asStateFlow()
 
+    /**
+     * v1.12 D3：均衡器来源记忆 —— 从设置→播放或播放页进入均衡器，BACK 回进入前页面
+     * （无来源回设置）。消费后清除，避免残留影响下一次进入。
+     */
+    private val _equalizerOrigin = MutableStateFlow<Screen?>(null)
+    val equalizerOrigin: StateFlow<Screen?> = _equalizerOrigin.asStateFlow()
+
     fun navigateTo(screen: Screen) {
         if (screen == Screen.Queue && _currentScreen.value != Screen.Queue) {
             _queueOrigin.value = _currentScreen.value
@@ -49,7 +56,15 @@ class NavigationViewModel(app: Application) : AndroidViewModel(app) {
         if ((screen == Screen.AlbumDetail || screen == Screen.ArtistDetail) && !fromDetail) {
             _detailOrigin.value = _currentScreen.value
         }
+        if (screen == Screen.Equalizer && _currentScreen.value != Screen.Equalizer) {
+            _equalizerOrigin.value = _currentScreen.value
+        }
         _currentScreen.value = screen
+    }
+
+    /** 均衡器 BACK 消费完来源后清空 */
+    fun clearEqualizerOrigin() {
+        _equalizerOrigin.value = null
     }
 
     /** BACK 消费完来源后清空，避免残留影响下一次进入 */

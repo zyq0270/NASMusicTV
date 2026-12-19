@@ -93,9 +93,13 @@ class SettingsSectionWiringGateTest {
         return found!!.listFiles { f -> f.isFile && f.extension == "kt" } ?: emptyArray()
     }
 
-    private fun enumEntries(src: String): List<String> =
-        Regex("""^\s{4}([A-Z][A-Z_]+)\(R\.string\.""", RegexOption.MULTILINE)
-            .findAll(src).map { it.groupValues[1] }.toList()
+    private fun enumEntries(src: String): List<String> {
+        // v1.12：SettingsSection 枚举新增 group 字段，且 SettingsGroup 也有 4 空格枚举项；
+        // 只扫 SettingsSection 定义体，避免把 3 个分组名当成 12 个分区。
+        val body = src.substringAfter("enum class SettingsSection(")
+        return Regex("""^\s{4}([A-Z][A-Z_]+)\(R\.string\.""", RegexOption.MULTILINE)
+            .findAll(body).map { it.groupValues[1] }.toList()
+    }
 
     /**
      * `user.dir` 在 Gradle 测试 worker 下可能是 `app/`、仓库根，也可能是带 `../` 的变体 ——

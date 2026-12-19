@@ -12,16 +12,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.data.model.LocalPlaylist
@@ -40,6 +43,10 @@ import com.nasmusic.tv.ui.components.responsiveDialogSize
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 歌单选择弹窗
@@ -95,8 +102,8 @@ fun PlaylistPickerDialog(
                 modifier = Modifier
                     .then(responsiveDialogSize(520.dp))
                     .fillMaxHeight(0.9f)
-                    .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                    .padding(20.dp),
+                    .background(NasMusicColors.Surface, FlatShape.lg)
+                    .padding(FlatSpace.s5),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 // 标题
@@ -130,31 +137,29 @@ fun PlaylistPickerDialog(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
                     ) {
                         itemsIndexed(playlists, key = { _, it -> it.id }) { index, playlist ->
                             FocusableSurface(
                                 onClick = { onPick(playlist) },
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(8.dp),
-                                focusedScale = 1.02f,
-                                animationDurationMs = 150,
-                                containerColor = NasMusicColors.SurfaceVariant.copy(alpha = 0.6f),
+                                shape = FlatShape.sm,
+                                animationDurationMs = FlatMotion.QUICK,
                                 contentColor = NasMusicColors.TextPrimary,
-                                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
-                                focusedContentColor = NasMusicColors.TextPrimary,
                                 pressedScale = 0.98f,
                                 requestFocusOnLaunch = index == 0
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = "♪",
-                                        color = NasMusicColors.Primary,
-                                        fontSize = FontSize.button(),
-                                        modifier = Modifier.padding(end = 12.dp)
+                                    Icon(
+                                        imageVector = Icons.Filled.MusicNote,
+                                        contentDescription = null,
+                                        tint = NasMusicColors.Primary,
+                                        modifier = Modifier
+                                            .padding(end = FlatSpace.s3)
+                                            .size(FlatIconSize.medium)
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
@@ -181,43 +186,35 @@ fun PlaylistPickerDialog(
                 // 底部操作按钮
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3, Alignment.CenterHorizontally)
                 ) {
                     FocusableSurface(
                         onClick = { showCreateDialog = true },
-                        shape = RoundedCornerShape(12.dp),
-                        focusedScale = 1.06f,
-                        animationDurationMs = 150,
-                        containerColor = NasMusicColors.Primary.copy(alpha = 0.8f),
-                        contentColor = NasMusicColors.OnPrimary,
-                        focusedContainerColor = NasMusicColors.Primary,
-                        focusedContentColor = NasMusicColors.OnPrimary,
+                        shape = FlatShape.md,
+                        animationDurationMs = FlatMotion.QUICK,
+                        contentColor = NasMusicColors.Primary,
                         pressedScale = 0.95f,
                         requestFocusOnLaunch = playlists.isEmpty()
                     ) {
                         Text(
                             text = "+ " + stringResource(R.string.mine_create_playlist),
-                            color = NasMusicColors.OnPrimary,
+                            color = NasMusicColors.Primary,
                             fontSize = FontSize.body(),
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
+                            modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
                         )
                     }
                     FocusableSurface(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(12.dp),
-                        focusedScale = 1.06f,
-                        animationDurationMs = 150,
-                        containerColor = NasMusicColors.SurfaceVariant,
+                        shape = FlatShape.md,
+                        animationDurationMs = FlatMotion.QUICK,
                         contentColor = NasMusicColors.TextPrimary,
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
-                        focusedContentColor = NasMusicColors.TextPrimary,
                         pressedScale = 0.95f
                     ) {
                         Text(
                             text = stringResource(R.string.common_cancel),
                             color = NasMusicColors.TextPrimary,
                             fontSize = FontSize.body(),
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 9.dp)
+                            modifier = Modifier.padding(horizontal = FlatSpace.s5, vertical = FlatSpace.s3)
                         )
                     }
                 }

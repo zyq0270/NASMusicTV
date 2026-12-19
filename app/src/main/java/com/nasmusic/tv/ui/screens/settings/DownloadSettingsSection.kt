@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,6 +23,8 @@ import com.nasmusic.tv.backend.export.ExportState
 import com.nasmusic.tv.backend.export.ExportError
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /** 下载设置分区状态 */
 data class DownloadSettingsState(
@@ -84,7 +85,7 @@ internal fun DownloadSettingsSection(
             )
             // 自动下载数量上限（手动下载不受限）
             // ⚠️ 这里的「标题 Text」是**行标题**不是卡标题，保留在卡内（方案 T6）
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                 Text(
                     text = stringResource(R.string.settings_auto_download_limit, state.autoDownloadLimit),
                     color = NasMusicColors.TextPrimary,
@@ -97,7 +98,7 @@ internal fun DownloadSettingsSection(
                         else R.string.settings_auto_download_limit_disabled
                     )
                 )
-                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FlatSpace.s4)) {
                     AdjustButton("-", enabled = limitEnabled, onClick = {
                         actions.onChangeAutoDownloadLimit?.invoke((state.autoDownloadLimit - 10).coerceAtLeast(1))
                     })
@@ -114,7 +115,7 @@ internal fun DownloadSettingsSection(
         }
         // 卡② 存储位置（标题复用原 settings_download_location）
         SettingsGroupCard(title = stringResource(R.string.settings_download_location)) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                 Text(
                     text = if (state.downloadLocation == "CUSTOM") stringResource(R.string.settings_download_location_custom) else stringResource(R.string.settings_download_location_internal),
                     color = NasMusicColors.TextPrimary,
@@ -130,7 +131,7 @@ internal fun DownloadSettingsSection(
                         text = stringResource(R.string.settings_download_location_unavailable),
                         color = NasMusicColors.Warning,
                         fontSize = FontSize.small(),
-                        modifier = Modifier.padding(bottom = 6.dp)
+                        modifier = Modifier.padding(bottom = FlatSpace.s2)
                     )
                 }
                 if (state.resolvedRootPath.isNotBlank()) {
@@ -138,10 +139,10 @@ internal fun DownloadSettingsSection(
                         text = stringResource(R.string.settings_download_location_current, state.resolvedRootPath),
                         color = NasMusicColors.TextSecondary,
                         fontSize = FontSize.small(),
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        modifier = Modifier.padding(bottom = FlatSpace.s2)
                     )
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
                     AdjustButton(stringResource(R.string.settings_download_btn_internal), onClick = { actions.onChangeDownloadLocation?.invoke("INTERNAL") })
                     AdjustButton(stringResource(R.string.settings_download_btn_external), onClick = { actions.onChangeDownloadLocation?.invoke("CUSTOM") })
                 }
@@ -150,7 +151,7 @@ internal fun DownloadSettingsSection(
         // 卡③ 已下载（标题复用原 settings_download_stats；「清除全部下载」按方案从
         // 原 location 之后上移进本卡 —— 它清的就是上面这些统计）
         SettingsGroupCard(title = stringResource(R.string.settings_download_stats)) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                 val stats = state.downloadStats
                 SettingsInfoRow(stringResource(R.string.settings_download_stats_songs), stats.songCount.toString())
                 SettingsInfoRow(stringResource(R.string.settings_download_stats_lyrics), stats.lyricsCount.toString())
@@ -173,7 +174,7 @@ internal fun DownloadSettingsSection(
         SettingsGroupCard(title = stringResource(R.string.settings_download_export)) {
             // Desc-exempt: 本卡的 AdjustButton 是导出过程中的「取消 / 确定」，不是需要说明的
             // 可选项；本卡唯一的可操作入口（导出按钮）自带 description，见下方 else 分支。
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                 Text(
                     text = stringResource(R.string.settings_download_export_desc),
                     color = NasMusicColors.TextSecondary,
@@ -200,7 +201,7 @@ internal fun DownloadSettingsSection(
                         val progress = if (exportState.total > 0) exportState.done.toFloat() / exportState.total else 0f
                         Box(
                             modifier = Modifier.fillMaxWidth().height(6.dp)
-                                .clip(RoundedCornerShape(3.dp))
+                                .clip(FlatShape.xs)
                                 .background(NasMusicColors.TextSecondary.copy(alpha = 0.3f))
                         ) {
                             Box(

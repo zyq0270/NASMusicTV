@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -28,6 +27,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * Shimmer 渐变 Modifier — 水平方向流动的高光效果。
@@ -48,7 +49,7 @@ fun Modifier.shimmer(): Modifier {
         Brush.linearGradient(
             colors = listOf(
                 NasMusicColors.SurfaceVariant,
-                NasMusicColors.SurfaceVariant.copy(alpha = 0.5f),
+                NasMusicColors.SurfaceVariant,
                 NasMusicColors.SurfaceVariant
             ),
             start = Offset(translateX, 0f),
@@ -62,12 +63,12 @@ fun Modifier.shimmer(): Modifier {
  */
 @Composable
 fun AlbumCardSkeleton() {
-    Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(FlatSpace.s2)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(FlatShape.sm)
                 .shimmer()
         )
         Spacer(modifier = Modifier.height(4.dp))
@@ -75,7 +76,7 @@ fun AlbumCardSkeleton() {
             modifier = Modifier
                 .fillMaxWidth(0.8f)
                 .height(12.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(FlatShape.xs)
                 .shimmer()
         )
         Spacer(modifier = Modifier.height(4.dp))
@@ -83,7 +84,7 @@ fun AlbumCardSkeleton() {
             modifier = Modifier
                 .fillMaxWidth(0.55f)
                 .height(10.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(FlatShape.xs)
                 .shimmer()
         )
     }
@@ -98,8 +99,8 @@ fun AlbumSkeletonGrid() {
     LazyVerticalGrid(
         columns = GridCells.Fixed(adaptiveColumns(tv = 6, phonePortrait = 3, medium = 6)),
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
+        verticalArrangement = Arrangement.spacedBy(FlatSpace.s3),
         userScrollEnabled = false
     ) {
         items(12) {

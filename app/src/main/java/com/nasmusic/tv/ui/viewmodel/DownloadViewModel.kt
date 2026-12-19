@@ -114,6 +114,33 @@ class DownloadViewModel(
     private val _downloadStats = MutableStateFlow(DownloadStats())
     val downloadStats: StateFlow<DownloadStats> = _downloadStats.asStateFlow()
 
+    /**
+     * v1.12：已下载歌曲列表（「我的 → 下载」tab 数据源）。
+     * 来自既有 DownloadRepository.getCompleted()，不新建数据源（E48）。
+     */
+    private val _downloadedSongs = MutableStateFlow<List<Song>>(emptyList())
+    val downloadedSongs: StateFlow<List<Song>> = _downloadedSongs.asStateFlow()
+
+    fun refreshDownloadedSongs() {
+        viewModelScope.launch {
+            val completed = withContext(Dispatchers.IO) { repo.getCompleted() }
+            _downloadedSongs.value = completed.map { e ->
+                Song(
+                    id = e.songId.ifBlank { e.songKey },
+                    title = e.title,
+                    artist = e.artist,
+                    album = e.album,
+                    durationMs = e.durationMs,
+                    bitrate = e.bitrate,
+                    resolvedQuality = e.quality,
+                    isLocalSong = true,
+                    path = e.audioPath,
+                    coverUrl = e.coverPath,
+                )
+            }
+        }
+    }
+
     /** 刷新下载统计（设置页进入时 + 下载完成时调用） */
     fun refreshDownloadStats() {
         viewModelScope.launch {

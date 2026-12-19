@@ -34,43 +34,43 @@ class QualityBadgeLabelTest {
 
     @Test
     fun `网络歌曲显示档位标签`() {
-        assertEquals("♪ 无损", badge(networkSong(), "无损"))
-        assertEquals("♪ 320k", badge(networkSong(), "320k"))
-        assertEquals("♪ 192k", badge(networkSong(), "192k"))
+        assertEquals("无损", badge(networkSong(), "无损"))
+        assertEquals("320k", badge(networkSong(), "320k"))
+        assertEquals("192k", badge(networkSong(), "192k"))
     }
 
     @Test
     fun `网络歌曲档位标签为空时回退自动`() {
-        assertEquals("♪ 自动", badge(networkSong(), ""))
+        assertEquals("自动", badge(networkSong(), ""))
     }
 
     @Test
     fun `网络歌曲忽略 bitrate（档位才是可切换语义）`() {
         val s = networkSong().copy(bitrate = 320)
-        assertEquals("♪ 极高", badge(s, "极高"))
+        assertEquals("极高", badge(s, "极高"))
     }
 
     // ── 本地 / NAS：显示真实码率（只读） ─────────────────────
 
     @Test
     fun `NAS 歌曲显示真实码率`() {
-        assertEquals("♪ 320 kbps", badge(nasSong(320), ""))
-        assertEquals("♪ 128 kbps", badge(nasSong(128), ""))
+        assertEquals("320 kbps", badge(nasSong(320), ""))
+        assertEquals("128 kbps", badge(nasSong(128), ""))
     }
 
     @Test
     fun `高码率按无损呈现`() {
         // FLAC 常见 1411 kbps
-        assertEquals("♪ 无损 1.4M", badge(nasSong(1411), ""))
+        assertEquals("无损 1.4M", badge(nasSong(1411), ""))
         // 恰好 1000
-        assertEquals("♪ 无损 1.0M", badge(nasSong(1000), ""))
+        assertEquals("无损 1.0M", badge(nasSong(1000), ""))
         // 边界：999 仍是普通码率
-        assertEquals("♪ 999 kbps", badge(nasSong(999), ""))
+        assertEquals("999 kbps", badge(nasSong(999), ""))
     }
 
     @Test
     fun `本地歌曲有 bitrate 时显示`() {
-        assertEquals("♪ 192 kbps", badge(localSong(bitrate = 192), ""))
+        assertEquals("192 kbps", badge(localSong(bitrate = 192), ""))
     }
 
     // ── 无数据：不渲染（而非显示 0 kbps） ────────────────────
@@ -78,7 +78,7 @@ class QualityBadgeLabelTest {
     @Test
     fun `本地歌曲无 bitrate 无档位时不渲染`() {
         assertNull(
-            "无码率信息时必须返回 null，不能显示 '♪ 0 kbps'",
+            "无码率信息时必须返回 null，不能显示 '0 kbps'",
             badge(localSong(), "")
         )
     }
@@ -98,21 +98,21 @@ class QualityBadgeLabelTest {
 
     @Test
     fun `无 bitrate 时回退 resolvedQuality`() {
-        assertEquals("♪ 320 kbps", badge(localSong(resolvedQuality = 320), ""))
-        assertEquals("♪ 192 kbps", badge(localSong(resolvedQuality = 192), ""))
-        assertEquals("♪ 128 kbps", badge(localSong(resolvedQuality = 128), ""))
+        assertEquals("320 kbps", badge(localSong(resolvedQuality = 320), ""))
+        assertEquals("192 kbps", badge(localSong(resolvedQuality = 192), ""))
+        assertEquals("128 kbps", badge(localSong(resolvedQuality = 128), ""))
     }
 
     @Test
     fun `resolvedQuality 为 999 显示无损而非 999 kbps`() {
         // 999 是 FLAC 约定标识符，不是真实码率
-        assertEquals("♪ 无损", badge(localSong(resolvedQuality = 999), ""))
+        assertEquals("无损", badge(localSong(resolvedQuality = 999), ""))
     }
 
     @Test
     fun `bitrate 优先于 resolvedQuality`() {
         val s = localSong(bitrate = 320, resolvedQuality = 128)
-        assertEquals("真实码率优先", "♪ 320 kbps", badge(s, ""))
+        assertEquals("真实码率优先", "320 kbps", badge(s, ""))
     }
 
     @Test

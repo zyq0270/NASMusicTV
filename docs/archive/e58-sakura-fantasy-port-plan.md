@@ -102,7 +102,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 
 组合总数 **4 × 5 × 7 = 140**（地点 z 位与旅程/相机参数见附录 D.3）。表由 `SakuraSceneTable` 数据驱动，**提取脚本公开**：
 `scripts/e58/e58_scene_extract.mjs`（从上游 `environment.js` / `ui.js` / `layout.js` 生成）+ 黄金向量
-`docs/archive/verification/results/e58_scene_vectors.json` + 逐字节重生成门禁（同 E50 的 `e50_*_upstream_probe.js` 口径）。
+`verification/results/e58_scene_vectors.json` + 逐字节重生成门禁（同 E50 的 `e50_*_upstream_probe.js` 口径）。
 
 **文案双语**：枚举键保留上游 key 作内部标识，显示名走字符串资源（默认中文 + `values-en` 英文，按软件语言选择）。
 
@@ -198,7 +198,7 @@ app/src/main/java/com/nasmusic/tv/visualizer/sakura/
 | tex 56 WebP（24MB） | **强制离线转 ETC2/ASTC**（目标 ~1024²，§9.1 预算 ≈40MB；⛔ RGBA8 2048² 原始 = 940MB 不可行） |
 | audio 55 MP3（3.9MB） | **不移植**（上游自生成配乐；本仓播放用户音乐） |
 | fonts | **内置两套**：Noto Serif SC（中文界面）+ Cormorant Garamond（英文界面，SIL OFL），`res/font/`（§六.3） |
-| 署名 | CC BY 项**必须逐项、按真实 license 进 app 内 About 页**（`ui/screens/settings/AboutSection.kt`，`about_license` 条目）：雕像 **狛犬 + 地藏**（CC BY 4.0）、录音 5 段（CC BY 4.0）、**铃虫（CC BY 2.1 JP，标注独条）**；`docs/archive/e58-asset-attribution.md` 作完整表并存 |
+| 署名 | CC BY 项**必须逐项、按真实 license 进 app 内 About 页**（`ui/screens/settings/AboutSection.kt`，`about_license` 条目）：雕像 **狛犬 + 地藏**（CC BY 4.0）、录音 5 段（CC BY 4.0）、**铃虫（CC BY 2.1 JP，标注独条）**；`e58-asset-attribution.md（未归档保留）` 作完整表并存 |
 
 ### 8.1 APK 增量预算（所有者问询 2026-12-07；现状 debug APK = **67.9MB**）
 

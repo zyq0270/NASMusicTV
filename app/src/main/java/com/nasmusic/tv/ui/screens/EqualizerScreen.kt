@@ -15,16 +15,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.nasmusic.tv.R
@@ -48,9 +51,14 @@ import com.nasmusic.tv.ui.theme.UiMode
 import com.nasmusic.tv.ui.components.BackButton
 import com.nasmusic.tv.data.model.VisualizerTheme
 import com.nasmusic.tv.ui.components.FocusableSurface
+import com.nasmusic.tv.ui.components.flatFocusBar
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.components.VisualEqualizer
 import kotlinx.coroutines.launch
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 均衡器屏幕
@@ -90,7 +98,7 @@ fun EqualizerScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(FlatSpace.s1)
         ) {
             // 频谱可视化预览
             item {
@@ -102,7 +110,7 @@ fun EqualizerScreen(
                         text = stringResource(R.string.home_spectrum_preview),
                         color = NasMusicColors.TextSecondary,
                         fontSize = FontSize.body(),
-                        modifier = Modifier.padding(bottom = 6.dp)
+                        modifier = Modifier.padding(bottom = FlatSpace.s2)
                     )
                     VisualEqualizer(
                         isPlaying = true,
@@ -120,29 +128,20 @@ fun EqualizerScreen(
                     text = stringResource(R.string.equalizer_preset),
                     color = NasMusicColors.TextPrimary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = FlatSpace.s2)
                 )
             }
 items(presets, key = { it.name }) { preset ->
                 val isSelected = currentPreset?.name == preset.name
                 FocusableSurface(
                     onClick = { onSelectPreset(preset) },
+                    // 选中 = 主色文字 + 左 3dp 指示条（无边框、无底色、无图标 —— FINAL-SPEC §4.12）
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(
-                            width = if (isSelected) 1.dp else 0.dp,
-                            color = if (isSelected) NasMusicColors.Primary else Color.Transparent,
-                            shape = RoundedCornerShape(8.dp)
-                        ),
-                    shape = RoundedCornerShape(8.dp),
-                    focusedScale = 1.02f,
-                    animationDurationMs = 200,
-                    containerColor = if (isSelected) NasMusicColors.Primary.copy(alpha = 0.2f)
-                                    else NasMusicColors.Surface.copy(alpha = 0.5f),
-                    focusedContainerColor = if (isSelected) NasMusicColors.Primary.copy(alpha = 0.3f)
-                                            else NasMusicColors.Primary.copy(alpha = 0.15f),
-                    contentColor = NasMusicColors.TextPrimary,
-                    focusedContentColor = NasMusicColors.Primary,
+                        .flatFocusBar(visible = isSelected, color = NasMusicColors.Primary),
+                    shape = FlatShape.sm,
+                    animationDurationMs = FlatMotion.STANDARD,
+                    contentColor = if (isSelected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
                     pressedContainerColor = NasMusicColors.SurfaceVariant,
                     pressedContentColor = NasMusicColors.TextPrimary,
                     pressedScale = 0.96f,
@@ -150,14 +149,9 @@ items(presets, key = { it.name }) { preset ->
                     showFocusBorder = true,
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (isSelected) "✓  " else "   ",
-                            color = NasMusicColors.Primary,
-                            fontSize = FontSize.button()
-                        )
                         Text(
                             text = stringResource(preset.displayNameRes),
                             color = LocalFocusableContentColor.current,
@@ -178,7 +172,7 @@ items(presets, key = { it.name }) { preset ->
                         text = stringResource(R.string.equalizer_bands),
                         color = NasMusicColors.TextPrimary,
                         fontSize = FontSize.button(),
-                        modifier = Modifier.padding(bottom = 8.dp)
+                        modifier = Modifier.padding(bottom = FlatSpace.s2)
                     )
                 }
                 // bandLabels 在 LazyListScope 中不可使用 remember，提前在 Composable 作用域中定义
@@ -189,7 +183,7 @@ items(presets, key = { it.name }) { preset ->
                     // S05（2026-12-12 审查）：原来单一热区只能 +1dB 并环绕到 -10，
                     // 减增益要连按 17 次。拆成 −/+ 两个热区，coerceIn 不环绕。
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -202,7 +196,7 @@ items(presets, key = { it.name }) { preset ->
                         FocusableSurface(onClick = { onAdjustBand(index, (band - 1f).coerceAtLeast(-10f)) }) {
                             Text(text = "−", color = NasMusicColors.Primary,
                                 fontSize = FontSize.button(),
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp))
+                                modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3))
                         }
                         val dbText = if (band > 0) "+${"%.1f".format(band)} dB"
                                      else "${"%.1f".format(band)} dB"
@@ -216,7 +210,7 @@ items(presets, key = { it.name }) { preset ->
                         FocusableSurface(onClick = { onAdjustBand(index, (band + 1f).coerceAtMost(10f)) }) {
                             Text(text = "+", color = NasMusicColors.Primary,
                                 fontSize = FontSize.button(),
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp))
+                                modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3))
                         }
                     }
                 }

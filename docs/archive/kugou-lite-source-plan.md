@@ -260,7 +260,7 @@ S0 探针（1 天，一次性取证脚本）
 
 | 阶段 | 内容 | 产出 | 成本 |
 |---|---|---|---|
-| **S0** | **取证探针**（决策门，不可跳）：§2.3 七项逐条实测——lite 码率、`magic_*` 映射、hash 是否同 id 空间、URL 时效、UA/header 依赖、风控表现 | `scripts/kugou/probe.sh` + `docs/archive/verification/kugou_lite_s0.txt` | **1 天** |
+| **S0** | **取证探针**（决策门，不可跳）：§2.3 七项逐条实测——lite 码率、`magic_*` 映射、hash 是否同 id 空间、URL 时效、UA/header 依赖、风控表现 | `scripts/kugou/probe.sh` + `verification/kugou_lite_s0.txt` | **1 天** |
 | **P1** | 最小可用：`KugouLiteService` 实现 `sourceId` / `search` / `resolvePlayUrlDetailed`（或退化为 `PlayUrlEnhancer` 第二实现，见 §5 末），§6 接线点 **1–7 全覆盖**，设置页一行开关，门禁 §11.2 全绿 | 可开关的搜索/取链通路 | 3–5 天 |
 | **P2** | 目录消费方 UI：榜单 + 每日推荐 + 艺人作品（`findArtist` / `getArtistSongs`）+ 歌单 | 网络音乐页新子 Tab（照 `radio-and-jamendo-source-plan.md` §2.4 / §3.4 的子 Tab 体例） | 5–8 天 |
 | **P3** | 稳定性：健康状态 / 失效退避（照 `LxSourceRegistry` 的「连败 3 次停 5 分钟」）、验活探针复用 `PlayabilityProbe`、负面缓存 | 长期可用性 | 3–5 天 |

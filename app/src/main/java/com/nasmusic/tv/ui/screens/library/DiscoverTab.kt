@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +42,7 @@ import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.ui.LocalListBackHandler
 import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
+import com.nasmusic.tv.ui.components.flatSelectedUnderline
 import com.nasmusic.tv.ui.components.common.LoadingIndicator
 import com.nasmusic.tv.ui.components.common.SectionHeader
 import com.nasmusic.tv.ui.components.song.UnifiedSongRow
@@ -52,6 +52,9 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.launch
 import com.nasmusic.tv.backend.download.model.stateOfSong
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 多维度浏览的单个选项（索引化——选项名本地化后只做展示，回查一律用 optionIndex）
@@ -139,8 +142,8 @@ currentDimensionValues: Map<Int, Int> = emptyMap(),
                 columns = songGridColumns(),
                 state = listState,
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
             ) {
 // 维度筛选行（始终显示，占满整行）
                 dimensions.forEach { dimension ->
@@ -157,7 +160,7 @@ currentDimensionValues: Map<Int, Int> = emptyMap(),
                 if (!errorMessage.isNullOrBlank()) {
                     item(key = "discover_error", span = { GridItemSpan(maxLineSpan) }) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 28.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s6),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -169,17 +172,13 @@ currentDimensionValues: Map<Int, Int> = emptyMap(),
                                 Spacer(modifier = Modifier.height(16.dp))
                                 FocusableSurface(
                                     onClick = onRetry,
-                                    shape = RoundedCornerShape(10.dp),
-                                    focusedScale = 1.06f,
-                                    animationDurationMs = 200,
-                                    containerColor = NasMusicColors.Surface,
-                                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+                                    shape = FlatShape.md,
+                                    animationDurationMs = FlatMotion.STANDARD,
                                     contentColor = NasMusicColors.TextPrimary,
-                                    focusedContentColor = NasMusicColors.Primary
-                                ) {
+                                    ) {
                                     Text(
                                         text = stringResource(R.string.library_songs_retry),
-                                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                                        modifier = Modifier.padding(horizontal = FlatSpace.s6, vertical = FlatSpace.s3),
                                         fontSize = FontSize.button()
                                     )
                                 }
@@ -190,7 +189,7 @@ currentDimensionValues: Map<Int, Int> = emptyMap(),
                     // 空态（问题4）：全 ALL 无关键词或未命中时给出明确指引，而非纯空白
                     item(key = "discover_empty", span = { GridItemSpan(maxLineSpan) }) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s6),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -207,60 +206,34 @@ currentDimensionValues: Map<Int, Int> = emptyMap(),
                     // 操作栏（占满整行）
                     item(key = "discover_actions", span = { GridItemSpan(maxLineSpan) }) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = FlatSpace.s2),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             FocusableSurface(
                                 onClick = onPlayAll,
-                                shape = RoundedCornerShape(8.dp),
-                                focusedScale = 1.08f,
-                                animationDurationMs = 150,
-                                containerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
-                                focusedContainerColor = NasMusicColors.Primary,
-                                contentColor = NasMusicColors.OnPrimary,
-                                focusedContentColor = NasMusicColors.OnPrimary
-                            ) {
+                                shape = FlatShape.sm,
+                                animationDurationMs = FlatMotion.QUICK,
+                                contentColor = NasMusicColors.Primary,
+                                ) {
                                 Text(
                                     text = stringResource(R.string.discover_play_all),
                                     fontSize = FontSize.button(),
-                                    color = NasMusicColors.OnPrimary,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    color = NasMusicColors.Primary,
+                                    modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             FocusableSurface(
                                 onClick = onAddAllToQueue,
-                                shape = RoundedCornerShape(8.dp),
-                                focusedScale = 1.08f,
-                                animationDurationMs = 150,
-                                containerColor = NasMusicColors.Surface.copy(alpha = 0.7f),
-                                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+                                shape = FlatShape.sm,
+                                animationDurationMs = FlatMotion.QUICK,
                                 contentColor = NasMusicColors.TextPrimary,
-                                focusedContentColor = NasMusicColors.Primary
-                            ) {
+                                ) {
                                 Text(
                                     text = stringResource(R.string.discover_add_queue),
                                     fontSize = FontSize.button(),
                                     color = NasMusicColors.TextPrimary,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            FocusableSurface(
-                                onClick = onShuffle,
-                                shape = RoundedCornerShape(8.dp),
-                                focusedScale = 1.08f,
-                                animationDurationMs = 150,
-                                containerColor = NasMusicColors.SurfaceVariant.copy(alpha = 0.6f),
-                                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
-                                contentColor = NasMusicColors.TextPrimary,
-                                focusedContentColor = NasMusicColors.Primary
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.discover_change_batch),
-                                    fontSize = FontSize.button(),
-                                    color = NasMusicColors.TextPrimary,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
@@ -307,7 +280,7 @@ private fun DimensionRow(
     onSelected: (Int) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = FlatSpace.s1),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -317,7 +290,7 @@ private fun DimensionRow(
             modifier = Modifier.width(70.dp)
         )
         LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)
         ) {
             itemsIndexed(dimension.options) { _, option ->
                 val isSelected = option.optionIndex == selectedValue
@@ -327,25 +300,24 @@ private fun DimensionRow(
                     label = "dim_bg"
                 )
                 val textColor by animateColorAsState(
-                    targetValue = if (isSelected) NasMusicColors.OnPrimary
+                    targetValue = if (isSelected) NasMusicColors.Primary
                     else NasMusicColors.TextPrimary,
                     label = "dim_text"
                 )
                 FocusableSurface(
                     onClick = { onSelected(option.optionIndex) },
-                    shape = RoundedCornerShape(8.dp),
-                    focusedScale = 1.08f,
-                    animationDurationMs = 150,
-                    containerColor = bgColor,
-                    focusedContainerColor = NasMusicColors.Primary,
+                    modifier = Modifier.flatSelectedUnderline(
+                        isSelected, NasMusicColors.Primary, horizontalInset = 12.dp
+                    ),
+                    shape = FlatShape.sm,
+                    animationDurationMs = FlatMotion.QUICK,
                     contentColor = textColor,
-                    focusedContentColor = NasMusicColors.OnPrimary
-                ) {
+                    ) {
                     Text(
                         text = stringResource(option.labelRes),
                         fontSize = FontSize.body(),
                         color = LocalFocusableContentColor.current,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
                     )
                 }
             }

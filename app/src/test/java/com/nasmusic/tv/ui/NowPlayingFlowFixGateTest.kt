@@ -98,15 +98,25 @@ class NowPlayingFlowFixGateTest {
 
     @Test
     fun `T4 本地歌词可由用户主动切换`() {
+        // v1.12 §4.3 T3（扁平化）：4 个来源 chip 收敛为单入口「当前歌词源 ▾」下拉，
+        // 下拉 4 源全列（当前主色；不可用源置灰纯文本、不包 FocusableSurface ⇒ DPAD 跳过）。
         val s = src("ui/screens/NowPlayingScreen.kt")
-        val tvTag = region(s, "com.nasmusic.tv.data.model.LyricsSource.LOCAL_FILE.displayNameRes", "Spacer(modifier = Modifier.width(6.dp))")
-        assertTrue("TV 本地歌词标签须可聚焦（available=true）", tvTag.contains("available = true"))
-        assertTrue("TV 本地歌词标签须有真实 onClick", tvTag.contains("onSwitchLyricsSource(com.nasmusic.tv.data.model.LyricsSource.LOCAL_FILE)"))
-        assertFalse("不得再传 onClick = null 纯展示", tvTag.contains("onClick = null"))
-        assertTrue("竖屏循环须纳入 LOCAL_FILE", s.contains("LyricsSource.LOCAL_FILE -> true"))
+        val cycle = region(s, "private val LYRICS_SOURCE_CYCLE = listOf(", ")")
+        assertTrue("4 源循环须纳入 LOCAL_FILE（本地歌词可由用户主动切换）", cycle.contains("LyricsSource.LOCAL_FILE"))
+        assertTrue("4 源循环须包含 EMBEDDED/NETWORK/CACHED",
+            cycle.contains("LyricsSource.EMBEDDED") && cycle.contains("LyricsSource.NETWORK") && cycle.contains("LyricsSource.CACHED"))
+        // TV / 横屏：单 chip 打开下拉弹层（LyricsSourcePickerDialog）
+        val dialog = region(s, "private fun LyricsSourcePickerDialog(", "private fun PortraitInfoOverlay(")
+        assertTrue("下拉弹层须遍历全部 4 源", dialog.contains("LYRICS_SOURCE_CYCLE.forEach"))
+        assertTrue("可用源须可点切换", dialog.contains("onClick = { onPick(source) }"))
+        assertTrue("不可用源须置灰且不包 FocusableSurface（DPAD 跳过）", dialog.contains("if (!usable)"))
+        assertTrue("T3 须有「当前歌词源 ▾」下拉入口", s.contains("showLyricsSourcePicker = !showLyricsSourcePicker"))
+        val portrait = region(s, "if (showSourceMenu)", "Box(modifier = Modifier.fillMaxWidth().weight(1f))")
+        assertTrue("竖屏下拉须同列 4 源", portrait.contains("LYRICS_SOURCE_CYCLE.forEach"))
+        assertTrue("竖屏可用源须调用 onSwitchLyricsSource(source)", portrait.contains("onSwitchLyricsSource(source)"))
         assertFalse(
-            "T4 负自检：竖屏旧禁止形态必须判负",
-            s.replace("LyricsSource.LOCAL_FILE -> true", "").contains("LyricsSource.LOCAL_FILE -> true")
+            "T4 负自检：抹掉 LOCAL_FILE 后不得仍判正",
+            cycle.replace("LyricsSource.LOCAL_FILE", "").contains("LyricsSource.LOCAL_FILE")
         )
     }
 

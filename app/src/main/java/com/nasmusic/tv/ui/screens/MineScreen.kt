@@ -27,13 +27,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.backend.download.model.DownloadState
@@ -58,6 +61,9 @@ import com.nasmusic.tv.data.model.UiState
 import com.nasmusic.tv.data.prefs.AppPreferences
 import com.nasmusic.tv.ui.components.ConfirmDialog
 import com.nasmusic.tv.ui.components.FocusableSurface
+import com.nasmusic.tv.ui.components.flatFocusBar
+import com.nasmusic.tv.ui.components.flatSelectedUnderline
+import com.nasmusic.tv.ui.components.focusRing
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.components.common.ActionBar
 import com.nasmusic.tv.ui.components.song.SongRowMode
@@ -71,6 +77,15 @@ import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.viewmodel.EnrichProgress
 import kotlinx.coroutines.launch
 import com.nasmusic.tv.backend.download.model.stateOfSong
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
+
+/**
+ * 「我的」页 3 tab（FINAL-SPEC §4.5 / §6.6 / E74）。
+ */
+enum class MineTab { FAVORITES, PLAYLISTS, DOWNLOADS }
 
 /**
  * 我的页面 — 双栏布局
@@ -106,10 +121,14 @@ fun MineScreen(
     onPlayPlaylist: (LocalPlaylist) -> Unit,
     onRemoveSongFromPlaylist: (String, String) -> Unit,
     onAddSongToPlaylist: (String, Song) -> Unit,
-    // 功能入口（手机端底部导航未覆盖的页面：队列 / 网盘 / 设置）
+    // 功能入口（v1.12：队列/网盘/设置入口已收口到全局顶栏/底部导航/设置页）
     onOpenQueue: () -> Unit = {},
     onOpenNetdisk: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
+    /** v1.12：歌单 tab 工具行「管理歌单」入口（跳 PlaylistManagement） */
+    onOpenPlaylistManagement: () -> Unit = {},
+    /** v1.12：下载 tab 数据源（DownloadRepository.getCompleted()） */
+    downloadedSongs: List<Song> = emptyList(),
     /** 选择本地歌单推送到当前 NAS；后端无能力时宿主不传并给出原因。 */
     onPushLocalPlaylists: (() -> Unit)? = null,
     pushUnavailableReason: String? = null,
@@ -142,226 +161,62 @@ fun MineScreen(
     // 2026-09-25 审查修复（#4）：删除整个歌单此前误用「移除」文案且无确认，一键直接执行不可撤销。
     // 现改为「删除歌单」文案 + ConfirmDialog 二次确认。
     var deleteTarget by remember { mutableStateOf<LocalPlaylist?>(null) }
+    // v1.12：3 tab（收藏 / 歌单 / 下载）
+    var activeTab by remember { mutableStateOf(MineTab.FAVORITES) }
 
-    // 外层容器：手机上下排布（单列）、TV 左右排布（双列）
-    // v2.36.0 竖屏（方案 §4.4 / P0-15）：页 padding 32→16（v2.39.18 起统一由 pagePadding() 给出）
-    val isPhonePortrait = LocalUiMode.current == UiMode.PhonePortrait
+    // v1.12：标题「我的」+ 3 tab（收藏 / 歌单 / 下载）；头部不再渲染队列/设置/网盘快捷入口
     Column(
         modifier = Modifier.fillMaxSize().padding(pagePadding(uniform = true))
     ) {
+        Text(
+            text = stringResource(R.string.nav_mine),
+            color = NasMusicColors.TextPrimary,
+            fontSize = FontSize.display(),
+            modifier = Modifier.padding(bottom = FlatSpace.s2)
+        )
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
         ) {
-            MineQuickLink(stringResource(R.string.nav_queue), onOpenQueue)
-            MineQuickLink(stringResource(R.string.netdisk_title), onOpenNetdisk)
-            if (onPushLocalPlaylists != null) {
-                MineQuickLink(stringResource(R.string.playlist_sync_push_to_nas), onPushLocalPlaylists)
-            }
-            MineQuickLink(stringResource(R.string.nav_settings), onOpenSettings)
-        }
-        if (onPushLocalPlaylists == null && !pushUnavailableReason.isNullOrBlank()) {
-            Text(
-                text = pushUnavailableReason,
-                color = NasMusicColors.TextSecondary,
-                fontSize = FontSize.small(),
-                modifier = Modifier.padding(bottom = 12.dp),
+            MineTabButton(
+                label = stringResource(R.string.mine_favorites),
+                count = mergedFavorites.size,
+                selected = activeTab == MineTab.FAVORITES,
+                onClick = { activeTab = MineTab.FAVORITES },
+            )
+            MineTabButton(
+                label = stringResource(R.string.mine_tab_playlists),
+                count = localPlaylists.size,
+                selected = activeTab == MineTab.PLAYLISTS,
+                onClick = { activeTab = MineTab.PLAYLISTS },
+            )
+            MineTabButton(
+                label = stringResource(R.string.mine_tab_downloads),
+                count = downloadedSongs.size,
+                selected = activeTab == MineTab.DOWNLOADS,
+                onClick = { activeTab = MineTab.DOWNLOADS },
             )
         }
-    val isPhone = LocalPhoneCompact.current
-    if (isPhone) {
-        // 手机端：整个页面单个 LazyColumn —— 收藏标题+歌曲 → 歌单标题+卡片+展开歌曲，统一滚动
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // ===== 收藏区 =====
-            item(key = "fav_header") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = stringResource(R.string.mine_favorites),
-                        color = NasMusicColors.TextPrimary,
-                        fontSize = FontSize.display(),
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                    if (mergedFavorites.isNotEmpty()) {
-                        ActionBar(
-                            songCount = mergedFavorites.size,
-                            onPlayAll = { onPlayAll(mergedFavorites) },
-                            onAddAllToQueue = { onAddSongsToQueue(mergedFavorites) }
-                        )
-                    }
-                }
-            }
-            if (mergedFavorites.isEmpty()) {
-                item(key = "fav_empty") {
-                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = stringResource(R.string.mine_favorites_empty),
-                            color = NasMusicColors.TextSecondary,
-                            fontSize = FontSize.button()
-                        )
-                    }
-                }
-            } else {
-                itemsIndexed(mergedFavorites, key = { index, song -> "fav_${index}_${song.id}" }) { _, song ->
-                    UnifiedSongRow(
-                        song = song,
-                        onClick = { onPlaySong(song) },
-                        mode = SongRowMode.MODE_ROW,
-                        isFavorited = true,
-                        onToggleFavorite = { onToggleFavorite(song) },
-                        isInQueue = song.id in queueSongIds,
-                        onToggleQueue = { onToggleQueue(song) },
-                        onAddToPlaylist = { pickerSong = song },
-                        downloadState = downloadStates.stateOfSong(song),
-                        onDownload = { onDownloadSong(song) },
-                        onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } }
-                    )
-                }
-            }
-
-            // 分隔
-            item(key = "section_divider") { Spacer(modifier = Modifier.height(24.dp)) }
-
-            // ===== 歌单区 =====
-            item(key = "pl_header") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.mine_playlists),
-                        color = NasMusicColors.TextPrimary,
-                        fontSize = FontSize.display(),
-                        modifier = Modifier.padding(end = 24.dp)
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    FocusableSurface(
-                        onClick = onOpenServerPlaylists,
-                        shape = RoundedCornerShape(12.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 250,
-                        containerColor = NasMusicColors.Surface,
-                        contentColor = NasMusicColors.TextPrimary,
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
-                        focusedContentColor = NasMusicColors.Primary,
-                        pressedScale = 0.96f
-                    ) {
-                        Text(
-                            text = stringResource(R.string.mine_server_playlists),
-                            color = LocalFocusableContentColor.current,
-                            fontSize = FontSize.button(),
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    FocusableSurface(
-                        onClick = { showCreateDialog = true },
-                        shape = RoundedCornerShape(12.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 250,
-                        containerColor = NasMusicColors.Primary.copy(alpha = 0.8f),
-                        contentColor = NasMusicColors.OnPrimary,
-                        focusedContainerColor = NasMusicColors.Primary,
-                        focusedContentColor = NasMusicColors.OnPrimary,
-                        pressedScale = 0.96f
-                    ) {
-                        Text(
-                            text = "+ " + stringResource(R.string.mine_create_playlist),
-                            color = LocalFocusableContentColor.current,
-                            fontSize = FontSize.button(),
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
-                        )
-                    }
-                }
-            }
-            if (localPlaylists.isEmpty()) {
-                item(key = "pl_empty") {
-                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = stringResource(R.string.mine_playlists_empty),
-                            color = NasMusicColors.TextSecondary,
-                            fontSize = FontSize.button()
-                        )
-                    }
-                }
-            } else {
-                localPlaylists.forEach { playlist ->
-                    item(key = "pl_card_${playlist.id}") {
-                        val stats = importStatsOf(playlist, songReachability)
-                        PlaylistCard(
-                            playlist = playlist,
-                            expanded = expandedPlaylistId == playlist.id,
-                            onToggleExpand = {
-                                expandedPlaylistId = if (expandedPlaylistId == playlist.id) null else playlist.id
-                            },
-                            onPlay = { onPlayPlaylist(playlist) },
-                            onRename = { renameTarget = playlist },
-                            onDelete = { deleteTarget = playlist },
-                            stubCount = stats.stubCount,
-                            unreachableCount = stats.unreachableCount,
-                            enrichProgress = enrichProgress,
-                            onEnrich = { onEnrichPlaylist(playlist.id) }
-                        )
-                    }
-                    // 展开的歌单：歌曲作为独立 item 渲染（随页面统一滚动）
-                    if (expandedPlaylistId == playlist.id) {
-                        if (playlist.songs.isEmpty()) {
-                            item(key = "pl_songs_empty_${playlist.id}") {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.mine_playlists_empty),
-                                        color = NasMusicColors.TextSecondary,
-                                        fontSize = FontSize.body()
-                                    )
-                                }
-                            }
-                        } else {
-                            itemsIndexed(playlist.songs, key = { index, song -> "pl_song_${playlist.id}_${index}_${song.id}" }) { _, song ->
-                                UnifiedSongRow(
-                                    song = song,
-                                    mode = SongRowMode.MODE_ROW,
-                                    onClick = { onPlaySong(song) },
-                                    isStub = song.isImportedStub(),
-                                    urlStatus = urlStatusOf(song, songReachability),
-                                    isInQueue = song.id in queueSongIds,
-                                    onToggleQueue = { onToggleQueue(song) },
-                                    onAddToPlaylist = { pickerSong = song },
-                                    // 删除歌曲（行内操作按钮，与其他按钮同行）
-                                    onDelete = { onRemoveSongFromPlaylist(playlist.id, song.id) },
-                                    downloadState = downloadStates.stateOfSong(song),
-                                    onDownload = { onDownloadSong(song) },
-                                    onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    } else {
-        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            FavoritesPane(
+        // tab 行底部 1px hairline（原型 .tabs）
+        Spacer(modifier = Modifier.fillMaxWidth().height(1.dp).background(NasMusicColors.Hairline))
+        Spacer(modifier = Modifier.height(FlatSpace.s3))
+        when (activeTab) {
+            MineTab.FAVORITES -> FavoritesTabContent(
                 songs = mergedFavorites,
+                queueSongIds = queueSongIds,
                 onPlayAll = onPlayAll,
+                onAddSongsToQueue = onAddSongsToQueue,
                 onPlaySong = onPlaySong,
                 onToggleFavorite = onToggleFavorite,
                 onToggleQueue = onToggleQueue,
-                onAddSongsToQueue = onAddSongsToQueue,
-                queueSongIds = queueSongIds,
                 onAddToPlaylist = { pickerSong = it },
                 downloadStates = downloadStates,
                 onDownloadSong = onDownloadSong,
                 onDeleteDownloadSong = onDeleteDownloadSong,
-                modifier = Modifier.weight(1f).fillMaxHeight()
+                modifier = Modifier.fillMaxSize(),
             )
-            Spacer(modifier = Modifier.width(24.dp))
-            PlaylistsPane(
+            MineTab.PLAYLISTS -> PlaylistsTabContent(
                 playlists = localPlaylists,
                 expandedPlaylistId = expandedPlaylistId,
                 queueSongIds = queueSongIds,
@@ -376,14 +231,28 @@ fun MineScreen(
                 onRemoveSong = { playlistId, song -> onRemoveSongFromPlaylist(playlistId, song.id) },
                 onAddSongToPlaylist = { pickerSong = it },
                 onCreateClick = { showCreateDialog = true },
-                onOpenServerPlaylists = onOpenServerPlaylists,
+                onOpenPlaylistManagement = onOpenPlaylistManagement,
                 downloadStates = downloadStates,
                 onDownloadSong = onDownloadSong,
                 onDeleteDownloadSong = onDeleteDownloadSong,
                 songReachability = songReachability,
                 enrichProgress = enrichProgress,
                 onEnrichPlaylist = onEnrichPlaylist,
-                modifier = Modifier.weight(1f).fillMaxHeight()
+                modifier = Modifier.fillMaxSize(),
+            )
+            MineTab.DOWNLOADS -> DownloadsTabContent(
+                songs = downloadedSongs,
+                queueSongIds = queueSongIds,
+                onPlayAll = onPlayAll,
+                onAddSongsToQueue = onAddSongsToQueue,
+                onPlaySong = onPlaySong,
+                onToggleFavorite = onToggleFavorite,
+                onToggleQueue = onToggleQueue,
+                onAddToPlaylist = { pickerSong = it },
+                downloadStates = downloadStates,
+                onDownloadSong = onDownloadSong,
+                onDeleteDownloadSong = onDeleteDownloadSong,
+                modifier = Modifier.fillMaxSize(),
             )
         }
     }
@@ -462,7 +331,351 @@ fun MineScreen(
             onDismiss = { pickerSong = null }
         )
     }
-    }   // 外层 Column（手机上下 / TV 左右）
+}
+
+/** 「我的」tab 按钮（纯扁平：选中主色文字 + 计数）。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun MineTabButton(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    FocusableSurface(
+        onClick = onClick,
+        modifier = Modifier.flatSelectedUnderline(selected, NasMusicColors.Primary),
+        shape = FlatShape.sm,
+        contentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextSecondary,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                color = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                fontSize = FontSize.button(),
+            )
+            Spacer(modifier = Modifier.width(FlatSpace.s1))
+            Text(
+                text = count.toString(),
+                color = NasMusicColors.TextSecondary,
+                fontSize = FontSize.small(),
+            )
+        }
+    }
+}
+
+/** 收藏 tab：工具行（收藏 N 首 + 播放全部 主色）+ 歌曲行。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun FavoritesTabContent(
+    songs: List<Song>,
+    queueSongIds: Set<String>,
+    onPlayAll: (List<Song>) -> Unit,
+    onAddSongsToQueue: (List<Song>) -> Unit = {},
+    onPlaySong: (Song) -> Unit,
+    onToggleFavorite: (Song) -> Unit,
+    onToggleQueue: (Song) -> Unit,
+    onAddToPlaylist: (Song) -> Unit,
+    downloadStates: Map<String, DownloadState>,
+    onDownloadSong: (Song) -> Unit,
+    onDeleteDownloadSong: ((Song) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = FlatSpace.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.mine_favorites_count, songs.size),
+                color = NasMusicColors.TextSecondary,
+                fontSize = FontSize.small(),
+                modifier = Modifier.weight(1f),
+            )
+            if (songs.isNotEmpty()) {
+                FocusableSurface(
+                    onClick = { onPlayAll(songs) },
+                    shape = FlatShape.sm,
+                    contentColor = NasMusicColors.Primary,
+                ) {
+                    Text(
+                        text = stringResource(R.string.common_play_all),
+                        color = NasMusicColors.Primary,
+                        fontSize = FontSize.button(),
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                    )
+                }
+                Spacer(modifier = Modifier.width(FlatSpace.s2))
+                FocusableSurface(
+                    onClick = { onAddSongsToQueue(songs) },
+                    shape = FlatShape.sm,
+                    contentColor = NasMusicColors.TextPrimary,
+                ) {
+                    Text(
+                        text = stringResource(R.string.discover_add_queue),
+                        color = NasMusicColors.TextPrimary,
+                        fontSize = FontSize.button(),
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                    )
+                }
+                Spacer(modifier = Modifier.width(FlatSpace.s2))
+                FocusableSurface(
+                    onClick = { onAddSongsToQueue(songs) },
+                    shape = FlatShape.sm,
+                    contentColor = NasMusicColors.TextPrimary,
+                ) {
+                    Text(
+                        text = stringResource(R.string.discover_add_queue),
+                        color = NasMusicColors.TextPrimary,
+                        fontSize = FontSize.button(),
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                    )
+                }
+            }
+        }
+        if (songs.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.mine_favorites_empty),
+                    color = NasMusicColors.TextSecondary,
+                    fontSize = FontSize.button(),
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+            ) {
+                itemsIndexed(songs, key = { index, song -> "fav_${index}_${song.id}" }) { _, song ->
+                    UnifiedSongRow(
+                        song = song,
+                        mode = SongRowMode.MODE_ROW,
+                        onClick = { onPlaySong(song) },
+                        isFavorited = true,
+                        onToggleFavorite = { onToggleFavorite(song) },
+                        isInQueue = song.id in queueSongIds,
+                        onToggleQueue = { onToggleQueue(song) },
+                        onAddToPlaylist = { onAddToPlaylist(song) },
+                        downloadState = downloadStates.stateOfSong(song),
+                        onDownload = { onDownloadSong(song) },
+                        onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } },
+                        actionRowBelowTitle = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 下载 tab：工具行（下载 N 首 + 播放全部）+ 已下载歌曲行。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun DownloadsTabContent(
+    songs: List<Song>,
+    queueSongIds: Set<String>,
+    onPlayAll: (List<Song>) -> Unit,
+    onAddSongsToQueue: (List<Song>) -> Unit = {},
+    onPlaySong: (Song) -> Unit,
+    onToggleFavorite: (Song) -> Unit,
+    onToggleQueue: (Song) -> Unit,
+    onAddToPlaylist: (Song) -> Unit,
+    downloadStates: Map<String, DownloadState>,
+    onDownloadSong: (Song) -> Unit,
+    onDeleteDownloadSong: ((Song) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = FlatSpace.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.mine_downloads_count, songs.size),
+                color = NasMusicColors.TextSecondary,
+                fontSize = FontSize.small(),
+                modifier = Modifier.weight(1f),
+            )
+            if (songs.isNotEmpty()) {
+                FocusableSurface(
+                    onClick = { onPlayAll(songs) },
+                    shape = FlatShape.sm,
+                    contentColor = NasMusicColors.Primary,
+                ) {
+                    Text(
+                        text = stringResource(R.string.common_play_all),
+                        color = NasMusicColors.Primary,
+                        fontSize = FontSize.button(),
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                    )
+                }
+            }
+        }
+        if (songs.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.mine_downloads_empty),
+                    color = NasMusicColors.TextSecondary,
+                    fontSize = FontSize.button(),
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+            ) {
+                itemsIndexed(songs, key = { index, song -> "dl_tab_${index}_${song.id}" }) { _, song ->
+                    UnifiedSongRow(
+                        song = song,
+                        mode = SongRowMode.MODE_ROW,
+                        onClick = { onPlaySong(song) },
+                        isFavorited = false,
+                        onToggleFavorite = { onToggleFavorite(song) },
+                        isInQueue = song.id in queueSongIds,
+                        onToggleQueue = { onToggleQueue(song) },
+                        onAddToPlaylist = { onAddToPlaylist(song) },
+                        downloadState = downloadStates.stateOfSong(song),
+                        onDownload = { onDownloadSong(song) },
+                        onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } },
+                        actionRowBelowTitle = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 歌单 tab：工具行（歌单 N 个 + 管理歌单）+ 歌单卡列表（可展开歌曲）。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun PlaylistsTabContent(
+    playlists: List<LocalPlaylist>,
+    expandedPlaylistId: String?,
+    queueSongIds: Set<String>,
+    onToggleExpand: (String) -> Unit,
+    onPlayPlaylist: (LocalPlaylist) -> Unit,
+    onRename: (LocalPlaylist) -> Unit,
+    onDelete: (String) -> Unit,
+    onPlaySong: (Song) -> Unit,
+    onToggleQueue: (Song) -> Unit,
+    onRemoveSong: (String, Song) -> Unit,
+    onAddSongToPlaylist: (Song) -> Unit,
+    onCreateClick: () -> Unit,
+    onOpenPlaylistManagement: () -> Unit,
+    downloadStates: Map<String, DownloadState> = emptyMap(),
+    onDownloadSong: (Song) -> Unit = {},
+    onDeleteDownloadSong: ((Song) -> Unit)? = null,
+    songReachability: Map<String, AppPreferences.ReachabilityEntry> = emptyMap(),
+    enrichProgress: EnrichProgress? = null,
+    onEnrichPlaylist: (String) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = FlatSpace.s2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.mine_playlists_count, playlists.size),
+                color = NasMusicColors.TextSecondary,
+                fontSize = FontSize.small(),
+                modifier = Modifier.weight(1f),
+            )
+            FocusableSurface(
+                onClick = onOpenPlaylistManagement,
+                shape = FlatShape.sm,
+                contentColor = NasMusicColors.Primary,
+            ) {
+                Text(
+                    text = stringResource(R.string.mine_manage_playlists),
+                    color = NasMusicColors.Primary,
+                    fontSize = FontSize.button(),
+                    modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                )
+            }
+            Spacer(modifier = Modifier.width(FlatSpace.s2))
+            FocusableSurface(
+                onClick = onCreateClick,
+                shape = FlatShape.sm,
+                contentColor = NasMusicColors.TextPrimary,
+            ) {
+                Text(
+                    text = stringResource(R.string.mine_create_playlist),
+                    color = NasMusicColors.TextPrimary,
+                    fontSize = FontSize.button(),
+                    modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                )
+            }
+        }
+        if (playlists.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    text = stringResource(R.string.mine_playlists_empty),
+                    color = NasMusicColors.TextSecondary,
+                    fontSize = FontSize.button(),
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+            ) {
+                playlists.forEach { playlist ->
+                    item(key = "tab_pl_${playlist.id}") {
+                        val stats = importStatsOf(playlist, songReachability)
+                        PlaylistCard(
+                            playlist = playlist,
+                            expanded = expandedPlaylistId == playlist.id,
+                            onToggleExpand = { onToggleExpand(playlist.id) },
+                            onPlay = { onPlayPlaylist(playlist) },
+                            onRename = { onRename(playlist) },
+                            onDelete = { onDelete(playlist.id) },
+                            stubCount = stats.stubCount,
+                            unreachableCount = stats.unreachableCount,
+                            enrichProgress = enrichProgress,
+                            onEnrich = { onEnrichPlaylist(playlist.id) },
+                        )
+                    }
+                    if (expandedPlaylistId == playlist.id) {
+                        if (playlist.songs.isEmpty()) {
+                            item(key = "tab_pl_empty_${playlist.id}") {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = FlatSpace.s4),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.mine_playlists_empty),
+                                        color = NasMusicColors.TextSecondary,
+                                        fontSize = FontSize.body(),
+                                    )
+                                }
+                            }
+                        } else {
+                            itemsIndexed(playlist.songs, key = { index, song -> "pl_song_${playlist.id}_${index}_${song.id}" }) { _, song ->
+                                UnifiedSongRow(
+                                    song = song,
+                                    mode = SongRowMode.MODE_ROW,
+                                    onClick = { onPlaySong(song) },
+                                    isStub = song.isImportedStub(),
+                                    urlStatus = urlStatusOf(song, songReachability),
+                                    isInQueue = song.id in queueSongIds,
+                                    onToggleQueue = { onToggleQueue(song) },
+                                    onAddToPlaylist = { onAddSongToPlaylist(song) },
+                                    onDelete = { onRemoveSong(playlist.id, song) },
+                                    downloadState = downloadStates.stateOfSong(song),
+                                    onDownload = { onDownloadSong(song) },
+                                    onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } },
+                                    actionRowBelowTitle = true,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -470,18 +683,14 @@ fun MineScreen(
 private fun MineQuickLink(text: String, onClick: () -> Unit) {
     FocusableSurface(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
-        focusedScale = 1.05f,
-        containerColor = NasMusicColors.Surface,
+        shape = FlatShape.md,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
-        focusedContentColor = NasMusicColors.Primary
-    ) {
+        ) {
         Text(
             text = text,
             color = LocalFocusableContentColor.current,
             fontSize = FontSize.button(),
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
         )
     }
 }
@@ -511,7 +720,7 @@ private fun FavoritesPane(
                 text = stringResource(R.string.mine_favorites),
                 color = NasMusicColors.TextPrimary,
                 fontSize = FontSize.display(),
-                modifier = Modifier.padding(bottom = 4.dp)
+                modifier = Modifier.padding(bottom = FlatSpace.s1)
             )
             if (songs.isNotEmpty()) {
                 ActionBar(
@@ -533,7 +742,7 @@ private fun FavoritesPane(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
             ) {
                 itemsIndexed(songs, key = { index, song -> "${index}_${song.id}" }) { _, song ->
                     UnifiedSongRow(
@@ -593,44 +802,36 @@ private fun PlaylistsPane(
                 text = stringResource(R.string.mine_playlists),
                 color = NasMusicColors.TextPrimary,
                 fontSize = FontSize.display(),
-                modifier = Modifier.padding(end = 24.dp)
+                modifier = Modifier.padding(end = FlatSpace.s5)
             )
             Spacer(modifier = Modifier.weight(1f))
             FocusableSurface(
                 onClick = onOpenServerPlaylists,
-                shape = RoundedCornerShape(12.dp),
-                focusedScale = 1.08f,
-                animationDurationMs = 250,
-                containerColor = NasMusicColors.Surface,
+                shape = FlatShape.md,
+                animationDurationMs = FlatMotion.STANDARD,
                 contentColor = NasMusicColors.TextPrimary,
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
-                focusedContentColor = NasMusicColors.Primary,
                 pressedScale = 0.96f
             ) {
                 Text(
                     text = stringResource(R.string.mine_server_playlists),
                     color = LocalFocusableContentColor.current,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
             FocusableSurface(
                 onClick = onCreateClick,
-                shape = RoundedCornerShape(12.dp),
-                focusedScale = 1.08f,
-                animationDurationMs = 250,
-                containerColor = NasMusicColors.Primary.copy(alpha = 0.8f),
-                contentColor = NasMusicColors.OnPrimary,
-                focusedContainerColor = NasMusicColors.Primary,
-                focusedContentColor = NasMusicColors.OnPrimary,
+                shape = FlatShape.md,
+                animationDurationMs = FlatMotion.STANDARD,
+                contentColor = NasMusicColors.Primary,
                 pressedScale = 0.96f
             ) {
                 Text(
                     text = "+ " + stringResource(R.string.mine_create_playlist),
                     color = LocalFocusableContentColor.current,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
                 )
             }
         }
@@ -646,7 +847,7 @@ private fun PlaylistsPane(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
             ) {
                 playlists.forEach { playlist ->
                     item(key = "playlist_${playlist.id}") {
@@ -669,7 +870,7 @@ private fun PlaylistsPane(
                         if (playlist.songs.isEmpty()) {
                             item(key = "playlist_empty_${playlist.id}") {
                                 Box(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = FlatSpace.s4),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -729,8 +930,6 @@ private fun PlaylistCard(
     onEnrich: () -> Unit = {}
 ) {
     var isRowFocused by remember { mutableStateOf(false) }
-    val animScale = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
     val isPortraitPhone = LocalUiMode.current == UiMode.PhonePortrait
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -738,25 +937,11 @@ private fun PlaylistCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .focusGroup()
-                .scale(animScale.value)
-                .clip(RoundedCornerShape(8.dp))
-                .background(
-                    color = if (isRowFocused) NasMusicColors.Primary.copy(alpha = 0.2f) else NasMusicColors.Surface.copy(alpha = 0.5f)
-                )
-                .border(
-                    width = if (isRowFocused) 2.dp else 0.dp,
-                    color = if (isRowFocused) NasMusicColors.FocusRing.copy(alpha = 0.6f) else Color.Transparent,
-                    shape = RoundedCornerShape(8.dp)
-                )
-                .onFocusChanged { state ->
-                    isRowFocused = state.hasFocus
-                    scope.launch {
-                        animScale.animateTo(
-                            if (isRowFocused) 1.02f else 1f,
-                            tween(200)
-                        )
-                    }
-                }
+                .clip(FlatShape.sm)
+                .background(Color.Transparent)
+                .onFocusChanged { state -> isRowFocused = state.hasFocus }
+                .flatFocusBar(visible = isRowFocused, color = NasMusicColors.FocusRing)
+                .focusRing(shape = FlatShape.sm, color = NasMusicColors.FocusRing, visible = isRowFocused)
         ) {
             // 左侧：点击展开/收起（TV / 手机横屏 / 竖屏共用）
             val infoContent: @Composable (Modifier) -> Unit = { infoModifier ->
@@ -764,11 +949,15 @@ private fun PlaylistCard(
                     modifier = infoModifier.clickable { onToggleExpand() },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = if (expanded) "▾" else "♪",
-                        color = NasMusicColors.Primary,
-                        fontSize = FontSize.subtitle(),
-                        modifier = Modifier.width(36.dp)
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.ExpandMore else Icons.Filled.MusicNote,
+                        contentDescription = stringResource(
+                            if (expanded) R.string.cd_action_collapse else R.string.cd_action_expand
+                        ),
+                        tint = NasMusicColors.Primary,
+                        modifier = Modifier
+                            .width(36.dp)
+                            .size(FlatIconSize.medium)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -791,9 +980,9 @@ private fun PlaylistCard(
                                     color = NasMusicColors.Primary,
                                     fontSize = FontSize.small(),
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
+                                        .clip(FlatShape.xs)
                                         .background(NasMusicColors.Primary.copy(alpha = 0.15f))
-                                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                                        .padding(horizontal = FlatSpace.s2, vertical = FlatSpace.s1)
                                 )
                             }
                         }
@@ -851,11 +1040,11 @@ private fun PlaylistCard(
                 // 竖屏：操作按钮独立成第二行（与 UnifiedSongRow 同款），不再与歌单名称抢宽度。
                 // 超长歌单名可折行；按钮多 / 字号大时整行可横向滚动，不会被裁掉。
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
                 ) {
                     infoContent(Modifier.fillMaxWidth())
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = FlatSpace.s1),
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         Row(
@@ -868,7 +1057,7 @@ private fun PlaylistCard(
             } else {
                 // TV / 手机横屏：保持原单行布局（操作按钮在行内右侧）
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(100.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().height(100.dp).padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     infoContent(Modifier.weight(1f))
@@ -895,7 +1084,7 @@ private fun PlaylistCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(FlatShape.xs)
                     .background(NasMusicColors.TextSecondary.copy(alpha = 0.3f))
             ) {
                 Box(
@@ -920,30 +1109,12 @@ private fun PlaylistActionButton(
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val animScale = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
 
     Box(
         modifier = Modifier
-            .border(
-                width = if (isFocused) 2.dp else 0.dp,
-                color = if (isFocused) NasMusicColors.FocusRing else Color.Transparent,
-                shape = RoundedCornerShape(6.dp)
-            )
-            .background(
-                color = if (isFocused) color.copy(alpha = 0.2f) else Color.Transparent,
-                shape = RoundedCornerShape(6.dp)
-            )
-            .scale(animScale.value)
-            .onFocusChanged {
-                isFocused = it.isFocused
-                scope.launch {
-                    animScale.animateTo(
-                        if (isFocused) 1.08f else 1f,
-                        tween(150)
-                    )
-                }
-            }
+            .background(Color.Transparent, FlatShape.xs)
+            .focusRing(shape = FlatShape.xs, color = NasMusicColors.FocusRing, visible = isFocused)
+            .onFocusChanged { isFocused = it.isFocused }
             .focusable()
             .clickable { onClick() },
         contentAlignment = Alignment.Center
@@ -952,7 +1123,7 @@ private fun PlaylistActionButton(
             text = text,
             fontSize = FontSize.button(),
             color = if (isFocused) color else color.copy(alpha = 0.75f),
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3)
         )
     }
 }

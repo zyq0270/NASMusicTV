@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,6 +49,8 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /** 年度听歌报告：仅本地数据展示，不生成图片、不分享、不写文件、不发网络请求。 */
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -107,7 +108,7 @@ fun YearlyReportScreen(
                                     text = stringResource(R.string.list_retry),
                                     color = NasMusicColors.Primary,
                                     fontSize = FontSize.button(),
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
                                 )
                             }
                         }
@@ -124,7 +125,7 @@ fun YearlyReportScreen(
 
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
                     contentPadding = PaddingValues(vertical = 2.dp),
                 ) {
                     items(years, key = { it }) { year ->
@@ -143,7 +144,7 @@ fun YearlyReportScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(FlatSpace.s3),
                     contentPadding = PaddingValues(bottom = 28.dp),
                 ) {
                     val stats = state.selectedStats
@@ -171,16 +172,14 @@ private fun YearChip(
     FocusableSurface(
         onClick = onClick,
         focusRequester = focusRequester,
-        shape = RoundedCornerShape(18.dp),
-        containerColor = if (selected) LocalNasPalette.current.primary.copy(alpha = 0.24f) else NasMusicColors.Surface,
-        focusedContainerColor = LocalNasPalette.current.primary.copy(alpha = 0.34f),
+        shape = FlatShape.lg,
     ) {
         Text(
             text = year.toString(),
             color = if (selected) LocalNasPalette.current.primary else NasMusicColors.TextSecondary,
             fontSize = FontSize.body(),
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
         )
     }
 }
@@ -197,9 +196,9 @@ private fun StatusCard(stats: YearlyStats, currentYear: Int) {
     }
 
     Box(
-        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, RoundedCornerShape(12.dp))
+        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, FlatShape.md)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s4)) {
             Text(
                 text = stringResource(labelRes),
                 color = NasMusicColors.Primary,
@@ -222,13 +221,13 @@ private fun StatusCard(stats: YearlyStats, currentYear: Int) {
 @Composable
 private fun SummaryCards(stats: YearlyStats) {
     Box(
-        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, RoundedCornerShape(12.dp))
+        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, FlatShape.md)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(FlatSpace.s4),
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
         ) {
             SummaryItem(
                 value = durationText(stats.totalPlayMs),
@@ -280,9 +279,9 @@ private fun SummaryItem(value: String, label: String, modifier: Modifier = Modif
 @Composable
 private fun FirstLastCard(stats: YearlyStats) {
     Box(
-        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, RoundedCornerShape(12.dp))
+        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, FlatShape.md)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s4)) {
             TimestampRow(
                 label = stringResource(R.string.yearly_report_first_play),
                 timestampMs = stats.firstPlayAtMs,
@@ -325,7 +324,7 @@ private fun TopSongsCard(stats: YearlyStats) {
                 text = stringResource(R.string.yearly_report_no_top_songs),
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.caption(),
-                modifier = Modifier.padding(vertical = 6.dp),
+                modifier = Modifier.padding(vertical = FlatSpace.s2),
             )
         } else {
             // S02（2026-12-12 审查）：内层固定 60dp×N 会裁掉末尾行且需二次进入才能滚。
@@ -347,7 +346,7 @@ private fun TopArtistsCard(stats: YearlyStats) {
                 text = stringResource(R.string.yearly_report_no_top_artists),
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.caption(),
-                modifier = Modifier.padding(vertical = 6.dp),
+                modifier = Modifier.padding(vertical = FlatSpace.s2),
             )
         } else {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -361,9 +360,9 @@ private fun TopArtistsCard(stats: YearlyStats) {
 @Composable
 private fun SectionCard(title: String, content: @Composable () -> Unit) {
     Box(
-        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, RoundedCornerShape(12.dp))
+        modifier = Modifier.fillMaxWidth().background(NasMusicColors.Surface, FlatShape.md)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s4)) {
             Text(
                 text = title,
                 color = NasMusicColors.TextPrimary,
@@ -382,11 +381,11 @@ private fun SongRankRow(rank: Int, song: SongCount) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp)
-            .background(NasMusicColors.Surface, RoundedCornerShape(8.dp))
+            .padding(vertical = FlatSpace.s1)
+            .background(NasMusicColors.Surface, FlatShape.sm)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -430,11 +429,11 @@ private fun ArtistRankRow(rank: Int, artist: NameCount) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp)
-            .background(NasMusicColors.Surface, RoundedCornerShape(8.dp))
+            .padding(vertical = FlatSpace.s1)
+            .background(NasMusicColors.Surface, FlatShape.sm)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -73,6 +72,9 @@ import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.util.AppLog
 import com.nasmusic.tv.util.TimeUtils
 import kotlinx.coroutines.launch
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatMotion
+import com.nasmusic.tv.ui.theme.FlatIconSize
 
 // ─── Progress Section (standalone) ────────────────────────────────────────────
 
@@ -213,70 +215,52 @@ fun ProgressSection(
             modifier = Modifier
                 .fillMaxSize()
                 .onSizeChanged { progressBarSize = it }
-                .background(NasMusicColors.Surface.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // 直播态：进度填充置 0、隐藏滑块圆点
+                // 直播态：进度填充置 0、不显示圆球
                 val progress = if (isLive) 0f
                                else if (durationMs > 0) progressMs.value.toFloat() / durationMs else 0f
-                val thumbDiameter = if (isProgressFocused && !isLive) 24.dp else 16.dp
+                // FINAL-SPEC §3.7 / §4.3：轨道 4dp（聚焦 6dp）、轨道 `hairline`、已播 `primary`；
+                // 圆球（12dp 主色）只在聚焦时出现，常态无圆球（原型 `.bar.focusable:focus .ball`）。
+                val trackHeight = if (isProgressFocused) 6.dp else 4.dp
+                val ballDiameter = 12.dp
 
                 // 背景轨道
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(6.dp)
+                        .height(trackHeight)
                         .align(Alignment.CenterStart)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(NasMusicColors.SurfaceVariant)
+                        .clip(FlatShape.pill)
+                        .background(NasMusicColors.Hairline)
                 )
                 // 进度填充
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progress.coerceIn(0f, 1f))
-                        .height(6.dp)
+                        .height(trackHeight)
                         .align(Alignment.CenterStart)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(NasMusicBrushes.progressBar)
+                        .clip(FlatShape.pill)
+                        .background(NasMusicColors.Primary)
                 )
-                // 滑块圆点（直播态隐藏）
-                if (!isLive) {
-                // 聚焦光晕
-                if (isProgressFocused) {
+                // 滑块圆球（仅聚焦出现；直播态不显示）
+                if (isProgressFocused && !isLive) {
                     Box(
                         modifier = Modifier
                             .offset {
                                 val trackW = progressBarSize.width.toFloat()
-                                val thumbR = thumbDiameter.toPx() / 2f
+                                val ballR = ballDiameter.toPx() / 2f
                                 val pos = trackW * progress.coerceIn(0f, 1f)
-                                val glowSize = thumbDiameter.toPx() + 12.dp.toPx()
                                 IntOffset(
-                                    x = (pos - glowSize / 2f).roundToInt()
-                                        .coerceIn(0, (trackW - glowSize).toInt()),
-                                    y = ((progressBarSize.height - glowSize) / 2f).roundToInt()
+                                    x = (pos - ballR).roundToInt()
+                                        .coerceIn(0, (trackW - ballDiameter.toPx()).toInt().coerceAtLeast(0)),
+                                    y = ((progressBarSize.height - ballDiameter.toPx()) / 2f).roundToInt()
                                 )
                             }
-                            .size(thumbDiameter + 12.dp)
+                            .size(ballDiameter)
                             .clip(CircleShape)
-                            .background(NasMusicColors.Primary.copy(alpha = 0.2f))
+                            .background(NasMusicColors.Primary)
                     )
-                }
-                Box(
-                    modifier = Modifier
-                        .offset {
-                            val trackW = progressBarSize.width.toFloat()
-                            val thumbR = thumbDiameter.toPx() / 2f
-                            val pos = trackW * progress.coerceIn(0f, 1f)
-                            IntOffset(
-                                x = (pos - thumbR).roundToInt()
-                                    .coerceIn(0, (trackW - thumbDiameter.toPx()).toInt()),
-                                y = ((progressBarSize.height - thumbDiameter.toPx()) / 2f).roundToInt()
-                            )
-                        }
-                        .size(thumbDiameter)
-                        .clip(CircleShape)
-                        .background(if (isProgressFocused) NasMusicColors.Warning else NasMusicColors.Primary)
-                )
                 }
             }
         }
@@ -334,36 +318,34 @@ fun ControlButtonsRow(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 按钮间距：紧凑模式 6dp / 常规 14dp —— 收紧以使 MTV 按钮完整落进 380dp 左栏
-        val btnGap = if (compact) 6.dp else 14.dp
+        // 按钮间距 14dp（原型 `.t1{gap:14px}`）
+        val btnGap = 14.dp
         if (showQuickSwitchButton) {
             IconButton(onClick = onOpenQuickSwitch, compact = compact, icon = {
                 Icon(imageVector = Icons.Filled.QueueMusic, contentDescription = "Queue",
-                    tint = NasMusicColors.TextPrimary,
-                    modifier = Modifier.size(if (compact) 20.dp else 28.dp))
+                    tint = NasMusicColors.TextSecondary,
+                    modifier = Modifier.size(FlatIconSize.medium))
             })
             Spacer(modifier = Modifier.width(btnGap))
         }
         IconButton(onClick = onPrevious, compact = compact, icon = {
             Icon(imageVector = Icons.Filled.SkipPrevious, contentDescription = "Previous",
-                tint = NasMusicColors.TextPrimary,
-                modifier = Modifier.size(if (compact) 22.dp else 32.dp))
+                tint = NasMusicColors.TextSecondary,
+                modifier = Modifier.size(FlatIconSize.large))
         })
         Spacer(modifier = Modifier.width(btnGap))
         IconButton(onClick = onPlayPause, primary = true, compact = compact,
             focusRequester = playPauseFocusRequester, icon = {
             Icon(imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 contentDescription = "Play/Pause",
-                // 不写 tint：主按钮的前景色由 FocusableSurface 按状态注入
-                // （默认/聚焦 OnPrimary，按下 TextPrimary），写死 TextPrimary 会让
-                // 浅色主题的近黑图标压在深青实底上，整颗按钮看起来仍是深色
-                modifier = Modifier.size(if (compact) 28.dp else 40.dp))
+                // 主播放键：主色图标（FINAL-SPEC §4.3），由 FocusableSurface 注入 contentColor
+                modifier = Modifier.size(FlatIconSize.large + 4.dp))
         })
         Spacer(modifier = Modifier.width(btnGap))
         IconButton(onClick = onNext, compact = compact, icon = {
             Icon(imageVector = Icons.Filled.SkipNext, contentDescription = "Next",
-                tint = NasMusicColors.TextPrimary,
-                modifier = Modifier.size(if (compact) 22.dp else 32.dp))
+                tint = NasMusicColors.TextSecondary,
+                modifier = Modifier.size(FlatIconSize.large))
         })
         Spacer(modifier = Modifier.width(btnGap))
         IconButton(onClick = onTogglePlayMode, compact = compact, icon = {
@@ -373,8 +355,8 @@ fun ControlButtonsRow(
                 else -> Icons.Filled.Repeat
             }
             Icon(imageVector = icon, contentDescription = stringResource(playMode.displayNameRes),
-                tint = NasMusicColors.TextPrimary,
-                modifier = Modifier.size(if (compact) 20.dp else 28.dp))
+                tint = NasMusicColors.TextSecondary,
+                modifier = Modifier.size(FlatIconSize.medium))
         })
         // 频谱（全屏可视化舞台）入口按钮 —— 位于播放模式与 K 歌之间
         if (showVisualizerButton) {
@@ -421,37 +403,17 @@ private fun IconButton(
     focusRequester: FocusRequester? = null,
     icon: @Composable () -> Unit
 ) {
-    val buttonSize = when {
-        primary && !compact -> 88.dp
-        primary && compact -> 52.dp
-        !primary && !compact -> 72.dp
-        else -> 40.dp
-    }
-    // 主按钮（播放/暂停）添加青色发光边框效果（border 替代 shadow 以减少渲染开销）
-    val glowModifier: Modifier = if (primary) {
-        modifier
-            .size(buttonSize)
-            .border(
-                width = 1.5.dp,
-                color = NasMusicColors.Primary.copy(alpha = 0.4f),
-                shape = CircleShape
-            )
-    } else {
-        modifier
-            .size(buttonSize)
-    }
+    // FINAL-SPEC §4.3 T1：主播放键 56dp、其余 44dp；**全部纯扁平**——无实底、无发光边框，
+    // 主播放键主色图标 + 焦点环，其余图标 textSecondary（原型 `.t1 .play/.ib` + `.purebtns`）。
+    val buttonSize = if (primary) 56.dp else 44.dp
     FocusableSurface(
         onClick = onClick,
-        modifier = glowModifier
+        modifier = modifier
+            .size(buttonSize)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         shape = CircleShape,
-        focusedScale = 1.12f,
-        animationDurationMs = 250,
-        containerColor = if (primary) NasMusicColors.Primary else NasMusicColors.Surface,
-        // 主按钮聚焦时整体变亮（Primary → PrimaryBright）；普通按钮 Surface → 青色 0.3f
-        focusedContainerColor = if (primary) NasMusicColors.PrimaryBright else NasMusicColors.Primary.copy(alpha = 0.3f),
-        contentColor = if (primary) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
-        focusedContentColor = if (primary) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
+        animationDurationMs = FlatMotion.STANDARD,
+        contentColor = if (primary) NasMusicColors.Primary else NasMusicColors.TextSecondary,
         pressedContainerColor = NasMusicColors.SurfaceVariant,
         pressedContentColor = NasMusicColors.TextPrimary,
         pressedScale = 0.90f,

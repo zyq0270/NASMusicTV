@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,6 +32,10 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.LocalUiMode
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.theme.UiMode
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 公共返回按钮组件
@@ -45,19 +49,15 @@ fun BackButton(
     FocusableSurface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        focusedScale = 1.08f,
-        animationDurationMs = 200,
-        containerColor = NasMusicColors.Surface,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+        shape = FlatShape.sm,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary
-    ) {
+        ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(R.string.common_back_arrow), color = NasMusicColors.TextPrimary, fontSize = FontSize.button(), modifier = Modifier.padding(end = 6.dp))
+            Text(text = stringResource(R.string.common_back_arrow), color = NasMusicColors.TextPrimary, fontSize = FontSize.button(), modifier = Modifier.padding(end = FlatSpace.s2))
             Text(text = stringResource(R.string.common_back), color = NasMusicColors.TextPrimary, fontSize = FontSize.button())
         }
     }
@@ -81,13 +81,11 @@ fun SearchField(
     FocusableSurface(
         onClick = onOpenSearch,
         modifier = modifier.height(portraitTouchTarget(48.dp)),
-        shape = RoundedCornerShape(24.dp),
-        containerColor = NasMusicColors.Surface,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f)
-    ) {
+        shape = FlatShape.lg,
+        ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
+            modifier = Modifier.fillMaxSize().padding(horizontal = FlatSpace.s4)
         ) {
             Icon(Icons.Default.Search, contentDescription = null, tint = NasMusicColors.TextSecondary, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(10.dp))
@@ -102,9 +100,16 @@ fun SearchField(
             if (query.isNotBlank()) {
                 FocusableSurface(
                     onClick = onClear,
-                    shape = RoundedCornerShape(8.dp)
+                    shape = FlatShape.sm
                 ) {
-                    Text("✕", color = NasMusicColors.TextPrimary, fontSize = FontSize.body(), modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(R.string.common_clear),
+                        tint = NasMusicColors.TextPrimary,
+                        modifier = Modifier
+                            .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
+                            .size(FlatIconSize.small)
+                    )
                 }
             }
         }

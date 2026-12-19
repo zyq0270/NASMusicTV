@@ -60,6 +60,9 @@ data class NasPalette(
     val karaokeHighlight: Color,
     // 边框
     val border: Color,
+    /** 扁平化描边：对 surface1 ≥1.8 / 对 surface2 ≥1.6（深/浅各自都要过，E40） */
+    val hairline: Color,
+    val hairlineStrong: Color,
     // 状态
     val danger: Color,
     val onDanger: Color,
@@ -94,6 +97,8 @@ object NasPalettes {
         textSecondary = Color(0xFF8899B0),
         karaokeHighlight = Color(0xFFFFFF00),
         border = Color(0xFF2A3A52),
+        hairline = Color(0xFF3A4F6B),
+        hairlineStrong = Color(0xFF4A5A72),
         danger = Color(0xFFF87171),
         onDanger = Color(0xFF0C1222),
         warning = Color(0xFFFBBF24),
@@ -117,6 +122,8 @@ object NasPalettes {
         textSecondary = Color(0xFF475569),
         karaokeHighlight = Color(0xFF1E3A8A),
         border = Color(0xFFCBD5E1),
+        hairline = Color(0xFFAAB9CC),
+        hairlineStrong = Color(0xFF94A3B8),
         danger = Color(0xFFB91C1C),
         onDanger = Color(0xFFFFFFFF),
         warning = Color(0xFFB45309),
@@ -219,6 +226,12 @@ object NasMusicColors {
     // 边框
     val Border: Color
         @Composable @ReadOnlyComposable get() = LocalNasPalette.current.border
+    /** 描边：卡片边界、分组线（⛔ 装饰，不设 3:1 门槛，只要求 ≥1.8，见 ThemeContrastTest） */
+    val Hairline: Color
+        @Composable @ReadOnlyComposable get() = LocalNasPalette.current.hairline
+    /** 强描边：分隔线、选中未聚焦描边 */
+    val HairlineStrong: Color
+        @Composable @ReadOnlyComposable get() = LocalNasPalette.current.hairlineStrong
     // 状态
     val Danger: Color
         @Composable @ReadOnlyComposable get() = LocalNasPalette.current.danger
@@ -248,10 +261,6 @@ object NasMusicColors {
  * 颜色全部从**当前**调色板派生，浅色主题自动跟随。
  */
 object NasMusicBrushes {
-    val progressBar: Brush
-        @Composable @ReadOnlyComposable get() = Brush.horizontalGradient(
-            colors = listOf(NasMusicColors.Primary, NasMusicColors.Secondary)
-        )
     val topFadeMask: Brush
         @Composable @ReadOnlyComposable get() = Brush.verticalGradient(
             colors = listOf(NasMusicColors.Background.copy(alpha = 0.8f), Color.Transparent)
@@ -266,19 +275,6 @@ object NasMusicBrushes {
                 NasMusicColors.Background.copy(alpha = 0.85f),
                 NasMusicColors.Background
             )
-        )
-    /** 播放页整页底：深色维持 `#0C1222 → #0A1020`，浅色用 Background → SurfaceVariant */
-    val pageBackground: Brush
-        @Composable @ReadOnlyComposable get() = Brush.verticalGradient(
-            colors = listOf(
-                NasMusicColors.Background,
-                if (LocalNasPalette.current.isLight) NasMusicColors.SurfaceVariant
-                else Color(0xFF0A1020)
-            )
-        )
-    val coverGlow: Brush
-        @Composable @ReadOnlyComposable get() = Brush.radialGradient(
-            colors = listOf(NasMusicColors.AccentGlowStrong, Color.Transparent)
         )
 }
 
@@ -412,6 +408,52 @@ private fun adjustedSize(phone: TextUnit, tv: TextUnit): TextUnit {
     val base = if (LocalPhoneCompact.current) phone else tv
     return if (adjustment == 0) base else (base.value + adjustment).sp
 }
+
+/**
+ * 扁平化排版角色层（FINAL-SPEC §2.4 / §3.5）。
+ *
+ * 包装 [FontSize] 的 `*()`（已含 TV/手机差分与 [LocalFontAdjustment] 用户缩放），
+ * 业务页面优先用 [Display] / [Title] / [Body] / [Meta] / [Label] 表达层级，
+ * 而不是散写 `fontSize = FontSize.xxx()`。
+ * 数字（时长 / 码率 / 统计）用 `.withTnum()` 加等宽数字特性。
+ */
+object FlatType {
+    val Display: TextStyle
+        @Composable get() = AppTextStyle(FontSize.displayLarge(), FontWeight.Bold, NasMusicColors.TextPrimary)
+
+    val Title: TextStyle
+        @Composable get() = AppTextStyle(FontSize.subtitle(), FontWeight.SemiBold, NasMusicColors.TextPrimary)
+
+    val Body: TextStyle
+        @Composable get() = AppTextStyle(FontSize.body(), FontWeight.Normal, NasMusicColors.TextPrimary)
+
+    val Meta: TextStyle
+        @Composable get() = AppTextStyle(FontSize.small(), FontWeight.Normal, NasMusicColors.TextSecondary)
+
+    val Label: TextStyle
+        @Composable get() = AppTextStyle(
+            FontSize.caption(),
+            FontWeight.Medium,
+            NasMusicColors.TextSecondary,
+            letterSpacing = 0.6.sp,
+        )
+}
+
+@Composable
+private fun AppTextStyle(
+    size: TextUnit,
+    weight: FontWeight,
+    color: Color,
+    letterSpacing: TextUnit = 0.sp,
+): TextStyle = TextStyle(
+    fontSize = size,
+    fontWeight = weight,
+    color = color,
+    letterSpacing = letterSpacing,
+)
+
+/** 等宽数字（时长 / 码率 / 统计数字不抖动）—— FINAL-SPEC §2.4。 */
+fun TextStyle.withTnum(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 /**
  * 按钮文字颜色系统
@@ -712,7 +754,7 @@ val LocalPhoneCompact = androidx.compose.runtime.staticCompositionLocalOf { fals
  * 要求干脆去掉），不是漏写。播放页是唯一例外（纵向 4/8dp），见 `NowPlayingScreen`。
  *
  * ⚠️ 返回 [PaddingValues] 而非 `Modifier`：调用方需要能对单边再叠加（如 `Row`
- * 里左卡片自己再 `.padding(end = 24.dp)`），包成 Modifier 会挡住后续 `.padding(...)`。
+ * 里左卡片自己再 `.padding(end = FlatSpace.s5)`），包成 Modifier 会挡住后续 `.padding(...)`。
  *
  * @param horizontalScale 横向缩放（默认 1）；需要「比页面基线更宽/更窄」的页面传入
  * @param vertical 纵向覆盖（`null` = 按形态表取默认）；播放页那种定制纵向的页面用

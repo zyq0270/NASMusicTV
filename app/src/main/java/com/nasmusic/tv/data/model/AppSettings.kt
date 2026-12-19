@@ -33,7 +33,6 @@ data class AppSettings(
      * 生产链路（`AppPreferences.appSettings`）永远填非空值。
      */
     val themeMode: ThemeMode? = null,
-    val animationsEnabled: Boolean = true,
     val autoPlayNext: Boolean = true,
     /** 短曲自动替换开关（v2.39.42，默认关）。 */
     val autoReplaceShortTrack: Boolean = false,

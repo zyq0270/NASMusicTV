@@ -82,6 +82,9 @@ import com.nasmusic.tv.util.AppLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * MTV（音乐视频）全屏播放页
@@ -344,11 +347,11 @@ fun MvPlaybackScreen(
                 contentDescription = stringResource(R.string.mv_scan_remote),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(24.dp)
+                    .padding(FlatSpace.s5)
                     .size(96.dp)
                     .alpha(if (controlsVisible) 1f else 0f)
-                    .background(Color(0xCC000000), RoundedCornerShape(8.dp))
-                    .padding(4.dp)
+                    .background(Color(0xCC000000), FlatShape.sm)
+                    .padding(FlatSpace.s1)
             )
         }
 
@@ -361,7 +364,7 @@ fun MvPlaybackScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(start = 48.dp, end = 48.dp, bottom = 96.dp)
+                    .padding(start = FlatSpace.s7, end = FlatSpace.s7, bottom = FlatSpace.s8)
             )
         }
 
@@ -370,8 +373,8 @@ fun MvPlaybackScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .background(Color(0x99000000), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 28.dp, vertical = 14.dp)
+                    .background(Color(0x99000000), FlatShape.md)
+                    .padding(horizontal = FlatSpace.s6, vertical = FlatSpace.s4)
             ) {
                 Text(
                     text = stringResource(R.string.mv_load_failed),
@@ -386,10 +389,10 @@ fun MvPlaybackScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 40.dp)
+                    .padding(top = FlatSpace.s6)
                     .alpha(controlsAlpha)
-                    .background(Color(0x99000000), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 28.dp, vertical = 14.dp)
+                    .background(Color(0x99000000), FlatShape.md)
+                    .padding(horizontal = FlatSpace.s6, vertical = FlatSpace.s4)
             ) {
                 Text(text = mvMessage, fontSize = FontSize.body(), color = NasOverlayColors.OnArtwork)
             }
@@ -400,7 +403,7 @@ fun MvPlaybackScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(start = 32.dp, end = 32.dp, bottom = 20.dp)
+                .padding(start = FlatSpace.s6, end = FlatSpace.s6, bottom = FlatSpace.s5)
                 .onFocusChanged { if (it.hasFocus) activateControls() }
                 .alpha(controlsAlpha)
         ) {
@@ -494,13 +497,13 @@ private fun MvProgressLine(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(NasMusicColors.SurfaceVariant.copy(alpha = 0.6f))
+                .background(NasMusicColors.Hairline)
         )
         Box(
             modifier = Modifier
                 .fillMaxWidth(progress)
                 .fillMaxHeight()
-                .background(NasMusicBrushes.progressBar)
+                .background(NasMusicColors.Primary)
         )
     }
 }
@@ -516,7 +519,7 @@ private fun MvLyricsOverlay(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier.background(Color(0x66000000), RoundedCornerShape(12.dp))
+        modifier = modifier.background(Color(0x66000000), FlatShape.md)
     ) {
         KaraokeLyricsView(
             lyrics = lyrics,
@@ -524,7 +527,7 @@ private fun MvLyricsOverlay(
             isPlaying = isPlaying,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 24.dp)
+                .padding(vertical = FlatSpace.s5)
         )
     }
 }
@@ -545,12 +548,8 @@ private fun MiniIconButton(
         modifier = Modifier.size(56.dp),
         focusRequester = focusRequester,
         shape = RoundedCornerShape(50),
-        focusedScale = 1.12f,
-        animationDurationMs = 200,
-        containerColor = NasMusicColors.Surface,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.TextPrimary,
         pressedScale = 0.92f,
         focusBorderColor = NasMusicColors.FocusRing
     ) {
@@ -599,7 +598,7 @@ fun MvSearchingScreen(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(24.dp)
+            verticalArrangement = Arrangement.spacedBy(FlatSpace.s5)
         ) {
             Text(
                 text = stringResource(R.string.mv_searching),

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +22,8 @@ import com.nasmusic.tv.data.model.LyricsHighlightMode
 import com.nasmusic.tv.player.SeparationMode
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 歌词与 K 歌分区状态（v2.39.0 从 `PlayerSettingsSection` 切出，方案 §3 / Task 3）。
@@ -107,15 +108,15 @@ internal fun LyricsKaraokeSettingsSection(
                 text = stringResource(R.string.settings_lyrics_scale),
                 color = NasMusicColors.TextPrimary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(start = 4.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1)
             )
             // 说明位统一走 SettingsHint（§4.5）：芯片组没有 description 形参，
             // 原来手写的两行灰字与 SettingSwitch 的 description 是同一规格，收成一个组件。
             SettingsHint(stringResource(R.string.settings_lyrics_scale_desc))
             // 4 档与播放页 `LyricsSettingsDialog` 完全同源（0.7/1.0/1.3/1.6，复用同一批标签 key）
             Row(
-                modifier = Modifier.padding(start = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1),
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)
             ) {
                 LYRICS_FONT_SCALES.forEach { (scale, labelRes) ->
                     SettingsChip(
@@ -130,12 +131,12 @@ internal fun LyricsKaraokeSettingsSection(
                 text = stringResource(R.string.settings_lyrics_highlight),
                 color = NasMusicColors.TextPrimary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(start = 4.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1)
             )
             SettingsHint(stringResource(R.string.settings_lyrics_highlight_desc))
             Row(
-                modifier = Modifier.padding(start = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1),
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)
             ) {
                 SettingsChip(
                     label = stringResource(R.string.player_highlight_line),
@@ -183,7 +184,7 @@ internal fun LyricsKaraokeSettingsSection(
             title = stringResource(R.string.settings_group_model),
             description = stringResource(R.string.settings_model_size_desc),
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                 if (state.modelDownloading) {
                     // 下载中：进度条
                     Text(
@@ -196,14 +197,14 @@ internal fun LyricsKaraokeSettingsSection(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                            .clip(FlatShape.xs)
                             .background(NasMusicColors.SurfaceVariant)
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(state.modelDownloadProgress.coerceIn(0f, 1f))
                                 .height(8.dp)
-                                .background(NasMusicColors.Primary, RoundedCornerShape(4.dp))
+                                .background(NasMusicColors.Primary, FlatShape.xs)
                         )
                     }
                 } else if (state.modelDownloaded) {
@@ -362,9 +363,9 @@ internal fun LyricsKaraokeSettingsSection(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(FlatShape.sm)
                         .background(NasMusicColors.SurfaceVariant)
-                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                        .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3)
                 ) {
                     Text(
                         text = detail,

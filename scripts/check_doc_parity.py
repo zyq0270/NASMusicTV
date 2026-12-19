@@ -44,6 +44,7 @@ import os
 import subprocess
 import sys
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_REF = "feat/e51-private"
 PUBLIC_REF = "main"
 DOCS_PREFIX = "docs/"
@@ -62,7 +63,7 @@ PRIVATE_ONLY_EXCEPTIONS = [
 
 def _git(args):
     try:
-        r = subprocess.run(["git"] + args, capture_output=True)
+        r = subprocess.run(["git", "-c", "safe.directory=" + ROOT] + args, capture_output=True)
     except Exception as exc:  # git 不可用
         print("❌ 调不起 git：%s" % exc)
         return None

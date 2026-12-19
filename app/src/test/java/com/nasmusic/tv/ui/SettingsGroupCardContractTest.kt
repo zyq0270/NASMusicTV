@@ -19,21 +19,21 @@ class SettingsGroupCardContractTest {
         val source = settingsSource("SettingsComponents.kt")
         assertTrue("缺 SettingsGroupCard —— 分组原语被删了？", source.contains("internal fun SettingsGroupCard"))
         assertTrue(
-            "卡片外壳必须用 NasMusicColors.Surface.copy(alpha = 0.45f)（三层明度阶梯的中层）",
-            source.contains("NasMusicColors.Surface.copy(alpha = 0.45f)"),
+            "卡片外壳必须用 NasMusicColors.Surface 实底（v1.12 扁平化取消半透明容器）",
+            source.contains("NasMusicColors.Surface") && !source.contains("Surface.copy(alpha = 0.45f)"),
         )
-        assertTrue("卡片必须 1dp NasMusicColors.Border 描边", source.contains("border(1.dp, NasMusicColors.Border"))
+        assertTrue("卡片必须 1dp NasMusicColors.Hairline 描边", source.contains("border(1.dp, NasMusicColors.Hairline"))
         assertTrue("卡片圆角必须走令牌（⛔ 不许在组件里写字面量）", source.contains("SettingsTokens.cardShape"))
     }
 
     @Test
-    fun `卡片圆角取值必须是 18dp 且只在 SettingsTokens 里出现一次`() {
+    fun `卡片圆角取值必须是 FlatShape md 且与行瓦片形成层级差`() {
         val tokens = settingsSource("SettingsTokens.kt")
-        assertTrue("SettingsTokens.cardShape 必须是 RoundedCornerShape(18.dp)（与行瓦片 12.dp 形成层级差）",
-            Regex("""cardShape\s*=\s*RoundedCornerShape\(18\.dp\)""").containsMatchIn(tokens))
-        assertTrue("两级圆角不可互换：cardShape(18) 与 rowShape(12) 必须是不同取值",
-            Regex("""rowShape\s*=\s*RoundedCornerShape\(12\.dp\)""").containsMatchIn(tokens) &&
-                !Regex("""rowShape\s*=\s*RoundedCornerShape\(18""").containsMatchIn(tokens))
+        assertTrue("SettingsTokens.cardShape 必须是 FlatShape.md（大容器；与行瓦片 sm 形成层级差）",
+            Regex("""cardShape\s*=\s*FlatShape\.md""").containsMatchIn(tokens))
+        assertTrue("两级圆角不可互换：cardShape(md) 与 rowShape(sm) 必须是不同取值",
+            Regex("""rowShape\s*=\s*FlatShape\.sm""").containsMatchIn(tokens) &&
+                !Regex("""rowShape\s*=\s*FlatShape\.md""").containsMatchIn(tokens))
     }
 
     @Test

@@ -91,6 +91,8 @@ import com.nasmusic.tv.visualizer.renderers.lyricsStage.LyricsStageMode
 import com.nasmusic.tv.visualizer.renderers.lyricsStage.LyricsStagePayload
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 帧率读数的开关键（`Settings.Global`，只读）。
@@ -785,7 +787,7 @@ fun VisualizerStage(
                     fallback = song?.let { "${it.title} — ${it.artist ?: ""}" },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 40.dp, start = 48.dp, end = 48.dp)
+                        .padding(top = FlatSpace.s6, start = FlatSpace.s7, end = FlatSpace.s7)
                 )
             }
 
@@ -811,7 +813,7 @@ fun VisualizerStage(
                                 cornerRadius = CornerRadius(12.dp.toPx())
                             )
                         }
-                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
                 )
             }
 
@@ -836,7 +838,7 @@ fun VisualizerStage(
                                 cornerRadius = CornerRadius(12.dp.toPx())
                             )
                         }
-                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
                 )
             }
 
@@ -860,7 +862,7 @@ fun VisualizerStage(
                                 cornerRadius = CornerRadius(12.dp.toPx())
                             )
                         }
-                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                        .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
                 )
             }
 
@@ -876,7 +878,7 @@ fun VisualizerStage(
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 48.dp, bottom = 8.dp, end = contentInsetDp)
+                        .padding(start = FlatSpace.s7, bottom = FlatSpace.s2, end = contentInsetDp)
                 ) {
                     // 侧边深色区 → 白字（与背景反色）；分界点 = splitPx
                     if (hasSideBands) {
@@ -921,7 +923,7 @@ fun VisualizerStage(
                 fps = fpsValue,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 12.dp, end = 20.dp)
+                    .padding(top = FlatSpace.s3, end = FlatSpace.s5)
             )
         }
 
@@ -943,19 +945,15 @@ fun VisualizerStage(
                 onClick = onExit,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(16.dp)
+                    .padding(FlatSpace.s4)
                     // 48dp 在竖屏只有 ≈39.4 物理 dp ❌ → §2.7 换算抬到 56dp
                     .size(portraitTouchTarget(48.dp))
                     .semantics { contentDescription = backDescription },
-                shape = RoundedCornerShape(12.dp),
+                shape = FlatShape.md,
                 // 覆盖在频谱上：半透明黑底 + 白图标，保证任意主题下都看得清
-                containerColor = Color.Black.copy(alpha = 0.35f),
-                focusedContainerColor = Color.Black.copy(alpha = 0.55f),
                 // 手机没有焦点边框，按下高亮是唯一的"已响应"视觉反馈（同 PhoneTopBarIconButton）
                 pressedContainerColor = Color.White.copy(alpha = 0.25f),
                 contentColor = Color.White,
-                focusedContentColor = Color.White,
-                focusedScale = 1.08f,
                 pressedScale = 0.92f,
                 showFocusBorder = false,
             ) {
@@ -1034,7 +1032,7 @@ private fun LyricTopBar(
                         cornerRadius = CornerRadius(8.dp.toPx())
                     )
                 }
-                .padding(horizontal = 24.dp, vertical = 6.dp)
+                .padding(horizontal = FlatSpace.s5, vertical = FlatSpace.s2)
         )
     }
 }
@@ -1144,7 +1142,7 @@ private fun FpsBadge(fps: FloatState, modifier: Modifier = Modifier) {
                     cornerRadius = CornerRadius(6.dp.toPx())
                 )
             }
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .padding(horizontal = FlatSpace.s2, vertical = FlatSpace.s1)
     )
 }
 
@@ -1194,7 +1192,7 @@ private fun ThemeIndicator(
     val activeDotColor = NasMusicColors.Primary
     Canvas(
         modifier = modifier
-            .padding(vertical = 10.dp)
+            .padding(vertical = FlatSpace.s3)
             .size(totalWidthDp.dp, 10.dp)
     ) {
         val cx0 = radiusDp.toPx()

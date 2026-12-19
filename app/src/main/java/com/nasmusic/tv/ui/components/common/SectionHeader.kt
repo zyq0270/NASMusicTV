@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +17,9 @@ import com.nasmusic.tv.R
 import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 统一节标题组件
@@ -56,19 +58,15 @@ fun SectionHeader(
         if (onViewAll != null) {
             FocusableSurface(
                 onClick = onViewAll,
-                shape = RoundedCornerShape(6.dp),
-                focusedScale = 1.08f,
-                animationDurationMs = 150,
-                containerColor = Color.Transparent,
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+                shape = FlatShape.xs,
+                animationDurationMs = FlatMotion.QUICK,
                 contentColor = NasMusicColors.Primary,
-                focusedContentColor = NasMusicColors.Primary
-            ) {
+                ) {
                 Text(
                     text = stringResource(R.string.section_view_all),
                     color = NasMusicColors.Primary,
                     fontSize = FontSize.body(),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = FlatSpace.s2, vertical = FlatSpace.s1)
                 )
             }
         }

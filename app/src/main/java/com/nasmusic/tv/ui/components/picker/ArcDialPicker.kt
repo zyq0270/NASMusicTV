@@ -51,12 +51,14 @@ import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 拨盘「视觉中心项」：当前滚动偏移四舍五入到的槽位。
  *
  * ⛔ 确认取值必须用它，不能用 `selectedIndex` —— 后者是**动画目标**，
- * tween(220ms) 期间会跑在画面之前（TV 连按方向键时尤其明显），
+ * tween(FlatMotion.STANDARD) 期间会跑在画面之前（TV 连按方向键时尤其明显），
  * 按 selectedIndex 确认会播到用户屏幕上根本没看到的那一条（快选错位缺陷的根因）。
  */
 internal fun dialCenterIndex(scrollPx: Float, itemPx: Float, lastIndex: Int): Int =
@@ -129,7 +131,7 @@ fun <T> ArcDialPicker(
     LaunchedEffect(selectedIndex, itemPx, dPadMode) {
         val target = selectedIndex.coerceIn(0, lastIndex) * itemPx
         if (dPadMode) scrollPx.snapTo(target)
-        else scrollPx.animateTo(target, animationSpec = tween(220))
+        else scrollPx.animateTo(target, animationSpec = tween(FlatMotion.STANDARD))
     }
 
     // TV 上焦点必须落到拨盘本身，否则 D-Pad 事件不会路由到 onPreviewKeyEvent
@@ -205,14 +207,14 @@ fun <T> ArcDialPicker(
                             // 松手吸附到最近项，并同步选中索引
                             val target = dialCenterIndex(dragScroll, itemPx, lastIndex)
                             scope.launch {
-                                scrollPx.animateTo(target * itemPx, animationSpec = tween(160))
+                                scrollPx.animateTo(target * itemPx, animationSpec = tween(FlatMotion.QUICK))
                             }
                             onSelectedIndexChange(target)
                         },
                         onDragCancel = {
                             val target = dialCenterIndex(dragScroll, itemPx, lastIndex)
                             scope.launch {
-                                scrollPx.animateTo(target * itemPx, animationSpec = tween(160))
+                                scrollPx.animateTo(target * itemPx, animationSpec = tween(FlatMotion.QUICK))
                             }
                             onSelectedIndexChange(target)
                         }
@@ -259,7 +261,7 @@ fun <T> ArcDialPicker(
                 val isCentered = dist < 0.5f
                 val animScale by animateFloatAsState(
                     targetValue = if (isCentered) 1.1f else (1f - dist * 0.10f).coerceAtLeast(0.7f),
-                    animationSpec = tween(120)
+                    animationSpec = tween(FlatMotion.QUICK)
                 )
                 val alpha = (1f - dist * 0.16f).coerceAtLeast(0.4f)
                 // 统一配色（与播放页队列拨盘一致）：中央行 Primary、其余 TextPrimary。
@@ -286,7 +288,7 @@ fun <T> ArcDialPicker(
                                 this.alpha = alpha
                             }
                             .clickable { onConfirm(index, item) }
-                            .padding(horizontal = 18.dp),
+                            .padding(horizontal = FlatSpace.s4),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(

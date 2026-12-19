@@ -58,26 +58,15 @@ class VoiceSearchGateTest {
     }
 
     @Test
-    fun `tv voice entry only renders when a recognizer really exists`() {
+    fun `tv voice entry retired with SEARCH tab consolidation`() {
+        // v1.12 E73：曲库 SEARCH tab 已收敛到全局搜索弹层 ⇒ 旧语音入口不常驻；
+        // 识别结果直接提交全局搜索（落曲库 SONGS tab）。
         val branch = source("LibraryBranch.kt", "app/src/main/java/com/nasmusic/tv/ui/components/branches")
-        // 真机反馈：无识别器的电视上「语音点歌」按钮永远在那里、又点不动 ⇒ 入口必须与能力绑定。
-        // 断言语义而非排版：先取出 `val showVoiceEntry` 那条赋值（按续行符拼回整条语句），
-        // 再逐项判三个必要条件 —— 条件顺序调整 / 换行 / 加括号都不该让本条假红（P3-⑤，§10.432）。
-        assertTrue("找不到入口渲染条件 val showVoiceEntry", branch.contains("val showVoiceEntry"))
-        val declaration = declarationOf(branch, "val showVoiceEntry")
-        assertTrue("入口条件丢了电视判定 tvDevice：$declaration", declaration.contains("tvDevice"))
-        assertTrue(
-            "入口条件丢了页签判定 libraryActiveTab == LibraryTab.SEARCH：$declaration",
-            declaration.contains("libraryActiveTab == LibraryTab.SEARCH")
-        )
-        assertTrue(
-            "入口条件丢了能力判定 recognizerAvailable（无识别器必须整块不渲染）：$declaration",
-            declaration.contains("recognizerAvailable")
-        )
-        assertFalse(
-            "不得把 unavailable 文案作为常驻 Text 直接渲染",
-            branch.contains("text = stringResource(R.string.library_voice_unavailable)")
-        )
+        assertTrue(branch.contains("val showVoiceEntry = false"))
+        assertTrue(branch.contains("viewModel.submitGlobalSearch(query)"))
+        assertFalse(branch.contains("libraryActiveTab == LibraryTab.SEARCH"))
+        assertFalse("不得把 unavailable 文案作为常驻 Text 直接渲染",
+            branch.contains("text = stringResource(R.string.library_voice_unavailable)"))
         assertTrue(branch.contains("voiceMessageRes = R.string.library_voice_unavailable"))
         assertTrue("点击提示需自动消失", branch.contains("delay(2500)"))
     }

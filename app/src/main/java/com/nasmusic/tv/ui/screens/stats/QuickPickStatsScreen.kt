@@ -30,6 +30,7 @@ import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.theme.LocalUiMode
 import com.nasmusic.tv.ui.theme.UiMode
 import com.nasmusic.tv.ui.theme.pagePadding
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 单类别快捷选择统计明细页。
@@ -60,7 +61,7 @@ fun QuickPickStatsScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BackButton(onClick = onBack)
-            Spacer(Modifier.padding(horizontal = 6.dp))
+            Spacer(Modifier.padding(horizontal = FlatSpace.s2))
             Text(
                 text = stringResource(R.string.qp_stats_title, categoryLabel),
                 color = NasMusicColors.TextPrimary,
@@ -69,7 +70,7 @@ fun QuickPickStatsScreen(
         }
         Spacer(Modifier.height(12.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
             KpiCard(value = sorted.size.toString(), label = stringResource(R.string.qp_stats_count))
             KpiCard(value = totalPicks.toString(), label = stringResource(R.string.qp_stats_total))
         }
@@ -86,14 +87,14 @@ fun QuickPickStatsScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxWidth().weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
             ) {
                 items(sorted, key = { it.value }) { stat ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(NasMusicColors.Surface, SettingsTokens.rowShape)
-                            .padding(horizontal = 14.dp, vertical = rowVertical),
+                            .padding(horizontal = FlatSpace.s3, vertical = rowVertical),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -121,7 +122,7 @@ fun QuickPickStatsScreen(
                 text = stringResource(R.string.qp_clear),
                 color = NasMusicColors.Danger,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
             )
         }
     }
@@ -143,7 +144,7 @@ private fun KpiCard(value: String, label: String) {
     Column(
         modifier = Modifier
             .background(NasMusicColors.Surface, SettingsTokens.cardShape)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(text = value, color = NasMusicColors.Primary, fontSize = FontSize.title())

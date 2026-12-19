@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.runtime.Composable
@@ -47,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -94,6 +94,20 @@ import com.nasmusic.tv.ui.theme.UiMode
 import com.nasmusic.tv.util.ArtistSplitter
 import com.nasmusic.tv.util.PinyinUtils
 import com.nasmusic.tv.backend.local.MusicMerger
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
+
+/**
+ * 可见 tab（FINAL-SPEC §4.2 / §6.5）：只列 5 项；SEARCH/GENRES/YEARS 枚举保留用于 quickPick 历史分桶。
+ */
+val VISIBLE_LIBRARY_TABS: List<LibraryTab> = listOf(
+    LibraryTab.ALBUMS,
+    LibraryTab.ARTISTS,
+    LibraryTab.SONGS,
+    LibraryTab.DISCOVER,
+    LibraryTab.RADIO,
+)
 
 enum class LibraryTab(val titleRes: Int) {
     SEARCH(R.string.library_search),
@@ -297,11 +311,13 @@ fun LibraryScreen(
     /** 选中快捷项时写入统计：(category, value) */
     onRecordQuickPick: (String, String) -> Unit = { _, _ -> },
     // 子 Tab 跨导航记忆（由 ViewModel 驱动）
-    activeTab: LibraryTab = LibraryTab.ALBUMS,
+    activeTab: LibraryTab = LibraryTab.ARTISTS,
     onTabSelected: (LibraryTab) -> Unit = {},
     // 搜索关键词（跨导航记忆，由 ViewModel 驱动）
     filterQuery: String = "",
     onFilterQueryChange: (String) -> Unit = {},
+    /** v1.12：全局搜索弹层（唯一搜索入口；曲库页不再保留第二个搜索框） */
+    onOpenGlobalSearch: () -> Unit = {},
     // 搜索来源点亮状态（由 ViewModel 驱动）
     enabledSearchSources: Set<MusicSourceType> = emptySet(),
     /**
@@ -351,7 +367,6 @@ fun LibraryScreen(
     onDeleteDownloadSong: ((Song) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    var showSearchDialog by remember { mutableStateOf(false) }
     var showQuickPick by remember { mutableStateOf(false) }
     var quickPickIndex by remember { mutableIntStateOf(0) }
     // v2.36.4 跟手 pager：tabPageFraction 是**连续页索引**（0..N-1），拖动中由手指位移
@@ -360,7 +375,7 @@ fun LibraryScreen(
     // 「先滑出再推入」两段式观感不如播放页，本版对齐）。
     val tabScope = rememberCoroutineScope()
     val contentWidthPx = remember { mutableIntStateOf(0) }
-    val tabPageFraction = remember { Animatable(LibraryTab.entries.indexOf(activeTab).toFloat()) }
+    val tabPageFraction = remember { Animatable(VISIBLE_LIBRARY_TABS.indexOf(activeTab).coerceAtLeast(0).toFloat()) }
     var tabDragging by remember { mutableStateOf(false) }
     var tabDragBaseIdx by remember { mutableIntStateOf(0) }
     var tabDragAccumPx by remember { mutableFloatStateOf(0f) }
@@ -368,7 +383,13 @@ fun LibraryScreen(
     // 外部跳转（如搜索弹窗确认后跳 SEARCH tab）：瞬时对齐（弹窗遮挡屏幕，无需动画）。
     // 自己 settle 完成的 onTabSelected 不触发此分支（fraction 已等于目标索引）。
     LaunchedEffect(activeTab) {
-        val idx = LibraryTab.entries.indexOf(activeTab).toFloat()
+        val visibleIdx = VISIBLE_LIBRARY_TABS.indexOf(activeTab)
+        if (visibleIdx < 0) {
+            // 旧枚举值（SEARCH/GENRES/YEARS）只保留给 quickPick 分桶；落到起点 tab
+            onTabSelected(LibraryTab.ARTISTS)
+            return@LaunchedEffect
+        }
+        val idx = visibleIdx.toFloat()
         if (tabPageFraction.targetValue != idx) tabPageFraction.snapTo(idx)
     }
 
@@ -378,13 +399,13 @@ fun LibraryScreen(
     val settleTabs: () -> Unit = {
         val w = contentWidthPx.intValue.coerceAtLeast(1).toFloat()
         val current = (tabDragBaseIdx - tabDragAccumPx / w)
-            .coerceIn(0f, (LibraryTab.entries.size - 1).toFloat())
-        val targetIdx = current.roundToInt().coerceIn(0, LibraryTab.entries.size - 1)
+            .coerceIn(0f, (VISIBLE_LIBRARY_TABS.lastIndex).toFloat())
+        val targetIdx = current.roundToInt().coerceIn(0, VISIBLE_LIBRARY_TABS.lastIndex)
         tabScope.launch {
             tabPageFraction.snapTo(current)
             tabDragging = false
             tabPageFraction.animateTo(targetIdx.toFloat(), tween(LIBRARY_TAB_SLIDE_ANIM_MS))
-            onTabSelected(LibraryTab.entries[targetIdx])
+            onTabSelected(VISIBLE_LIBRARY_TABS[targetIdx])
         }
     }
 
@@ -616,14 +637,15 @@ fun LibraryScreen(
                 pagePadding()
             )
         ) {
-            // 顶部标题 + TAB + 播放全部
-            val libraryTitle: @Composable (Modifier) -> Unit = { m ->
-                Text(
-                    text = stringResource(R.string.nav_library),
-                    color = NasMusicColors.TextPrimary,
-                    fontSize = FontSize.display(),
-                    modifier = m
-                )
+            // v1.12 §4.2 / prototype：TAB 行（选中主色 + 计数）→ 搜索横幅 → 工具行（标题 + 项数 + 播放全部）
+            // 原型无独立「曲库」大标题：当前 tab 名 + 项数由工具行左侧给出。
+            val tabCount: (LibraryTab) -> Int? = { tab ->
+                when (tab) {
+                    LibraryTab.ALBUMS -> filteredAlbums.size
+                    LibraryTab.ARTISTS -> filteredArtists.size
+                    LibraryTab.SONGS -> displaySongs.size
+                    else -> null
+                }
             }
             val playAllChip: @Composable () -> Unit = {
                 if (showPlayAll) {
@@ -635,117 +657,175 @@ fun LibraryScreen(
                     }
                 }
             }
-            val searchField: @Composable (Modifier) -> Unit = { m ->
-                Row(modifier = m, verticalAlignment = Alignment.CenterVertically) {
-                    SearchField(
-                        query = filterQuery,
-                        placeholder = stringResource(R.string.library_search_placeholder),
-                        onOpenSearch = { showSearchDialog = true },
-                        onClear = { onFilterQueryChange("") },
-                        modifier = Modifier.weight(1f)
+            // 曲库页不再保留第二个搜索框（E73：唯一搜索入口 = 顶栏 ⌕ 全局搜索弹层）；
+            // 这里只保留「快捷选择」拨盘入口（D-Pad 快速填写历史查询）。
+            val quickPickButton: @Composable () -> Unit = {
+                FocusableSurface(
+                    onClick = {
+                        quickPickIndex = 0
+                        showQuickPick = true
+                    },
+                    shape = FlatShape.sm,
+                    contentColor = NasMusicColors.Primary,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.QueueMusic,
+                        contentDescription = stringResource(R.string.qp_button_label),
+                        tint = NasMusicColors.Primary,
+                        modifier = Modifier
+                            .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
+                            .size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    FocusableSurface(
-                        onClick = {
-                            quickPickIndex = 0
-                            showQuickPick = true
-                        },
-                        shape = RoundedCornerShape(20.dp),
-                        containerColor = NasMusicColors.Primary.copy(alpha = 0.15f),
-                        contentColor = NasMusicColors.Primary,
-                        focusedContentColor = NasMusicColors.Primary
+                }
+            }
+            // TAB 切换（可横向滑动——手机窄屏滑动浏览全部 tab）
+            // 选中：主色文字 + 下方 2dp 主色下划线（FINAL-SPEC §3.3）；计数走等宽小字 TextSecondary
+            val tabsRow: @Composable (Modifier) -> Unit = { m ->
+                Column(modifier = m) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // 图标与播放页「快捷切换歌曲」按钮一致（Icons.Filled.QueueMusic）
-                        Icon(
-                            imageVector = Icons.Filled.QueueMusic,
-                            contentDescription = stringResource(R.string.qp_button_label),
-                            tint = NasMusicColors.Primary,
-                            modifier = Modifier
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                                .size(20.dp)
+                        VISIBLE_LIBRARY_TABS.forEach { tab ->
+                            val selected = tab == activeTab
+                            val count = tabCount(tab)
+                            FocusableSurface(
+                                onClick = {
+                                    // 点击 TAB 行：动画吸附到目标页（与手势松手同一条动画路径）
+                                    val targetIdx = VISIBLE_LIBRARY_TABS.indexOf(tab)
+                                    if (targetIdx >= 0) {
+                                        tabScope.launch {
+                                            tabPageFraction.animateTo(
+                                                targetIdx.toFloat(),
+                                                tween(LIBRARY_TAB_SLIDE_ANIM_MS),
+                                            )
+                                            onTabSelected(tab)
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.padding(horizontal = FlatSpace.s1),
+                                shape = FlatShape.sm,
+                                animationDurationMs = FlatMotion.STANDARD,
+                                contentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = stringResource(tab.titleRes),
+                                            color = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                                            fontSize = FontSize.button(),
+                                        )
+                                        if (count != null) {
+                                            Spacer(modifier = Modifier.width(FlatSpace.s1))
+                                            Text(
+                                                text = count.toString(),
+                                                color = NasMusicColors.TextSecondary,
+                                                fontSize = FontSize.caption(),
+                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                            )
+                                        }
+                                    }
+                                    if (selected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(2.dp)
+                                                .background(NasMusicColors.Primary, FlatShape.xs)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(NasMusicColors.Hairline))
+                }
+            }
+
+            // 搜索态横幅（全局搜索提交后显示；A-Z 索引隐藏；无结果给空态 + 清除）—— 在 TAB 行上方
+            if (filterQuery.isNotBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = FlatSpace.s2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.library_search_banner,
+                            filterQuery,
+                            displaySongs.size,
+                            filteredAlbums.size,
+                            filteredArtists.size,
+                        ),
+                        color = NasMusicColors.Primary,
+                        fontSize = FontSize.body(),
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    FocusableSurface(
+                        onClick = { onFilterQueryChange(""); onClearSearch() },
+                        shape = FlatShape.sm,
+                        contentColor = NasMusicColors.Primary,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.common_clear),
+                            color = NasMusicColors.Primary,
+                            fontSize = FontSize.small(),
+                            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
                         )
                     }
                 }
             }
-            // TAB 切换（可横向滑动——手机窄屏滑动浏览全部 tab）
-            val tabsRow: @Composable (Modifier) -> Unit = { m ->
-                Row(
-                    modifier = m,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    LibraryTab.entries.forEach { tab ->
-                        val selected = tab == activeTab
-                        FocusableSurface(
-                            onClick = {
-                                // 点击 TAB 行：动画吸附到目标页（与手势松手同一条动画路径）
-                                val targetIdx = LibraryTab.entries.indexOf(tab)
-                                if (targetIdx >= 0) {
-                                    tabScope.launch {
-                                        tabPageFraction.animateTo(
-                                            targetIdx.toFloat(),
-                                            tween(LIBRARY_TAB_SLIDE_ANIM_MS),
-                                        )
-                                        onTabSelected(tab)
-                                    }
-                                }
-                            },
-                            modifier = Modifier.padding(horizontal = 2.dp),
-                            shape = RoundedCornerShape(8.dp),
-                            focusedScale = 1.05f,
-                            animationDurationMs = 200,
-                            containerColor = if (selected) NasMusicColors.Primary.copy(alpha = 0.2f) else Color.Transparent,
-                            focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
-                            contentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-                            focusedContentColor = NasMusicColors.Primary
-                        ) {
-                            Text(
-                                text = stringResource(tab.titleRes),
-                                color = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-                                fontSize = FontSize.button(),
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
+
+            tabsRow(Modifier.fillMaxWidth())
+
+            // 工具行：当前 tab 标题 + 项数（搜索态 = “搜索结果” + “q” · N 项）；右：快选 + 播放全部
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = FlatSpace.s3, bottom = FlatSpace.s2),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val activeCount = tabCount(activeTab)
+                val toolTitle = if (filterQuery.isNotBlank()) {
+                    stringResource(R.string.library_search_results_title)
+                } else {
+                    stringResource(activeTab.titleRes)
                 }
+                Text(
+                    text = toolTitle,
+                    color = NasMusicColors.TextPrimary,
+                    fontSize = FontSize.subtitle(),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                )
+                if (filterQuery.isNotBlank()) {
+                    Spacer(modifier = Modifier.width(FlatSpace.s2))
+                    Text(
+                        text = if (activeCount != null) {
+                            stringResource(R.string.library_query_sub, filterQuery, activeCount)
+                        } else {
+                            "“${filterQuery}”"
+                        },
+                        color = NasMusicColors.TextSecondary,
+                        fontSize = FontSize.small(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else if (activeCount != null) {
+                    Spacer(modifier = Modifier.width(FlatSpace.s2))
+                    Text(
+                        text = stringResource(R.string.library_count_items, activeCount),
+                        color = NasMusicColors.TextSecondary,
+                        fontSize = FontSize.small(),
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                quickPickButton()
+                Spacer(modifier = Modifier.width(FlatSpace.s2))
+                playAllChip()
             }
 
-            if (isPhonePortrait) {
-                // 竖屏：标题行（标题 + 播放全部）→ 搜索框整行 → TAB 横滑行
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    libraryTitle(Modifier.weight(1f))
-                    playAllChip()
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                searchField(Modifier.fillMaxWidth())
-                Spacer(modifier = Modifier.height(8.dp))
-                tabsRow(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()))
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    libraryTitle(Modifier.padding(end = 24.dp))
-
-                    tabsRow(Modifier.weight(1f).horizontalScroll(rememberScrollState()))
-
-                    // 搜索栏 + 播放全部（固定宽度区，避免挤压可滚动 TAB）
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        searchField(Modifier.width(240.dp))
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        playAllChip()
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // 内容区域（weight(1f) 限制高度，让内部可滚动列表正常工作）
             //
@@ -765,7 +845,7 @@ fun LibraryScreen(
                         onDragStart = {
                             tabDragging = true
                             tabDragBaseIdx = tabPageFraction.value.roundToInt()
-                                .coerceIn(0, LibraryTab.entries.size - 1)
+                                .coerceIn(0, VISIBLE_LIBRARY_TABS.lastIndex)
                             tabDragAccumPx = 0f
                         },
                         onDragDelta = { delta ->
@@ -780,7 +860,7 @@ fun LibraryScreen(
             // ⚠️ 相邻页常驻组合的代价：最多同时组合 2 个 Tab 子树。各 Tab 的
             // LaunchedEffect 加载均幂等（loadRadioDefault / onDiscoverEnsureLoaded
             // 有暂存跳过；SONGS/ARTISTS/YEARS 首页加载可重复触发）。
-            // ⚠️ 页内容 lambda 必须用 `LibraryTab.entries[pageIdx]`（连续索引）而非
+            // ⚠️ 页内容 lambda 必须用 `VISIBLE_LIBRARY_TABS[pageIdx]`（连续索引）而非
             // 外层 `activeTab`，否则拖动中相邻页会渲染成当前页内容。
             // fraction 读取器：拖动中 = 起始页索引 − 累积位移/页宽（左滑增大）；非拖动 = Animatable 当前值。
             // ⚠️ 只在 draw 相位（graphicsLayer）与 derivedStateOf 中读取 —— 不在组合期直接读，
@@ -788,7 +868,7 @@ fun LibraryScreen(
             val pagerFractionReader: () -> Float = {
                 if (tabDragging) {
                     (tabDragBaseIdx - tabDragAccumPx / contentWidthPx.intValue.coerceAtLeast(1))
-                        .coerceIn(0f, (LibraryTab.entries.size - 1).toFloat())
+                        .coerceIn(0f, (VISIBLE_LIBRARY_TABS.lastIndex).toFloat())
                 } else {
                     tabPageFraction.value
                 }
@@ -798,12 +878,12 @@ fun LibraryScreen(
             val composedRange by remember {
                 derivedStateOf {
                     val f = pagerFractionReader()
-                    maxOf(0, floor(f).toInt())..minOf(LibraryTab.entries.size - 1, ceil(f).toInt())
+                    maxOf(0, floor(f).toInt())..minOf(VISIBLE_LIBRARY_TABS.lastIndex, ceil(f).toInt())
                 }
             }
             Box(modifier = Modifier.fillMaxSize()) {
                 for (pageIdx in composedRange) {
-                    val targetTab = LibraryTab.entries[pageIdx]
+                    val targetTab = VISIBLE_LIBRARY_TABS[pageIdx]
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -978,7 +1058,7 @@ fun LibraryScreen(
                                 modifier = Modifier
                                     .width(180.dp)
                                     .height(24.dp)
-                                    .clip(RoundedCornerShape(4.dp))
+                                    .clip(FlatShape.xs)
                                     .background(NasMusicColors.SurfaceVariant)
                             )
                             Spacer(modifier = Modifier.height(12.dp))
@@ -1106,13 +1186,13 @@ fun LibraryScreen(
                     visible = shortcutHintVisible,
                     enter = androidx.compose.animation.fadeIn(),
                     exit = androidx.compose.animation.fadeOut(),
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = FlatSpace.s3)
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(FlatShape.sm)
                             .background(NasMusicColors.SurfaceVariant)
-                            .padding(horizontal = 20.dp, vertical = 10.dp)
+                            .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
                     ) {
                         Text(
                             text = stringResource(R.string.library_remote_hint),
@@ -1126,30 +1206,6 @@ fun LibraryScreen(
 
         }   // 内容区域 Box
 
-        // 搜索键盘弹窗
-        if (showSearchDialog) {
-            TextInputDialog(
-                title = stringResource(R.string.common_search),
-                hint = stringResource(R.string.library_search_hint),
-                initialValue = filterQuery,
-                onConfirm = { query ->
-                    onFilterQueryChange(query)
-                    // 手动搜索同样计入当前 tab 的快捷选择统计（与拨盘选择共用同一热度口径）
-                    if (query.isNotBlank()) onRecordQuickPick(activeTab.quickPickCategory(), query.trim())
-                    showSearchDialog = false
-                },
-                onDismiss = { showSearchDialog = false },
-                showQrCode = true,
-                showHistory = true,
-                historyItems = historyItems,
-                onHistorySelect = { query ->
-                    onFilterQueryChange(query)
-                    if (query.isNotBlank()) onRecordQuickPick(activeTab.quickPickCategory(), query.trim())
-                    showSearchDialog = false
-                }
-            )
-        }
-
         // 快捷选择拨盘（搜索快速填写）
         if (showQuickPick) {
             val candidates = buildQuickPickCandidates(
@@ -1162,7 +1218,7 @@ fun LibraryScreen(
                 // 与其静默关闭让用户以为按钮失灵，直接打开搜索输入框：这次用键盘搜一次，
                 // 确认时会写入本 tab 的 quick_pick_stats，下次点按钮就有快选内容了。
                 showQuickPick = false
-                showSearchDialog = true
+                onOpenGlobalSearch()
             } else {
                 ArcDialDialog(
                     items = candidates,

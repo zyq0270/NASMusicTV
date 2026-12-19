@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,6 +61,7 @@ import com.nasmusic.tv.data.prefs.ImmersiveCoverStyleContract
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 沉浸式播放页左侧封面样式（决策 D5：只服务沉浸页，普通页 [CoverCarousel] 列不动）。
@@ -140,40 +142,6 @@ private const val VINYL_GROUP_WIDTH_RATIO = 1f + VINYL_EXPOSED_RATIO
  * 投影与裁剪共用同一 shape。
  */
 private val IMMERSIVE_COVER_SHAPE: Shape = RectangleShape
-
-/**
- * 封面投影的扩散半径与下沉量（自绘，见 [immersiveCoverShadow]）。
- *
- * 实测两轮反馈（2026-12-12）：第一轮 `Modifier.shadow(26dp)` 看不见，第二轮加到 34dp +
- * 纯黑、并把背景蒙层放宽到 0.46 之后**仍然**看不见 ⇒ 说明问题不在参数，而是平台 elevation
- * 阴影在这个组合下压根没画出来 ⇒ 改为自己绘制，与背景亮度解耦。
- */
-private val IMMERSIVE_COVER_SHADOW_DP = 10.dp
-
-/**
- * 投影偏移：**光从右上角来 ⇒ 影子落向左下**（实测反馈 2026-12-13）。
- *
- * ⚠️ 这两个值决定「四面都有」还是「只有背光侧有」：阴影向外露出的距离 = 扩散半径
- *    减去该方向的偏移量 ⇒ 偏移越接近扩散半径，迎光侧露出的边越窄。
- *    当前 10dp 扩散 / 偏左下 (3, 4) ⇒ 左露 13dp、下露 14dp，右只露 7dp、上只露 6dp。
- *    这个量级是**刻意做薄**的：实测反馈 2026-12-13「阴影还是太大……应该让用户感觉到
- *    这个封面不太厚就行」⇒ 目标观感是一张**贴着的薄卡片**，不是浮起来的厚板：
- *    迎光侧（右上）只留一丝，背光侧（左下）也不过十几 dp。
- *    ⛔ 不要把 DX 改成正数 —— 那会退回「四面均匀」。
- *    ⛔ 也不要再把偏移 / 扩散往 (−10, 13) / 22dp 调回去：那是被两次打回的「偏得太厉害」。
- *    调整口诀：**先定「厚度感」= 扩散半径**（大了就是厚板），再定方向 = DX/DY 占比。
- */
-internal val IMMERSIVE_COVER_SHADOW_DX = (-3).dp
-internal val IMMERSIVE_COVER_SHADOW_DY = 4.dp
-
-/** 自绘投影的叠加层数（层数越多边缘越柔和）。 */
-private const val COVER_SHADOW_LAYERS = 20
-
-/**
- * 每一层的黑色 alpha（叠加后最贴身一圈 ≈ 1-(1-a)^n ≈ 0.43）。
- * 影子变薄后面积小了，浓度略降一点才不会在边缘糊出一条黑线。
- */
-private const val COVER_SHADOW_LAYER_ALPHA = 0.028f
 
 /**
  * 整页背景统一蒙层的黑色 alpha（决策 D1 修订，2026-12-12 实测）。
@@ -567,7 +535,7 @@ fun VinylCoverStage(
 
         Crossfade(
             targetState = style,
-            animationSpec = tween(220),
+            animationSpec = tween(FlatMotion.STANDARD),
         ) { target ->
             when (target) {
                 ImmersiveCoverStyle.COVER -> {
@@ -626,36 +594,7 @@ fun VinylCoverStage(
     }
 }
 
-/**
- * 自绘封面投影（直角、**方向光**）。
- *
- * 光源默认在**右上角**（详见 [IMMERSIVE_COVER_SHADOW_DX]）：阴影 = 同一矩形整体平移到
- * 左下，再叠 [COVER_SHADOW_LAYERS] 层**同 alpha** 的黑色矩形做软化，每层按 `spread × t`
- * 外扩。平移量固定、外扩随层 ⇒ 迎光侧（右上）只露出很窄的淡边，背光侧（左下）厚度足；
- * 贴身区域被所有层覆盖（最暗），越往外只剩外层（最淡）。
- *
- * ⚠️ 不用 `Modifier.shadow` 的原因见 [IMMERSIVE_COVER_SHADOW_DP] 注释：平台 elevation
- * 阴影在该组合（`Crossfade` + 直角 shape + 无背景的舞台父节点）下没有渲染出来，
- * 且不随 elevation / 颜色 / 背景亮度变化 ⇒ 自绘是唯一可控做法（API 22 同样生效）。
- */
-private fun Modifier.immersiveCoverShadow(): Modifier = drawBehind {
-    val spread = IMMERSIVE_COVER_SHADOW_DP.toPx()
-    // 方向偏移**不随层缩放**：整体平移同一距离，才是一束平行光下的投影轮廓；
-    // 若跟着层放大，外层会被推向四面八方，又变回「四面都有」。
-    val dx = IMMERSIVE_COVER_SHADOW_DX.toPx()
-    val dy = IMMERSIVE_COVER_SHADOW_DY.toPx()
-    for (layer in COVER_SHADOW_LAYERS downTo 1) {
-        val t = layer / COVER_SHADOW_LAYERS.toFloat()
-        val grow = spread * t
-        drawRect(
-            color = Color.Black.copy(alpha = COVER_SHADOW_LAYER_ALPHA),
-            topLeft = Offset(-grow + dx, -grow + dy),
-            size = Size(size.width + grow * 2f, size.height + grow * 2f),
-        )
-    }
-}
-
-/** 带投影的方形封面（两种样式共用）。 */
+/** 带 1px hairline 边界的方形封面（两种样式共用；v1.12 取消自绘阴影）。 */
 @Composable
 private fun CoverSquare(
     side: Dp,
@@ -667,10 +606,9 @@ private fun CoverSquare(
     Box(
         modifier = modifier
             .size(side)
-            // ⚠️ 投影必须画在 clip 之前（drawBehind 在外层，不受后面 clip 裁剪）
-            .immersiveCoverShadow()
             .clip(IMMERSIVE_COVER_SHAPE)
-            .background(Color.Black),
+            .background(Color.Black)
+            .border(1.dp, NasMusicColors.Hairline, IMMERSIVE_COVER_SHAPE),
     ) {
         key(songKey) {
             CoverCarousel(

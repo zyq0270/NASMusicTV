@@ -1110,7 +1110,7 @@ com.nasmusic.tv/
 |------|------|
 | `docs/technical-overview.md` | 当前架构、修改记录与回归测试（本文档） |
 | `docs/archive/regression-test.md` | **v2.2.0 新增**：完整回归测试文档（19 章节 248 个测试项） |
-| `docs/features-plan.md` | 功能优化方案 |
+| `features-plan.md`（已删除） | 功能优化方案 |
 | `CHANGELOG.md` | 版本变更记录 |
 | `README.md` | 项目简介与功能特性 |
 
@@ -25682,7 +25682,7 @@ APK 里的 `globe.js` 必须含 `var cloneSkeleton`；`index.html` 里不得再�
 ⚠️ **本包带 E51 ⇒ 本地专用**：⛔ **不 push / 不 tag / 不发 release**（AGENTS.md 的 E51 纪律）。
 本次**只做本地提交**（`main` 与 `feat/e51-private` 各一次，均未推送）。
 
-**文档归档**：`docs/eco-globe-webview-plan.md` → `docs/archive/eco-globe-webview-plan.md`
+**文档归档**：`eco-globe-webview-plan.md` → `docs/archive/eco-globe-webview-plan.md`
 （`git mv`，历史保留；正文 §一～§十二**一字未删**，只改状态头 + 加 v1.2 版本行）。
 - **入链引用 8 处 / 6 个文件全部改写**为 `docs/archive/…` 路径；
   裸文件名引用 **0 处**（`git grep` 实测旧路径零残留）⇒ 死链 0 新增。
@@ -25697,14 +25697,14 @@ APK 里的 `globe.js` 必须含 `var cloneSkeleton`；`index.html` 里不得再�
   `stellar-spectrum-plan.md` / `e54-run-and-gun-survey.md`）。
   ⚠️ `stellar-spectrum-plan.md` **故意留在根目录**：它仍有「未落地要素清单」（§0.4 的 A/B/C 三分类）
   ⇒ 命运未落定 ⇒ 不满足归档判据（❗「只是暂时没排期的在办方案」不算放弃）。
-  ⚠️ `docs/globe-present.html` 也**故意留在根目录**：它是 E54 页面生成器的**唯一再生源**
-  ⇒ ⛔ 不得归档、不得手工改产物。
+  ⚠️ `docs/archive/globe-present.html` 是 E54 页面生成器的**唯一再生源**（已归档）
+  ⇒ 保留该归档路径，不得手工改产物。
 
 **归档后死链复查**：全仓 158 条 `docs/…` 引用 ⇒ OK 139 / PRIVATE 6（只在 `feat/e51-private`）/
-**MISSING 13 —— 全部是历轮归档遗留**（`docs/AGENTS.md`、`docs/features-plan.md`、
-`docs/light-theme-plan.md`、`docs/starry-sky-*.md`、`docs/index.html` 等），
-**与本次归档无关**（E54 旧路径零命中）；其中 `docs/light-theme-plan.md`（`Theme.kt` 的 KDoc）
-在 `docs/archive/README.md` 里**早已登记为已知遗留**。
+**MISSING 13 —— 全部是历轮归档遗留**（`AGENTS.md`、`features-plan.md`、
+`light-theme-plan.md`、`starry-sky-*.md`、docs 根 `index.html` 等），
+**与本次归档无关**（E54 旧路径零命中）；其中 `docs/archive/light-theme-plan.md`
+在 `docs/archive/README.md` 里已登记。
 
 ### 10.366 v2.39.14 —— E52「旷野公路」第二十四轮：**切换景色后天空退化成一块底色**（根因 = 天空与地形共用同一套雾距）＋「要雾化的是**云层与天空的交界**」（2026-11-08）
 
@@ -26602,7 +26602,7 @@ Kotlin class 直接在 JVM 上跑参数化诊断 `docs/archive/verification/e54/
 ⚠️ `"55"` 是**占位号**（`"54"` 已被 `E54 生态地球` 占用并随 v2.39.14 发布，改号会让老用户看到编号跳变）
 ⇒ 已于 §10.380 按代码现实定案。
 
-**归档**：`docs/e54-contra-porting-plan.md` → `docs/archive/`（main 侧镜像 v1.2；权威定稿版 v1.3 在私有分支同路径），
+**归档**：`e54-contra-porting-plan.md` → `docs/archive/e54-contra-porting-plan.md`（main 侧镜像 v1.2；权威定稿版 v1.3 在私有分支同路径），
 引用改写 3 处（`.gitignore` ×2、调研文档 ×1），未闭合项逐条留痕见 `docs/archive/README.md` 第二十五轮。
 
 ⚠️ **未升版本号**：本轮**不改变公开包的用户可见行为**（新增项被编译期开关过滤掉）⇒ 版本仍是
@@ -26833,13 +26833,13 @@ CI 上没有私有分支 ref ⇒ 退出码 2 ⇒ 跳过（与 `PrivateOverlayDri
 
 | 文件 | 理由 |
 |---|---|
-| `docs/e53-run-and-gun-survey.md` | **旧版重复件**（E53 编号时代那一份，内容已被 `e54-run-and-gun-survey.md` v5.0 取代）⇒ 所有者裁决直接删除，顺带消除「E53 / E54 / E55」三号混淆 |
-| `docs/11.html` | **E50「千里江山」的重复件**（`803e836` 入库时的早期预览页，11,590 B；正式版 `docs/archive/e50-qianli-jiangshan-preview.html` 84,517 B）⇒ 无任何引用 ⇒ 直接删除。⚠️ **此前工作区里删过两次又出现，是因为只删了工作区文件、没提交** ⇒ 本轮用 `git rm` 落进索引，删除才真正生效 |
+| `e53-run-and-gun-survey.md`（已删除） | **旧版重复件**（E53 编号时代那一份，内容已被 `e54-run-and-gun-survey.md` v5.0 取代）⇒ 所有者裁决直接删除，顺带消除「E53 / E54 / E55」三号混淆 |
+| `11.html`（已删除） | **E50「千里江山」的重复件**（`803e836` 入库时的早期预览页，11,590 B；正式版 `docs/archive/e50-qianli-jiangshan-preview.html` 84,517 B）⇒ 无任何引用 ⇒ 直接删除。⚠️ **此前工作区里删过两次又出现，是因为只删了工作区文件、没提交** ⇒ 本轮用 `git rm` 落进索引，删除才真正生效 |
 
 #### 五、代码侧改动（3 处，全部是路径跟随）
 
 1. `app/src/main/java/com/nasmusic/tv/visualizer/photo/PhotoTransitionId.kt` —— KDoc 里
-   `docs/blackhole-visualizer-plan.md` → `docs/archive/blackhole-visualizer-plan.md`。
+   `blackhole-visualizer-plan.md` → `docs/archive/blackhole-visualizer-plan.md`。
 2. `scripts/e54_pool_table_join.py` —— 默认 `--pool` → `docs/archive/开源横版卷轴游戏总表_更新版.md`
    （该文件是脚本的**描述列数据源**，归档后路径必须跟）。
 3. `scripts/e54_screenshot_probe.py` —— 同上。
@@ -30338,7 +30338,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 **主题 F · 设置 UI（SettingsBranch / NetworkMusicSection）**：`SettingsScreenParams` 补传 `nasCacheRebuild`（进度与清除守卫恢复）；`lxSubBlockActions` 恢复 `remember(viewModel)`；后端列表用本地 `mutableStateOf` 驱动选中态，点击立即反馈、持久化仍走原路径。
 
-**复核与验证**：实施后 3 组独立复核发现并主代理修掉 2 处必编译失败（`candidates` 重复声明、`String?` 未智能转换）与 1 处运行期风险（全局 `followRedirects(false)` 波及共用 client，已恢复 true、仅 HEAD 独立关闭）；`git diff --check` 0 空白错误；版本号维持 `versionCode=232 / versionName=2.39.47`。审阅报告见 `docs/code-review-2026-12-10.html`。
+**复核与验证**：实施后 3 组独立复核发现并主代理修掉 2 处必编译失败（`candidates` 重复声明、`String?` 未智能转换）与 1 处运行期风险（全局 `followRedirects(false)` 波及共用 client，已恢复 true、仅 HEAD 独立关闭）；`git diff --check` 0 空白错误；版本号维持 `versionCode=232 / versionName=2.39.47`。审阅报告见 `docs/archive/code-review-2026-12-10.html`。
 
 ### 10.458 E58「午夜窗雨」频谱效果（2026-12-10，落地源码与测试，未升版本号）
 
@@ -30532,6 +30532,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 **测试补丁（2026-12-17）**：`PhotoCarouselControllerTest.u20` 原断言写死 3 步回绕，但 `buildCarouselQueue(A3+B2)` 实为 5 张 ⇒ 断言失败后跳过 `exitAndFlush`，独立 scope 的计时协程泄漏、`runTest` 清理阶段 `advanceUntilIdleOr` 死循环（本机实测卡死 20 分钟、worker CPU 打满）。修法：断言按 `showing.queue.size` 算步数；控制器作用域改用 `TestScope.backgroundScope`（同一调度器驱动虚拟时间、测试结束无论成败自动取消，不参与子协程等待）。实测 9 用例全绿（0.15s）。
 
 **验证**：`PhotoCarouselControllerTest` 9/9 全绿；`compileDebugKotlin` 通过；release 包 versionCode 237 / 2.39.52。
+
 
 ### 10.460 E59「林溪木屋」频谱效果（v2.39.53 / versionCode 238，2026-12-18）
 

@@ -1,11 +1,30 @@
 # NASMusicTV 扁平化 UI 设计方案
 
-> 文档版本：**v1.11**（2026-12-17 所有者裁决 —— 焦点「焦点强调」收成两档并删 `highlightEnabled`、删 `surface3`、人日确认 20–25、网盘/推送并入「设置 → 音乐来源」、曲库只删不增 5 tab、设置页保持现状（不做搜索设置）、删除 `animationsEnabled` 死偏好、搜索只保留全局弹层、截图归属确定；见附录 D E61–E69）
+> 文档版本：**v1.11（历史稿）**（2026-12-17 所有者裁决 —— 焦点「焦点强调」收成两档并删 `highlightEnabled`、删 `surface3`、人日确认 20–25、网盘/推送并入「设置 → 音乐来源」、曲库只删不增 5 tab、设置页保持现状（不做搜索设置）、删除 `animationsEnabled` 死偏好、搜索只保留全局弹层、截图归属确定；见附录 D E61–E69）
 > 基线代码：`versionName 2.39.52` / `versionCode 237`（`app/build.gradle.kts:269–270` 实证）
 > 数值口径：§1 全部计数为 v1.10 在 `app/src/main/java/com/nasmusic/tv/ui/**`（139 个 `.kt`）上的**当前实测**；行数为 `wc -l` 口径（`\n` 计数 = 55,036；编辑器按 `splitlines()` 为 55,048，因 12 个文件无尾换行）
 > 适用范围：`app/src/main/java/com/nasmusic/tv/ui/**`（139 个 `.kt`，**55,036 行**）+ 连带触达 `res/values(-en)`、`data/model/Screen.kt`、`data/prefs/AppPreferences.kt`（v1.1 只写了 `ui/**`，漏了这三处）
-> 配套可视化稿：[`index.html`](./index.html)（设计规范 + 改稿前后对比原型 + 焦点态可玩演示）
+> 配套可视化稿：[`prototype.html`](./prototype.html)（v1.12 最终 16 页全量）
 > 前置约束：**老电视（ARMv7 / Android 5.1 / API 22）必须继续可用**；`NasPalettes.Dark` 的既有 hex 属浅色主题改造轮冻结值，本方案**不改动**，只做新增与替换映射。
+
+---
+
+> ⛔ **v1.12 最终基线（2026-12-18）**：本文 v1.11 的「焦点强调两档 / 按钮描边 / 底色」等描述已被 [`FINAL-SPEC.md`](./FINAL-SPEC.md) 取代。**开发以 FINAL-SPEC 为准**；本文保留设计演进与裁决记录。最终形态：控件纯扁平（无底无框、焦点 3dp 环）、焦点固定描边（无缩放/柔光带）、按钮样式无运行时档位、容器保留 `hairline`。
+
+## v1.12 最终变更（E70–E78，2026-12-18）
+
+1. **控件纯扁平**：按钮 / 图标钮 / chip / pill / select / 胶囊 / 播放控制 / 后端卡默认无底无框；焦点 3dp 主色环；容器保留 `hairline`。
+2. **焦点固定描边**：删除 `OUTLINE_AND_SCALE`、1.02 档、7dp 柔光带、缩放；删除 `focusEmphasis` / `highlightEnabled`。
+3. **删除按钮样式档**：不引入 `uiStyle`；不建运行时双轨。
+4. **搜索**：弹层只做输入 / 来源 / 最近 / 关闭，不显示结果；提交后曲库各 tab 过滤；per-tab 过滤删除；历史复用 `AppPreferences`。
+5. **我的**：3 tab；收藏 / 下载播放全部；歌单管理入口；手机端去掉头部队列 / 设置；网盘 / 推送在设置来源。
+6. **发现 / 艺术家 / 歌单**：发现改筛选结果（去「为你挑选」）；艺术家加专辑 / 歌曲 tab；歌单管理入口 = 我的→歌单→管理歌单 / 设置→音乐来源→歌单→服务端歌单。
+7. **竖屏播放**：去 MiniPlayer；五键底栏；删除操作提示；缓存 4 统计；设置 47+1 卡。
+8. **Badge 纯文字**：NAS / FLAC / 已同步 / 仅本地等无框无底。
+9. **删除两组可选项**：焦点强调固定描边、按钮样式固定纯扁平。
+10. **竖屏细化**：带图标动作按钮只显示图标；连接页后端卡 2 列 46dp 紧凑、隐藏说明；播放页歌词区吃满剩余高度且进度条紧贴底栏；元数据清理去掉「关闭」；曲库去掉无实际功能的排序/数量占位；页面说明副标题与图表图例清除。
+
+> 详细开发规格、组件 / 页面 / 接口 / 门禁见 [`FINAL-SPEC.md`](./FINAL-SPEC.md)。
 
 ---
 
@@ -16,9 +35,9 @@
 | 方向 | 从「深色玻璃 + 发光」转向 **Functional Flat（扁平色阶 + 描边 + 排版层级）** |
 | 为什么是扁平 | ① 现有层级靠半透明叠加与发光表达，在低码率 HDMI / 老面板上糊成一片；② 焦点缩放动画（每帧 `graphicsLayer` 变换 + 非整数缩放位图重采样）是老设备掉帧的直接来源（注：氛围画布的 `blur(40.dp)` 等**不属本次范围**，见 §5.9，不计入收益），扁平用**静态描边与色阶**替代，风格与性能同向；③ 265 处圆角字面量（16 种取值）、499 处 `padding`（26 种取值）、129 次 `spacedBy`（11 种）、12 种焦点缩放、17 种动效时长的漂移，只有在扁平语言里才能被"一套 token"收敛 |
 | 动几处 | **Token 层 6 个文件 + 导航层 1 个 + 区块层 7 个页面（顶栏 / 首页 / 曲库 / 播放 / 详情 / 设置 / 我的）+ 交互层 10 项**；26+ 套频谱特效、K 歌、MTV、写真模式**不侵入** |
-| 边界 | 氛围画布（舞台/封面/歌词）保留发光与渐变；**控制层**（导航、卡片、按钮、弹层、设置）全部扁平 |
-| 工作量 | **20–25 人日（v1.11 所有者确认，见附录 E）** —— v1.10 复核发现原 12.5 人日偏低（焦点面显式色参数 247 处、tv-material 自带焦点面、搜索弹层抽取均未计入），按实测 call site 重估为 20–25 并获确认。建议拆三个 release：`v2.40.0`（风格层）+ `v2.40.1`（区块层）+ `v2.40.2`（收口） |
-| 回滚 | 分两层：**token 层不做运行时双轨**（`object` 常量无法切换，回滚靠 `git revert` + 截图基线）；运行时只保留**焦点**一个开关（「焦点强调」**两档**）。⚠️ v1.10：渐变 / 半透明容器的处置与 token 同轴（**不入运行时开关**，否则等于在 ~310 处 alpha 写两套 = E11 自己否掉的双轨），见 §8 开头。理由见附录 D E11 |
+| 边界 | 氛围画布（舞台/封面/歌词）保留发光与渐变；**控件层**（导航、按钮、chip、播放控制、后端卡）纯扁平；**容器层**（卡片、面板、设置分组卡、输入框、弹层）保留 `hairline` |
+| 工作量 | **20–25 人日（v1.11 确认；v1.12 重估 20–24，见 FINAL-SPEC §7）** —— v1.10 复核发现原 12.5 人日偏低（焦点面显式色参数 247 处、tv-material 自带焦点面、搜索弹层抽取均未计入），按实测 call site 重估为 20–25 并获确认。建议拆三个 release：`v2.40.0`（风格层）+ `v2.40.1`（区块层）+ `v2.40.2`（收口） |
+| 回滚 | **v1.12：不保留任何运行时样式/焦点开关**（焦点固定描边、按钮固定纯扁平）；token 层不做运行时双轨（`object` 常量无法切换，回滚靠 `git revert` + 截图基线）。⚠️ v1.10：渐变 / 半透明容器的处置与 token 同轴（**不入运行时开关**，否则等于在 ~310 处 alpha 写两套 = E11 自己否掉的双轨），见 §8 开头。理由见附录 D E11 |
 | 不改 | 深色 6 个冻结 hex、`UiMode` 三形态模型、`pagePadding` 口径、`adaptiveColumns` 阈值、三层 BACK 体系 |
 
 ---
@@ -187,11 +206,11 @@ TV / 手机横屏
 |---|---|---|---|
 | `surface0` | `#0C1222`（= 现 `background`） | `#F3F5F9` | 页面底 |
 | `surface1` | `#162032`（= 现 `surface`） | `#FFFFFF` | 卡片 |
-| `surface2` | `#1E2D42`（= 现 `surfaceVariant`） | `#E7ECF3` | 卡片内嵌块 / 输入框；**焦点态实底也用 `surface2`**（替代现在的"主色 20% 半透明"；对 `surface1` 深 1.31:1 / 浅 1.08:1，可辨性由主色描边承担，8.77:1） |
+| `surface2` | `#1E2D42`（= 现 `surfaceVariant`） | `#E7ECF3` | 卡片内嵌块 / 输入框；⛔ **不用于焦点态**（v1.12：焦点透明 + 3dp 主色环） |
 | **`hairline`** | **`#3A4F6B`（新增）** | **`#AAB9CC`（新增，v1.10 换值）** | **描边**；深：对 `surface1` = **1.95:1**、对 `surface2` = **1.66:1**；浅：对 `surface1 #FFF` = **2.00:1**、对 `surface2 #E7ECF3` = **1.68:1**、对 `surface0 #F3F5F9` = **1.83:1**。v1.1 写的 `#33465F` 实测 **1.70:1**（没到自己定的 1.8 门槛）；v1.9 浅色 `#B4C2D4` 对 `#FFF` 1.81 但**对 `surface2` 只 1.52**（未过自定的 1.6）⇒ v1.10 换 `#AAB9CC`（E40） |
 | `hairlineStrong` | `#4A5A72`（= 现 `BorderStrong`） | `#94A3B8` | 分隔线 / 选中未聚焦描边（浅色对 `#FFF` 2.56:1 / 对 `#E7ECF3` 2.16:1） |
 
-> ⚠️ **v1.11 裁决：删除 `surface3`**（原 v1.10 候选 `#2E4462` / 浅 `#BCC9D9` 均不再引入）。焦点态改用既有 `surface2` 实底 + 主色 3dp 内描边（+ 列表行左侧 3dp 指示条），不新增第四档色阶；`E40` 里"`surface3` 只记录不设门槛"随本次裁决不再适用（E62）。
+> ⚠️ **v1.12：删除 `surface3`；焦点不填色**。焦点固定 3dp 主色环（+ 列表行左侧 3dp 条）；`surface2` 只给容器/输入框，不用于焦点态。
 > `hairline` 比现有 `Border #2A3A52`（对 `surface1` 1.42:1）高 0.53（1.95 vs 1.42），刚好跨过"电视上看得见"的门槛，但又没亮到变成"选中"（且仍暗于 `hairlineStrong` 2.33:1）；既有 `Border` 保留给不需要可见性的内部分隔，避免一次性改动 46 个调用点。
 > **验收口径（写进测试，v1.10 明确深 / 浅两套色值各自都要过）**：`hairline / surface1 ≥ 1.8`、`hairline / surface2 ≥ 1.6`（v1.1 值前者 1.70 / 后者 1.45；v1.9 浅色后者 1.52 —— 都卡在这条上）；焦点层的**可辨性由主色承担**（8.77:1 ≥ 3:1），不靠色阶差单独成事。
 > ⚠️ **`ThemeContrastTest` 现状**：现行用例把 `Border` 归为"装饰、不设门槛"（`ThemeContrastTest.kt:66–67`）—— 本轮新增的 hairline 断言必须替换这一口径，且**提前到 Phase 0**（否则要等 139 个文件全部替换完、到 Phase 5 才发现浅色不达标，E40）。
@@ -286,14 +305,23 @@ object FlatSpace {
 
 **统一走 `androidx.compose.material.icons.Icons` + `Icon(tint = …)`，尺寸只有 3 档：16 / 20 / 24（TV 侧 ×1.25 → 20 / 25 / 30，进 token 不留字面量）。**
 
-> ⛔ **版本必须先实证**：依赖是 `implementation("androidx.compose.material:material-icons-extended")`，版本由 `compose-bom:2024.02.00` 决定（名义上对应 icons **1.6.1**），而 `SettingsSection.kt` 注释写的是 **1.7.8** —— 两者不一致（见附录 D E10）。Phase 0 第一件事是 `./gradlew :app:dependencies --configuration releaseRuntimeClasspath | grep material-icons` 把真实版本写进本节，再做类名对照。v1.1 全文反复引用的"icons 1.7.8"是继承了那句注释，未经实测。
+> ✅ **版本已实证（2026-12-18，Phase 0 第 15 步）**：`./gradlew.bat :app:dependencies --configuration releaseRuntimeClasspath --no-daemon` 实测解析为 **`material-icons-extended -> 1.6.1`**（`material-icons-core-android:1.6.1`），与 `compose-bom:2024.02.00` 的名义版本一致；`SettingsSection.kt` 注释写的 **1.7.8 不成立**（仅注释，未经实证）。v1.1 全文反复引用的 "icons 1.7.8" 一并作废。
 
-对照表（⛔ 落地前必须逐个对**实际解析版本**的 jar 实证类名，`AutoFilmed` 的坑不再踩第二次；`AutoMirrored.Filled.PlaylistPlay` / `LibraryMusic` 这两个尤其要先验，AutoMirrored 只覆盖了部分图标）：
+✅ **`AutoMirrored` 类名已对实际解析的 1.6.1 AAR 逐个实证（`classes.jar` 查条目）**：
+
+| 类名 | 1.6.1 实测 | 结论 |
+|---|---|---|
+| `Icons.AutoMirrored.Filled.PlaylistPlay` | ✅ 存在 | 用 |
+| `Icons.AutoMirrored.Filled.LibraryMusic` | ❌ **不存在**（只有 `Icons.Filled.LibraryMusic`） | 改用 `Icons.Filled.LibraryMusic` |
+| `Icons.Filled.Psychology` / `Icons.Filled.Bolt` | ✅ 存在 | 用（无需退 `Memory` / `Speed`） |
+| `Icons.AutoMirrored.Filled.ArrowBack` | ✅ 存在（core 1.6.1） | 用 |
+
+对照表（以 1.6.1 实证结果为准）：
 
 | 现状 | 出现处 | 建议图标 |
 |---|---|---|
 | `♪` Logo | `AppRoot:669`（顶栏品牌块） | `Icons.Filled.MusicNote`（已用）；顶栏右侧无"更多"按钮，不要凭空补 `MoreHoriz` |
-| `📂` 曲库 | 首页快捷行 | `Icons.AutoMirrored.Filled.LibraryMusic` |
+| `📂` 曲库 | 首页快捷行 | `Icons.Filled.LibraryMusic`（1.6.1 实测无 AutoMirrored 版） |
 | `🔍` 搜索 | 首页快捷行、`strings.xml` | `Icons.Filled.Search`（已用） |
 | `🔃` 队列 | 首页快捷行 | `Icons.AutoMirrored.Filled.PlaylistPlay` |
 | `▶` 全部播放 | `discover_play_all`、`netdisk_play_all` | `Icons.Filled.PlayArrow`，**文字里去掉符号** |
@@ -307,7 +335,7 @@ object FlatSpace {
 | `⬇ / ⇣` | 下载 | `Icons.Filled.Download`（已用） |
 | `🔒` | 锁定 | `Icons.Filled.Lock` |
 | `📭` | 空态 | `Icons.Filled.Inbox` |
-| `🧠 / ⚡` | 推理后端 | `Icons.Filled.Psychology` / `Bolt`（**需实证**；不存在则退 `Memory` / `Speed`） |
+| `🧠 / ⚡` | 推理后端 | `Icons.Filled.Psychology` / `Bolt`（1.6.1 已实证存在） |
 | `🎤 🎬 🖼 🔊 🔁 Aa` | 播放页工具行 | `Mic`（已用）/ `Movie` / `Image` / `VolumeUp` / `Repeat`+`RepeatOne`+`Shuffle` / `FormatSize` |
 | `←` 返回 | `common_back_arrow` | `Icons.AutoMirrored.Filled.ArrowBack` |
 
@@ -324,20 +352,24 @@ v1.1 把目标写成"0（全部矢量图标）"，并配套 `NoSymbolGlyphInText
 
 ### 4.6 焦点 / 按压态重设计（TV 最关键的一节）
 
+> ⛔ **v1.12 覆盖**：本节的两档焦点强调（`OUTLINE` / `OUTLINE_AND_SCALE`）已取消，固定 3dp 描边、无柔光带、无缩放；以下 v1.11 内容仅作历史。最终见 FINAL-SPEC §2.6 / §3.6。
+
 **现状**：`focusedScale`（1.03–1.15）+ `Primary.copy(alpha = 0.2f)` 容器 + 文字变主色 + **双层焦点环**，四件事同时发生。焦点环不是一圈，而是两圈：`FocusRingWidth = 3.dp` 实心环 + `FocusHaloWidth = 7.dp` 柔光带（`alpha = 0.26`，`FocusIndicator.kt:458–473`）—— v1.1 只提到"3dp"，漏了外层柔光带（那正是现在的"发光"来源）。
 
 **新方案（默认）**：
 
 | 状态 | 表达 |
 |---|---|
-| 默认 | `surface1` 实底 + `hairline` 1px 描边 |
-| **聚焦** | `surface2` 实底 + **主色 3dp 内描边** + 列表行左侧 **3dp 主色指示条**；文字**不变色**（保持 `TextPrimary`） |
-| 选中（未聚焦） | `hairlineStrong` 描边 + 主色文字 + tab 底部 2dp 主色下划线 |
-| 选中 + 聚焦 | 上述叠加 |
-| 按下 | `surface2` + 缩放（触屏 0.98；⚠️ 现状 `pressedScale = 0.96` **在 TV 上也生效**，且多处页面自传值 ⇒ 改「仅触屏」是一处行为变化，§9.3 确认，E58） |
-| 禁用 | `surface1` + 文字 `TextSecondary` + 图标 40% alpha，**不放大**（沿用 `SettingsTokens.focusScaleDisabled = 1f` 的既有约定） |
+| 默认 | 透明底、无边框、无阴影 |
+| **聚焦** | **主色 3dp 环** + 列表行左侧 **3dp 主色指示条**；内容色不变 |
+| 选中（未聚焦） | 主色文字 + tab 底部 2dp 主色下划线 / 左 3dp 条 / 勾选 |
+| 选中 + 聚焦 | 选中表达 + 3dp 环 |
+| 按下 | 内容色/透明度 150ms；**不缩放** |
+| 禁用 | 内容 40% 透明度；无底/框 |
 
-**「焦点强调」两档（v1.11 所有者裁决，E61 —— 档位 → 三元组写死，别再散落）**：
+> ⛔ **v1.12：两档已删除**，固定 `OUTLINE`（3dp、无 halo、无缩放）；下表仅作历史。
+
+**「焦点强调」两档（v1.11 历史，E61）**：
 
 | 档位 | 主色环 | 柔光带 `haloWidth` | 缩放 `emphasisScale` | 说明 |
 |---|---|---|---|---|
@@ -358,7 +390,7 @@ v1.1 把目标写成"0（全部矢量图标）"，并配套 `NoSymbolGlyphInText
 3. **布局稳定**：1.12 的缩放会让相邻卡片视觉重叠（`BrowseTokens.focusScale = 1.06` 已是妥协结果）。
 4. **可访问性**：只靠"放大 + 变主色"对色弱用户与偏色面板不友好；描边 + 指示条是形状通道。
 
-⛔ 不改动 `FocusableSurface` 的**签名**（145 个调用点；146 含 1 处声明），只改其内部默认值来源 + 新增 `focusEmphasis` 参数（默认读 token），保证 TV 行为可控。
+⛔ 不改动 `FocusableSurface` 的**签名**（145 个调用点；146 含 1 处声明），只改其内部默认值来源；**v1.12 不新增 `focusEmphasis` 参数**，焦点固定 3dp 描边。
 
 ### 4.7 动效：17 种 → 3 档
 
@@ -394,16 +426,13 @@ object FlatShape { /* 见 §4.2 */ }
 object FlatSpace { /* 见 §4.3 */ }
 object FlatMotion { /* 见 §4.7 */ }
 object FlatFocus {
-    val ringWidth = 3.dp        // ⛔ 不降到 2dp（FocusIndicator.kt:78 实测结论）
-    val haloWidth = 0.dp        // 默认档 OUTLINE 无柔光带；7dp @α0.26 仅在 OUTLINE_AND_SCALE 档（E42）
-    val barWidth = 3.dp
-    val emphasisScale = 1.08f   // OUTLINE_AND_SCALE 档
-    val pressScale = 0.98f
+    val ringWidth = 3.dp        // 固定 3dp；⛔ 不降到 2dp（FocusIndicator.kt:78 实测结论）
+    val barWidth  = 3.dp        // 列表行左指示条
+    // ⛔ 不设 haloWidth / emphasisScale：无柔光带、无缩放（v1.12 / E71）
 }
 object FlatIconSize { val small = 16.dp; val medium = 20.dp; val large = 24.dp }
 
-enum class FocusEmphasis { OUTLINE, OUTLINE_AND_SCALE }  // 两档都含 3dp 描边；⛔ 不设"关"档（§4.6 / E13：焦点默认必须可见）
-// 档位 → (ring, halo, scale) 见 §4.6 表；FocusVisualPreference.highlightEnabled 已并入两档并删除（v1.11 裁决，E61）
+// v1.12：不引入 FocusEmphasis / LocalFocusEmphasis / focusEmphasis。
 ```
 
 `NasPalette` 追加两档（`hairline` / `hairlineStrong`）+ `NasMusicColors` 追加两个 composable getter，**1,466 个**既有调用点零改动（v1.10 重测；旧的 1,380 / 1,228 见附录 D E35/E9）。
@@ -412,13 +441,15 @@ enum class FocusEmphasis { OUTLINE, OUTLINE_AND_SCALE }  // 两档都含 3dp 描
 
 ## 5. UI 区块重排（按功能）
 
+> ⛔ **v1.12 覆盖**：页面规格以 FINAL-SPEC §4 为准。本版新增/变更：我的播放全部 + 管理歌单、发现筛选结果、艺术家专辑/歌曲 tab、竖屏播放底栏、搜索落曲库 tab、Badge 纯文字。
+
 ### 5.0 分布的三条贯穿规则（v1.3 新增）
 
 > 花叔审稿口径：全稿要有一个**贯穿元素**。落到分布上就是三条，本章各节全部遵守；三条都源自 §4 已有的 token，不新增概念。
 >
-> 1. **每页至多一个实底主按钮**（`Primary` 实底 + `OnPrimary`），给该页**第一动作**；其余动作一律描边。对照：首页 = Hero「播放」｜曲库 = 播放全部｜详情 = 播放全部｜播放页 = ▶ 圆钮｜设置 / 我的 / 队列 = 无实底（纯浏览/管理页）。
+> 1. **每页至多一个主色动作**（主色文字/图标），给该页**第一动作**；其余动作透明。对照：首页 = Hero「播放」｜曲库 = 播放全部｜详情 = 播放全部｜播放页 = ▶ 主色图标｜设置 / 我的 / 队列 = 无主色动作（纯浏览/管理页）。
 > 2. **分组只用两种手段**：`hairline` 分隔线或 Label 级组标题；⛔ 不用阴影、不用整块底色差再造第三层级（那是玻璃感的老路）。
-> 3. **焦点态全应用只有一种**：`surface2` 实底 + 主色 3dp 内描边（不新增 surface3，E62；列表行可加 3dp 左指示条，见 §4.6）；任何页面不得私造第四种焦点样式。
+> 3. **焦点态全应用只有一种**：主色 3dp 环 + 列表行左 3dp 条；无填色、无缩放（v1.12）；任何页面不得私造第二种焦点样式。
 >
 > **每页第一跳**（页面进入后焦点落点，供实现对照；表内列 7 个代表页，其余 9 个 `Screen` 同构：列表页第一行 / 卡片页第一格）：首页 = Hero「播放」（开机 → 听歌 1 跳）；曲库 = 网格第一格（播放全部在工具行第二跳可达）；详情 = 主动作「播放全部」；播放页 = 左栏 ▶ 圆钮；设置 = **侧栏第一项**（v1.11：保持现状 —— 不做「搜索设置」，E67；v1.10 的 E54 方案「侧栏顶部搜索、1 跳可达但不作第一焦点」随裁决撤销）；队列 / 我的 = 列表第一行（无全局动作，就近）。
 
@@ -459,7 +490,7 @@ BEFORE                                          AFTER
 |---|---|
 | 移除「正在播放」文字项，改右侧**迷你播放胶囊**（24dp 封面 + 歌名跑马灯 + 播放态点） | 「正在播放」是**播放态视图**，不是与"首页/曲库"平级的浏览域；做成常驻胶囊后，任何页面 1 跳可达，且顺带解决了"当前在放什么"的全局可见性 |
 | 移除「播放队列」文字项，改图标 `PlaylistPlay` | 同上；队列是播放的子动作 |
-| 右上新增全局「⌕ 搜索」图标：点击打开搜索弹层（复用 `SearchTab` 主体：跨源 chip / 结果批量动作；⚠️ **历史不在 `SearchTab`**（实测 0 命中）—— 现有历史在 `LibraryScreen` 的 `TextInputDialog` + `AppPreferences.search_history`，需抽 `SearchHistoryStore` 共用，E47；且现状右上搜索框是**过滤当前 tab**（`onSearch(filterQuery)`），与全局搜索是两种操作） | 给搜索**唯一**落点（P5 根修），任何页面 1 跳可达；曲库页不再保留第二个搜索框 |
+| 右上新增全局「⌕ 搜索」图标：点击打开搜索弹层（只做输入 / 来源 / 最近 / 关闭；结果落曲库 tab；⚠️ **历史不在 `SearchTab`**（实测 0 命中）—— 现有历史在 `LibraryScreen` 的 `TextInputDialog` + `AppPreferences.search_history`，直接复用 `AppPreferences`（不新建 Store，IMPLEMENTATION C1）；且现状右上搜索框是**过滤当前 tab**（`onSearch(filterQuery)`），与全局搜索是两种操作） | 给搜索**唯一**落点（P5 根修），任何页面 1 跳可达；曲库页不再保留第二个搜索框 |
 | 保留 4 项：首页 / 曲库 / 我的 / 设置 | 浏览域，互斥，符合 tab 语义 |
 | 手机横屏右侧**保留 `OrientationToggleButton`**（`AppRoot.kt:725`；TV 不显示） | v1.9 的 AFTER 图把右侧写成只有 3 项、漏了方向切换 ⇒ 手机横屏会失去唯一方向切换入口；本版保留（E57） |
 | ~~右上「更多 ♫」→ `MoreHoriz`~~ **删除此项** | 现状顶栏右侧**没有任何按钮**（TV 无；手机横屏只有方向切换 `OrientationToggleButton`）。`np_more`（更多）只属于**播放页**顶栏，不是全局导航项。v1.1 把两处混了（附录 D E3）。**本版裁决：不新增全局「⋯」**，避免又造一个入口 |
@@ -488,7 +519,7 @@ BEFORE                                          AFTER
 ┌ NAS Music   首页 ▸ 曲库 ▸ 我的 ▸ 设置      ▸难舍难分  ⌕  ☰ ┐
 │ [专辑] [艺术家] [歌曲] [分类] [发现] [电台]                │
 │ ──────────────────────────────────────────────────────────│
-│ 艺术家 · 1960   排序：拼音 ▾  数量 ▾  [▶ 播放全部]     A       │
+│ 艺术家 · 1960                   [▶ 播放全部]     A       │
 │ ┌────┐┌────┐┌────┐┌────┐┌────┐┌────┐         B            │
 │ └────┘└────┘└────┘└────┘└────┘└────┘         …            │
 └──────────────────────────────────────────────────────────┘
@@ -496,7 +527,7 @@ BEFORE                                          AFTER
 
 | 变更 | 数据管道 | 理由 |
 |---|---|---|
-| 去掉「搜索」tab，入口收敛到搜索弹层 | — | 同一动作两个入口（P5）。⚠️ **但这个 tab 不只是入口**：它承载跨源点亮 chip（`enabledSearchSources`）与结果的「全部播放 / 加入队列」（`onSearchTabPlayAll` / `onSearchTabAddAllToQueue`）；⚠️ **搜索历史不在 `SearchTab`**（实测 0 命中）—— 它在 `LibraryScreen` 的 `TextInputDialog` + `AppPreferences.search_history`，需抽 `SearchHistoryStore` 给弹层共用（E47）；且现状搜索框是**过滤当前 tab** 的触发点（`onSearch(filterQuery)` → ALBUMS/ARTISTS/SONGS 各自聚合），与全局搜索是两种操作。**v1.11 裁决：per-tab 过滤一并取消，只保留全局搜索弹层**（E65）⇒ 落地形式为「全局搜索弹层复用 `SearchTab` 主体 + 历史 store」，各浏览 tab 内**不再保留独立过滤入口** |
+| 去掉「搜索」tab，入口收敛到搜索弹层 | — | 同一动作两个入口（P5）。⚠️ **但这个 tab 不只是入口**：它承载跨源点亮 chip（`enabledSearchSources`）与结果的「全部播放 / 加入队列」（`onSearchTabPlayAll` / `onSearchTabAddAllToQueue`）；⚠️ **搜索历史不在 `SearchTab`**（实测 0 命中）—— 它在 `LibraryScreen` 的 `TextInputDialog` + `AppPreferences.search_history`，历史直接复用 `AppPreferences.searchHistory`（IMPLEMENTATION C1；不新建 Store）；且现状搜索框是**过滤当前 tab** 的触发点（`onSearch(filterQuery)` → ALBUMS/ARTISTS/SONGS 各自聚合），与全局搜索是两种操作。**v1.11 裁决：per-tab 过滤一并取消，只保留全局搜索弹层**（E65）⇒ 落地形式为「弹层只做输入 / 来源 / 最近 / 关闭，结果落曲库各 tab」，各浏览 tab 内**不再保留独立过滤入口** |
 | ~~「风格」+「年代」并为一个「分类」tab（双栏）~~ **删除（v1.11：只删不增，不合并双栏）** | — | v1.10 曾计划合并为「分类」双栏；所有者裁决**只删不增** ⇒ 风格 / 年代两个 tab 直接从 tab 行移除（呈现层），不新增双栏组件，工时与风险同步下降（E63） |
 | ⛔ **不**把 `BrowseDimension` 六维度挑到 tab 行 | ❌ **不同源**：`Option.keywords` 是拼搜索词打**网络音乐**；`GenresTab(genres: List<Genre>)` / `YearsTab(years: List<Int>)` 读**曲库元数据** | 合并等于要求"把网络关键词过滤套到 NAS 元数据列表"⇒ 这是**数据层改动**，风险与 UI 重排不同量级 |
 | 六维度筛选**留在「发现」tab 内**纵向排列 | 现状 `DiscoverTab` 就是这个结构 | 不动。发现 = 跨源条件选曲，与元数据浏览是两件事 |
@@ -540,7 +571,7 @@ BEFORE                                          AFTER
 
 | 层 | 内容 | 处置 | 理由 |
 |---|---|---|---|
-| **T1 传输** | **队列快切（半圆拨盘）** / ⏮ / ▶ / ⏭ / 播放模式 | **半圆快选按钮在播放控制按钮左侧，用原图标 `Icons.Filled.QueueMusic`（填充）**（现状 `ControlButtonsRow` 行首，`PlayerControls.kt:339–345`，队列非空才显示）→ 点击弹 `ArcDialDialog` 半圆拨盘选队列曲目；其余图标圆钮；▶ 用 `Primary` 实底；**位置在左栏封面下（现状位，不动）** | 拨盘是现状已定稿的交互（`ArcDialDialog.kt` 注释："半圆拨盘弹窗"，所有者 2026-11-23 定稿）；**扁平化不改拨盘交互、不改快切图标**，只改外壳配色走 token；v1.6 原型的自绘图标与弹层示意均已更正（E22） |
+| **T1 传输** | **队列快切（半圆拨盘）** / ⏮ / ▶ / ⏭ / 播放模式 | **半圆快选按钮在播放控制按钮左侧，用原图标 `Icons.Filled.QueueMusic`（填充）**（现状 `ControlButtonsRow` 行首，`PlayerControls.kt:339–345`，队列非空才显示）→ 点击弹 `ArcDialDialog` 半圆拨盘选队列曲目；其余图标圆钮；▶ 用主色图标 + 焦点环（无实底）；**位置在左栏封面下（现状位，不动）** | 拨盘是现状已定稿的交互（`ArcDialDialog.kt` 注释："半圆拨盘弹窗"，所有者 2026-11-23 定稿）；**扁平化不改拨盘交互、不改快切图标**，只改外壳配色走 token；v1.6 原型的自绘图标与弹层示意均已更正（E22） |
 | **T2 模式** | 频谱 / K 歌 / MTV（写真移出，见下行） | **描边胶囊 + 文字标签**；与 T1 用 16dp 间距 + 1px hairline 分组；**位置在左栏（现状位）**；**竖屏不显示**（见下方竖屏行） | 招牌入口不能藏；靠**分组**而非**折叠**解决"同权重"问题 |
 | ↳ 写真入口（v1.5 收敛为唯一） | **点击封面进入沉浸 → ↑↓ 切封面/黑胶/写真档**（v1.4 曾保留左栏「▣ 写真」按钮，本版撤销） | 单入口 + 手势切档；写真档内 ↑↓/上滑切样式、点击退出 | 所有者裁决：左栏按钮也不要，避免封面点击与按钮双入口并存（v1.5 裁决 ①） |
 | **T3 参数** | 歌词来源 / 高亮模式 / 字体 / 睡眠定时（⚠️ v1.11：**均衡器 / 更多不进 T3**，入口维持现状，E64） | 收在歌词上方一行描边 chip；**右对齐**（现状 `Box(CenterEnd)` 即右对齐，v1.3 图画成左对齐是画错，E16） | 参数调节，低频；与现状行为一致 |
@@ -563,7 +594,7 @@ BEFORE                                          AFTER
 
 | 现状（代码实证） | 问题 | 方案 |
 |---|---|---|
-| 播放全部 = `Primary.copy(alpha = 0.85f)` | 半透明实底，焦点态才切不透明 ⇒ 与扁平"实底色 + 描边"冲突 | `Primary` 实底 + `OnPrimary` 文字，唯一实底按钮 |
+| 播放全部 = `Primary.copy(alpha = 0.85f)` | 半透明实底，焦点态才切不透明 ⇒ 与纯扁平冲突 | 主色文字/图标（无实底），唯一主色动作 |
 | 加入队列 = `Surface.copy(alpha = 0.7f)` | 同上 | `surface1` + `hairline` 描边 |
 | 无批量下载 / 无批量加歌单 | 16 首歌要逐首点 | **次动作**补「下载全部」「添加到歌单」（描边）；⚠️ 属**新功能**（非换风格），若为控制改动面可另发版（附录 E-5） |
 | 竖屏拆两行、TV 一行（代码已分叉两份） | 两份手抄布局 | 统一 `DetailActionRow(primary, secondary[], overflow)` 一个组件 |
@@ -575,7 +606,7 @@ BEFORE                                          AFTER
 ┌ 侧栏 264dp ─────────────┐  ┌ 内容区 ──────────────────────┐
 │ 设置                     │  │ 播放体验                      │
 │ ── 播放体验 ──          │  │ ┌ 通用 ────────────────────┐  │
-│  通用  播放  歌词与K歌  │  │ │ 语言  主题  焦点强调  …   │  │
+│  通用  播放  歌词与K歌  │  │ │ 语言  主题  字体     …   │  │
 │  视觉效果  照片墙       │  │ └──────────────────────────┘  │
 │ ── 内容与来源 ──        │  │ ┌ 播放 ────────────────────┐  │
 │  音乐来源  下载  缓存   │  │ │ …                        │  │
@@ -623,7 +654,7 @@ BEFORE                                          AFTER
 | I6 | 三态规范 | `LoadingIndicator` / `ErrorDisplay` / `EmptyState` 已有但用法不一 | 统一：**空态必须带 1 个行动按钮**（如"去连接 NAS""去曲库"）；错误态必须带重试；加载态给骨架不给转圈（列表场景） | 空态只写"暂无数据"等于把问题推回给用户 |
 | I7 | 触控热区 | 部分小按钮不足下限 | 按既有规范收敛：一律用 `portraitTouchTarget(landscape)`（竖屏返回 `PHONE_TOUCH_TARGET = 56 Compose dp ≈ 45.9 物理 dp ≥ 44`），不得直接写 44/48；`scripts/audit_small_touch_target.py` 接进 CI | `conventions-adaptive-ui.md` **§6.1** 已有这条规定，v1.1 写成了"新增门禁 ≥ 44 物理 dp"—— 那个数字在 `PHONE_UI_SCALE = 0.82` 下不是 Compose dp，照抄会做错 |
 | I8 | 返回栈 | `queueOrigin` / `detailOrigin` 已实现"回来源" | 推广到 Equalizer / PlayStats / QuickPickStats / Netdisk / PlaylistManagement / MetadataCleanup / ServerConnect | 现状这些页面 BACK 落回首页，用户要重新导航回去 |
-| I9 | 搜索一致性 | 3 个入口（tab / 右上框 / 首页快捷）+ per-tab 过滤 | **唯一入口 = 右上全局弹层**（复用 `SearchTab` 主体 + `SearchHistoryStore`）；per-tab 过滤取消（E65）；TV 遥控器按键直输；搜索页保留最近 10 条 + 跨源开关可视化 | 少入口 = 少心智 |
+| I9 | 搜索一致性 | 3 个入口（tab / 右上框 / 首页快捷）+ per-tab 过滤 | **唯一入口 = 右上全局弹层**（只做输入 / 来源 / 最近 / 关闭；结果落曲库 tab；历史用 `AppPreferences`）；per-tab 过滤取消（E65）；TV 遥控器按键直输；保留最近 5 条 + 跨源开关（5 源） | 少入口 = 少心智 |
 | I10 | 无障碍 | `LocalHighContrast` 已读但**仅 2 处消费**（`BrowseComponents.kt:145/150`） | 扁平 token 与高对比度打通（高对比下 `hairline` → `hairlineStrong`、描边 2→3dp、取消 alpha 容器）；所有矢量图标补 `contentDescription`；焦点不依赖颜色 | 符号转图标后语义自然可得，这是顺手收益 |
 
 ---
@@ -653,19 +684,21 @@ BEFORE                                          AFTER
 
 ## 8. 具体实施步骤
 
-> 每个 Phase 独立可交付、独立可回滚。**v1.10 收口：取消 `uiStyle = CLASSIC | FLAT` 双轨，运行时只保留「焦点强调」一个设置**（E41/E61）。
+> ⛔ **v1.12**：Phase 0/2 的焦点双档与按钮样式档删除；新增搜索联动 / 我的 / 艺术家 / 竖屏任务；工时以 FINAL-SPEC §7 为准。
+
+> 每个 Phase 独立可交付、独立可回滚。**v1.10 收口：取消 `uiStyle = CLASSIC | FLAT` 双轨，**v1.12：无运行时样式/焦点开关**（E41/E61/E71）。
 >
 > | 层 | 开关？ | 理由 |
 > |---|---|---|
 > | token 替换（圆角/间距/时长/图标/排版/新色阶） | ❌ 不做双轨 | 一次替换 + 截图基线比对 + `git revert` 回滚；双轨等于把 265 + 499 + 129 处都写成两套，人日翻倍（附录 D E11） |
 > | 渐变 / 半透明容器去向（~310 处 alpha） | ❌ 不做双轨 | v1.9 把这两类放进 `uiStyle`，与 Phase 1 step 6「无条件移除」直接矛盾，也等于在 310 处写两套（E11 自己否掉的方案）⇒ 与 token 同轴：`git revert` + 截图基线（E41） |
-> | 焦点视觉（缩放 / 柔光带 / 描边） | ✅ 仅「焦点强调」两档（`FocusEmphasis`：`OUTLINE` / `OUTLINE_AND_SCALE`） | 真机上风险最高、且天然是 (ring, halo, scale) 一组参数；档位 → (ring, halo, scale) 见 §4.6 表。`CLASSIC` 不再是运行时状态 ⇒ "CLASSIC 逐像素一致"验收条**作废**，改为基线截图 diff 归类 |
+> | 焦点视觉（缩放 / 柔光带 / 描边） | ❌ 不设开关：固定 3dp 描边，无缩放/柔光带（v1.12） | 所有页面统一；回滚靠 `git revert` + 截图基线；`CLASSIC` 不再是运行时状态 |
 
 ### Phase 0 · 基线与脚手架（1.0 天）
 
-1. 新增偏好 `focusEmphasis: OUTLINE | OUTLINE_AND_SCALE`（默认 `OUTLINE`；若 Phase 0 真机原型证明无柔光带看不见，默认改 `OUTLINE_AND_SCALE`），存 `AppPreferences`，入口在 设置 → 通用 → 「焦点强调」。⛔ 不新增 `uiStyle` 双轨（E41）。同时删除 `FocusVisualPreference.highlightEnabled`（24 处引用，并入两档；E61），旧键不保留。
+1. **删除**旧焦点/动画偏好：`FocusVisualPreference.highlightEnabled`（24 处）+ `animationsEnabled`（5 处）；**不新增** `focusEmphasis` / `uiStyle`。焦点固定 3dp 描边（v1.12 / E71）。
 2. 新增 `ui/theme/FlatTokens.kt`（§4.8），`NasPalette` 追加 `hairline / hairlineStrong` 两字段（浅色 `#AAB9CC` / `#94A3B8`，见 §4.1 E40）；⛔ 不加 `surface3`（E62），`NasMusicColors` 追加 getter。
-3. 新增 `LocalFocusEmphasis`（`compositionLocalOf`，⛔ 不用 `staticCompositionLocalOf` —— 理由同 `LocalHighContrast` 的 L18 注释：静态版会让开关切换整屏重组）。
+3. **不新增** `LocalFocusEmphasis`；焦点常量只有 `FlatFocus.ringWidth` / `barWidth`（FINAL-SPEC §6.2）。
 4. 建立视觉基线：对 §9 清单里的 16 个页面 × 3 形态截图存档。◆ **采集流程（v1.11 定，E69）**：电视截图由所有者本人拍摄提供（代理不得自主操作电视）、手机用 `adb screencap` 取证；基线存 `docs/snapshot/v2.40-flat/`（现有 `docs/snapshot/` 是 2025-09 的 v2.3x 稿，已过期，需重拍）。
 5. **先对账三件事实**（v1.1 缺这三步，导致后文多处数字是"注释口径"）：
    - `./gradlew :app:dependencies --configuration releaseRuntimeClasspath | grep material-icons` → 把**实际 icons 版本**写进 §4.5；
@@ -676,7 +709,7 @@ BEFORE                                          AFTER
    - ~~`IconNameExistenceTest`~~ **取消**：不存在的 `Icons.*` 是编译错误（`AutoFilmed` 已实证编译失败，不是静默通过）；仅保留 Phase 0 对 `AutoMirrored` 类名的人工实证。同样取消的还有 ui/theme 之外 3 处 `RoundedCornerShape` 的纳入决定（写进白名单说明）。
    - `ThemeContrastTest` **扩展 hairline 深/浅两套断言并前移到 Phase 0**（`hairline / surface1 ≥ 1.8`、`hairline / surface2 ≥ 1.6`，替换现有 Border「装饰不设门槛」口径 `ThemeContrastTest.kt:66–67`，E40）。
    - 新增 **zh/en strings key 对齐** 门禁（`values` vs `values-en` 键集一致；现状 1731/1731，除 `VisualizerThemeStringsGateTest` 外无全局门禁）—— 本次新增文案约数十条 + ~74 个 `contentDescription`（E58）。
-7. 新增偏好 `focusEmphasis` 时同步备份/恢复：`AppPreferences` 的设置备份 JSON **必须可空解析**（同 `themeMode` 的 `resolveThemeMode` 处理），否则恢复老备份会丢字段；`ThemeBackupCompatTest` / `BackupGsonTest` 补 `focusEmphasis` 用例（E58）。`highlightEnabled` 旧键按 E61 删除，备份 JSON 恢复时忽略旧字段。
+7. 备份兼容：删除旧键后，恢复老备份时**忽略** `focusEmphasis` / `highlightEnabled` / `animationsEnabled` 字段；`ThemeBackupCompatTest` / `BackupGsonTest` 补“旧字段被忽略”用例。
 
 ### Phase 1 · 全局 token 替换（2.0 天，无区块重排 —— 间距微调会移动内容，需查紧行裁切）
 
@@ -689,18 +722,18 @@ BEFORE                                          AFTER
 5. 排版角色层（§4.4）：新增 `FlatType`（5 个 `TextStyle`，**必须包 `FontSize.*()` 与 `LocalFontAdjustment`**，不得写死 sp）；逐页把 `FontSize.subtitle()` 类调用改为角色调用；数字加 `tnum`。
 6. 色彩：移除控制层的 `coverGlow` / `pageBackground` 渐变 / `progressBar` 渐变 / 主按钮发光边框；卡片半透明容器改实底。
 
-**验收**（v1.10 口径，E41）：token 层 + 渐变/容器**不做运行时双轨**。做法：先截基线 → 一次替换 → 与基线逐页比对，差异逐条归类（预期内 / 缺陷）；回滚靠 `git revert` 单个域提交。运行时只有「焦点强调」两档（Phase 2 接入）。
+**验收**（v1.10 口径，E41）：token 层 + 渐变/容器**不做运行时双轨**。做法：先截基线 → 一次替换 → 与基线逐页比对，差异逐条归类（预期内 / 缺陷）；回滚靠 `git revert` 单个域提交。运行时**无样式/焦点开关**（v1.12）。
 
 ### Phase 2 · 焦点与控件态（2.0 天 —— ⚠️ v1.10 复核偏低估，见 E44）
 
-> ⚠️ **v1.10 补焦点面清单（E44）**：计划原只写清理 `focusedScale` 传参（~125 处），但调用点显式传 `focusedContainerColor =` **126 处**（其中 83 处 `Primary.copy(alpha = 0.2/0.3/0.25/0.85…)`）、`focusedContentColor =` **121 处**；另有 3 处直接 `focusRing`（`UnifiedSongRow.kt:325/681/731`）；以及 `androidx.tv.material3` 的 `Surface`/`Button` 自带焦点样式（Equalizer / Karaoke / MV / ServerConnect / PlayerControls / LibraryBranch）。只改默认值 ⇒ 大多数页面仍停在旧焦点样式，与 §5.0-3「焦点态只有一种」冲突。需补「焦点面清单（数量 + 文件）」与「显式焦点色覆盖零残留」门禁，并重估 Phase 2 人日。
+> ⚠️ **v1.10 补焦点面清单（E44）**：计划原只写清理 `focusedScale` 传参（~125 处），但调用点显式传 `focusedContainerColor =` **126 处**（其中 95 处 `Primary.copy(alpha = 0.2/0.3/0.25/0.85…)`）、`focusedContentColor =` **121 处**；另有 3 处直接 `focusRing`（`UnifiedSongRow.kt:325/681/731`）；以及 `androidx.tv.material3` 的 `Surface`/`Button` 自带焦点样式（Equalizer / Karaoke / MV / ServerConnect / PlayerControls / LibraryBranch）。只改默认值 ⇒ 大多数页面仍停在旧焦点样式，与 §5.0-3「焦点态只有一种」冲突。需补「焦点面清单（数量 + 文件）」与「显式焦点色覆盖零残留」门禁，并重估 Phase 2 人日。
 
-1. `FocusableSurface` 内部：焦点容器 `Primary.copy(alpha=0.2f)` → `surface2`；焦点环**保持 3dp**（⛔ 不降到 2dp，见 §4.6）；`focusedScale` 默认改由 `FocusEmphasis` 决定（两档 → (ring, halo, scale) 见 §4.6 表）。
-2. `FocusIndicator.kt`：新增 `Modifier.flatFocusBar()`（列表行左侧 3dp 指示条，`drawBehind` 实现，⛔ 不要占布局宽度）；`focusRing()` 的 `haloWidth` 改为可传 0（默认档 `OUTLINE`）；`OUTLINE_AND_SCALE` 档传 7dp @α0.26。
-3. 设置项「焦点强调」两档接入（通用分区，默认档 `OUTLINE` 待 Phase 0 原型确认）；删除现存 `FocusVisualPreference.highlightEnabled`（24 处引用；E61，不保留独立开关）；`FocusIndicatorContractTest` 与「焦点高亮开关默认开」相关断言同步更新。
+1. `FocusableSurface` 内部：**透明底**、`focusedScale=1f`、`pressedScale=1f`、焦点不变色；焦点环固定 3dp；不再读 `FocusEmphasis`。
+2. `FocusIndicator.kt`：新增 `Modifier.flatFocusBar()`（列表行左侧 3dp 指示条，`drawBehind`，⛔ 不占布局宽度）；`focusRing()` 固定 3dp，不传 halo。
+3. **删除**设置项「焦点强调」与 `FocusVisualPreference.highlightEnabled`（24 处）；焦点固定可见；`FocusIndicatorContractTest` 同步更新。
 4. 高对比度打通（I10）。
 5. 逐页清理：**145 个 `FocusableSurface` 调用点**（另有 1 处声明）的 `focusedScale` 显式传参 + **126 处 `focusedContainerColor=` / 121 处 `focusedContentColor=`** 显式覆盖（目标：删掉，走默认）—— 只保留确有理由的例外并在注释写明（E44）。
-6. 同步更新既有契约测试：`FocusIndicatorContractTest` 的 **39 个 `@Test`**（特别是「焦点环必须画在 `background` 之后」那条）与 "焦点高亮开关必须默认开" 相关断言，改前先跑红改后跑绿，不得删测试绕过（v1.9 写"7 条"，E49）。
+6. 同步更新既有契约测试：`FocusIndicatorContractTest` 的 **39 个 `@Test`**（特别是「焦点环必须画在 `background` 之后」那条）与“焦点始终可见”相关断言，改前先跑红改后跑绿，不得删测试绕过（v1.9 写"7 条"，E49）。
 
 **验收**：TV 真机方向键遍历 16 个页面，每个可聚焦元素都能一眼分辨"聚焦 / 选中 / 默认"三态。
 
@@ -724,7 +757,7 @@ BEFORE                                          AFTER
 
 ### Phase 5 · 全局搜索弹层 + 浅色同步 + 对比度 + 性能实测（2.0 天）
 
-1. 抽 `SearchHistoryStore`（E47）并把全局搜索弹层接到顶栏 ⌕（复用 `SearchTab` 主体：跨源 chip / 结果批量动作；per-tab 过滤取消，E65）；`LibraryScreen` 的 `TextInputDialog` 历史一并迁走。
+1. 把全局搜索弹层接到顶栏 ⌕（只做输入 / 来源 / 最近 / 关闭；**不抽 Store**，历史复用 `AppPreferences`）；提交后结果落曲库各 tab；per-tab 过滤取消（E65）；`LibraryScreen` 的 `TextInputDialog` 历史一并迁走。
 2. `hairline` / `hairlineStrong` 浅色/深色断言已在 Phase 0 过 `ThemeContrastTest`（E40；⛔ 无 `surface3`，E62）；本阶段复跑并做两套色板 × 高对比度全量对比度审计（脚本化，输出表格进 `docs/`）。
 3. 老电视实测（§7 的测量方法），结果写进 `docs/technical-overview.md` §10.N。
 4. 手机竖屏 / 横屏 / TV 三形态全页面截图复核（采集流程见 Phase 0 step 4，E69）。
@@ -732,15 +765,17 @@ BEFORE                                          AFTER
 ### Phase 6 · 收口（1 天）
 
 1. 真机回归清单（§9.3）逐项走查。
-2. 决定默认值：「焦点强调」默认档 `OUTLINE` vs `OUTLINE_AND_SCALE`（依据 Phase 0 真机原型 + §9.3；`uiStyle` 已取消，E41）。
+2. 确认焦点固定 3dp 描边（无缩放/柔光带）；不再有「焦点强调」默认档选择（v1.12 / E71）。
 3. `CHANGELOG.md` 每个版本一行（只写做了什么）；`docs/technical-overview.md` §10.N 写细节；`docs/archive/README.md` 归档索引补一轮。
-4. 复跑 `python scripts/check_docs_links.py` 与 `python scripts/check_doc_parity.py`。⚠️ **现状不是 0**：`check_docs_links.py` 在当前工作树里有 **30 条存量死链**（v1.10 实测；v1.9 写 29，E50；多为归档搬迁后未改引用，例如旧路径 `light-theme-plan.md` —— 现已归档到 `archive/`）⇒ Phase 0 需先决定"修存量"还是"先落一份基线快照"，否则本项验收无法成立。`check_doc_parity.py` 当前是 ✅（新目录还未入库，入库后必须同步到 `feat/e51-private`）。
+4. 复跑 `python scripts/check_docs_links.py` 与 `python scripts/check_doc_parity.py`。✅ 当前工作树 `check_docs_links.py` **0 条死链**（v1.12 已修完历史遗留；7 条 private-only 属私有分支例外）。`check_doc_parity.py` 当前是 ✅（新目录还未入库，入库后必须同步到 `feat/e51-private`）。
 
 ---
 
 ## 9. 落地计划
 
 ### 9.1 里程碑
+
+> v1.12 重估 **20–24 人日**（Phase 0–6 合计 14 + 6–10 天返工/真机），见 FINAL-SPEC §7。
 
 | 里程碑 | 内容 | 人日 | 建议版本 |
 |---|---|---|---|
@@ -758,7 +793,7 @@ BEFORE                                          AFTER
 
 | 机制 | 做法 |
 |---|---|
-| 焦点开关 | 「焦点强调」**两档**（`FocusEmphasis`：`OUTLINE` / `OUTLINE_AND_SCALE`），**唯一运行时开关**；老设备可降到「描边」（默认档）。`highlightEnabled` 已并入并删除（E61） |
+| 焦点开关 | ⛔ **不设**：固定 3dp 描边；无 `FocusEmphasis` / `highlightEnabled`。焦点始终可见（v1.12 / E71） |
 | token / 渐变 / 容器 | ⛔ 不受运行时开关控制（`uiStyle` 已取消，E41）—— 这部分出问题靠 `git revert` 单域提交回，不承诺"用户自行切回" |
 | 动效开关 | ⛔ **不设动画开关**：`animationsEnabled` 是死偏好（零消费、无设置行，E43）⇒ v1.11 裁决**直接删除该偏好键**（`AppSettings.kt:36` 及三处读写），不再写"复用既有"；日后要做得新加设置行 + `LocalAnimationsEnabled` + `snap()` 分支 |
 | 提交粒度 | 一个 Phase 一个提交；一个域一个提交（Phase 1 内）；Conventional Commits + 中文描述；先本地提交，推送另行确认 |
@@ -776,8 +811,8 @@ BEFORE                                          AFTER
 - [ ] 3D 地球 / 生态球：维持既有"硬件归因、不再修改"结论，本次改动不得使其变差
 - [ ] BACK 三层体系 + 来源记忆在 16 个页面上行为正确
 - [ ] 遥控器长按菜单（I3）与既有“长按返回”迁移后无冲突 ⚠️ 更正：现状**没有**长按返回，真正要防的是与网盘页 `onMore` 冲突
-- [ ] 焦点环：**3dp 实心环去掉外侧柔光带**后，3 米距离是否仍能一眼看到 —— 未确认一律记「待观察」，不得先删后判通过
-- [ ] 「焦点强调」两档切换后，默认档 OUTLINE 在任何页面上都能看到焦点（撞门禁则回退；不可见则默认切 OUTLINE_AND_SCALE，E61）
+- [ ] 焦点环：**固定 3dp 主色环（无柔光带/缩放）** 在 3 米距离是否仍能一眼看到 —— 未确认一律记「待观察」。
+- [ ] 所有页面焦点固定 3dp 环、无缩放；在任何页面上都能看到焦点（撞门禁则回退，不改缩放）。
 - [ ] 进度条聚焦：圆球出现、←/→ ±15s 连续 seek 跟手、失焦圆球消失（§5.5）
 - [ ] 长按 OK = 上下文菜单（I3 / 附录 G）：基准机 + 备用遥控器 ×10 成功率 100%；长按松开不误触发播放；不通过则该页回退为行内按钮方案
 - [ ] 队列快切半圆拨盘（`ArcDialDialog` dPadMode=TV）：弧面旋转 / 确认 / 返回正常，选择后正确跳曲；外壳扁平化后遮罩/面板对比度不降（§5.5 T1）
@@ -798,10 +833,10 @@ BEFORE                                          AFTER
 
 | 风险 | 等级 | 缓解 |
 |---|---|---|
-| TV 视觉回归（用户已习惯现风格） | 中 | 「焦点强调」两档（默认档经 Phase 0 真机原型确认）+ token 层 `git revert`；M1/M2 同属 `v2.40.0`（无独立灰度版本，v1.9 写"M1 后先出一版"不成立，E58） |
+| TV 视觉回归（用户已习惯现风格） | 中 | 焦点固定 3dp 描边 + 截图基线 + token 层 `git revert`；M1/M2 同属 `v2.40.0`（无独立灰度版本，E58） |
 | 圆角/间距归并导致局部拥挤 | 低 | 归并有升有降（6→8、10→12、14→16 会让间距变大，18→16 变小；padding 归并同样移动内容）；对 18→16 的 18 处逐个目测，紧行查裁切 |
 | 图标名在 icons 中不存在 → 编译失败（注释称 1.7.8，**版本未实证**，见 §4.5） | 中 | **编译器已拦截**（`AutoFilmed` 实证为编译失败）；`IconNameExistenceTest` 取消，仅 `AutoMirrored` 类名在 Phase 0 人工实证 |
-| 去掉缩放后 TV 焦点"不够显眼" | 中 | 描边 + 指示条 + 色阶三通道；`OUTLINE_AND_SCALE` 档保留 7dp 柔光带 + 1.08 缩放（"现状手感"）；默认档待真机原型 |
+| 去掉缩放后 TV 焦点"不够显眼" | 中 | 固定 3dp 环 + 左指示条 + 主色文字；真机 3 米确认；不加回缩放/柔光带 |
 | 区块重排触碰 `navBackHandler` 引入返回栈 bug | 中 | Phase 3 每步单独回归；不删 `Screen` 枚举值 |
 | 浅色主题下新色阶对比不足 | 中 | 浅色 hairline `#AAB9CC`（2.00/1.68/1.83）；`ThemeContrastTest` 断言**前移到 Phase 0**（E40；⛔ 无 `surface3`，E62） |
 | 与 `feat/e51-private` 分支文档不一致 | 低 | 收口时复跑 `check_doc_parity.py` |
@@ -810,6 +845,8 @@ BEFORE                                          AFTER
 ---
 
 ## 10. 门禁与自动化（防止漂移复发）
+
+> v1.12 新增门禁：`PureFlatGateTest` / `NoFocusScaleGateTest` / `SearchFlowGateTest` / `MineTabsGateTest` / `ArtistTabsGateTest` / `PortraitNowPlayingGateTest` / `SettingsCoverageGateTest`，见 FINAL-SPEC §8。
 
 | 门禁 | 实现 | 触发 |
 |---|---|---|
@@ -820,7 +857,8 @@ BEFORE                                          AFTER
 | 资源键对齐 | zh/en `strings.xml` 键集一致（现状 1731/1731；新增文案与 `contentDescription` 同步双语，新增） | 同上 |
 | 触控热区 | `scripts/audit_small_touch_target.py`（已有） | 收口前手跑 + CI |
 | 对比度 | `ThemeContrastTest`（已有；**Phase 0 起**扩 hairline 深/浅断言，替换 Border「装饰不设门槛」口径） | 每次 `test` |
-| 文档死链 / 双分支一致 | `scripts/check_docs_links.py` / `scripts/check_doc_parity.py`（已有；当前死链 30 条存量，见 Phase 6） | 改 `docs/` 后 |
+| 文档死链 / 双分支一致 | `scripts/check_docs_links.py` / `scripts/check_doc_parity.py`（当前 0 死链） | 改 `docs/` 后 |
+| 原型自检 | `node docs/ui-flat-redesign/.proto-qa.js docs/ui-flat-redesign/prototype.html`（JSDOM；31 条断言，失败 exit 1；安装/用法见附录 C） | 改 `prototype.html` 后 |
 
 ---
 
@@ -831,7 +869,7 @@ BEFORE                                          AFTER
 | 页面底 | `background #0C1222` | `surface0`（同值） | `#F3F5F9` |
 | 卡片 | `surface #162032` | `surface1`（同值） | `#FFFFFF` |
 | 卡内块 | `surfaceVariant #1E2D42` | `surface2`（同值） | `#E7ECF3` |
-| 焦点层 | `Primary.copy(alpha=0.2f)` | **`surface2` 实底 + 主色 3dp 内描边**（v1.11：删 `surface3`，E62） | — |
+| 焦点层 | `Primary.copy(alpha=0.2f)` | **透明底 + 主色 3dp 环**（v1.12；无填色/缩放） | — |
 | 描边 | `border #2A3A52`（1.42:1） | **`hairline #3A4F6B`（1.95:1）** | `#AAB9CC`（v1.10 换值；对 `#FFF` 2.00:1 / 对 `#E7ECF3` 1.68:1） |
 | 强描边 | `BorderStrong #4A5A72`（2.33:1） | `hairlineStrong`（同值） | `#94A3B8`（2.56:1） |
 | 强调 | `primary #2DD4BF` | 不变 | `#0F766E` |
@@ -850,15 +888,22 @@ BEFORE                                          AFTER
 
 ## 附录 C · 本方案自身的可视化稿
 
-[`index.html`](./index.html) —— 单文件、离线可开，含：
+[`prototype.html`](./prototype.html) —— 单文件、离线可开，含 16 页 + 搜索 + 三形态，v1.12 最终视觉。
 
-- 设计规范（色板 / 圆角 / 间距 / 字号 / 图标 / 动效六套 token 的实物展示）
-- 焦点态**可玩演示**（键盘方向键在 mock 列表里移动，对比"现状缩放发光"与"新稿描边"）
-- 6 屏改稿前后对比（TV 首页 / 播放 / 曲库 / 设置 + 手机竖屏首页 / 播放）
-- 信息架构 before/after 树形对照
-- 落地计划时间线与风险表
+原 v1.11 单文件设计稿 `index.html` 已废弃，不再作为文档入口；设计演进与裁决见附录 D。
 
-浏览器直接打开即可，无需网络与依赖。
+### 原型自检 `.proto-qa.js`（需 `jsdom`，不入库）
+
+```powershell
+# 一次：把 jsdom 装在仓库外的临时目录（⛔ 不要装进仓库）
+npm install --prefix "$env:TEMP\protoqa_deps" jsdom
+$env:NODE_PATH="$env:TEMP\protoqa_deps\node_modules"
+# 运行（仓库根）：31 条断言（16 页 / 三形态 / 设置 12 分区 / 缓存 4 统计卡 / 搜索弹层 / 曲库 tab 等）
+node docs/ui-flat-redesign/.proto-qa.js docs/ui-flat-redesign/prototype.html
+```
+
+- 退出码：`0` = 全部断言通过且 jsdom/页面脚本零错误；`1` = 有断言失败或脚本错误（逐条打印 `FAIL …`）。
+- 触发：改 `prototype.html` 后重跑（FINAL-SPEC §8 门禁表「原型自检」）。
 
 ## 附录 D · 勘误与裁决记录（v1.0 → v1.11，2026-12-17）
 
@@ -978,7 +1023,7 @@ BEFORE                                          AFTER
 | E41 | §8 开关作用域表：把"渐变 / 半透明容器"包在 `uiStyle` 里；§9.2 "风格开关 `uiStyle`" | ❌ 与 Phase 1 step 6「无条件移除渐变/容器」直接矛盾；~310 处写两套 = E11 自己否掉的方案 | 取消 `uiStyle` 双轨；运行时唯一开关 = 「焦点强调」（E42）；tokens / 渐变 / 容器一律 `git revert` + 基线截图回滚；"`CLASSIC` 逐像素一致"验收条作废；§0 / §8 / §9.2 / Phase 6 同步 |
 | E42 | §4.6 / §4.8 三档焦点：`OUTLINE` / `OUTLINE_AND_SCALE_LOW`（1.02）/ `OUTLINE_AND_SCALE`（1.08）；"⛔ 不设关档"；"柔光带降级为可选档" | ❌ 三档**没有任何一档携带 halo**；1.02 档无 `FlatFocus` 常量；且线上已有独立开关 `FocusVisualPreference.highlightEnabled`（24 处引用、`updateFocusHighlightEnabled` 2 处、`FocusIndicator.kt:119–126,359`、设置行 `GeneralSettingsSection.kt:104`）⇒ "不设关档"对线上不成立 | §4.6 补档位 → (ring, halo, scale) 三元组表：`OUTLINE`(3dp,0,1.0) / `_LOW`(3dp,0,1.02) / `_SCALE`(3dp,7dp@α0.26,1.08)；§4.8 补 `emphasisScaleLow`；写明 `highlightEnabled` 去留待裁决（附录 E-4）；默认档先 Phase 0 真机原型 |
 | E43 | §4.7 / §9.2 "`animationsEnabled = false` 时全部时长归 0（现状已有此开关）" | ❌ 偏好键存在（`AppSettings.kt:36`、`AppPreferences.kt:1051/1162/2647`、`PlayerPrefs.kt:41`）但**全仓零消费、无设置行** | 改为死偏好；若要开关需新设置行 + `LocalAnimationsEnabled` + `snap()` 分支（`tween(0)` 仍调度一帧），本次后置 |
-| E44 | §8 Phase 2 只写"清 146 处 `focusedScale` 传参"；2.0 天 | ❌ 未计：显式 `focusedContainerColor=` **126 处**（其中 83 处 `Primary.copy(alpha=…)`）、`focusedContentColor=` **121 处**、3 处直接 `focusRing`（`UnifiedSongRow.kt:325/681/731`）、`androidx.tv.material3` `Surface`/`Button` 自带焦点样式（Equalizer/Karaoke/MV/ServerConnect/PlayerControls/LibraryBranch）；只改默认值不足以统一焦点态 | Phase 2 补焦点面清单 + 零残留门禁 + 重估人日 |
+| E44 | §8 Phase 2 只写"清 146 处 `focusedScale` 传参"；2.0 天 | ❌ 未计：显式 `focusedContainerColor=` **126 处**（其中 95 处 `Primary.copy(alpha=…)`）、`focusedContentColor=` **121 处**、3 处直接 `focusRing`（`UnifiedSongRow.kt:325/681/731`）、`androidx.tv.material3` `Surface`/`Button` 自带焦点样式（Equalizer/Karaoke/MV/ServerConnect/PlayerControls/LibraryBranch）；只改默认值不足以统一焦点态 | Phase 2 补焦点面清单 + 零残留门禁 + 重估人日 |
 | E45 | §5.8 我的页"4 个快捷入口目标在顶栏/底部导航都有，可删" | ❌ 只对 队列、设置成立：**网盘**（`MineScreen.kt:158` → `Screen.Netdisk`，`AppRoot.kt:320`）与**推送到 NAS**（`:160`）是两页唯一入口（`AppRoot.kt:506` 只有 BACK 与 branch） | 两入口必须保留（收为图标链接或并入 3 tab）；补 `Screen` × 三形态可达性矩阵要求 |
 | E46 | §1.5 MiniPlayer 高度 72dp | ❌ 实测 **64dp**（`MiniPlayer.kt:101`），且仅在非播放页且有时显示 | 改 64dp 并补显示条件 |
 | E47 | §5.1 / §5.2 / §5.4 "复用 `SearchTab` 主体，含历史" | ❌ `SearchTab` 无历史（0 命中）；历史在 `LibraryScreen` 的 `TextInputDialog` + `AppPreferences.search_history`；且现状右上搜索框是**过滤当前 tab**（`onSearch(filterQuery)`） | 补 `SearchHistoryStore` 抽取与"两种搜索操作先裁决"；§5.1/5.2/5.4 同步 |
@@ -992,7 +1037,7 @@ BEFORE                                          AFTER
 | E55 | §4.4 `Label` "全大写 + 0.6sp"；Phase 1 step 5 引用 `FlatType` 未定义；§4.2 `md = 14.dp` 与"4dp 栅格" | ⚠️ 全大写对中文无意义且不应写进 `strings.xml`；`FlatType` 全文未定义；半径不属 4dp 栅格 | 大写改"仅拉丁、代码按 locale 处理"；定义 `FlatType`（须包 `FontSize.*()` 与 `LocalFontAdjustment`）；"同屏最多 3 档"降为指导口径；澄清 4dp 栅格只作用于间距 |
 | E56 | §6-I2 焦点记忆"记录上次焦点 `FocusRequester`；`focusGroup` 声明顺序" | ❌ `FocusRequester` 不可保存；`focusGroup`（15 处）只分组、不定义 D-pad 顺序 | 改稳定 key（screen+section+item）+ `scrollToItem` 后 `requestFocus` + 删项策略；方向顺序用 `focusProperties`；建议单列或后置 |
 | E57 | §5.2 AFTER 顶栏右侧只有 3 项 | ❌ 手机横屏的 `OrientationToggleButton`（`AppRoot.kt:725`）丢失 ⇒ 失去方向切换唯一入口 | 保留 `OrientationToggleButton`（TV 不显示），列为 AFTER 第 4 项 |
-| E58 | 若干小项：§9.3 "16 页"、§9.4 "M1 后先出一版"、§4.6 按下"缩放 0.98（仅触屏）"、Phase 0 偏好备份、I5 "所有 >150ms 操作给骨架屏"、`FlatTokenLiteralGateTest` 范围 | ❌ 16 页 = `Screen` 枚举（`YearlyReportScreen` 等另计）；M1/M2 同属 `v2.40.0`；现状 `pressedScale = 0.96`（`FocusableSurface.kt:174`）TV 也生效且多处自传值；备份需 `focusEmphasis` 可空解析；"操作前无法预知时长"；纯单行正则漏多行/具名参数、`padding` 499 处未入门禁 | 逐条改写：§9.3 补注、§9.4 改、§4.6 补现状、Phase 0 step 7 补 `ThemeBackupCompatTest`、I5 改"加载态延迟 150ms 未返回则显示"、门禁表与 Phase 0 step 5/6 补局限与 `padding` 范围 |
+| E58 | 若干小项：§9.3 "16 页"、§9.4 "M1 后先出一版"、§4.6 按下"缩放 0.98（仅触屏）"、Phase 0 偏好备份、I5 "所有 >150ms 操作给骨架屏"、`FlatTokenLiteralGateTest` 范围 | ❌ 16 页 = `Screen` 枚举（`YearlyReportScreen` 等另计）；M1/M2 同属 `v2.40.0`；现状 `pressedScale = 0.96`（`FocusableSurface.kt:121` 默认值 / `:175` 使用处）TV 也生效且多处自传值；备份需 `focusEmphasis` 可空解析；"操作前无法预知时长"；纯单行正则漏多行/具名参数、`padding` 499 处未入门禁 | 逐条改写：§9.3 补注、§9.4 改、§4.6 补现状、Phase 0 step 7 补 `ThemeBackupCompatTest`、I5 改"加载态延迟 150ms 未返回则显示"、门禁表与 Phase 0 step 5/6 补局限与 `padding` 范围 |
 | E59 | `index.html` 原型与 README v1.10 不同步 | ❌ 5+ 处：BEFORE 树「+ 符号更多」、设置行"回滚可切回经典"、性能表"250→150"、首页 mock 缺 最新添加/收藏、竖屏 mock 把你推荐排在最近播放前且删了 `PhoneTopBar` 齿轮/方向切换、T2 药丸 emoji、`animationsEnabled` 画成现有开关；浅色 token 仍是旧值 | index.html 同步到 v1.10：树/文案/性能表/首页与竖屏 mock/`PhoneTopBar`/emoji 换 SVG/开关行改写/浅色 token 换新值 |
 | E60 | §9.1 / §0 / 附录 E 合计 12.5 人日 | ⚠️ 偏低：E44 的 247 处焦点色参数、tv-material 自带焦点面、搜索历史 store、`Category` 双栏新组件、48 张截图的采集与复核均未计入 | 粗算约 **20–25 人日**；v1.11 所有者确认（见 E68） |
 
@@ -1011,6 +1056,22 @@ BEFORE                                          AFTER
 | E67 | 网盘 / 推送入口形式（§5.8 / E-4）与设置第一跳（E54 / E-6） | 网盘 / 推送到 NAS **并入「设置 → 音乐来源」**（我的页入口随 3 tab 重排移除）；设置页**保持现状**（不新增「搜索设置」，第一跳 = 侧栏第一项） | §5.7 / §5.8 / §5.0 / §8 Phase 4 |
 | E68 | 人日 12.5 → 20–25 是否接受（E60 / E-5） | **接受 20–25 人日**；原裁剪清单作废 | §0 / §9.1 / 附录 E |
 | E69 | 基线截图归属与存放（Phase 0 step 4 / E-8） | 电视由**所有者本人拍摄提供**（代理不得自主操作电视）、手机 `adb screencap` 取证；基线存 `docs/snapshot/v2.40-flat/` | §8 Phase 0 step 4 / Phase 5 step 4 |
+
+### v1.11 → v1.12（所有者裁决，2026-12-18，9 条）
+
+> 本节不是勘误 —— 是所有者对最终形态的裁决；实现以 FINAL-SPEC 为准。
+
+| # | v1.11 | v1.12 裁决 | 落点 |
+|---|---|---|---|
+| E70 | 控件默认 `surface1` + `hairline`；焦点 `surface2` + ring | **控件纯扁平**：无底无框、焦点 3dp 环；容器保留 `hairline` | FINAL-SPEC §2.6 / §3 |
+| E71 | 焦点两档 + 7dp 柔光带 + 1.08 缩放 | **固定描边**：无柔光带、无缩放；删除 `focusEmphasis` / `highlightEnabled` | FINAL-SPEC §2.6 / §6.7 |
+| E72 | 按钮描边 / 底色档（`uiStyle` 双轨） | **删除**；不引入 `uiStyle`；固定纯扁平 | FINAL-SPEC §1 E72 |
+| E73 | 搜索弹层复用 `SearchTab` + 结果；per-tab 过滤 | **弹层只做入口**：输入 / 来源 / 最近 / 关闭；结果落曲库 tab；per-tab 过滤删除；历史用 `AppPreferences` | FINAL-SPEC §4.18 / §6.4 |
+| E74 | 我的 3 tab + 快捷链接；手机头部队列/设置 | **播放全部 + 管理歌单**；手机端去掉头部按钮；网盘/推送在设置来源 | FINAL-SPEC §4.5 |
+| E75 | 发现「为你挑选」；艺术家单内容；歌单入口不清 | **发现筛选结果**；艺术家专辑/歌曲 tab；歌单入口=我的→歌单→管理歌单 / 设置→来源→歌单→服务端歌单 | FINAL-SPEC §4.2 / §4.10 / §4.11 |
+| E76 | 竖屏保留 MiniPlayer；操作提示；缓存无统计 | **竖屏底栏五键**；删除提示；缓存 4 统计；设置 47+1 卡 | FINAL-SPEC §4.4 / §4.7 |
+| E77 | Badge 带边框/胶囊 | **纯文字**：NAS / FLAC / 已同步 / 仅本地等 | FINAL-SPEC §3.5 |
+| E78 | 焦点强调 / 按钮样式两组可选项 | **删除两组可选项**：焦点固定描边、按钮固定纯扁平 | FINAL-SPEC §1 E78 |
 
 ## 附录 E · 人日重算（v1.1 → v1.2，v1.10 复核，v1.11 确认）
 

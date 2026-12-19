@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +28,9 @@ import com.nasmusic.tv.data.model.SongTechnicalInfo
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.util.TimeUtils
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 歌曲详情信息面板
@@ -50,10 +52,10 @@ fun SongInfoPanel(
         modifier = modifier
             .fillMaxWidth()
             .background(
-                NasMusicColors.Surface.copy(alpha = 0.95f),
-                RoundedCornerShape(12.dp)
+                NasMusicColors.Surface,
+                FlatShape.md
             )
-            .padding(20.dp)
+            .padding(FlatSpace.s5)
     ) {
         Column(
             modifier = Modifier
@@ -73,19 +75,15 @@ fun SongInfoPanel(
                 )
                 FocusableSurface(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(6.dp),
-                    focusedScale = 1.1f,
-                    animationDurationMs = 150,
-                    containerColor = NasMusicColors.Surface.copy(alpha = 0.6f),
-                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+                    shape = FlatShape.xs,
+                    animationDurationMs = FlatMotion.QUICK,
                     contentColor = NasMusicColors.TextPrimary,
-                    focusedContentColor = NasMusicColors.Primary
-                ) {
+                    ) {
                     Text(
                         text = stringResource(R.string.song_info_close),
                         color = LocalFocusableContentColor.current,
                         fontSize = FontSize.body(),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
                     )
                 }
             }
@@ -110,7 +108,7 @@ fun SongInfoPanel(
                     color = NasMusicColors.Primary,
                     fontSize = FontSize.button(),
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = Modifier.padding(bottom = FlatSpace.s2)
                 )
 
                 InfoRow(stringResource(R.string.song_info_codec_label), technicalInfo.codec.ifBlank { "—" })
@@ -150,7 +148,7 @@ private fun InfoRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp),
+            .padding(vertical = FlatSpace.s1),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(

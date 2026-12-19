@@ -17,6 +17,7 @@ import com.nasmusic.tv.data.model.QuickPickStat
 import com.nasmusic.tv.util.BackupFileUtils
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /** 数据管理分区状态 */
 data class DataSettingsState(
@@ -78,7 +79,7 @@ internal fun DataSettingsSection(
             text = stringResource(R.string.settings_data_desc),
             color = NasMusicColors.TextSecondary,
             fontSize = FontSize.button(),
-            modifier = Modifier.padding(bottom = 16.dp, start = 4.dp)
+            modifier = Modifier.padding(bottom = FlatSpace.s4, start = FlatSpace.s1)
         )
         // 备份结果消息（导出 / 恢复）
         //
@@ -92,7 +93,7 @@ internal fun DataSettingsSection(
                 color = if (state.backupMessage.isError)
                     NasMusicColors.Warning else NasMusicColors.Primary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s3)
             )
         }
         // 卡① 备份与恢复：导出、扫码传输、备份文件列表（方案 §3.2）
@@ -131,14 +132,14 @@ internal fun DataSettingsSection(
                 text = stringResource(R.string.settings_backup_list),
                 color = NasMusicColors.Primary,
                 fontSize = FontSize.subtitle(),
-                modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
+                modifier = Modifier.padding(bottom = FlatSpace.s2, start = FlatSpace.s1)
             )
             if (state.backupFiles.isEmpty()) {
                 Text(
                     text = stringResource(R.string.settings_backup_empty),
                     color = NasMusicColors.TextSecondary,
                     fontSize = FontSize.body(),
-                    modifier = Modifier.padding(start = 4.dp)
+                    modifier = Modifier.padding(start = FlatSpace.s1)
                 )
             } else {
                 state.backupFiles.forEach { file ->
@@ -197,7 +198,7 @@ internal fun DataSettingsSection(
                     color = if (state.playlistImportMessage.isError)
                         NasMusicColors.Warning else NasMusicColors.Primary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(start = 4.dp)
+                    modifier = Modifier.padding(start = FlatSpace.s1)
                 )
             }
         }

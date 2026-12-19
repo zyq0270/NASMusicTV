@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 半圆拨盘弹窗外壳：标准 Dialog + 内部 BackHandler。
@@ -60,9 +61,9 @@ fun <T> ArcDialDialog(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = FlatSpace.s4)
                     .background(NasMusicColors.DialogPanel)
-                    .padding(16.dp),
+                    .padding(FlatSpace.s4),
                 contentAlignment = Alignment.Center
             ) {
                 ArcDialPicker(

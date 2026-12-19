@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +27,9 @@ import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 统一歌单卡片组件
@@ -51,21 +53,17 @@ fun UnifiedPlaylistCard(
     FocusableSurface(
         onClick = onClick,
         modifier = modifier.width(width.dp),
-        shape = RoundedCornerShape(10.dp),
-        focusedScale = 1.06f,
-        animationDurationMs = 200,
-        containerColor = NasMusicColors.Surface,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(FlatSpace.s2)) {
             // 封面区域
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(FlatShape.sm)
                     .background(NasMusicColors.SurfaceVariant)
             ) {
                 CoverCarousel(
@@ -79,12 +77,12 @@ fun UnifiedPlaylistCard(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
-                            .padding(4.dp)
+                            .padding(FlatSpace.s1)
                             .background(
                                 NasMusicColors.Primary.copy(alpha = 0.95f),
-                                shape = RoundedCornerShape(12.dp)
+                                shape = FlatShape.md
                             )
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .padding(horizontal = FlatSpace.s2, vertical = FlatSpace.s1),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

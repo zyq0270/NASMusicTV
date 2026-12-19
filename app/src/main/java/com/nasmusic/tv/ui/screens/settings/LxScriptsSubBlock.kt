@@ -40,6 +40,7 @@ import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.viewmodel.LxScriptView
 import com.nasmusic.tv.ui.viewmodel.LxVerifyAllState
 import com.nasmusic.tv.ui.viewmodel.LxVerifyStage
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 洛雪子块的视图状态（`SourcesSettingsSection` 卡④ 内，紧贴 Meting 行下方）。
@@ -123,7 +124,7 @@ internal fun LxScriptsSubBlock(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp)
+                .padding(start = FlatSpace.s4)
                 .alpha(if (dimmed) 0.6f else 1f),
         ) {
             SettingsSubGroupLabel(stringResource(R.string.settings_subgroup_lx))
@@ -144,7 +145,7 @@ internal fun LxScriptsSubBlock(
                     text = stringResource(R.string.lx_engine_unavailable, state.engineReason.orEmpty()),
                     color = NasMusicColors.Warning,
                     fontSize = FontSize.small(),
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2),
                 )
             }
 
@@ -155,13 +156,13 @@ internal fun LxScriptsSubBlock(
                     text = stringResource(R.string.lx_hint_no_declared_source),
                     color = NasMusicColors.Warning,
                     fontSize = FontSize.small(),
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2),
                 )
                 is LxPlatformHint.AllFailed -> Text(
                     text = stringResource(R.string.lx_hint_platform_all_failed, hint.hoursAgo),
                     color = NasMusicColors.TextSecondary,
                     fontSize = FontSize.small(),
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2),
                 )
                 null -> Unit
             }
@@ -177,7 +178,7 @@ internal fun LxScriptsSubBlock(
                         ),
                         color = NasMusicColors.Primary,
                         fontSize = FontSize.small(),
-                        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                        modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2),
                     )
                 }
             }
@@ -241,7 +242,7 @@ internal fun SettingsSubGroupLabel(text: String) {
         color = NasMusicColors.TextPrimary,
         fontSize = FontSize.small(),
         fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = FlatSpace.s1, top = FlatSpace.s1, bottom = FlatSpace.s1),
     )
 }
 
@@ -265,20 +266,16 @@ private fun LxScriptRow(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = FlatSpace.s1),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FocusableSurface(
                 onClick = { expanded = !expanded },
                 modifier = Modifier.weight(1f),
-                containerColor = Color.Transparent,
-                focusedContainerColor = NasMusicColors.SurfaceVariant,
                 contentColor = NasMusicColors.TextPrimary,
-                focusedContentColor = NasMusicColors.TextPrimary,
-                focusedScale = SettingsTokens.focusScaleDisabled,
                 showFocusBorder = false,
             ) {
-                Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
+                Column(modifier = Modifier.padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s2)) {
                     Text(title, color = NasMusicColors.TextPrimary, fontSize = FontSize.button())
                     Text(
                         text = platformLine(view, stale),
@@ -321,7 +318,7 @@ private fun LxScriptRow(
                 text = stringResource(R.string.lx_l1_fail, (l1.detail ?: l1.reason.name).take(200)),
                 color = NasMusicColors.Danger,
                 fontSize = FontSize.small(),
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2),
             )
         }
         // v2.39.8：`NotInstalled` 此前**没有任何 UI**（只渲染 `Failed`）⇒ 正文缺失时点「验证」
@@ -333,7 +330,7 @@ private fun LxScriptRow(
                 text = stringResource(R.string.lx_l1_not_installed),
                 color = NasMusicColors.Warning,
                 fontSize = FontSize.small(),
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2),
             )
         }
 
@@ -361,6 +358,9 @@ private fun verifyLabel(view: LxScriptView): String = when {
 private fun platformLine(view: LxScriptView, stale: Boolean): String {
     val loaded = view.l1 as? LxL1.Loaded
     val declared: List<String>? = loaded?.sources
+    val playableLabel = stringResource(R.string.lx_platform_playable)
+    val doubtfulLabel = stringResource(R.string.lx_platform_doubtful)
+    val deadLabel = stringResource(R.string.lx_platform_dead)
     return LxPlatformMap.lxSources
         .filter { source -> declared == null || source in declared }
         .joinToString(" · ") { source ->
@@ -369,9 +369,9 @@ private fun platformLine(view: LxScriptView, stale: Boolean): String {
                 view.running && view.currentSource == source -> "⏳"
                 status == null -> "?"
                 status.verdict == LxPlatformVerdict.PLAYABLE ->
-                    "✅ " + (status.container?.name ?: status.quality ?: "")
-                status.verdict == LxPlatformVerdict.DOUBTFUL -> "⚠️"
-                status.verdict == LxPlatformVerdict.DEAD -> "❌"
+                    (status.container?.name ?: status.quality ?: playableLabel)
+                status.verdict == LxPlatformVerdict.DOUBTFUL -> doubtfulLabel
+                status.verdict == LxPlatformVerdict.DEAD -> deadLabel
                 else -> when (status.reason) {
                     LxFailReason.SKIPPED_BY_DEPTH -> "–"
                     LxFailReason.BUDGET -> "⏳"
@@ -386,7 +386,7 @@ private fun platformLine(view: LxScriptView, stale: Boolean): String {
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun LxScriptDetail(view: LxScriptView, stale: Boolean) {
-    Column(modifier = Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(start = FlatSpace.s1, bottom = FlatSpace.s2)) {
         Text(
             text = stringResource(R.string.lx_verify_detail_title),
             color = NasMusicColors.TextPrimary,
@@ -448,9 +448,9 @@ private fun LxScriptDetail(view: LxScriptView, stale: Boolean) {
 
 @Composable
 private fun l2Text(l2: LxL2): String = when (l2) {
-    is LxL2.Url -> "✅"
+    is LxL2.Url -> stringResource(R.string.lx_platform_playable)
     LxL2.Empty -> "—"
-    is LxL2.Error -> "❌"
+    is LxL2.Error -> stringResource(R.string.lx_platform_dead)
 }
 
 @Composable
@@ -464,9 +464,9 @@ private fun l3Text(l3: LxL3?): String = when (l3) {
 
 @Composable
 private fun verdictText(verdict: LxPlatformVerdict): String = when (verdict) {
-    LxPlatformVerdict.PLAYABLE -> "✅ " + stringResource(R.string.lx_platform_playable)
-    LxPlatformVerdict.DOUBTFUL -> "⚠️ " + stringResource(R.string.lx_platform_doubtful)
-    LxPlatformVerdict.DEAD -> "❌ " + stringResource(R.string.lx_platform_dead)
+    LxPlatformVerdict.PLAYABLE -> stringResource(R.string.lx_platform_playable)
+    LxPlatformVerdict.DOUBTFUL -> stringResource(R.string.lx_platform_doubtful)
+    LxPlatformVerdict.DEAD -> stringResource(R.string.lx_platform_dead)
     LxPlatformVerdict.UNTESTED -> "? " + stringResource(R.string.lx_platform_untested)
 }
 
@@ -497,13 +497,11 @@ private fun LxSmallButton(label: String, enabled: Boolean, onClick: () -> Unit) 
         modifier = Modifier
             .height(portraitTouchTarget(36.dp))
             .semantics { contentDescription = label },
-        containerColor = NasMusicColors.SurfaceVariant,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
         shape = SettingsTokens.chipShape,
         showFocusBorder = false,
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = FlatSpace.s3),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -525,12 +523,9 @@ private fun LxSmallSwitch(label: String, checked: Boolean, enabled: Boolean, onC
     FocusableSurface(
         onClick = { if (enabled) onClick() },
         modifier = Modifier.semantics { contentDescription = "$label，$stateText" },
-        containerColor = Color.Transparent,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
         shape = SettingsTokens.chipShape,
-        focusedScale = SettingsTokens.focusScaleDisabled,
     ) {
-        Box(modifier = Modifier.padding(4.dp)) {
+        Box(modifier = Modifier.padding(FlatSpace.s1)) {
             SwitchTrack(checked = checked, enabled = enabled)
         }
     }

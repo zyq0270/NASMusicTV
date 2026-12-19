@@ -47,6 +47,7 @@ import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.util.ArtistSplitter
 import com.nasmusic.tv.util.PinyinUtils
 import kotlinx.coroutines.launch
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /** 艺术家网格 Tab（原 LibraryScreen ArtistsTab，逻辑逐行搬迁） */
 @Composable
@@ -145,7 +146,7 @@ internal fun ArtistsTab(
                 LazyVerticalGrid(
                     state = listState,
                     columns = GridCells.Fixed(adaptiveColumns(6, 3, 6)),
-                    modifier = Modifier.fillMaxSize().padding(end = 24.dp),
+                    modifier = Modifier.fillMaxSize().padding(end = FlatSpace.s5),
                     horizontalArrangement = Arrangement.spacedBy(BrowseTokens.gridGap),
                     verticalArrangement = Arrangement.spacedBy(BrowseTokens.gridGap)
                 ) {
@@ -216,13 +217,13 @@ internal fun ArtistsTab(
                                 ),
                                 color = NasMusicColors.TextPrimary,
                                 fontSize = FontSize.subtitle(),
-                                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+                                modifier = Modifier.padding(top = FlatSpace.s3, bottom = FlatSpace.s1)
                             )
                         }
                         itemsIndexed(searchResults, key = { idx, song -> "s_${idx}_${song.id}" }) { _, song ->
                             MediaCardShell(onClick = { onPlaySong?.invoke(song) }) {
                                 Column(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(FlatSpace.s3),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
@@ -262,8 +263,9 @@ internal fun ArtistsTab(
                         .lastOrNull()
                 }
             }
-            SideLetterIndex(
-                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 2.dp),
+            // v1.12：搜索词存在时 A-Z 索引隐藏（只保留筛选结果）
+            if (searchResults.isEmpty()) SideLetterIndex(
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = FlatSpace.s1),
                 currentLetter = currentLetter,
                 activeLetters = activeLetters,
                 contentFocusRequester = firstItemFocusRequester,

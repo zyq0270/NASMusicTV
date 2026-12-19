@@ -40,7 +40,19 @@ import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
@@ -51,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -63,6 +76,7 @@ import com.nasmusic.tv.data.model.sourceType
 import com.nasmusic.tv.ui.components.ConfirmDialog
 import com.nasmusic.tv.ui.components.common.CoverImage
 import com.nasmusic.tv.ui.components.common.SourceBadge
+import com.nasmusic.tv.ui.components.flatFocusBar
 import com.nasmusic.tv.ui.components.focusRing
 import com.nasmusic.tv.ui.components.portraitTouchTarget
 import com.nasmusic.tv.ui.components.shouldShowFocusVisuals
@@ -73,6 +87,10 @@ import com.nasmusic.tv.ui.theme.UiMode
 import com.nasmusic.tv.util.TimeUtils
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 歌曲行布局模式
@@ -210,8 +228,6 @@ private fun SongRowModeRow(
     actionRowBelowTitle: Boolean = false
 ) {
     var isRowFocused by remember { mutableStateOf(false) }
-    val animScale = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
 
     // P0-12: 未下载过的可下载歌曲 fallback 到 Idle 而非 None，使下载按钮可见
     val effectiveDownloadState = if (downloadState is DownloadState.None && isDownloadableSong(song)) {
@@ -241,18 +257,28 @@ private fun SongRowModeRow(
             val gatedOut = !DownloadGate.enabled &&
                 (effectiveDownloadState is DownloadState.Idle || effectiveDownloadState is DownloadState.Failed)
             if (onDownload != null && effectiveDownloadState !is DownloadState.None && !gatedOut) {
-                val button: Triple<String, Color, Boolean>? = when (effectiveDownloadState) {
-                    DownloadState.Idle -> Triple("⬇", NasMusicColors.TextPrimary, true)
-                    DownloadState.Queued -> Triple("⋯", NasMusicColors.TextSecondary, false)
-                    is DownloadState.Downloading -> Triple("⇣", NasMusicColors.Primary, false)
+                val button: Triple<ImageVector, Color, Boolean>? = when (effectiveDownloadState) {
+                    DownloadState.Idle -> Triple(Icons.Filled.Download, NasMusicColors.TextPrimary, true)
+                    DownloadState.Queued -> Triple(Icons.Filled.HourglassEmpty, NasMusicColors.TextSecondary, false)
+                    is DownloadState.Downloading -> Triple(Icons.Filled.Download, NasMusicColors.Primary, false)
                     // Completed 可点击 → 弹出「删除已下载文件」二次确认（§8.7.1）
-                    is DownloadState.Completed -> Triple("✓", NasMusicColors.Success, true)
-                    is DownloadState.Failed -> Triple("✕", NasMusicColors.Warning, true)
+                    is DownloadState.Completed -> Triple(Icons.Filled.Check, NasMusicColors.Success, true)
+                    is DownloadState.Failed -> Triple(Icons.Filled.Close, NasMusicColors.Warning, true)
                     DownloadState.None -> null
                 }
                 if (button != null) {
                     RowActionButton(
-                        text = button.first,
+                        icon = button.first,
+                        contentDescription = stringResource(
+                            when (effectiveDownloadState) {
+                                DownloadState.Idle -> R.string.cd_action_download
+                                DownloadState.Queued -> R.string.cd_action_download_queued
+                                is DownloadState.Downloading -> R.string.cd_action_downloading
+                                is DownloadState.Completed -> R.string.cd_action_remove_download
+                                is DownloadState.Failed -> R.string.list_retry
+                                DownloadState.None -> R.string.cd_action_download
+                            }
+                        ),
                         color = button.second,
                         onClick = {
                             if (effectiveDownloadState is DownloadState.Completed && onDeleteDownload != null) {
@@ -268,7 +294,10 @@ private fun SongRowModeRow(
             }
             if (onToggleFavorite != null) {
                 RowActionButton(
-                    text = if (isFavorited) "♥" else "♡",
+                    icon = if (isFavorited) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    contentDescription = stringResource(
+                        if (isFavorited) R.string.cd_action_unfavorite else R.string.cd_action_favorite
+                    ),
                     color = if (isFavorited) NasMusicColors.Warning else NasMusicColors.TextPrimary,
                     onClick = onToggleFavorite
                 )
@@ -276,7 +305,10 @@ private fun SongRowModeRow(
             if (onToggleQueue != null) {
                 Spacer(modifier = Modifier.width(10.dp))
                 RowActionButton(
-                    text = if (isInQueue) "✓" else "☰",
+                    icon = if (isInQueue) Icons.Filled.Check else Icons.AutoMirrored.Filled.PlaylistAdd,
+                    contentDescription = stringResource(
+                        if (isInQueue) R.string.cd_action_queue_added else R.string.cd_action_queue_add
+                    ),
                     color = if (isInQueue) NasMusicColors.Primary else NasMusicColors.TextPrimary,
                     onClick = onToggleQueue
                 )
@@ -284,7 +316,8 @@ private fun SongRowModeRow(
             if (onAddToPlaylist != null) {
                 Spacer(modifier = Modifier.width(10.dp))
                 RowActionButton(
-                    text = "+",
+                    icon = Icons.Filled.Add,
+                    contentDescription = stringResource(R.string.cd_action_add_to_playlist),
                     color = NasMusicColors.TextPrimary,
                     onClick = onAddToPlaylist
                 )
@@ -292,7 +325,8 @@ private fun SongRowModeRow(
             if (onDelete != null) {
                 Spacer(modifier = Modifier.width(10.dp))
                 RowActionButton(
-                    text = "✕",
+                    icon = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.cd_action_delete),
                     color = NasMusicColors.Warning,
                     onClick = onDelete
                 )
@@ -303,27 +337,14 @@ private fun SongRowModeRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .scale(animScale.value)
-            .clip(RoundedCornerShape(6.dp))
-            .background(
-                color = if (activeFocus) NasMusicColors.Primary.copy(alpha = 0.2f)
-                else NasMusicColors.Surface.copy(alpha = 0.5f)
-            )
-            .onFocusChanged { state ->
-                isRowFocused = state.hasFocus
-                scope.launch {
-                    animScale.animateTo(
-                        // ⚠️ 用 `state.hasFocus` 而不是外层的 activeFocus：
-                        // onFocusChanged 的 lambda 捕获的是**本次组合**的 activeFocus，
-                        // 焦点刚变化时它还是旧值（与 tvDevice 分档叠加会读错）。
-                        if (state.hasFocus && tvDevice) 1.02f else 1f,
-                        tween(200)
-                    )
-                }
-            }
+            .clip(FlatShape.xs)
+            .background(Color.Transparent)
+            .onFocusChanged { state -> isRowFocused = state.hasFocus }
+            // v1.12 纯扁平：行默认透明；焦点只加 3dp 环 + 左侧 3dp 指示条（不缩放、不填底）
+            .flatFocusBar(visible = activeFocus, color = NasMusicColors.FocusRing)
             // 焦点环挂在链尾 ⇒ 画在背景与文字之上（见 FocusIndicator.kt 的绘制顺序约定）
             .focusRing(
-                shape = RoundedCornerShape(6.dp),
+                shape = FlatShape.xs,
                 color = NasMusicColors.FocusRing,
                 visible = activeFocus,
             )
@@ -341,7 +362,7 @@ private fun SongRowModeRow(
                     if (isPortraitPhone) Modifier.heightIn(min = PORTRAIT_SONG_ROW_LINE1_HEIGHT)
                     else Modifier.height(120.dp)
                 )
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 左侧：封面 + 序号/图标 + 文字（可点击播放）
@@ -411,13 +432,17 @@ private fun SongRowModeRow(
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 } else {
-                        Text(
-                        text = "▶",
-                        color = NasMusicColors.Primary,
-                        fontSize = FontSize.button(),
-                        modifier = Modifier.width(36.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                    )
+                        Box(
+                            modifier = Modifier.width(36.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PlayArrow,
+                                contentDescription = stringResource(R.string.cd_action_play),
+                                tint = NasMusicColors.Primary,
+                                modifier = Modifier.size(FlatIconSize.medium)
+                            )
+                        }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
 
@@ -508,7 +533,7 @@ private fun SongRowModeRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                    .padding(start = FlatSpace.s4, end = FlatSpace.s4, bottom = FlatSpace.s3),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -637,7 +662,9 @@ private fun CopyrightSuspectMark(modifier: Modifier = Modifier) {
  */
 @Composable
 private fun RowActionButton(
-    text: String,
+    text: String? = null,
+    icon: ImageVector? = null,
+    contentDescription: String? = null,
     color: Color,
     onClick: () -> Unit,
     enabled: Boolean = true
@@ -650,31 +677,15 @@ private fun RowActionButton(
     // 会把焦点环整项关掉（真机反馈「遥控器导航看不到焦点」）。
     val showFocusVisuals = shouldShowFocusVisuals()
     var isFocused by remember { mutableStateOf(false) }
-    val animScale = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
 
-    val shape = RoundedCornerShape(8.dp)
+    val shape = FlatShape.sm
     Box(
         modifier = Modifier
             // 48 / 42 dp 在竖屏分别只有 39.4 / 34.4 物理 dp ❌ → §2.7 换算抬到 56dp
             .widthIn(min = portraitTouchTarget(48.dp))
             .heightIn(min = portraitTouchTarget(42.dp))
-            .scale(animScale.value)
-            // ⛔ 不再 `.clip(shape)`：它会把 focusRing 的外侧辉光裁掉、还只剩内侧半圈。
-            // 背景本身已由 `.background(color, shape)` 按圆角裁剪，clip 原本就是冗余的。
-            .background(
-                color = if (isFocused) color.copy(alpha = 0.25f) else Color.Transparent,
-                shape = shape
-            )
-            .onFocusChanged { state ->
-                isFocused = state.hasFocus && showFocusVisuals
-                scope.launch {
-                    animScale.animateTo(
-                        if (state.hasFocus && showFocusVisuals) 1.15f else 1f,
-                        tween(150)
-                    )
-                }
-            }
+            .background(Color.Transparent, shape)
+            .onFocusChanged { state -> isFocused = state.hasFocus && showFocusVisuals }
             .focusable(enabled = enabled)
             .clickable(enabled = enabled) { onClick() }
             // 焦点环挂在链尾 ⇒ 画在背景与文字之上（与 FocusableSurface 同款契约）
@@ -683,14 +694,23 @@ private fun RowActionButton(
                 color = NasMusicColors.FocusRing,
                 visible = isFocused,
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = text,
-            fontSize = FontSize.subtitle(),
-            color = if (enabled) color else color.copy(alpha = 0.4f)
-        )
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (enabled) color else color.copy(alpha = 0.4f),
+                modifier = Modifier.size(FlatIconSize.medium)
+            )
+        } else {
+            Text(
+                text = text.orEmpty(),
+                fontSize = FontSize.subtitle(),
+                color = if (enabled) color else color.copy(alpha = 0.4f)
+            )
+        }
     }
 }
 
@@ -707,29 +727,16 @@ private fun SongRowModeCompact(
     focusRequester: FocusRequester?
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val animScale = remember { Animatable(1f) }
-    val scope = rememberCoroutineScope()
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .scale(animScale.value)
-            .clip(RoundedCornerShape(6.dp))
-            .background(
-                color = if (isFocused) NasMusicColors.Primary.copy(alpha = 0.2f)
-                else Color.Transparent
-            )
-            .onFocusChanged { state ->
-                isFocused = state.hasFocus
-                scope.launch {
-                    animScale.animateTo(
-                        if (isFocused) 1.02f else 1f,
-                        tween(200)
-                    )
-                }
-            }
+            .clip(FlatShape.xs)
+            .background(Color.Transparent)
+            .onFocusChanged { state -> isFocused = state.hasFocus }
+            .flatFocusBar(visible = isFocused, color = NasMusicColors.FocusRing)
             .focusRing(
-                shape = RoundedCornerShape(6.dp),
+                shape = FlatShape.xs,
                 color = NasMusicColors.FocusRing,
                 visible = isFocused,
             )
@@ -748,7 +755,7 @@ private fun SongRowModeCompact(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 序号

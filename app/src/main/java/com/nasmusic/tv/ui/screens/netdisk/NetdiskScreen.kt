@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.MusicNote
@@ -62,6 +61,9 @@ import com.nasmusic.tv.ui.viewmodel.MainViewModel
 import com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel
 import com.nasmusic.tv.backend.download.model.stateOfSong
 import kotlinx.coroutines.flow.distinctUntilChanged
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /** C37：距列表底部还剩多少项时预取下一页（含 footer 项，留一屏余量） */
 private const val NETDISK_PREFETCH_ITEMS = 8
@@ -118,7 +120,7 @@ val downloadStates by viewModel.songDownloadStates.collectAsState(initial = empt
                     onClick = onBack,
                     // 48dp 在竖屏只有 39.4 物理 dp ❌ → §2.7 换算抬到 56dp（TV/横屏保持 48dp，B1）
                     modifier = Modifier.size(portraitTouchTarget(48.dp)),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = FlatShape.md
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.netdisk_back), tint = NasMusicColors.TextPrimary)
@@ -148,7 +150,7 @@ val downloadStates by viewModel.songDownloadStates.collectAsState(initial = empt
             // 顶部：返回 + 标题 + 搜索框
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 20.dp)
+                modifier = Modifier.fillMaxWidth().padding(bottom = FlatSpace.s5)
             ) {
                 backAndTitle(Modifier)
                 Spacer(modifier = Modifier.width(32.dp))
@@ -202,8 +204,8 @@ val downloadStates by viewModel.songDownloadStates.collectAsState(initial = empt
                         columns = songGridColumns(),
                         state = searchGridState,
                         modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+                        verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
                     ) {
                         // 操作栏：播放全部 + 加入队列
                         item(key = "netdisk_search_action", span = { GridItemSpan(maxLineSpan) }) {
@@ -239,32 +241,28 @@ val downloadStates by viewModel.songDownloadStates.collectAsState(initial = empt
                 // 目录浏览
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    modifier = Modifier.padding(bottom = FlatSpace.s3)
                 ) {
                     Text(stringResource(R.string.netdisk_path_label), color = NasMusicColors.TextSecondary, fontSize = FontSize.body())
                     Text(currentDir, color = NasMusicColors.Primary, fontSize = FontSize.body(), modifier = Modifier.weight(1f))
                     // 全部播放（含子目录）
                     FocusableSurface(
                         onClick = { viewModel.playAllNetdiskDir(currentDir, onPlayAllSongs) },
-                        modifier = Modifier.padding(end = 8.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 150,
-                        containerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
-                        focusedContainerColor = NasMusicColors.Primary,
-                        contentColor = NasMusicColors.OnPrimary,
-                        focusedContentColor = NasMusicColors.OnPrimary
-                    ) {
-                        Text(stringResource(R.string.netdisk_play_all), color = NasMusicColors.OnPrimary, fontSize = FontSize.small(), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                        modifier = Modifier.padding(end = FlatSpace.s2),
+                        shape = FlatShape.sm,
+                        animationDurationMs = FlatMotion.QUICK,
+                        contentColor = NasMusicColors.Primary,
+                        ) {
+                        Text(stringResource(R.string.netdisk_play_all), color = NasMusicColors.Primary, fontSize = FontSize.small(), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2))
                     }
                     if (currentDir != "/" && currentDir.isNotBlank()) {
                         Spacer(modifier = Modifier.width(8.dp))
                         FocusableSurface(
                             onClick = { viewModel.netVM.navigateBaiduDirUp() },
-                            modifier = Modifier.padding(end = 8.dp),
-                            shape = RoundedCornerShape(8.dp)
+                            modifier = Modifier.padding(end = FlatSpace.s2),
+                            shape = FlatShape.sm
                         ) {
-                            Text(stringResource(R.string.netdisk_parent_dir), color = NasMusicColors.TextPrimary, fontSize = FontSize.small(), modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                            Text(stringResource(R.string.netdisk_parent_dir), color = NasMusicColors.TextPrimary, fontSize = FontSize.small(), modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2))
                         }
                     }
                 }
@@ -295,8 +293,8 @@ val downloadStates by viewModel.songDownloadStates.collectAsState(initial = empt
                         columns = songGridColumns(),
                         state = gridState,
                         modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+                        verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
                     ) {
                         itemsIndexed(
                             items = dirFiles,
@@ -329,7 +327,7 @@ val downloadStates by viewModel.songDownloadStates.collectAsState(initial = empt
                         if (hasMore || loadingMore) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 Box(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = FlatSpace.s3),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -384,12 +382,12 @@ private fun FileRow(file: BaiduFile, onClick: () -> Unit, onMore: () -> Unit) {
     FocusableSurface(
         onClick = onClick,
         onLongClick = onMore,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        shape = RoundedCornerShape(10.dp)
+        modifier = Modifier.fillMaxWidth().padding(vertical = FlatSpace.s1),
+        shape = FlatShape.md
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
         ) {
             val icon = if (file.isDir) Icons.Default.Folder else Icons.Default.MusicNote
             val tint = if (file.isDir) NasMusicColors.Primary else

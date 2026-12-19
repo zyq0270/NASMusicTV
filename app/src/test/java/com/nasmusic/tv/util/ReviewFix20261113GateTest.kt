@@ -230,7 +230,7 @@ class ReviewFix20261113GateTest {
     fun `S09-01 Lazy key 必须带 index 前缀`() {
         val src = mainSource("ui/screens/MineScreen.kt")
         assertTrue("重复 id 会让裸 key 崩，必须 itemsIndexed + index 前缀",
-            src.contains("itemsIndexed(mergedFavorites, key = { index, song -> \"fav_\${index}_\${song.id}\" })"))
+            src.contains("itemsIndexed(songs, key = { index, song -> \"fav_\${index}_\${song.id}\" })"))
         assertTrue("歌单内重复曲目同样要 index", src.contains("\"pl_song_\${playlist.id}_\${index}_\${song.id}\""))
     }
 

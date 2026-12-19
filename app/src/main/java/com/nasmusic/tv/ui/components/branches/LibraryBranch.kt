@@ -39,6 +39,7 @@ import com.nasmusic.tv.ui.screens.netdisk.*
 import com.nasmusic.tv.ui.screens.stats.*
 import com.nasmusic.tv.ui.viewmodel.*
 import kotlinx.coroutines.delay
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * Library 分支提取自 AppRoot（Method too large 根治：分支下沉 branches/）。
@@ -202,15 +203,13 @@ val discoverCurrentDimensionValues = remember(browseSelections) {
                             voiceMessageRes = R.string.library_voice_empty_result
                         } else {
                             voiceMessageRes = null
-                            viewModel.selectLibraryTab(LibraryTab.SEARCH)
-                            viewModel.setLibrarySearchKeyword(query)
-                            viewModel.searchSongsOnServer(query)
+                            viewModel.submitGlobalSearch(query)
                         }
                     }
                     // 入口只在「电视 + SEARCH tab + 设备确实有识别器」时渲染。
                     // 没有识别器的电视上它只会是一条永远点不动的按钮（真机反馈「不消失、也无法选中」），
                     // 宁可整块不出现，也不要留一个不可用的控件。
-                    val showVoiceEntry = tvDevice && libraryActiveTab == LibraryTab.SEARCH && recognizerAvailable
+                    val showVoiceEntry = false // v1.12：SEARCH tab 已收敛到全局搜索弹层，语音入口不再常驻
 
                     Box(modifier = Modifier.fillMaxSize()) {
                     LibraryScreen(
@@ -285,6 +284,7 @@ val discoverCurrentDimensionValues = remember(browseSelections) {
                         onTabSelected = { tab -> viewModel.selectLibraryTab(tab) },
                         filterQuery = librarySearchKeyword,
                         onFilterQueryChange = { keyword -> viewModel.setLibrarySearchKeyword(keyword) },
+                        onOpenGlobalSearch = { viewModel.openGlobalSearch() },
                         enabledSearchSources = enabledSearchSources,
                         disabledSearchSources = disabledSearchSources,
                         onToggleSearchSource = { source -> viewModel.searchVM.toggleSearchSource(source) },
@@ -359,7 +359,7 @@ onDiscoverDimensionChanged = { dimIdx, optIdx ->
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(16.dp)
+                                .padding(FlatSpace.s4)
                         ) {
                             Button(
                                 onClick = {
@@ -393,14 +393,14 @@ onDiscoverDimensionChanged = { dimIdx, optIdx ->
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .padding(top = 72.dp)
+                                .padding(top = FlatSpace.s8)
                         ) {
                             Text(
                                 text = stringResource(messageRes),
                                 color = Color.White,
                                 modifier = Modifier
                                     .background(Color.Black.copy(alpha = 0.85f))
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
                             )
                         }
                     }

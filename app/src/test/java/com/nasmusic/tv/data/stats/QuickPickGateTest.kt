@@ -63,8 +63,8 @@ class QuickPickGateTest {
         val s = src("com/nasmusic/tv/ui/screens/LibraryScreen.kt")
         // ⛔ 不再把全局 searchHistory 当所有 tab 的搜索热度（跨 tab 污染 + 一次操作算两次）
         assertTrue(!s.contains("searchCounts"))
-        // 手动搜索也要计入当前 tab 统计（与拨盘选择共用口径）
-        assertTrue(s.contains("onRecordQuickPick(activeTab.quickPickCategory(), query.trim())"))
+        // 拨盘选择仍按当前 tab 计入统计（全局搜索提交后落曲库 SONGS，不再有旧搜索对话框）
+        assertTrue(s.contains("onRecordQuickPick(activeTab.quickPickCategory(), value)"))
         // ⛔ 所有者 2026-11-23 定稿：候选只列历史，不再混入页面全量列表 / 搜索结果歌曲名。
         //    base 传空 ⇒ 全部 source = HISTORY（绿色）。
         assertTrue(s.contains("QuickPickSourceMerger.merge(emptyList<String>()"))
@@ -82,7 +82,7 @@ class QuickPickGateTest {
         val s = src("com/nasmusic/tv/ui/screens/LibraryScreen.kt")
         assertTrue(s.contains("Icons.Filled.QueueMusic"))
         // 按钮块内不得再渲染文字（Text）；文案只作为 contentDescription 保留
-        val btn = s.substringAfter("val searchField:").substringBefore("// TAB 切换")
+        val btn = s.substringAfter("val quickPickButton:").substringBefore("// TAB 切换")
         assertTrue(!btn.contains("Text("))
         assertTrue(btn.contains("contentDescription = stringResource(R.string.qp_button_label)"))
     }
@@ -93,7 +93,7 @@ class QuickPickGateTest {
         // 候选只列历史 ⇒ 冷启动必然为空。静默关闭会让用户以为按钮失灵，
         // 直接打开搜索输入框：搜一次即写入本 tab 桶，下次就能快选。
         val block = s.substringAfter("if (candidates.isEmpty()) {").substringBefore("} else {")
-        assertTrue(block.contains("showSearchDialog = true"))
+        assertTrue("v1.12：快选无历史时打开全局搜索弹层", block.contains("onOpenGlobalSearch()"))
         assertTrue(block.contains("showQuickPick = false"))
     }
 

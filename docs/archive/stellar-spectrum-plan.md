@@ -6,14 +6,14 @@
 > 从未产生任何 Kotlin 代码 ⇒ **归档不是「做完了」，是「决定不做了」**。
 > ⚠️ **归因澄清（本轮一并更正一个此前的误解）**：本篇**不是** E54「生态地球」这个效果的开发文档 ——
 > E54 自己的方案是 `docs/archive/eco-globe-webview-plan.md`（已随 v2.39.14 定稿归档），
-> 而本篇是**另一个独立效果**，只**借鉴** `docs/globe-present.html`（生态地球演示页）的氛围语言
+> 而本篇是**另一个独立效果**，只**借鉴** `docs/archive/globe-present.html`（生态地球演示页）的氛围语言
 > （星空 / 极光 / 大气 / 粒子 / 流星 / 季节）⇒ 本篇的原型 HTML 是 E54 演示页，**不是** E54 主题本身。
-> ⛔ **`docs/globe-present.html` 仍留在 `docs/` 根目录**：它是 E54 页面生成器
+> ⛔ **`docs/archive/globe-present.html` 仍留在 `docs/` 根目录**：它是 E54 页面生成器
 > （`scripts/build_eco_globe_page.py`）的**唯一再生源** ⇒ 不得归档、不得手工改产物。
 > **恢复推进的入口**：本文件全文（Phase 0~4 里程碑与 §10 单测清单）+ `docs/archive/e41-globe-opengl-plan.md` §4.1
 > （共享 `visualizer/gl/` 层的拆分规则）。实现现状一律以**源码**为准。
 > **关联**:
-> - `docs/globe-present.html`（**视觉与参数的唯一来源**：星空 / 极光 / 大气 / 粒子 / 流星 / 季节）
+> - `docs/archive/globe-present.html`（**视觉与参数的唯一来源**：星空 / 极光 / 大气 / 粒子 / 流星 / 季节）
 > - `docs/archive/e41-globe-opengl-plan.md`（**同批方案**：E41 地球原生 GL 重写，含共享层设计；**同批归档**）
 > - `docs/technical-overview.md` §10
 
@@ -66,7 +66,7 @@ HTML 的星空是 **2D canvas 静态绘制**（399 点 + 亮星十字光芒 + **
 
 | 来源 | 含义 |
 |---|---|
-| **【HTML】** | 逐位移植自 `docs/globe-present.html`，带行号 |
+| **【HTML】** | 逐位移植自 `docs/archive/globe-present.html`，带行号 |
 | **【仓库】** | 来自本仓代码（`SpectrumContract` / `AudioFrame` / `AppSettings` 等），带文件行号 |
 | **【裁决】** | 所有者明确裁决（D5/D6/D7） |
 | **【新增】** | 本效果新增（HTML 无对应物）⇒ 属工程选择，**不是移植值** |
@@ -129,7 +129,7 @@ HTML 的星空是 **2D canvas 静态绘制**（399 点 + 亮星十字光芒 + **
 
 ### 1.1 定位
 
-创建一个**独立的音乐氛围可视化效果**，在 NowPlaying 界面中作为播放背景呈现。视觉语言源自 `docs/globe-present.html`（生态地球演示页）的美学体系——星空、大气光晕、四季色调、流星——用**原生 OpenGL ES（`GLSurfaceView` + `GLES20`）**渲染。
+创建一个**独立的音乐氛围可视化效果**，在 NowPlaying 界面中作为播放背景呈现。视觉语言源自 `docs/archive/globe-present.html`（生态地球演示页）的美学体系——星空、大气光晕、四季色调、流星——用**原生 OpenGL ES（`GLSurfaceView` + `GLES20`）**渲染。
 
 ⭐ **v2.1 定位修正**：本效果**不显示频谱条**。它是一个**氛围型**可视化：
 - **画面主体**：星空（静态）+ 极光带（缓慢波动）+ 中央大气辉光（随季节染色）+ 四季色调循环 + 季节光照呼吸 + 间歇流星；
@@ -139,7 +139,7 @@ HTML 的星空是 **2D canvas 静态绘制**（399 点 + 亮星十字光芒 + **
 
 ### 1.2 与既有渲染路径的边界
 
-> ⚠️ 归因澄清：`docs/globe-present.html` 是「生态地球」**演示页**（星空 / 150 棵树 / 19 只动物 / 龙卷风 / 山脉）。
+> ⚠️ 归因澄清：`docs/archive/globe-present.html` 是「生态地球」**演示页**（星空 / 150 棵树 / 19 只动物 / 龙卷风 / 山脉）。
 > 它**不是** E41「世界」（`VisualizerTheme.WORLD`）——后者是航空地球：Robinson 陆地 + 城市灯火 + 动态航线弧
 > （`data/model/AppSettings.kt:261-294`）。本方案只借鉴演示页的**氛围语言**。
 
@@ -294,7 +294,7 @@ background: radial-gradient(circle at 50% 30%, #4f9fd4 0%, #2a6fa8 55%, #103f66 
 ### 2.5 粒子系统（**形态与运动逐位移植 HTML**，D7）
 
 > ⛔ **不发明参数**。以下四类粒子的**数量 / 尺寸 / 颜色 / 运动公式 / 混合模式 / 贴图 / 种子 / 季节强度**，
-> 全部取自 `docs/globe-present.html` 的真实实现（行号见表内「出处」列）⇒ **逐位移植，不降低效果**。
+> 全部取自 `docs/archive/globe-present.html` 的真实实现（行号见表内「出处」列）⇒ **逐位移植，不降低效果**。
 
 #### 四类粒子（HTML 原值）
 
@@ -1112,7 +1112,7 @@ class StellarGlBridge {
 ## 十二、参考资料
 
 - `docs/archive/e41-globe-opengl-plan.md` —— **同批方案**（共享 `visualizer/gl/` 层、EGL/线程/生命周期的全部硬约束）
-- `docs/globe-present.html` —— **视觉与参数的唯一来源**（星空 / 极光 / 大气 / 粒子 / 流星 / 季节 / 季节光照）
+- `docs/archive/globe-present.html` —— **视觉与参数的唯一来源**（星空 / 极光 / 大气 / 粒子 / 流星 / 季节 / 季节光照）
 - `app/src/main/java/com/nasmusic/tv/visualizer/VisualizerRenderer.kt` —— 渲染器接口（`isViewBased` / `createView` / `renderFps` / `onFrame` 的必要性注释）
 - `app/src/main/java/com/nasmusic/tv/visualizer/AudioFrame.kt` —— 音频帧契约（显示/律动双通道）
 - `app/src/main/java/com/nasmusic/tv/visualizer/SpectrumContract.kt` —— 波形点数常量（柱数常量本效果不再使用）

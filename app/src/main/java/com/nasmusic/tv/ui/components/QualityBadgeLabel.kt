@@ -25,7 +25,7 @@ fun qualityBadgeLabel(currentSong: Song?, networkQualityLabel: String, autoLabel
 
     // 网络歌曲：显示档位（AUTO 也显示「自动」，让用户知道可点）
     if (currentSong.isNetworkSong) {
-        return "♪ " + networkQualityLabel.ifBlank { autoLabel }
+        return networkQualityLabel.ifBlank { autoLabel }
     }
 
     // 本地 / NAS / 下载歌曲：优先真实码率
@@ -34,17 +34,17 @@ fun qualityBadgeLabel(currentSong: Song?, networkQualityLabel: String, autoLabel
         // 高码率（如 FLAC 1411 kbps）按无损呈现，更符合用户认知
         return if (br >= 1000) {
             val k = br / 1000.0
-            "♪ $losslessLabel ${"%.1f".format(k)}M"
+            "$losslessLabel ${"%.1f".format(k)}M"
         } else {
-            "♪ $br kbps"
+            "$br kbps"
         }
     }
 
     // 回退：已下载歌曲的实际落盘档位
     val rq = currentSong.resolvedQuality
-    if (rq == QualityTiers.LOSSLESS) return "♪ $losslessLabel"
-    if (rq > QualityTiers.AUTO) return "♪ $rq kbps"
+    if (rq == QualityTiers.LOSSLESS) return losslessLabel
+    if (rq > QualityTiers.AUTO) return "$rq kbps"
 
-    // 无任何码率信息（如飞牛后端）→ 不渲染，避免展示 "♪ 0 kbps"
+    // 无任何码率信息（如飞牛后端）→ 不渲染，避免展示 "0 kbps"
     return null
 }

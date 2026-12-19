@@ -8,7 +8,7 @@ package com.nasmusic.tv.backend.download
  *
  * 为什么需要它：歌曲行分散在曲库 / 专辑 / 艺人 / 我的 / 天气电台等多个分支，
  * 把 `downloadEnabled` 逐层透传到每个 `UnifiedSongRow` 会改动 20+ 个调用点；
- * 而这里要表达的只是「入口要不要渲染」，与 FocusVisualPreference 同类。
+ * 而这里要表达的只是「入口要不要渲染」，与已经被移除的焦点高亮开关同类。
  */
 object DownloadGate {
     @Volatile

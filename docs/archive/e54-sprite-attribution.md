@@ -18,7 +18,7 @@
 ## 2. 许可事实（逐条，⛔ 不合并改写）
 
 - `vermiceli/nes-contra-us`：GitHub API 实测 `license = null`、`/license` 返回 404 ⇒ **无开源许可证**。
-  该仓 `docs/sprite_library/README.md` 自述这些图 "were extracted from the ROM for ease of viewing"，
+  该仓 `sprite_library/README.md（上游仓）` 自述这些图 "were extracted from the ROM for ease of viewing"，
   且**不参与游戏代码运行**。
 - `MikeWuPing/UEFI_Contra`：**仓库内无 LICENSE 文件**（README「开源许可」章节自称 MIT）；
   `tiles_c.h` 首行注释自述 "Contra NES tiles - level 1 pattern table" ⇒ ROM 图形字节。

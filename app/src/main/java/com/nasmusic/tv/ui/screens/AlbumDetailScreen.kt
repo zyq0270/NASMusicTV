@@ -24,7 +24,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +50,9 @@ import com.nasmusic.tv.ui.components.common.ErrorDisplay
 import com.nasmusic.tv.ui.components.common.LoadingIndicator
 import kotlinx.coroutines.launch
 import com.nasmusic.tv.backend.download.model.stateOfSong
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 专辑详情屏幕
@@ -115,38 +117,30 @@ fun AlbumDetailScreen(
         val playAllButton: @Composable () -> Unit = {
             FocusableSurface(
                 onClick = { if (songs.isNotEmpty()) onPlayAll(songs) },
-                shape = RoundedCornerShape(8.dp),
-                focusedScale = 1.08f,
-                animationDurationMs = 150,
-                containerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
-                focusedContainerColor = NasMusicColors.Primary,
-                contentColor = NasMusicColors.OnPrimary,
-                focusedContentColor = NasMusicColors.OnPrimary
-            ) {
+                shape = FlatShape.sm,
+                animationDurationMs = FlatMotion.QUICK,
+                contentColor = NasMusicColors.Primary,
+                ) {
                 Text(
                     text = stringResource(R.string.action_play_all),
-                    color = NasMusicColors.OnPrimary,
+                    color = NasMusicColors.Primary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
                 )
             }
         }
         val addQueueButton: @Composable () -> Unit = {
             FocusableSurface(
                 onClick = { onAddSongsToQueue(songs) },
-                shape = RoundedCornerShape(8.dp),
-                focusedScale = 1.08f,
-                animationDurationMs = 150,
-                containerColor = NasMusicColors.Surface.copy(alpha = 0.7f),
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+                shape = FlatShape.sm,
+                animationDurationMs = FlatMotion.QUICK,
                 contentColor = NasMusicColors.TextPrimary,
-                focusedContentColor = NasMusicColors.Primary
-            ) {
+                ) {
                 Text(
                     text = stringResource(R.string.action_add_queue),
                     color = NasMusicColors.TextPrimary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
                 )
             }
         }
@@ -263,7 +257,7 @@ fun AlbumDetailScreen(
                     )
                     else -> LazyColumn(
                         state = listState,
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(FlatSpace.s1)
                     ) {
                         // M29：歌单/专辑/电台里同一首歌完全可能重复出现，只用 song.id 做 key 会撞
                         // 「Key was already used」直接崩溃 ⇒ 索引前缀保证唯一。

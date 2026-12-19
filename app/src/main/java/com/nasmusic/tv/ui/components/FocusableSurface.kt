@@ -1,7 +1,5 @@
 package com.nasmusic.tv.ui.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,7 +8,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +18,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -32,6 +28,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.LocalContentColor
 import com.nasmusic.tv.ui.theme.ButtonColors
+import com.nasmusic.tv.ui.theme.FlatFocus
+import com.nasmusic.tv.ui.theme.FlatMotion
+import com.nasmusic.tv.ui.theme.FlatShape
 import com.nasmusic.tv.ui.theme.LocalNasPalette
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.theme.NasPalettes
@@ -73,35 +72,38 @@ fun isTVDevice(): Boolean {
 /**
  * 公共可点击 Surface 组件（TV / 手机双兼容）
  *
- * 抽取项目中 30+ 处重复的"焦点缩放动画 + 焦点边框 + 点击"样板代码。
+ * 扁平化后（FINAL-SPEC §6.3 / v1.12 E70/E71）默认就是**纯扁平控件**：
+ * - 默认透明底、无边框、焦点不变色（[focusedContentColor] 默认回退 [contentColor]）
+ * - 焦点固定 3dp 描边（`FocusIndicator.focusRing`，不含柔光带）
+ * - **无缩放**：`focusedScale` / `pressedScale` 保留参数只为兼容调用点，固定 1f
+ *
  * 统一管理：
  * - 焦点状态追踪（isFocused）
- * - 缩放动画（Animatable + animateTo + tween）
- * - 焦点边框（2dp FocusRing / Transparent，仅 TV 显示）
+ * - 焦点边框（3dp FocusRing，仅按键导航显示）
  * - 可选的 FocusRequester 与启动时自动请求焦点
  * - 可选的焦点变化回调
  *
  * 触摸与遥控器双支持：
  * - 手机：`Modifier.clickable` 直接响应触摸点击 / 按下
- * - TV：D-Pad 聚焦（onFocusChanged 驱动缩放 + 边框），OK 键触发 clickable 的键盘点击
+ * - TV：D-Pad 聚焦（onFocusChanged 驱动焦点环），OK 键触发 clickable 的键盘点击
  *
  * @param onClick 点击回调
  * @param modifier 额外 Modifier（会附加在内部 Modifier 之前）
- * @param shape Surface 形状，默认 RoundedCornerShape(8.dp)
- * @param focusedScale 获得焦点时的缩放比例，默认 1.08f
- * @param animationDurationMs 缩放动画时长（毫秒），默认 200
- * @param containerColor 默认容器颜色
- * @param focusedContainerColor 获得焦点时的容器颜色
+ * @param shape Surface 形状，默认 FlatShape.sm
+ * @param focusedScale 获得焦点时的缩放比例（保留参数；固定 1f，不缩放）
+ * @param animationDurationMs 过渡时长（保留参数；默认 FlatMotion.QUICK）
+ * @param containerColor 默认容器颜色（默认透明）
+ * @param focusedContainerColor 获得焦点时的容器颜色（默认透明，不填底）
  * @param contentColor 默认内容颜色
- * @param focusedContentColor 获得焦点时的内容颜色
- * @param pressedScale 按下时的缩放比例，默认 0.96f
+ * @param focusedContentColor 获得焦点时的内容颜色（默认不变色）
+ * @param pressedScale 按下时的缩放比例（保留参数；固定 1f，不缩放）
  * @param pressedContainerColor 按下时的容器颜色（默认回退 containerColor）
  * @param pressedContentColor 按下时的内容颜色（默认回退 contentColor）
  * @param focusRequester 可选的 FocusRequester，用于外部主动请求焦点
  * @param requestFocusOnLaunch 是否在组件首次进入组合时自动请求焦点，默认 false
  * @param showFocusBorder 是否显示焦点边框，默认 true
  * @param focusBorderColor 焦点边框颜色，默认 NasMusicColors.FocusRing
- * @param focusBorderWidth 焦点环实心描边宽度，默认 FocusRingWidth（3dp）
+ * @param focusBorderWidth 焦点环描边宽度，默认 FlatFocus.ringWidth（3dp）
  * @param onFocusChanged 焦点变化回调，参数为当前是否获得焦点
  * @param content 内容 Composable
  */
@@ -111,27 +113,26 @@ fun FocusableSurface(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(8.dp),
-    focusedScale: Float = 1.08f,
-    animationDurationMs: Int = 200,
-    containerColor: Color = NasMusicColors.Surface,
-    focusedContainerColor: Color = NasMusicColors.Primary.copy(alpha = 0.2f),
+    shape: Shape = FlatShape.sm,
+    focusedScale: Float = 1f,
+    animationDurationMs: Int = FlatMotion.QUICK,
+    containerColor: Color = Color.Transparent,
+    focusedContainerColor: Color = Color.Transparent,
     contentColor: Color = ButtonColors.DefaultContent,
-    focusedContentColor: Color = ButtonColors.FocusedContent,
-    pressedScale: Float = 0.96f,
+    focusedContentColor: Color = contentColor,
+    pressedScale: Float = 1f,
     pressedContainerColor: Color? = null,
     pressedContentColor: Color? = null,
     focusRequester: FocusRequester? = null,
     requestFocusOnLaunch: Boolean = false,
     showFocusBorder: Boolean = true,
     focusBorderColor: Color = NasMusicColors.FocusRing,
-    focusBorderWidth: Dp = FocusRingWidth,
+    focusBorderWidth: Dp = FlatFocus.ringWidth,
     onFocusChanged: ((Boolean) -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val palette = LocalNasPalette.current
-    val animScale = remember { Animatable(1f) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     // 是否应当显示焦点视觉（无触摸屏 / 电视 feature / 已用过方向键 —— 见 FocusIndicator.kt）
@@ -163,16 +164,8 @@ fun FocusableSurface(
     // 用户就只能靠按确认键反推焦点在哪（真机反馈的原始现象）。
     val activeFocus = isFocused && tvDevice
 
-    // 动画由 isFocused 状态驱动，避免 onFocusChanged 中 scope.launch 的竞态
-    LaunchedEffect(activeFocus) {
-        animScale.animateTo(
-            if (activeFocus) focusedScale else 1f,
-            tween(animationDurationMs)
-        )
-    }
-
-    // 按下时缩放反馈（TV 与手机一致——TV 遥控器 OK 键按下同样触发 PressInteraction）
-    val currentScale = if (isPressed) pressedScale else animScale.value
+    // v1.12 / E71：焦点与按压缩放全部取消（focusedScale / pressedScale 保留参数仅为兼容，
+    // 固定 1f；不做 graphicsLayer 缩放；按压反馈走内容色/透明度）。
     // 容器色状态：按下 > 聚焦 > 默认
     val targetContainerColor = when {
         isPressed && pressedContainerColor != null -> pressedContainerColor
@@ -191,7 +184,6 @@ fun FocusableSurface(
 
     Box(
         modifier = modifier
-            .scale(currentScale)
             .then(
                 if (focusRequester != null) Modifier.focusRequester(focusRequester)
                 else Modifier
@@ -202,7 +194,7 @@ fun FocusableSurface(
             }
             .background(targetContainerColor, shape)
             .then(
-                if (showSurfaceOutline) Modifier.border(1.dp, palette.border, shape)
+                if (showSurfaceOutline) Modifier.border(1.dp, palette.hairline, shape)
                 else Modifier
             )
             .combinedClickable(
@@ -216,7 +208,7 @@ fun FocusableSurface(
             // `border(...)` → `background(...)`，于是**不透明容器色把焦点环整个盖住** ——
             // 只有容器色为 Color.Transparent 的少数组件侥幸可见，所有卡片/列表行
             // （containerColor = NasMusicColors.Surface）全部不可见。
-            // 改用 focusRing()（外侧柔光带 + 内侧实心环），两层都落在边界之内 ⇒ 不遮挡卡片内文字。
+            // 改用 focusRing()（固定 3dp 单层描边，落在边界之内 ⇒ 不遮挡卡片内文字；无柔光带）。
             .focusRing(
                 shape = shape,
                 color = focusBorderColor,

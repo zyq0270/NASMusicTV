@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -43,6 +42,9 @@ import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.flow.StateFlow
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 竖屏迷你播放条（v2.36.0，方案 §4.0 / §8.5）。
@@ -99,7 +101,7 @@ fun MiniPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .padding(top = 2.dp)
+                .padding(top = FlatSpace.s1)
                 .clickable(onClick = onExpand)
                 .pointerInput(Unit) {
                     // 48dp 位移视为一次有效上滑（与 §2.7 触摸目标口径一致）
@@ -122,7 +124,7 @@ fun MiniPlayer(
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(FlatShape.sm)
                     .background(NasMusicColors.SurfaceVariant)
             ) {
                 key(coverCandidates) {
@@ -194,15 +196,11 @@ private fun MiniPlayerIconButton(
         modifier = Modifier
             .size(PHONE_TOUCH_TARGET)
             .semantics { this.contentDescription = contentDescription },
-        shape = RoundedCornerShape(8.dp),
-        containerColor = Color.Transparent,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+        shape = FlatShape.sm,
         // P2-34：手机触摸没有焦点边框，按下高亮是唯一的"已响应"视觉反馈
         pressedContainerColor = NasMusicColors.Primary.copy(alpha = 0.35f),
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary,
-        focusedScale = 1.06f,
-        animationDurationMs = 150,
+        animationDurationMs = FlatMotion.QUICK,
         pressedScale = 0.92f,
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

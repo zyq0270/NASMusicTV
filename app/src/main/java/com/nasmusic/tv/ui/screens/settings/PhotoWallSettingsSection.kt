@@ -36,6 +36,7 @@ import com.nasmusic.tv.util.PermissionHelper
 import com.nasmusic.tv.visualizer.photo.PhotoTransitionId
 import com.nasmusic.tv.visualizer.photo.PhotoTransitionRegistry
 import java.util.Locale
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 「照片墙」设置分区（§7.2 的 19 行布局，实现为 23 个控件）。
@@ -231,7 +232,7 @@ internal fun PhotoWallSettingsSection(
                 val isPartial = runtime.permissionState
                     ?.let { PhotoWallAccessPolicy.isPartial(it) } ?: false
                 if (s.photoWallGalleryEnabled && isPartial) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                         SettingsInfoRow(
                             stringResource(R.string.settings_photo_wall_gallery),
                             stringResource(R.string.settings_photo_wall_gallery_partial)
@@ -270,7 +271,7 @@ internal fun PhotoWallSettingsSection(
                 // ⛔ 选到内部存储必须**当场给理由**（§6.3）：SAF 选择器无法限制可选范围，
                 //    用户点进来一路选到内部存储是常态，不解释就成了「点了没反应」。
                 runtime.directoryReject?.let { reason ->
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                         SettingsInfoRow(
                             stringResource(R.string.settings_photo_wall_pick_dir),
                             stringResource(rejectTextRes(reason))
@@ -308,7 +309,7 @@ internal fun PhotoWallSettingsSection(
             runtime.jellyfinStatus
                 ?.takeIf { it != PhotoSourceStatus.OK }
                 ?.let { st ->
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                         SettingsInfoRow(
                             stringResource(R.string.settings_photo_wall_jellyfin),
                             stringResource(jellyfinStatusTextRes(st))
@@ -318,7 +319,7 @@ internal fun PhotoWallSettingsSection(
 
             // 运行时可派生信息（阶段 9/10 才会有真实数字）
             Spacer(modifier = Modifier.height(8.dp))
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                 // ⚠️ **「正在扫描」行**（2026-11-12）：NAS 来源走相册级回退要连发几百个请求
                 //    （实测 414 个容器，电视上约 30～60 s）⇒ 没有它，用户看到的是
                 //    「照片数一直是 0」⇒ **判定为「点了没反应」**（违反交互可发现性）。
@@ -390,7 +391,7 @@ internal fun PhotoWallSettingsSection(
                 }
             )
             if (runtime.faceScanTotal > 0) {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                     SettingsInfoRow(
                         stringResource(R.string.settings_photo_wall_face_scan),
                         stringResource(
@@ -402,7 +403,7 @@ internal fun PhotoWallSettingsSection(
                 }
             }
             if (runtime.faceScanPhase == FaceScanManager.Phase.UNAVAILABLE) {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                     SettingsInfoRow(
                         stringResource(R.string.settings_photo_wall_face_scan),
                         stringResource(R.string.settings_photo_wall_face_unavailable)
@@ -426,7 +427,7 @@ internal fun PhotoWallSettingsSection(
             )
             // 「指定转场效果」只在随机关闭时才出现（§7.2）
             if (!s.photoWallRandomTransition) {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s2)) {
                     Text(
                         text = stringResource(R.string.settings_photo_wall_fixed_transition),
                         color = NasMusicColors.TextPrimary,
@@ -457,7 +458,7 @@ internal fun PhotoWallSettingsSection(
                 range = HOLD_RANGE_MS,
                 onChange = actions.onChangeHoldMs
             )
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s2)) {
                 Text(
                     text = stringResource(R.string.settings_photo_wall_scale_mode),
                     color = NasMusicColors.TextPrimary,
@@ -465,7 +466,7 @@ internal fun PhotoWallSettingsSection(
                 )
                 // §4.5：画面适配两个芯片此前完全没有说明（"满屏/完整"看不出差在哪）
                 SettingsHint(stringResource(R.string.settings_pw_scale_desc))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
                     SettingsChip(
                         label = stringResource(R.string.settings_photo_wall_scale_crop),
                         selected = s.photoWallScaleMode == PhotoScaleMode.CROP,
@@ -605,12 +606,12 @@ private fun DurationRow(
     range: IntRange,
     onChange: ((Int) -> Unit)?,
 ) {
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s2)) {
         Text(text = label, color = NasMusicColors.TextPrimary, fontSize = FontSize.button())
         Spacer(modifier = Modifier.height(8.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s4)
         ) {
             AdjustButton("-", onClick = { onChange?.invoke((valueMs - stepMs).coerceIn(range)) })
             Text(
@@ -645,9 +646,9 @@ private fun PhotoTransitionChips(
     val ids = remember { PhotoTransitionRegistry.available().sortedBy { it.ordinal } }
     val columns = adaptiveColumns(tv = 5, phonePortrait = 3, medium = 4)
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)) {
         ids.chunked(columns).forEach { rowIds ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)) {
                 rowIds.forEach { id ->
                     SettingsChip(
                         label = stringResource(id.displayNameRes),

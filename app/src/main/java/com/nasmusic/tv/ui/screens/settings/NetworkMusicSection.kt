@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -22,9 +23,13 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 网络音乐设置分区状态（Meting/MV/歌词端点/天气 Key/网络测试状态）。
@@ -90,7 +95,7 @@ internal fun NetworkMusicSection(
             text = stringResource(R.string.settings_network_test_desc),
             color = NasMusicColors.TextSecondary,
             fontSize = FontSize.button(),
-            modifier = Modifier.padding(bottom = 16.dp, start = 4.dp)
+            modifier = Modifier.padding(bottom = FlatSpace.s4, start = FlatSpace.s1)
         )
         // 卡① 连通性：网络测试
         SettingsGroupCard(title = stringResource(R.string.settings_group_connectivity)) {
@@ -109,7 +114,7 @@ internal fun NetworkMusicSection(
                     text = stringResource(R.string.settings_meting_api_url_desc),
                     color = NasMusicColors.TextSecondary,
                     fontSize = FontSize.body(),
-                    modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
+                    modifier = Modifier.padding(bottom = FlatSpace.s2, start = FlatSpace.s1)
                 )
                 // 方案 §4B 三轮订正：折叠区 —— 默认只显示当前选中端点 + 展开按钮；
                 // 展开后显示全部 5 个预设 + 健康徽标。⛔ 不用纵向滚动（遥控器交互不友好）。
@@ -195,13 +200,13 @@ internal fun NetworkMusicSection(
                     text = stringResource(R.string.settings_mv_api_url_desc),
                     color = NasMusicColors.TextSecondary,
                     fontSize = FontSize.body(),
-                    modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
+                    modifier = Modifier.padding(bottom = FlatSpace.s2, start = FlatSpace.s1)
                 )
                 Text(
                     text = stringResource(R.string.settings_mv_preset_endpoints),
                     color = NasMusicColors.TextPrimary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
+                    modifier = Modifier.padding(start = FlatSpace.s1, top = FlatSpace.s2, bottom = FlatSpace.s2)
                 )
                 val mvCurrentNormalized = state.mvApiBaseUrl.trim().trimEnd('/')
                 com.nasmusic.tv.backend.network.mv.BilibiliMvService.ENDPOINT_OPTIONS.forEach { (nameRes, url) ->
@@ -235,11 +240,11 @@ internal fun NetworkMusicSection(
                     text = stringResource(R.string.settings_lyrics_kugou_url),
                     color = NasMusicColors.TextPrimary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(start = FlatSpace.s1, top = FlatSpace.s1, bottom = FlatSpace.s1)
                 )
                 SettingsTile(
                     onClick = { dialogs.onShowLyricsKugouDialog() },
-                    // ⚠️ 不再自带 `.padding(vertical = 4.dp)`：SettingsTile 已经给了行外边距，
+                    // ⚠️ 不再自带 `.padding(vertical = FlatSpace.s1)`：SettingsTile 已经给了行外边距，
                     // 再叠一层会变成 8dp（三处端点/Key 行同一处理）。
                     modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
                 ) {
@@ -269,11 +274,11 @@ internal fun NetworkMusicSection(
                     text = stringResource(R.string.settings_lyrics_netease_url),
                     color = NasMusicColors.TextPrimary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(start = FlatSpace.s1, top = FlatSpace.s1, bottom = FlatSpace.s1)
                 )
                 SettingsTile(
                     onClick = { dialogs.onShowLyricsNeteaseDialog() },
-                    // ⚠️ 不再自带 `.padding(vertical = 4.dp)`：SettingsTile 已经给了行外边距，
+                    // ⚠️ 不再自带 `.padding(vertical = FlatSpace.s1)`：SettingsTile 已经给了行外边距，
                     // 再叠一层会变成 8dp（三处端点/Key 行同一处理）。
                     modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
                 ) {
@@ -307,11 +312,11 @@ internal fun NetworkMusicSection(
                     text = stringResource(R.string.settings_weather_api_key_desc),
                     color = NasMusicColors.TextSecondary,
                     fontSize = FontSize.body(),
-                    modifier = Modifier.padding(bottom = 8.dp, start = 4.dp)
+                    modifier = Modifier.padding(bottom = FlatSpace.s2, start = FlatSpace.s1)
                 )
                 SettingsTile(
                     onClick = { dialogs.onShowWeatherApiKeyDialog() },
-                    // ⚠️ 不再自带 `.padding(vertical = 4.dp)`：SettingsTile 已经给了行外边距，
+                    // ⚠️ 不再自带 `.padding(vertical = FlatSpace.s1)`：SettingsTile 已经给了行外边距，
                     // 再叠一层会变成 8dp（三处端点/Key 行同一处理）。
                     modifier = androidx.compose.ui.Modifier.fillMaxWidth(),
                 ) {
@@ -342,7 +347,7 @@ internal fun NetworkMusicSection(
                     text = stringResource(R.string.settings_tencent_map_key_desc),
                     color = NasMusicColors.TextSecondary,
                     fontSize = FontSize.body(),
-                    modifier = Modifier.padding(top = 12.dp, bottom = 8.dp, start = 4.dp)
+                    modifier = Modifier.padding(top = FlatSpace.s3, bottom = FlatSpace.s2, start = FlatSpace.s1)
                 )
                 SettingsTile(
                     onClick = { dialogs.onShowTencentMapKeyDialog() },
@@ -498,11 +503,20 @@ private fun NetworkTestCard(state: NetworkMusicSettingsState, onRun: () -> Unit)
             if (state.networkTestStatus.isNotBlank()) {
                 val isNetSuccess = state.networkTestStatus.startsWith("success:")
                 val netMessage = if (isNetSuccess) state.networkTestStatus.removePrefix("success:") else state.networkTestStatus.removePrefix("error:")
-                Text(
-                    text = if (isNetSuccess) "✓ $netMessage" else "✗ $netMessage",
-                    color = if (isNetSuccess) NasMusicColors.Primary else NasMusicColors.Warning,
-                    fontSize = FontSize.body()
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.tv.material3.Icon(
+                        imageVector = if (isNetSuccess) Icons.Filled.Check else Icons.Filled.Close,
+                        contentDescription = null,
+                        tint = if (isNetSuccess) NasMusicColors.Primary else NasMusicColors.Warning,
+                        modifier = Modifier.size(FlatIconSize.small)
+                    )
+                    Spacer(modifier = Modifier.width(FlatSpace.s1))
+                    Text(
+                        text = netMessage,
+                        color = if (isNetSuccess) NasMusicColors.Primary else NasMusicColors.Warning,
+                        fontSize = FontSize.body()
+                    )
+                }
             }
         }
     }
@@ -543,7 +557,7 @@ private fun PresetEndpointRow(
                     text = url,
                     color = com.nasmusic.tv.ui.components.LocalFocusableContentColor.current,
                     fontSize = FontSize.body(),
-                    modifier = androidx.compose.ui.Modifier.padding(top = 2.dp)
+                    modifier = androidx.compose.ui.Modifier.padding(top = FlatSpace.s1)
                 )
             }
             if (healthLabel != null) {
@@ -551,14 +565,15 @@ private fun PresetEndpointRow(
                     text = healthLabel,
                     color = if (healthWarning) NasMusicColors.Warning else NasMusicColors.Success,
                     fontSize = FontSize.small(),
-                    modifier = androidx.compose.ui.Modifier.padding(start = 8.dp)
+                    modifier = androidx.compose.ui.Modifier.padding(start = FlatSpace.s2)
                 )
             }
             if (selected && trailingLabel == null) {
-                Text(
-                    text = "✓",
-                    color = NasMusicColors.Primary,
-                    fontSize = FontSize.button()
+                androidx.tv.material3.Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = stringResource(R.string.cd_action_selected),
+                    tint = NasMusicColors.Primary,
+                    modifier = Modifier.size(FlatIconSize.medium)
                 )
             }
             if (trailingLabel != null) {

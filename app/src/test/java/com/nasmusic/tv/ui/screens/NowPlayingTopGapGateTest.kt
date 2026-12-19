@@ -92,7 +92,7 @@ class NowPlayingTopGapGateTest {
         assertTrue(
             "上内边距被一起改了 —— 那会把导航行自身也往上顶，6 个页面全部位移；" +
                 "本次只允许收窄**下方**空档",
-            "top = 16.dp" in block,
+            "top = FlatSpace.s4" in block,
         )
     }
 
@@ -103,9 +103,9 @@ class NowPlayingTopGapGateTest {
         // 的 content lambda 内，终点若取 `FocusableSurface(` 会把它切掉（门禁自己假绿/假红）。
         val block = sliceBetween(source, "private fun NavItem(", "全屏可视化舞台覆盖层")
         assertTrue(
-            "NavItem 的内容内边距（vertical = 12dp）被缩了 —— 它同时是 D-Pad 的按压热区，" +
+            "NavItem 的内容内边距（vertical = FlatSpace.s3 = 12dp）被缩了 —— 它同时是 D-Pad 的按压热区，" +
                 "缩小会让遥控器更难选中，空挡只能从顶栏下内边距与播放页 top padding 里收",
-            "vertical = 12.dp" in block,
+            "vertical = FlatSpace.s3" in block,
         )
     }
 

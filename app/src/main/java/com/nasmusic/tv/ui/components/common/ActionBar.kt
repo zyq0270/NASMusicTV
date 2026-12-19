@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +17,9 @@ import com.nasmusic.tv.R
 import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 统一歌曲列表操作栏
@@ -42,25 +44,21 @@ fun ActionBar(
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(top = 4.dp),
+        modifier = modifier.fillMaxWidth().padding(top = FlatSpace.s1),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 播放全部
         FocusableSurface(
             onClick = onPlayAll,
-            shape = RoundedCornerShape(8.dp),
-            focusedScale = 1.08f,
-            animationDurationMs = 150,
-            containerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
-            focusedContainerColor = NasMusicColors.Primary,
-            contentColor = NasMusicColors.OnPrimary,
-            focusedContentColor = NasMusicColors.OnPrimary
-        ) {
+            shape = FlatShape.sm,
+            animationDurationMs = FlatMotion.QUICK,
+            contentColor = NasMusicColors.Primary,
+            ) {
             Text(
                 text = stringResource(R.string.action_play_all),
-                color = NasMusicColors.OnPrimary,
+                color = NasMusicColors.Primary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
             )
         }
 
@@ -69,19 +67,15 @@ fun ActionBar(
         // 加入队列
         FocusableSurface(
             onClick = onAddAllToQueue,
-            shape = RoundedCornerShape(8.dp),
-            focusedScale = 1.08f,
-            animationDurationMs = 150,
-            containerColor = NasMusicColors.Surface.copy(alpha = 0.7f),
-            focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+            shape = FlatShape.sm,
+            animationDurationMs = FlatMotion.QUICK,
             contentColor = NasMusicColors.TextPrimary,
-            focusedContentColor = NasMusicColors.Primary
-        ) {
+            ) {
             Text(
                 text = stringResource(R.string.action_add_queue),
                 color = NasMusicColors.TextPrimary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
             )
         }
 
@@ -90,19 +84,15 @@ fun ActionBar(
             Spacer(modifier = Modifier.width(12.dp))
             FocusableSurface(
                 onClick = onFavoriteAll,
-                shape = RoundedCornerShape(8.dp),
-                focusedScale = 1.08f,
-                animationDurationMs = 150,
-                containerColor = NasMusicColors.Surface.copy(alpha = 0.7f),
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+                shape = FlatShape.sm,
+                animationDurationMs = FlatMotion.QUICK,
                 contentColor = NasMusicColors.TextPrimary,
-                focusedContentColor = NasMusicColors.Primary
-            ) {
+                ) {
                 Text(
                     text = stringResource(R.string.action_favorite_all),
                     color = NasMusicColors.TextPrimary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
                 )
             }
         }

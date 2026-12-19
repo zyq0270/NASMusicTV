@@ -5,7 +5,7 @@
 >   **2026-11-08 归档**（E54「生态地球」随 v2.39.14 定稿 ⇒ 方案文档不再是进行中的活文档）。
 >   落地纪实见 `docs/technical-overview.md` §10.363 / §10.364。
 > **关联**:
-> - `docs/globe-present.html` —— **视觉与参数的唯一来源**（本主题要移植的对象）
+> - `docs/archive/globe-present.html` —— **视觉与参数的唯一来源**（本主题要移植的对象）
 > - `docs/archive/e41-globe-opengl-plan.md` —— E41 地球的**原生 OpenGL ES 重写**方案（本主题的替代路线）
 > - `docs/technical-overview.md` §10.215 / §10.216 —— E41 的宿主问题与资产纪律
 
@@ -13,7 +13,7 @@
 
 ## 一、目标与定位
 
-把 `docs/globe-present.html`（「生态地球」演示页：150 棵树 / 19 只动物 / 山脉 / 龙卷风 / 城市灯火 / 三层云 / 极光 / 流星 / 四季）**作为 App 里的一个新主题**搬进来。
+把 `docs/archive/globe-present.html`（「生态地球」演示页：150 棵树 / 19 只动物 / 山脉 / 龙卷风 / 城市灯火 / 三层云 / 极光 / 流星 / 四季）**作为 App 里的一个新主题**搬进来。
 
 **技术路线**：**复用 E41「世界」现有的 WebView + three-globe 技术方案**（`assets/globe/` 里那套现成的 ES5 UMD 产物 + `WorldGlobeRenderer` 的宿主代码）。
 
@@ -85,8 +85,8 @@
 
 | 文件 | 来源 | 大小 | 说明 |
 |---|---|---|---|
-| `index.html` | 改自 `docs/globe-present.html` 的 `<style>` + `<body>` + 加载 UI | ~4 KB | 脚本引用改成绝对路径 |
-| `globe.js` | 改自 `docs/globe-present.html` 的 `<script type="module">` 全体 | ~120 KB | 见 §4.5 的 6 处改造 |
+| `index.html` | 改自 `docs/archive/globe-present.html` 的 `<style>` + `<body>` + 加载 UI | ~4 KB | 脚本引用改成绝对路径 |
+| `globe.js` | 改自 `docs/archive/globe-present.html` 的 `<script type="module">` 全体 | ~120 KB | 见 §4.5 的 6 处改造 |
 | `loaders.es5.js` | **esbuild 新产物** | ~150 KB | 暴露 `window.GLTFLoader` / `window.SkeletonUtils` |
 | `glb/*.glb` | **从 `docs/assets/glb/` 复制**（16 个） | **5.58 MB** | 动物 15 + 树 1 |
 | `tex/*.png` | 从 `docs/assets/tex/` 复制（6 个） | ~0.87 MB | `earth` / `bump` / `rough` / `cloud-a` / `cloud-b` / `terrain` |
@@ -332,7 +332,7 @@ app/src/main/assets/eco-globe/           ← 运行时（进 APK）
 **待真机（⏳ 需所有者执行，见 §7.2）**
 
 - [ ] 主题出现在效果列表、进出场正常（无黑屏、无崩溃）
-- [ ] **观感与 `docs/globe-present.html` 一致**（150 树 / 19 动物 / 山脉 / 龙卷风 / 城市灯火 / 三层云 / 极光 / 流星 / 四季）
+- [ ] **观感与 `docs/archive/globe-present.html` 一致**（150 树 / 19 动物 / 山脉 / 龙卷风 / 城市灯火 / 三层云 / 极光 / 流星 / 四季）
 - [ ] 骨骼步态正常、多实例不串台
 - [ ] 音频驱动生效（自转速度随能量变化）
 - [ ] 电视上「黑屏但不崩溃」（与 E41 同源的宿主问题，§10.215）
@@ -489,7 +489,7 @@ E42 门禁在 `StarrySkyTest`），只按「改了哪个枚举就改哪个测试
 （本次据此复查，确认除这两处外，其余计数断言都是**自推导**的 `VisualizerTheme.entries.size` 两边相等，或与效果数无关）。
 
 ⚠️ 第 2 条的**依据**（AGENTS.md 的授权判据）：
-`globe.js` 由本项目自己的 `scripts/build_eco_globe_page.py` 从 `docs/globe-present.html`
+`globe.js` 由本项目自己的 `scripts/build_eco_globe_page.py` 从 `docs/archive/globe-present.html`
 （本项目自有演示页）生成；`loaders.es5.js` 是把 **MIT 授权**的 three.js addons
 （GLTFLoader / SkeletonUtils）用本项目自己的 `build_loaders.mjs` 打包而成（MIT 允许再发布）⇒
 **不是「无授权的上游原件」**，补进白名单并写明理由。

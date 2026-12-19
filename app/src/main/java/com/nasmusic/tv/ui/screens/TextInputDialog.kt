@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -73,6 +72,9 @@ import com.nasmusic.tv.util.QrCodeGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 // 键盘行定义 -- 26个字母按ABC顺序排列，大小写通过Shift键切换
 // 小写：a-j, k-t, u-z + 符号
@@ -262,8 +264,8 @@ fun TextInputDialog(
                     .then(responsiveDialogSize(if (showQrPanel) 940.dp else 720.dp))
                     .heightIn(max = maxHeight - 32.dp)
                     .verticalScroll(rememberScrollState())
-                    .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                    .padding(20.dp),
+                    .background(NasMusicColors.Surface, FlatShape.lg)
+                    .padding(FlatSpace.s5),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val textInputMainColumn: @Composable (Modifier) -> Unit = { m ->
@@ -292,10 +294,10 @@ fun TextInputDialog(
                                     .height(portraitTouchTarget(52.dp))
                                     .background(
                                         NasMusicColors.SurfaceVariant,
-                                        RoundedCornerShape(10.dp)
+                                        FlatShape.md
                                     )
                                     .focusRequester(textFieldFocusRequester)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3),
                                 textStyle = TextStyle(
                                     color = NasMusicColors.TextPrimary,
                                     fontSize = FontSize.button()
@@ -333,7 +335,7 @@ fun TextInputDialog(
                                     .height(portraitTouchTarget(52.dp))
                                     .background(
                                         NasMusicColors.SurfaceVariant,
-                                        RoundedCornerShape(10.dp)
+                                        FlatShape.md
                                     ),
                                 contentAlignment = Alignment.CenterStart
                             ) {
@@ -349,7 +351,7 @@ fun TextInputDialog(
                                     fontSize = FontSize.button(),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                    modifier = Modifier.padding(horizontal = FlatSpace.s3)
                                 )
                             }
                         }
@@ -385,7 +387,7 @@ fun TextInputDialog(
                             Spacer(modifier = Modifier.height(8.dp))
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(FlatSpace.s1)
                             ) {
                                 if (recent.isNotEmpty()) {
                                     HistoryRow(
@@ -453,7 +455,7 @@ fun TextInputDialog(
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
                             ) {
                                 currentRows.forEach { row ->
                                     // v2.36.2：竖屏换行 —— 每行 10 个 56dp 键 + 9×6 间距 = 614dp，
@@ -616,13 +618,9 @@ private fun HistoryRow(
                     // 32dp 在竖屏只有 ≈26 物理 dp ❌ → §2.7 换算抬到 56dp
                     // （TV / 手机横屏原样返回 32dp，B1）
                     .height(portraitTouchTarget(32.dp)),
-                shape = RoundedCornerShape(8.dp),
-                focusedScale = 1.05f,
-                animationDurationMs = 100,
-                containerColor = NasMusicColors.SurfaceVariant.copy(alpha = 0.5f),
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
+                shape = FlatShape.sm,
+                animationDurationMs = FlatMotion.QUICK,
                 contentColor = NasMusicColors.TextPrimary,
-                focusedContentColor = NasMusicColors.TextPrimary,
                 pressedScale = 0.95f
             ) {
                 Box(
@@ -635,7 +633,7 @@ private fun HistoryRow(
                         fontSize = FontSize.body(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 8.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s2)
                     )
                 }
             }
@@ -644,8 +642,8 @@ private fun HistoryRow(
     if (wrap) {
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+            verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
         ) {
             labelSlot()
             itemSlots()
@@ -653,7 +651,7 @@ private fun HistoryRow(
     } else {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)
         ) {
             labelSlot()
             itemSlots()
@@ -703,13 +701,9 @@ private fun KeyButton(
     FocusableSurface(
         onClick = onClick,
         modifier = Modifier.size(56.dp),
-        shape = RoundedCornerShape(8.dp),
-        focusedScale = 1.10f,
-        animationDurationMs = 120,
-        containerColor = NasMusicColors.SurfaceVariant,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
+        shape = FlatShape.sm,
+        animationDurationMs = FlatMotion.QUICK,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.TextPrimary,
         pressedScale = 0.92f
     ) {
         Text(
@@ -717,7 +711,7 @@ private fun KeyButton(
             color = NasMusicColors.TextPrimary,
             fontSize = FontSize.button(),
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxSize().padding(vertical = 14.dp)
+            modifier = Modifier.fillMaxSize().padding(vertical = FlatSpace.s4)
         )
     }
 }
@@ -738,24 +732,19 @@ private fun ActionButton(
             .width(width)
             // 52dp 在竖屏只有 42.6 物理 dp ❌ → §2.7 换算抬到 56dp（TV/横屏保持 52dp，B1）
             .height(portraitTouchTarget(52.dp)),
-        shape = RoundedCornerShape(8.dp),
-        focusedScale = 1.08f,
-        animationDurationMs = 120,
-        containerColor = color,
-        focusedContainerColor = if (isPrimary) NasMusicColors.Primary.copy(alpha = 0.85f)
-                                else NasMusicColors.Primary.copy(alpha = 0.25f),
-        contentColor = if (isPrimary) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
-        focusedContentColor = if (isPrimary) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
+        shape = FlatShape.sm,
+        animationDurationMs = FlatMotion.QUICK,
+        contentColor = if (isPrimary) NasMusicColors.Primary else NasMusicColors.TextPrimary,
         pressedScale = 0.92f,
         focusRequester = focusRequester,
         requestFocusOnLaunch = requestFocusOnLaunch
     ) {
         Text(
             text = label,
-            color = if (isPrimary) NasMusicColors.OnPrimary else LocalFocusableContentColor.current,
+            color = if (isPrimary) NasMusicColors.Primary else LocalFocusableContentColor.current,
             fontSize = FontSize.body(),
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxSize().padding(vertical = 9.dp, horizontal = 4.dp),
+            modifier = Modifier.fillMaxSize().padding(vertical = FlatSpace.s3, horizontal = FlatSpace.s1),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

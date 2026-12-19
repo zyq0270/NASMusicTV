@@ -992,7 +992,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
     }
 
     // --- 曲库页子 Tab 状态（跨导航记忆） ---
-    private val _libraryActiveTab = MutableStateFlow(LibraryTab.ALBUMS)
+    // v1.12：默认 ARTISTS（FINAL-SPEC §5.1 / §6.5；SEARCH/GENRES/YEARS 枚举保留用于 quickPick 历史分桶）
+    private val _libraryActiveTab = MutableStateFlow(LibraryTab.ARTISTS)
     val libraryActiveTab: StateFlow<LibraryTab> = _libraryActiveTab.asStateFlow()
 
     fun selectLibraryTab(tab: LibraryTab) {
@@ -1049,6 +1050,47 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         if (_librarySearchKeyword.value.isNotBlank()) {
             _librarySearchKeyword.value = ""
         }
+    }
+
+    // --- 全局搜索弹层状态（FINAL-SPEC §4.18 / §5.2 / E73） ---
+    private val _globalSearchOpen = MutableStateFlow(false)
+    val globalSearchOpen: StateFlow<Boolean> = _globalSearchOpen.asStateFlow()
+
+    fun openGlobalSearch() {
+        _globalSearchOpen.value = true
+    }
+
+    fun closeGlobalSearch() {
+        _globalSearchOpen.value = false
+    }
+
+    /**
+     * 提交全局搜索：关闭弹层 → 曲库 SONGS tab → 按 query 过滤。
+     * 弹层本身不显示结果；结果统一落在曲库各 tab（FINAL-SPEC §5.2）。
+     */
+    fun submitGlobalSearch(rawQuery: String) {
+        val query = rawQuery.trim()
+        if (query.isEmpty()) {
+            _globalSearchOpen.value = false
+            return
+        }
+        _librarySearchKeyword.value = query
+        selectLibraryTab(LibraryTab.SONGS)
+        _globalSearchOpen.value = false
+        navVM.navigateTo(Screen.Library)
+        viewModelScope.launch { prefs.history.recordSearch(query) }
+        searchSongsOnServer(query)
+    }
+
+    /** 清除曲库搜索横幅回到全量（FINAL-SPEC §5.2）。 */
+    fun clearGlobalSearch() {
+        clearLibrarySearchKeyword()
+        searchVM.clearSearch()
+    }
+
+    /** 清空搜索历史（全局搜索弹层）。 */
+    fun clearSearchHistory() {
+        viewModelScope.launch { prefs.history.clearSearchHistory() }
     }
 
     // （R-1：搜索来源点亮状态已迁至 SearchViewModel，转发见下方搜索转发区）
@@ -4351,9 +4393,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         if (inLibrary) {
             openArtistDetail(name)
         } else {
-            selectLibraryTab(LibraryTab.SEARCH)
-            setLibrarySearchKeyword(name)
-            navVM.navigateTo(Screen.Library)
+            submitGlobalSearch(name)
         }
     }
 
@@ -5423,19 +5463,24 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         }
     }
 
+    /**
+     * 重新搜索歌词与封面（真机反馈 2026-12-19）。
+     *
+     * 旧 UI 是 4 个平铺的来源 chip，再点一次「在线」会递增候选索引并重搜网络封面；
+     * 改成单个「歌词来源 ▾」下拉后，这个入口没了。现在在下拉里给一个显式动作：
+     * 走既有的在线通道：
+     * - 当前已是网络歌词 → `switchLyricsSource(NETWORK)` 递增候选索引（换下一份候选歌词）
+     * - 当前不是网络歌词 → 首次网络搜歌词
+     * - 两种情况都联动重搜网络封面
+     */
+    fun researchLyricsAndCover() {
+        if (playerVM.playerState.value.currentSong == null) return
+        switchLyricsSource(LyricsSource.NETWORK)
+    }
+
     // --- 设置 ---
     fun updateThemeMode(mode: com.nasmusic.tv.data.model.ThemeMode) = viewModelScope.launch {
         prefs.player.setThemeMode(mode)
-    }
-
-    /**
-     * v2.39.7：「焦点高亮」开关（设备本地偏好，默认开）。
-     *
-     * 这里只写盘 —— 组合期读的进程级快照由 `NasMusicApp.onCreate` 起的常驻收集刷新，
-     * 所以拨完这一格焦点环/缩放立刻重算，不需要重启。
-     */
-    fun updateFocusHighlightEnabled(enabled: Boolean) = viewModelScope.launch {
-        prefs.display.setFocusHighlightEnabled(enabled)
     }
 
     fun updateAutoPlayNext(enabled: Boolean) = viewModelScope.launch {

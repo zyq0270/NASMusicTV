@@ -7,6 +7,7 @@ import com.nasmusic.tv.ui.components.isDirectionalNavigationKey
 import com.nasmusic.tv.ui.components.isKeyNavigationConfiguration
 import com.nasmusic.tv.ui.components.isRemoteNavigationDevice
 import com.nasmusic.tv.ui.components.nextDirectionalSeen
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -41,34 +42,31 @@ import java.io.File
  *    「要有焦点环才认得方向键，要认得方向键才有焦点环」。⇒ 必须同时存在**窗口层**兜底
  *    （`MainActivity.onKeyDown`，source="window"）。
  *
- * ⑤ **只要还在猜设备，就总有一台设备猜错**（v2.39.7，所有者裁决）：上面 ②③④ 把判据从 2 条
- *    加到 5 条，用户的盒子**仍然**看不见焦点 —— 因为三路来源（permissions.xml /
- *    `Configuration` / `InputDevice`）都可被厂商改写，而猜错的代价是整台设备看不见焦点，
- *    这个代价我们远程承担不了。⇒ 决策权交给**用户开关**（默认开）+ **触摸抑制**
- *    （手指点屏收起、方向键恢复），五条判据降级为日志页「调试」档的**取证读数**。
- *    ⚠️ 手机侧的抑制同样⛔不许回到设备嗅探：若抑制仍读 `Configuration`，「默认开」就等价于
- *    旧判据 3，这个开关等于什么都没加 —— 所以必须有 `dispatchTouchEvent` 这条真实触摸来源。
+ * ⑤ **v1.12 / E71 固定描边**：取消焦点强调分档与「焦点高亮」开关，焦点环固定 3dp 单层描边
+ *    （无柔光带、无缩放）；显示只由**触摸抑制**决定（手指点屏收起、方向键恢复），
+ *    五条判据降级为日志页「调试」档的**取证读数**。
+ *    ⚠️ 手机侧的抑制同样⛔不许回到设备嗅探：必须有 `dispatchTouchEvent` 这条真实触摸来源。
  *
  * ## 判定规则
  *
  * 1. `FocusableSurface.kt` / `UnifiedSongRow.kt` 内，`.focusRing(` 必须出现在 `.background(` **之后**
  *    —— 否则会被容器色盖住。
  * 2. 焦点视觉的判据必须是 `shouldShowFocusVisuals()`，不得再直接用 `isTVDevice()`。
- * 3. **决策只有两个输入**：`shouldShowFocusVisuals()` 的函数体必须读
- *    `FocusVisualPreference.highlightEnabled`（开关）与 `FocusInputTracker.touchNavigating`（触摸抑制），
- *    且**不得**出现任何设备嗅探标记（`hasSystemFeature` / `dpadProbe` / `directionalNavigationSeen` …）。
- * 4. **开关默认值必须是 `true`**，且四处默认值（快照 / DataStore / 设置页初值 / 分区 state）
- *    必须一致 —— 出问题的用户装上新包就得先能看见焦点。
+ * 3. **决策只有一个输入**：`shouldShowFocusVisuals()` 的函数体必须读
+ *    `FocusInputTracker.touchNavigating`（触摸抑制），且**不得**出现任何设备嗅探标记
+ *    （`hasSystemFeature` / `dpadProbe` / `directionalNavigationSeen` …）或旧开关。
+ * 4. 焦点环固定 3dp 单层描边（`FlatFocus.ringWidth`），不得再出现柔光带；行左条走
+ *    `Modifier.flatFocusBar()`（`drawBehind`，不占布局宽度）。
  * 5. 触摸抑制必须①由**窗口层** `dispatchTouchEvent` 置位，②由**方向键**解除，
  *    且初始值必须是「不抑制」（电视进场第一帧就可见）。
  * 6. 五条自动判据必须**仍在**（作为诊断读数），且必须被 `logFocusVisualDiagnostics` 打进
- *    `AppLog.diag`；开关状态与触摸抑制也必须在同一条读数里 —— 否则回传的日志无法判断
- *    「判据落空」还是「用户自己关了」。
+ *    `AppLog.diag`；触摸抑制状态也必须在同一条读数里。
  * 7. 按键兜底必须**两个来源都在**（compose + window），少一个就退回上面 ④ 的自举循环。
  * 8. 判据翻转与按键到达记录必须走 `AppLog.diag`（release 也落盘），⛔ 不许退回 `AppLog.i` ——
  *    出问题的设备在用户那边，连不上 adb，日志页「调试」档是唯一取证通道。
- * 9. 开关必须是**设备本地偏好**：走 `prefs.display`，⛔ 不得进 `AppSettings`（备份 json
- *    会把电视的可见性策略恢复到手机上，反之亦然 —— 与屏幕方向同类）。
+ * 9. 旧「焦点高亮」开关及其文案必须从主源码 / 偏好 / 设置页 / 双语 strings 彻底删除。
+ * 10. `FocusableSurface` 默认值必须是纯扁平：透明底、焦点不变色、`focusedScale=1f`、
+ *     `pressedScale=1f`、无缩放动画；不得新增焦点强调分档枚举。
  *
  * ⚠️ 与 [FocusableSurfaceColorContractTest] 同款：这是**启发式**护栏（只看出现次序），
  * 目的是「别删 / 别挪」。护栏本身的有效性由末尾的负向用例守住。
@@ -177,38 +175,109 @@ class FocusIndicatorContractTest {
     }
 
     @Test
-    fun `决策必须由开关与触摸抑制驱动，不得再猜设备`() {
+    fun `决策只由触摸抑制驱动，不得再猜设备或读取旧开关`() {
         val text = uiSourceRoot().resolve("components/FocusIndicator.kt").readText()
         val body = functionBody(text, "fun shouldShowFocusVisuals()")
         val missing = DECISION_MARKERS.filter { !body.contains(it) }
         val sniffing = deviceSniffHits(body)
-        if (missing.isNotEmpty() || sniffing.isNotEmpty()) {
+        val legacySwitch = forbiddenLegacyHits(body)
+        if (missing.isNotEmpty() || sniffing.isNotEmpty() || legacySwitch.isNotEmpty()) {
             fail(
                 buildString {
                     if (missing.isNotEmpty()) appendLine("shouldShowFocusVisuals 缺少的决策输入：$missing")
                     if (sniffing.isNotEmpty()) appendLine("shouldShowFocusVisuals 又回到了设备嗅探：$sniffing")
+                    if (legacySwitch.isNotEmpty()) appendLine("shouldShowFocusVisuals 仍引用已删除的焦点开关：$legacySwitch")
                     appendLine()
-                    appendLine("显示 = 用户开关开着 且 此刻不是触摸导航。猜设备的代价是整台设备看不见")
-                    appendLine("焦点（用户的盒子正是这么坏的），而开关猜错最坏只是多画一圈。")
+                    appendLine("v1.12 / E71：显示 = 此刻不是触摸导航。")
+                    appendLine("焦点固定 3dp 描边、不接设置项、不再猜设备。")
                 }
             )
         }
     }
 
     @Test
-    fun `开关默认值必须四处一致且为 true`() {
-        // 出问题的用户装上新包就得先能看见焦点，否则他连「焦点在哪」都说不清，
-        // 「调试」档的读数也无从对照。任意一处默认成 false 都会在第一帧把焦点藏起来。
-        val checks = listOf(
-            "进程级快照" to Pair("ui/components/FocusIndicator.kt", "var highlightEnabled by mutableStateOf(true)"),
-            "DataStore 默认" to Pair("data/prefs/AppPreferences.kt", "it[keyFocusHighlightEnabled] ?: true"),
-            "设置页初值" to Pair("ui/components/branches/SettingsBranch.kt", "focusHighlightEnabled.collectAsState(initial = true)"),
-            "分区 state 默认" to Pair("ui/screens/settings/GeneralSettingsSection.kt", "val focusHighlightEnabled: Boolean = true"),
+    fun `旧焦点高亮开关必须从主源码与设置页彻底删除`() {
+        val files = listOf(
+            "ui/components/FocusIndicator.kt",
+            "data/prefs/AppPreferences.kt",
+            "data/prefs/DisplayPrefs.kt",
+            "data/model/AppSettings.kt",
+            "ui/components/branches/SettingsBranch.kt",
+            "ui/screens/settings/GeneralSettingsSection.kt",
+            "ui/screens/SettingsScreen.kt",
+            "ui/viewmodel/MainViewModel.kt",
+            "NasMusicApp.kt",
         )
-        val unreadable = checks.filter { projectSource(it.second.first).isFile.not() }.map { it.first }
-        assertTrue("默认值用例读不到源文件（路径被挪动，护栏会空转）：$unreadable", unreadable.isEmpty())
-        val missing = checks.filter { !projectSource(it.second.first).readText().contains(it.second.second) }.map { it.first }
-        assertTrue("焦点高亮开关的默认值不是 true（或写法被改）：$missing", missing.isEmpty())
+        val unreadable = files.filter { !projectSource(it).isFile }
+        assertTrue("用例读不到源文件（路径被挪动，护栏会空转）：$unreadable", unreadable.isEmpty())
+        val offenders = files.filter { forbiddenLegacyHits(projectSource(it).readText()).isNotEmpty() }
+        assertTrue("旧焦点开关 / 分档偏好仍有残留：$offenders", offenders.isEmpty())
+    }
+
+    @Test
+    fun `焦点环固定 3dp 单层描边且提供不占布局宽度的行左条`() {
+        val text = uiSourceRoot().resolve("components/FocusIndicator.kt").readText()
+        val ringStart = text.indexOf("fun Modifier.focusRing(")
+        assertTrue("FocusIndicator.kt 缺少 Modifier.focusRing()", ringStart >= 0)
+        val ringEnd = text.indexOf("\n}", ringStart)
+        val ringBody = if (ringEnd < 0) text.substring(ringStart) else text.substring(ringStart, ringEnd + 2)
+        assertTrue(
+            "focusRing 默认宽度必须是 FlatFocus.ringWidth",
+            ringBody.contains("ringWidth: Dp = FlatFocus.ringWidth"),
+        )
+        assertTrue("焦点环不得再出现柔光带：${haloHits(ringBody)}", haloHits(ringBody).isEmpty())
+        assertEquals(
+            "focusRing 必须只画一层 border（固定描边、无柔光带）",
+            1,
+            Regex("""\.border\(""").findAll(ringBody).count(),
+        )
+        val barStart = text.indexOf("fun Modifier.flatFocusBar(")
+        assertTrue("FocusIndicator.kt 缺少 Modifier.flatFocusBar()", barStart >= 0)
+        val barEnd = text.indexOf("\n}", barStart)
+        val barBody = if (barEnd < 0) text.substring(barStart) else text.substring(barStart, barEnd + 2)
+        assertTrue("flatFocusBar 必须用 drawBehind 实现（不占布局宽度）", barBody.contains("drawBehind"))
+        assertTrue(
+            "flatFocusBar 默认宽度必须是 FlatFocus.barWidth",
+            barBody.contains("width: Dp = FlatFocus.barWidth"),
+        )
+    }
+
+    @Test
+    fun `FocusableSurface 默认值必须是纯扁平且不做缩放`() {
+        val text = uiSourceRoot().resolve("components/FocusableSurface.kt").readText()
+        for (required in listOf(
+            "shape: Shape = FlatShape.sm",
+            "focusedScale: Float = 1f",
+            "animationDurationMs: Int = FlatMotion.QUICK",
+            "containerColor: Color = Color.Transparent",
+            "focusedContainerColor: Color = Color.Transparent",
+            "focusedContentColor: Color = contentColor",
+            "pressedScale: Float = 1f",
+            "focusBorderWidth: Dp = FlatFocus.ringWidth",
+        )) {
+            assertTrue("FocusableSurface 默认值不是纯扁平：缺 $required", text.contains(required))
+        }
+        assertTrue(
+            "FocusableSurface 不得再做缩放（.scale(...) / Animatable）",
+            !text.contains(".scale(") && !text.contains("Animatable("),
+        )
+    }
+
+    @Test
+    fun `不得新增焦点强调分档枚举或 CompositionLocal`() {
+        val offenders = mutableListOf<String>()
+        uiSourceRoot().walkTopDown()
+            .filter { it.isFile && it.extension == "kt" }
+            .forEach { f ->
+                val rel = f.relativeTo(uiSourceRoot()).path.replace('\\', '/')
+                f.readLines(Charsets.UTF_8).forEachIndexed { i, line ->
+                    val code = line.substringBefore("//")
+                    if (forbiddenEmphasisHits(code).isNotEmpty()) {
+                        offenders += "$rel:${i + 1}"
+                    }
+                }
+            }
+        assertTrue("发现焦点强调分档枚举 / 旧开关标识：$offenders", offenders.isEmpty())
     }
 
     @Test
@@ -233,44 +302,18 @@ class FocusIndicatorContractTest {
     }
 
     @Test
-    fun `开关必须走设置页写偏好并由常驻收集刷进快照`() {
-        // 三段链路缺一段就表现为「拨了没反应」或「重启又变回去」
-        val section = uiSourceRoot().resolve("screens/settings/GeneralSettingsSection.kt").readText()
-        assertTrue("设置页没有焦点高亮开关", section.contains("R.string.settings_focus_highlight"))
-        assertTrue(
-            "开关没接 onChangeFocusHighlight（SettingSwitch 的 onClick 必须回调到 VM）",
-            section.contains("actions.onChangeFocusHighlight"),
-        )
-        val viewModel = projectSource("ui/viewmodel/MainViewModel.kt").readText()
-        assertTrue(
-            "MainViewModel 缺 updateFocusHighlightEnabled",
-            viewModel.contains("fun updateFocusHighlightEnabled("),
-        )
-        // ⛔ 不得进 AppSettings（备份 json 会把电视的可见性策略带到手机上，反之亦然）
-        assertTrue(
-            "焦点高亮必须走 prefs.display（设备本地偏好），不得写进 AppSettings 备份",
-            viewModel.contains("prefs.display.setFocusHighlightEnabled"),
-        )
-        val appSettings = projectSource("data/model/AppSettings.kt").readText()
-        assertTrue(
-            "焦点高亮被放进了 AppSettings —— 它会随备份跨设备恢复，把电视的策略带到手机",
-            !appSettings.contains("focusHighlight"),
-        )
-        val app = projectSource("NasMusicApp.kt").readText()
-        assertTrue(
-            "NasMusicApp 没起常驻收集 ⇒ 开关只在重启后生效（组合期读的是进程级快照）",
-            app.contains("FocusVisualPreference.update"),
-        )
-    }
-
-    @Test
-    fun `焦点高亮文案必须中英齐备`() {
+    fun `旧焦点高亮文案必须从双语 strings 删除`() {
         for (locale in listOf("values", "values-en")) {
             val text = resFile(locale).readText()
-            for (key in listOf("settings_focus_highlight", "settings_focus_highlight_desc")) {
+            for (key in listOf(
+                "settings_focus_highlight",
+                "settings_focus_highlight_desc",
+                "settings_animations",
+                "settings_animations_desc",
+            )) {
                 assertTrue(
-                    "$locale/strings.xml 缺 $key —— 缺一侧是运行期 getString 抛异常，不是编译错误",
-                    text.contains("name=\"$key\""),
+                    "$locale/strings.xml 仍残留已删除的旧偏好文案 $key",
+                    !text.contains("name=\"$key\""),
                 )
             }
         }
@@ -293,19 +336,23 @@ class FocusIndicatorContractTest {
         val good = """
             @Composable
             fun shouldShowFocusVisuals(): Boolean {
-                if (!FocusVisualPreference.highlightEnabled) return false
                 return !FocusInputTracker.touchNavigating
             }
         """.trimIndent()
         val goodBody = functionBody(good, "fun shouldShowFocusVisuals()")
-        assertTrue("护栏误伤：正确的开关+抑制写法被判负", deviceSniffHits(goodBody).isEmpty() && DECISION_MARKERS.all { goodBody.contains(it) })
+        assertTrue(
+            "护栏误伤：正确的触摸抑制写法被判负",
+            deviceSniffHits(goodBody).isEmpty() &&
+                DECISION_MARKERS.all { goodBody.contains(it) } &&
+                forbiddenLegacyHits(goodBody).isEmpty(),
+        )
     }
 
-    /** 负向自证：默认关的开关必须被「默认值」用例的谓词咬住。 */
+    /** 负向自证：柔光带写法必须被「固定描边」用例的谓词咬住。 */
     @Test
-    fun `负向自证 开关默认关必须判负`() {
-        val sample = "object FocusVisualPreference { var highlightEnabled by mutableStateOf(false) }"
-        assertTrue("护栏空转：mutableStateOf(false) 没被检出", !sample.contains("var highlightEnabled by mutableStateOf(true)"))
+    fun `负向自证 柔光带写法必须被判非固定描边`() {
+        val sample = "Modifier.border(width = haloWidth, color = color.copy(alpha = 0.26f), shape = shape)"
+        assertTrue("护栏空转：柔光带样例未被检出", haloHits(sample).isNotEmpty())
     }
 
     /** 负向自证：没有触摸来源（只有设备嗅探）的抑制写法必须判负。 */
@@ -353,12 +400,11 @@ class FocusIndicatorContractTest {
         val activity = uiSourceRoot().resolve("MainActivity.kt").readText()
         assertTrue("MainActivity 没调用 logFocusVisualDiagnostics —— 焦点判据没有可回传的读数", activity.contains("logFocusVisualDiagnostics("))
 
-        // 读数必须**同时**含开关与触摸抑制：只有判据值的话，回传的截图无法区分
-        // 「盒子谎报特征 ⇒ 开关救了它」和「用户自己把开关关了 ⇒ 该提醒他打开」。
+        // 读数必须含触摸抑制与五条判据的对照值；旧开关已随 E71 删除。
         val diagBody = functionBody(text, "fun logFocusVisualDiagnostics(")
-        assertTrue("诊断读数缺开关值", diagBody.contains("FocusVisualPreference.highlightEnabled"))
         assertTrue("诊断读数缺触摸抑制值", diagBody.contains("FocusInputTracker.touchNavigating"))
         assertTrue("诊断读数缺自动判据的对照值", diagBody.contains("inputs.show"))
+        assertTrue("诊断读数不得再引用已删除的焦点开关", forbiddenLegacyHits(diagBody).isEmpty())
     }
 
     /** 负向自证：只挂 Compose 层的写法必须判负。 */
@@ -779,14 +825,39 @@ private val FOCUS_RING_SITES = listOf(
 /** 焦点环的两种写法（都要查，否则换个写法就能绕过门禁） */
 private val FOCUS_RING_MARKERS = listOf(".focusRing(", ".border(")
 
-/**
- * 决策函数**必须**读的两个输入（v2.39.7：用户开关 + 触摸抑制）。
- * 少任何一个都会重现对应故障：少开关 ⇒ 我们又回到猜设备；少抑制 ⇒ 手机粘滞焦点。
- */
+/** 决策函数**必须**读的输入（v1.12 / E71：只有触摸抑制）。 */
 private val DECISION_MARKERS = listOf(
-    "FocusVisualPreference.highlightEnabled",
     "FocusInputTracker.touchNavigating",
 )
+
+/** 已删除的旧焦点开关 / 强调分档标识（v1.12 / E71）。 */
+private val LEGACY_SWITCH_MARKERS = listOf(
+    "FocusVisualPreference",
+    "highlightEnabled",
+    "focusHighlightEnabled",
+)
+
+/** 焦点强调分档枚举 / CompositionLocal 的禁用标识。 */
+private val FORBIDDEN_EMPHASIS_MARKERS = listOf(
+    "FocusEmphasis",
+    "focusEmphasis",
+    "LocalFocusEmphasis",
+)
+
+/** 柔光带标记（固定描边契约下不得出现）。 */
+private val HALO_MARKERS = listOf(
+    "haloWidth",
+    "FocusHaloWidth",
+    "alpha = 0.26",
+)
+
+private fun forbiddenLegacyHits(text: String): List<String> =
+    (LEGACY_SWITCH_MARKERS + FORBIDDEN_EMPHASIS_MARKERS).filter { text.contains(it) }
+
+private fun forbiddenEmphasisHits(text: String): List<String> =
+    FORBIDDEN_EMPHASIS_MARKERS.filter { text.contains(it) }
+
+private fun haloHits(text: String): List<String> = HALO_MARKERS.filter { text.contains(it) }
 
 /**
  * 决策函数**绝不许**出现的设备嗅探标记。

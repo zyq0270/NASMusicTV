@@ -26,6 +26,7 @@ import com.nasmusic.tv.data.model.VersionInfo
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /** GitHub 项目主页（关于页「开源与许可」卡的仓库链接，Text 与 Intent 共用同一常量） */
 private const val GITHUB_PROJECT_URL = "https://github.com/hxzhang2000/NasMusicTV"
@@ -78,7 +79,7 @@ internal fun AboutSettingsSection(state: AboutSettingsState) {
                 color = NasMusicColors.Primary,
                 fontSize = FontSize.button(),
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = FlatSpace.s5, vertical = FlatSpace.s1)
             )
             if (state.apiVersions.isEmpty()) {
                 AboutRow(label = stringResource(R.string.settings_api_versions_empty), value = "")
@@ -104,7 +105,7 @@ internal fun AboutSettingsSection(state: AboutSettingsState) {
                 text = stringResource(R.string.settings_copyright),
                 color = NasMusicColors.TextPrimary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = FlatSpace.s2)
             )
             Text(
                 text = stringResource(R.string.settings_copyright_text),
@@ -119,7 +120,7 @@ internal fun AboutSettingsSection(state: AboutSettingsState) {
                 text = stringResource(R.string.settings_star_prompt),
                 color = NasMusicColors.Primary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = FlatSpace.s2)
             )
             // ⚠️ 原 `Text(...).clickable { startActivity }` 在 TV 上聚焦不到（方案 §2-7），
             // 换成瓦片；T11 起统一走 SettingsTile（取值收口，G7-B 要求分区零裸瓦片）。

@@ -11,16 +11,18 @@ import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nasmusic.tv.BuildConfig
+import com.nasmusic.tv.ui.theme.FlatFocus
 import com.nasmusic.tv.util.AppLog
 
 /**
@@ -37,27 +39,24 @@ import com.nasmusic.tv.util.AppLog
  *
  * 本修饰符把焦点环追加到链尾，**画在最上层**。
  *
- * ## ② 决策：用户说了算 + 看当下用什么输入，不猜设备
+ * ## ② 决策：固定显示，触摸时收起
  *
- * v2.39.7 起（所有者裁决）显示焦点视觉只有两个条件：
- * 1. **设置页「焦点高亮」开关为开**（[FocusVisualPreference]，默认**开**）
- * 2. **此刻不是触摸导航**（[FocusInputTracker]：手指点一次屏收起，按一次方向键回来）
+ * v1.12 起（扁平化裁决 E71）焦点视觉只有一个条件：
+ * **此刻不是触摸导航**（[FocusInputTracker]：手指点一次屏收起，按一次方向键回来）。
+ * 焦点环固定 3dp 单层描边，无柔光带、无缩放、无运行时开关。
  *
- * ## 为什么把判断从设备交给用户
- * 原本靠五条自动判据猜「这台设备是不是电视」，但非认证电视盒子会把三路特征
- * **同时谎报**：`hasSystemFeature` 读的是厂商手写的 permissions.xml，
- * 猜错的代价是**整台设备看不见焦点**——这正是用户报的故障，而我们远程改不动。
- * 改成默认显示 + 可手动关后，猜错最坏只是多画一圈。
+ * 为什么不再猜设备：非认证电视盒子会把五路特征同时谎报，猜错的代价是**整台设备看不见焦点**——
+ * 这正是用户报的故障，而我们远程改不动。
+ * 手机侧的粘滞焦点（`clickable` 点一下获得焦点且焦点不消失）由触摸抑制处理：
+ * 触摸与按键在系统里分开上报，比任何设备特征都可靠。
  *
- * 手机侧的粘滞焦点（`clickable` 点一下获得焦点且焦点不消失）也不再靠设备嗅探，
- * 改用**触摸事件**：触摸与按键在系统里分开上报，比任何设备特征都可靠。
- * ⚠️ 这里有个容易踩空的推演：若手机抑制仍用 `Configuration` 嗅探，
- * 「默认开」就等价于今天的自动判据 3，开关等于什么都没加。
+ * ⚠️ 这里有个容易踩空的推演：若手机抑制改用 `Configuration` 嗅探，
+ * 它就退化成设备判据 3，而不是真实的输入方式。
  *
  * ## 五条自动判据去哪了：降级为诊断证据
  * 它们**不再参与决策**，仍由 [probeFocusVisualInputs] 实测并写进日志页「调试」档
  * （[logFocusVisualDiagnostics]）。留着是因为回传读数需要一条对照：
- * 「判据会显示=false 而实际显示=true」就直接证明那台盒子在谎报特征、开关救了它。
+ * 「判据会显示=false 而实际显示=true」就直接证明那台盒子在谎报特征。
  * 原五条（任一成立即视为电视形态，仅供取证）：
  * 1. 没有触摸屏（`FEATURE_TOUCHSCREEN` 为 false；电视盒子 / 机顶盒 / 投影仪的常态）
  * 2. `FEATURE_LEANBACK` 或 `android.hardware.type.television`
@@ -70,16 +69,10 @@ import com.nasmusic.tv.util.AppLog
  *
  * ## 读数必须可回传（[logFocusVisualDiagnostics]）
  * 出问题的是**用户的**电视/盒子，不是开发机 —— 那边连不上 adb，`AppLog.d/i` 在 release
- * 又完全不产生。所以开关状态、触摸抑制、实际显示 + 五条判据实测值 + 全部输入设备清单
+ * 又完全不产生。所以触摸抑制、实际显示 + 五条判据实测值 + 全部输入设备清单
  * 会写进日志页的「调试」档（[com.nasmusic.tv.util.LogStore.LEVEL_DIAG]），
  * 由用户截图/复制回传。⛔ 这条通道不能被 `BuildConfig.DEBUG` 门控，否则等于没有。
  */
-
-/** 焦点环实心描边的默认宽度。TV 远距离观看，2dp 太弱（且见上方 ① 的盖住问题）。 */
-val FocusRingWidth: Dp = 3.dp
-
-/** 焦点环外侧柔光带的默认总厚度（内含 [FocusRingWidth] 的实心环）。 */
-val FocusHaloWidth: Dp = 7.dp
 
 /**
  * 方向/确认类按键 —— 「用户正在用按键导航」的纯函数判据（可单测）。
@@ -98,34 +91,6 @@ fun isDirectionalNavigationKey(keyCode: Int): Boolean = when (keyCode) {
     KeyEvent.KEYCODE_BUTTON_A -> true
 
     else -> false
-}
-
-/**
- * 用户侧「焦点高亮」开关 —— 进程级快照，**默认开**（所有者 2026-10-22 裁决）。
- *
- * ## 为什么由用户说了算，而不是继续加判据
- * 焦点视觉原先**完全靠猜设备**（`hasSystemFeature` / `Configuration` / `InputDevice` 三路）。
- * 非认证电视盒子会把这三处**同时谎报**，猜错的代价是「整台设备看不见焦点」——
- * 而这正是用户报的故障，且我们远程改不动。改成**默认显示 + 可手动关**之后，
- * 猜错最坏只是「多画一圈」，手机侧的粘滞焦点交给 [FocusInputTracker] 的触摸抑制，
- * 不再依赖猜设备。
- *
- * ⛔ 默认值必须是 `true`：出问题的用户装上新包就得先能看见焦点，
- * 否则他连「焦点在哪」都说不清，「调试」档的读数也无从对照（门禁
- * `焦点高亮开关必须默认开` 锁死这一点）。
- *
- * ⚠️ 组合期**只读这个快照**，不在这里读 DataStore —— 本函数被 135+ 个组件调用。
- */
-object FocusVisualPreference {
-    var highlightEnabled by mutableStateOf(true)
-        private set
-
-    /** 由 `NasMusicApp.onCreate` 起的常驻收集写入（DataStore → 快照，唯一写入方）。 */
-    fun update(enabled: Boolean) {
-        if (enabled == highlightEnabled) return
-        highlightEnabled = enabled
-        AppLog.diag("Focus", "焦点高亮开关=$enabled（设置页改动或启动读偏好）")
-    }
 }
 
 /**
@@ -331,32 +296,28 @@ private data class DpadProbe(val present: Boolean, val devices: String)
  * ## 「设备是运行中才接入的」怎么办
  *
  * 蓝牙键盘 / 外接手柄后连时，这个值确实已经过期。**但不需要失效机制** ——
- * v2.39.7 起它只是诊断读数，焦点视觉本身由 [FocusVisualPreference]（用户开关）与
- * [FocusInputTracker]（触摸抑制）决定，不依赖这份缓存。读数会滞后，但显示不会出错。
+ * v1.12 起它只是诊断读数，焦点视觉本身由 [FocusInputTracker]（触摸抑制）决定，不依赖这份缓存。
+ * 读数会滞后，但显示不会出错。
  */
 private val dpadProbe: DpadProbe by lazy { probeDpadInputDevices() }
 
 /**
- * 是否应当显示焦点视觉 —— **全应用唯一判据**（焦点环 / 缩放 / 容器色 / 内容色都走它）。
+ * 是否应当显示焦点视觉 —— **全应用唯一判据**（焦点环 / 行左条都走它）。
  *
- * ## 规则（v2.39.7 起，所有者裁决）
- * 显示 = **用户开关开着** 且 **此刻不是触摸导航**
+ * ## 规则（v1.12 / E71）
+ * 显示 = **此刻不是触摸导航**（[FocusInputTracker] 触摸抑制）
  *
- * - 开关（[FocusVisualPreference]，默认**开**）：把「这台设备是不是电视」的判断交还给用户，
- *   因为盒子可以谎报任何设备特征，而猜错的代价是整台设备看不见焦点。
- * - 触摸抑制（[FocusInputTracker]）：手机侧的粘滞焦点不再依赖设备嗅探 ——
- *   手指点一次屏就收起，按一次方向键又回来。
+ * 焦点风格固定为 3dp 描边，没有运行时开关、没有柔光带、没有缩放 ——
+ * 手机侧的粘滞焦点由触摸抑制处理：手指点一次屏就收起，按一次方向键又回来。
  *
  * ⛔ 这里**不再**读 `hasSystemFeature` / `Configuration` / `InputDevice`：那五条自动判据
  * 降级为 [probeFocusVisualInputs] 的**诊断读数**，仍写进日志页「调试」档 ——
  * 它们现在是证据，不再是决策，这正好避免了「判据落空 ⇒ 用户什么都看不见 ⇒ 也没法回传」。
  *
- * ⚠️ 两个值都是快照 state 读：读即订阅，所以切换开关、第一次点屏、第一次按方向键
- * 都会让全部 135+ 个调用点重组，不需要额外的刷新机制。
+ * ⚠️ 快照 state 读：读即订阅，所以第一次点屏、第一次按方向键都会让全部调用点重组。
  */
 @Composable
 fun shouldShowFocusVisuals(): Boolean {
-    if (!FocusVisualPreference.highlightEnabled) return false
     return !FocusInputTracker.touchNavigating
 }
 
@@ -419,11 +380,10 @@ internal fun describeInputDevice(device: InputDevice?): String {
  */
 fun logFocusVisualDiagnostics(context: Context, reason: String) {
     val inputs = probeFocusVisualInputs(context)
-    val switch = FocusVisualPreference.highlightEnabled
     val touch = FocusInputTracker.touchNavigating
     AppLog.diag(
         "Focus",
-        "焦点[$reason] 显示=${switch && !touch} 高亮开关=$switch 触摸抑制=$touch",
+        "焦点[$reason] 显示=${!touch} 触摸抑制=$touch",
     )
     AppLog.diag(
         "Focus",
@@ -441,33 +401,75 @@ fun logFocusVisualDiagnostics(context: Context, reason: String) {
 }
 
 /**
- * 焦点环：外侧柔光带 + 内侧实心描边。
+ * 焦点环：固定 3dp 单层实心描边（v1.12 / E71：无柔光带、无缩放）。
  *
  * - **必须挂在修饰符链的末尾**（在 `.background(...)` 之后），否则会被不透明容器色盖住 ——
  *   这正是本次修复的主因。
- * - 两层都用 [Modifier.border]，它自带「描边整条内缩在边界之内」的语义 ⇒
+ * - 用 [Modifier.border]，它自带「描边整条内缩在边界之内」的语义 ⇒
  *   被祖先/自身 `.clip(shape)` 裁剪后仍完整可见，也因此**绝不覆盖组件内的文字**。
  * - `visible = false` 时**原样返回**（不插入任何修饰符节点），与此前 `width = 0.dp` 等价。
  *
  * @param shape 组件形状，环沿其轮廓绘制
  * @param color 环颜色（默认主色青 `NasMusicColors.FocusRing`）
  * @param visible 是否处于焦点态
- * @param ringWidth 实心环宽度（压在柔光带内缘）
- * @param haloWidth 柔光带宽度（整圈的总厚度）
+ * @param ringWidth 描边宽度，默认 `FlatFocus.ringWidth`（3dp，⛔ 不降到 2dp）
  */
 fun Modifier.focusRing(
     shape: Shape,
     color: Color,
     visible: Boolean,
-    ringWidth: Dp = FocusRingWidth,
-    haloWidth: Dp = FocusHaloWidth,
+    ringWidth: Dp = FlatFocus.ringWidth,
 ): Modifier {
     if (!visible) return this
-    // 两层都在**边界之内**绘制（Modifier.border 自带内缩语义）：
-    //   ① 柔光带（更宽、更淡）—— 3 米外先看到这一圈青色光晕
-    //   ② 实心环（更窄、更亮）—— 压住柔光带的内缘，形成清晰的勾边
-    // 全部落在组件自身边缘，不覆盖任何文字；被祖先/自身 `.clip(shape)` 裁剪后仍完整可见。
-    return this
-        .border(width = haloWidth, color = color.copy(alpha = 0.26f), shape = shape)
-        .border(width = ringWidth, color = color, shape = shape)
+    return this.border(width = ringWidth, color = color, shape = shape)
+}
+
+/**
+ * 聚焦态列表行左侧指示条（FINAL-SPEC §2.6 / §3.4）。
+ *
+ * ⛔ 用 `drawBehind` 不占布局宽度 —— 不能在 Row 里插一个 3dp 的 Box，
+ *    那会让所有行内容右移 3dp 且焦点切换时抖动。
+ *
+ * @param visible 是否处于焦点态（非焦点原样返回）
+ * @param color 指示条颜色（通常为 `NasMusicColors.FocusRing` / `Primary`）
+ * @param width 指示条宽度，默认 `FlatFocus.barWidth`（3dp）
+ */
+fun Modifier.flatFocusBar(
+    visible: Boolean,
+    color: Color,
+    width: Dp = FlatFocus.barWidth,
+): Modifier = if (!visible) this else this.drawBehind {
+    drawRect(
+        color = color,
+        topLeft = Offset.Zero,
+        size = Size(width.toPx(), size.height),
+    )
+}
+
+/**
+ * 选中态下划线（FINAL-SPEC §3.3 / §3.6）：组件底部 2dp 主色下划线。
+ *
+ * Tabs / chip 的「已选中」统一表达 = `primary` 文字 + 2dp 下划线（不填底、不加框）。
+ * ⛔ 用 `drawBehind` 不占布局 —— 不能在 Column 里插一个 2dp 的 Box，
+ *    那会让选中项比未选中项高 2dp、切换时整行抖动。
+ *
+ * @param selected 是否选中（未选中原样返回，不插入任何修饰符节点）
+ * @param color 下划线颜色（通常为 `NasMusicColors.Primary`）
+ * @param horizontalInset 左右内缩（chip 用 12dp、tab 用 0）；单位 dp
+ * @param thickness 线宽，默认 2dp
+ */
+fun Modifier.flatSelectedUnderline(
+    selected: Boolean,
+    color: Color,
+    horizontalInset: Dp = 0.dp,
+    thickness: Dp = 2.dp,
+): Modifier = if (!selected) this else this.drawBehind {
+    val lineHeight = thickness.toPx()
+    val inset = horizontalInset.toPx()
+    val width = (size.width - inset * 2).coerceAtLeast(0f)
+    drawRect(
+        color = color,
+        topLeft = Offset(inset, size.height - lineHeight),
+        size = Size(width, lineHeight),
+    )
 }

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -33,6 +32,8 @@ import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 可用音质探测中的过渡提示（多码率方案 §5.2.1）。
@@ -62,8 +63,8 @@ fun QualityProbingDialog(songTitle: String) {
             Column(
                 modifier = Modifier
                     .then(responsiveDialogSize(420.dp, scrollable = true))
-                    .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                    .padding(28.dp),
+                    .background(NasMusicColors.Surface, FlatShape.lg)
+                    .padding(FlatSpace.s6),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -82,7 +83,7 @@ fun QualityProbingDialog(songTitle: String) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(FlatShape.xs)
                         .background(NasMusicColors.SurfaceVariant)
                 ) {
                     Box(
@@ -90,7 +91,7 @@ fun QualityProbingDialog(songTitle: String) {
                             .fillMaxWidth(0.35f)
                             .height(4.dp)
                             .offset(x = (shift * 300).dp)
-                            .clip(RoundedCornerShape(2.dp))
+                            .clip(FlatShape.xs)
                             .background(NasMusicColors.Primary)
                     )
                 }

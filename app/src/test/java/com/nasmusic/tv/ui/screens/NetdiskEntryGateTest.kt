@@ -19,11 +19,15 @@ class NetdiskEntryGateTest {
     }
 
     @Test
-    fun `我的页必须提供可达网盘入口`() {
+    fun `网盘入口已迁移到设置音乐来源且我的页不再保留旧快捷入口`() {
+        // v1.12 E74：我的页删除网盘快捷入口；改由 设置 → 音乐来源 → 百度网盘卡「浏览网盘」
         val mine = source("ui/screens/MineScreen.kt")
-        assertTrue("网盘入口必须实际渲染", mine.contains("MineQuickLink(stringResource(R.string.netdisk_title), onOpenNetdisk)"))
-        val branch = source("ui/components/branches/MineBranch.kt")
-        assertTrue("入口必须导航到网盘页", branch.contains("onOpenNetdisk = { viewModel.navVM.navigateTo(Screen.Netdisk) }"))
+        assertTrue("我的页不得再保留旧网盘快捷入口", !mine.contains("MineQuickLink(stringResource(R.string.netdisk_title)"))
+        val sources = source("ui/screens/settings/SourcesSettingsSection.kt")
+        assertTrue("百度网盘卡必须新增「浏览网盘」入口", sources.contains("R.string.settings_browse_netdisk"))
+        assertTrue("入口必须绑定 onOpenNetdisk", sources.contains("actions.onOpenNetdisk"))
+        val branch = source("ui/components/branches/SettingsBranch.kt")
+        assertTrue("设置侧入口必须导航到网盘页", branch.contains("onOpenNetdisk = { viewModel.navVM.navigateTo(Screen.Netdisk) }"))
     }
 
     @Test

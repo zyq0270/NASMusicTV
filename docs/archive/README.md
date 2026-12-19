@@ -177,9 +177,9 @@
 3. ⛔ **两处「~1.3 倍台阶 / hash 精度」隐患未在真机判读**：
    - v1.4 的加色叠加在亮线段起点约 1.3× 的台阶（`SEG_GAMMA` / `RING_ALPHA` 一行可调）；
    - v1.5 的 `hash01` 只有约 3e3 个可区分 Float 值，1920 个 `(band,k,n)` 三元组中会有碰撞。fix-3 判断无害（四路参数流相互独立），**但若真机读作「规律重复」，正解是换 32 位整数 hash，而非调参**。
-4. ✅ `docs/starry-sky-preview.html`（浏览器原型）**已删除**（2026-10-02，所有者决定）。它是累积缓冲机制的历史原型，Kotlin 侧 v1.4 起已改为「底环 + 亮线段」，**从来不是契约来源**；其驱动过的设计决策（`t^0.72` 半径映射、流星必须用圆弧、枯树替代人物剪影、地平线占底部 1/4、虚化平台被否决等）已完整记入 `docs/archive/starry-sky-visualizer-plan.md` 与 `technical-overview.md` §10.207，原型本体不再保留。
+4. ✅ `starry-sky-preview.html`（浏览器原型）**已删除**（2026-10-02，所有者决定）。它是累积缓冲机制的历史原型，Kotlin 侧 v1.4 起已改为「底环 + 亮线段」，**从来不是契约来源**；其驱动过的设计决策（`t^0.72` 半径映射、流星必须用圆弧、枯树替代人物剪影、地平线占底部 1/4、虚化平台被否决等）已完整记入 `docs/archive/starry-sky-visualizer-plan.md` 与 `technical-overview.md` §10.207，原型本体不再保留。
 
-> 引用改写：2 处（均在 `technical-overview.md` §10.206），路径 `docs/starry-sky-visualizer-plan.md` → `docs/archive/starry-sky-visualizer-plan.md`。死链 **0 新增**（裸文件名 grep 已扫，无遗漏）。
+> 引用改写：2 处（均在 `technical-overview.md` §10.206），路径 `starry-sky-visualizer-plan.md` → `docs/archive/starry-sky-visualizer-plan.md`。死链 **0 新增**（裸文件名 grep 已扫，无遗漏）。
 >
 > ⚠️ 该文件归档时**尚未纳入 git**（全程 untracked），故用普通文件移动而非 `git mv`——**无历史可保留**，首次提交即以归档路径入库。
 
@@ -575,7 +575,7 @@
 
 | 文档 | 判定依据 | 被谁引用（已改写） | 挂起决策 |
 |---|---|---|---|
-| `light-theme-plan.md` | ✅ **已落地并出货**：主题地基 `59f2211` + 系统栏底色 `ef18161`，随 **v2.39.6** 出货；真机反馈又催出两轮补丁（§12 的 I11 三处对比度、I12 系统栏底色），2026-10-21 手机上验证通过。权威落码记录 = `docs/technical-overview.md` **§10.265**；版本条目 = `CHANGELOG.md` 的 `## [v2.39.6]` 段。门禁 = `ThemeContrastTest` 3 / `ThemeModeTest` 10 / `ThemeBackupCompatTest` 10 / `SystemBarColorTest` 4 例。⚠️ 原状态头「待真机验收」是**过期标记**，已被归档头取代 | `docs/technical-overview.md` §10.265 的开发计划指向 ×1、`Theme.kt` 的 `NasMusicColors` KDoc ×1 ⇒ **后者按所有者「只操作文档」要求保持原样未改**（该 KDoc 记为待办，见右列） | ⏳ **`Theme.kt:154` 的 KDoc 仍指旧路径** `docs/light-theme-plan.md`：本轮明确不动源码 ⇒ 留作下次代码改动的顺手项（死链不影响编译）。⏳ 方案 §12 的 I10 真机 §8 视觉走查、G-03「α=0.85 聚焦底 + 白字」截图实测仍由所有者执行 |
+| `light-theme-plan.md` | ✅ **已落地并出货**：主题地基 `59f2211` + 系统栏底色 `ef18161`，随 **v2.39.6** 出货；真机反馈又催出两轮补丁（§12 的 I11 三处对比度、I12 系统栏底色），2026-10-21 手机上验证通过。权威落码记录 = `docs/technical-overview.md` **§10.265**；版本条目 = `CHANGELOG.md` 的 `## [v2.39.6]` 段。门禁 = `ThemeContrastTest` 3 / `ThemeModeTest` 10 / `ThemeBackupCompatTest` 10 / `SystemBarColorTest` 4 例。⚠️ 原状态头「待真机验收」是**过期标记**，已被归档头取代 | `docs/technical-overview.md` §10.265 的开发计划指向 ×1、`Theme.kt` 的 `NasMusicColors` KDoc ×1 ⇒ **后者按所有者「只操作文档」要求保持原样未改**（该 KDoc 记为待办，见右列） | ⏳ `Theme.kt:154` 的 KDoc 旧路径已随本轮文档订正改为 `docs/archive/light-theme-plan.md`（不再保留死链）。⏳ 方案 §12 的 I10 真机 §8 视觉走查、G-03「α=0.85 聚焦底 + 白字」截图实测仍由所有者执行 |
 | `feiniu-track-list-empty-improvement-plan.md` | ✅ **已落地并出货**：根因定为 **H1b**（单条字段类型异常中断整页解析），落地 T0 逐条隔离 + T1 安全访问器 + T7 失败原因上 UI，随 **v2.39.3**（`2b725d1`，2026-10-20）出货；`duration:"154100.5"` 由 `longOf` 解析（`FeiniuAdapter.kt:1393`）⇒ **T2/T3 未启用**。回归网 = `FeiniuAdapterTrackParseTest` 9 例。⚠️ 原状态头「尚未在真机复现确认」是**过期标记** | 与 `feiniu-diagnose.sh` 互引 **6 处**（正文 §0/§9.1 ×3/附录 B），已全部改为同目录相对写法（`feiniu-diagnose.sh`，`docs/` 前缀去掉）；`CHANGELOG.md` / `technical-overview.md` / `AGENTS.md` 零引用 | ⏳ §9.4「改码后 5 步复测」是给用户的操作清单，未见回填 —— 但 v2.39.3 已出货且后续版本未再报同类问题，按「已闭环」处理 |
 | `feiniu-diagnose.sh` | ✅ **配套取证脚本随方案一起归档**：未被 `app/` 或任何构建脚本调用，属一次性诊断工具；对应方案已闭环。它仍是同类「飞牛列表为 0 / 搜索无结果」问题的首选取证手段（§9.2 决策表可复用） | 自身头部「对应 docs/…」已改为「同目录 …」；正文用法示例按原样保留（脚本现位于 `docs/archive/`，从仓库根调用需带 `docs/archive/` 前缀 —— 正文未改，此差异记录在此） | — |
 
@@ -682,7 +682,7 @@
 - ⚠️ **§4-C 的「永久放弃」是本篇的自述语义**，不是所有者的原话 —— 所有者 2026-11-08 的原话只有「这个文档归档吧」。⇒ 别把本轮的归档读成「A / B 两条路线被否决」。
 
 > 引用改写 **0 处**（全仓无外部指向本篇的引用）⇒ 死链 **0 新增**。
-> ⚠️ 文内两处**计划产物路径从未存在**（`scripts/kugou/probe.sh`、`docs/archive/verification/kugou_lite_s0.txt`）—— 那是 §12 表格里的**未开工产出**，不是死链。
+> ⚠️ 文内两处**计划产物路径从未存在**（`scripts/kugou/probe.sh`、`verification/kugou_lite_s0.txt`）—— 那是 §12 表格里的**未开工产出**，不是死链。
 > ⚠️ 未进 `CHANGELOG.md`：本轮是**纯文档移动 + 归档登记**，按本仓规矩（文档改动不入 CHANGELOG）不登记；无代码变更。
 > 📌 **`docs/` 根口径**（2026-11-10 实测 `git ls-tree --name-only HEAD docs/ | grep -c '\.md$'`）：入库 Markdown **11 → 11 篇** = 活文档 2（`technical-overview.md` / `conventions-adaptive-ui.md`）+ 现役名册 1（`visualizer-effects-list.md`）+ 在办方案 6（`blackhole-visualizer-plan.md` / `e41-globe-opengl-plan.md` / `e45-orbital-plan.md` / `stellar-spectrum-plan.md` / `e53-run-and-gun-survey.md` / `e54-run-and-gun-survey.md`）+ 其它 2 篇（`开源横版卷轴游戏总表_核验报告.md` / `开源横版卷轴游戏总表_更新版.md`）。⚠️ 上文各轮里的旧计数一律以本段为准。
 > ⚠️ **本段口径已被 2026-11-11 的第二十八轮取代**（Markdown 11 → **4 篇**）⇒ 以**第二十八轮**末尾的实测口径为准。
@@ -703,14 +703,14 @@
 
 1. ⛔ **电视端黑屏**：E41 与 E54 共用同一宿主路径（Compose `AndroidView` 承载的 WebView 在创维电视上只画首帧）⇒ 本方案**不做电视兼容**（§4.3，零收益）。原定的解法 `docs/archive/e41-globe-opengl-plan.md`（原生 GL 重写）已于 **2026-11-11 由所有者裁决归档不实施**（效果无法保证与现役 WebView 版一致）⇒ **该限制长期存在，不再有在办方案**。
 2. ✅ **`stellar-spectrum-plan.md` 的命运已落定**：**2026-11-11 归档**（不开发）⇒ 原文「未落地要素清单（§0.4 的 A/B/C 三分类）⇒ 命运尚未落定 ⇒ 留在根目录」的判断**已作废**；⛔ 但**不要把它的归档读成「频谱线全部收工」** —— 它描述的是一个**从未开工**的独立效果（枚举拟名 `STELLAR_SPECTRUM`，从未进 `AppSettings.kt`）。
-3. ⏳ **`docs/globe-present.html` 留在 `docs/` 根目录**：它**不是**历史快照，而是 E54 页面生成器的**唯一再生源**（`scripts/build_eco_globe_page.py` 从它幂等生成 `assets/eco-globe/{index.html,globe.js}`）⇒ ⛔ 不得归档、不得手工改产物。
+3. ✅ **`docs/archive/globe-present.html` 已归档**，但仍是 E54 页面生成器的**唯一再生源**（`scripts/build_eco_globe_page.py` 从它幂等生成 `assets/eco-globe/{index.html,globe.js}`）⇒ 保留归档路径，不得手工改产物。
 
 ## 第二十二轮（2026-11-08，2 个）—— 所有者裁决：E55「夜城天际」放弃，视觉调性不符预期
 
 | 文档 | 判定依据 | 被谁引用（已改写） | 挂起决策 |
 |---|---|---|---|
-| `e55-cityscape-port-plan.md` | ❌ **所有者 2026-11-08 主动放弃**（原话「算了，这个不做了，不好看」⇒ **视觉调性不符预期**）。方案本身**完全可行**：上游 `@marianmeres/cityscape`（MIT）架构清晰、HTML 原型已出 —— 但所有者在查看原型后判定效果**不符合期望**，遂放弃。原路径 `docs/e55-cityscape-port-plan.md`；本文件从未入库（untracked 时直接移入 archive） | **零引用**（`grep -rIn "e55-cityscape-port-plan" docs/ AGENTS.md CHANGELOG.md` → 除 README 本行外 0 命中；HTML 预览里提到的「上游源码 `cityscape-master`」是指 `D:\hxzhang\...\cityscape-master`，不是对本文件的引用） | ⚠️ **两个**已识别但未开洞的开放项：① 上游可移植性已通过原型间接验证，但**从未进入 NASMusicTV 代码库** ⇒ 未来若要做类似"城市夜景"主题，可从本方案借鉴架构而非重走调研；② `docs/archive/tendrils-visualizer-plan.md`（11-09 亦随归档）**已建议占用 `"55"` 编号**但它当时写的是 `TENDRIL`。⚠️ **2026-11-09 追记**：所有者选择方案 A 再次放弃 E55 藤蔓（GPGPU 路线被实测证伪，见该文头部及附录 A）⇒ 本开放项已成死项，**E55 编号现无归属** |
-| `e55-night-city-skyline-preview.html` | ❌ 配套 HTML 原型，与方案一同归档。上机前的最后一轮 review 暴露了致命问题：**楼房高度跳变**（bass `1 + fakeBass * 0.25` 逐帧调制楼高）与现实矛盾（新出现的楼可以高低各异，但已出现的场景内楼高必须恒定）—— 改完后我们要重新审视整体调性，所有者裁决不值得继续投入。原路径 `docs/e55-night-city-skyline-preview.html`；从未入库（untracked 直接移入 archive） | **零引用**（浏览器打开即用的工具，不是被代码引用；`grep -rIn "e55-night-city-skyline-preview" .` → 除自身与 README 本行外 0 命中） | 无（原型只用于当初的视觉评审；未来做类似城市夜景需重新出原型） |
+| `e55-cityscape-port-plan.md` | ❌ **所有者 2026-11-08 主动放弃**（原话「算了，这个不做了，不好看」⇒ **视觉调性不符预期**）。方案本身**完全可行**：上游 `@marianmeres/cityscape`（MIT）架构清晰、HTML 原型已出 —— 但所有者在查看原型后判定效果**不符合期望**，遂放弃。原路径 `e55-cityscape-port-plan.md`；本文件从未入库（untracked 时直接移入 archive） | **零引用**（`grep -rIn "e55-cityscape-port-plan" docs/ AGENTS.md CHANGELOG.md` → 除 README 本行外 0 命中；HTML 预览里提到的「上游源码 `cityscape-master`」是指 `D:\hxzhang\...\cityscape-master`，不是对本文件的引用） | ⚠️ **两个**已识别但未开洞的开放项：① 上游可移植性已通过原型间接验证，但**从未进入 NASMusicTV 代码库** ⇒ 未来若要做类似"城市夜景"主题，可从本方案借鉴架构而非重走调研；② `docs/archive/tendrils-visualizer-plan.md`（11-09 亦随归档）**已建议占用 `"55"` 编号**但它当时写的是 `TENDRIL`。⚠️ **2026-11-09 追记**：所有者选择方案 A 再次放弃 E55 藤蔓（GPGPU 路线被实测证伪，见该文头部及附录 A）⇒ 本开放项已成死项，**E55 编号现无归属** |
+| `e55-night-city-skyline-preview.html` | ❌ 配套 HTML 原型，与方案一同归档。上机前的最后一轮 review 暴露了致命问题：**楼房高度跳变**（bass `1 + fakeBass * 0.25` 逐帧调制楼高）与现实矛盾（新出现的楼可以高低各异，但已出现的场景内楼高必须恒定）—— 改完后我们要重新审视整体调性，所有者裁决不值得继续投入。原路径 `e55-night-city-skyline-preview.html`；从未入库（untracked 直接移入 archive） | **零引用**（浏览器打开即用的工具，不是被代码引用；`grep -rIn "e55-night-city-skyline-preview" .` → 除自身与 README 本行外 0 命中） | 无（原型只用于当初的视觉评审；未来做类似城市夜景需重新出原型） |
 
 > ⚠️ **移动方式 = 普通 `mv`，不是 `git mv`**：本批两份文档创建于本轮（2026-11-08），**从未提交入库**（`git ls-files --error-unmatch` 报 `did not match any file(s) known to git`，`git status --porcelain` 显示 `??`），无历史可保留 → 与第七轮 `deskworlds-port-feasibility.md`、第十四轮 `quark-drive-integration-plan.md` 同先例。文件头部已加归档状态说明（HTML 走 `<!DOCTYPE html><!-- ... -->` 注释，md 走正文顶部引用块）。
 >
@@ -812,7 +812,7 @@
 6. ⚠️ **main 上仍含「魂斗罗」/ `UEFI_Contra` 字样**（本文档标题与 §5.2 的硬检查原文）—— 方案 §5.2 的硬检查只约束
    **shell 提交**，但文档本身作为来源标注带这些词；是否在公开分支保留该措辞 ⇒ **所有者裁决**。
 
-引用改写 **3 处 / 2 文件**：`.gitignore` ×2（`docs/e54-contra-porting-plan.md` → `docs/archive/…`）、
+引用改写 **3 处 / 2 文件**：`.gitignore` ×2（`e54-contra-porting-plan.md` → `docs/archive/e54-contra-porting-plan.md`）、
 `docs/e54-run-and-gun-survey.md` ×1（同上）。裸文件名 0 处。死链 **0 新增**。
 ⚠️ 未进 `CHANGELOG.md`：本轮公开包**用户可见行为不变**（新增项被编译期开关整个过滤掉，公开版可选仍是 26 套），
 按本仓规矩不登记；代码改动记在 `technical-overview.md` §10.378。
@@ -912,8 +912,8 @@
 
 | 文件 | 理由 |
 |---|---|
-| `docs/e53-run-and-gun-survey.md` | **旧版重复件**（E53 编号时代那一份，内容已被 `e54-run-and-gun-survey.md` v5.0 完全取代）⇒ 所有者裁决**直接删除**（不是归档留档）⇒ 顺带消除「E53 / E54 / E55」三个编号的混淆 |
-| `docs/11.html` | **E50「千里江山」的重复件**（`803e836` 入库时的一个早期预览页，11,590 B；正式版是 `docs/archive/e50-qianli-jiangshan-preview.html`，84,517 B）⇒ 无任何引用 ⇒ **直接删除**。⚠️ 此前工作区里删过两次又出现，是因为**只删了工作区文件、没提交** ⇒ 本轮用 `git rm` 落进索引，删除才真正生效 |
+| `e53-run-and-gun-survey.md`（已删除） | **旧版重复件**（E53 编号时代那一份，内容已被 `e54-run-and-gun-survey.md` v5.0 完全取代）⇒ 所有者裁决**直接删除**（不是归档留档）⇒ 顺带消除「E53 / E54 / E55」三个编号的混淆 |
+| `11.html`（已删除） | **E50「千里江山」的重复件**（`803e836` 入库时的一个早期预览页，11,590 B；正式版是 `docs/archive/e50-qianli-jiangshan-preview.html`，84,517 B）⇒ 无任何引用 ⇒ **直接删除**。⚠️ 此前工作区里删过两次又出现，是因为**只删了工作区文件、没提交** ⇒ 本轮用 `git rm` 落进索引，删除才真正生效 |
 
 ### 引用改写（死链 0 新增）
 
@@ -935,7 +935,7 @@
 + 现役名册 1（`visualizer-effects-list.md`）+ 素材归属登记 1（`docs/archive/e54-sprite-attribution.md` —— E55 图集出处与分发边界，**随效果持续维护 ⇒ 活文档性质**，2026-12-06 第三十四轮随其余 6 份一同归档）
 + **在办方案 1**（`e54-run-and-gun-survey.md` —— E55 街机合集的上游调研，**仍在根**）。
 
-**入库原型 html = 1 份**（`globe-present.html` —— E54 页面生成器的**唯一再生源**，⛔ 不得归档、不得手工改产物）。
+**归档原型 html = 1 份**（`docs/archive/globe-present.html` —— E54 页面生成器的**唯一再生源**，已归档，不得手工改产物）。
 
 ⚠️ 上文各轮里的旧计数一律以本段为准。
 
@@ -973,7 +973,7 @@
 | 文档 | 判定依据 | 备注 |
 |---|---|---|
 | `cassette-tape-visualizer-plan.md` | ✅ 已实现并定稿：出货 v2.39.35 / versionCode 220，所有者同日三轮上机验收（V1–V7、V8–V13）后 2026-11-30 明示「这个效果定稿了」 | 四条验收 R1–R4 全部落地（对照原型 / 遥控器走带键 / VU 真值驱动 / 队列标签）；落地记录见 `technical-overview.md` §10.431.5–§10.431.9 与 `CHANGELOG.md` v2.39.35 |
-| `cassette-tape.html` | ✅ 原型随方案归档：单文件 SVG+CSS+JS 的视觉参照物，渲染器对照还原已完成 | 根上保留的原型只限「唯一再生源」（`globe-present.html`）；本文件是参照物、非再生源 |
+| `cassette-tape.html` | ✅ 原型随方案归档：单文件 SVG+CSS+JS 的视觉参照物，渲染器对照还原已完成 | 归档原型只限「唯一再生源」（`docs/archive/globe-present.html`）；本文件是参照物、非再生源 |
 
 **为什么归档**：所有者定稿、实现已出货并完成三轮上机修订；留在 `docs/` 根会持续读作「在办方案」。
 

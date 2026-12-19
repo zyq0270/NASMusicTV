@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,6 +51,9 @@ import com.nasmusic.tv.util.QrCodeGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 歌单扫码上传弹窗（阶段5.5，替代 SAF 文件选择器）
@@ -134,8 +136,8 @@ fun PlaylistImportUploadDialog(
                     .then(responsiveDialogSize(560.dp))
                     .heightIn(max = maxHeight - 32.dp)
                     .verticalScroll(rememberScrollState())
-                    .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                    .padding(28.dp),
+                    .background(NasMusicColors.Surface, FlatShape.lg)
+                    .padding(FlatSpace.s6),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -167,19 +169,15 @@ fun PlaylistImportUploadDialog(
                         // URL 可点击：直接打开浏览器访问上传页（手机端便捷操作）
                         FocusableSurface(
                             onClick = { LinkUtils.openInBrowser(context, url) },
-                            shape = RoundedCornerShape(6.dp),
-                            focusedScale = 1.05f,
-                            animationDurationMs = 150,
-                            containerColor = NasMusicColors.Primary.copy(alpha = 0.08f),
-                            focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+                            shape = FlatShape.xs,
+                            animationDurationMs = FlatMotion.QUICK,
                             contentColor = NasMusicColors.Primary,
-                            focusedContentColor = NasMusicColors.TextPrimary
-                        ) {
+                            ) {
                             Text(
                                 text = url,
                                 color = NasMusicColors.Primary,
                                 fontSize = FontSize.small(),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s1)
                             )
                         }
                     }
@@ -198,7 +196,7 @@ fun PlaylistImportUploadDialog(
 
                 // 关闭按钮
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)
                 ) {
                     FocusableSurface(
                         onClick = { onDismiss() },
@@ -206,13 +204,9 @@ fun PlaylistImportUploadDialog(
                             .width(120.dp)
                             // 44dp 在竖屏只有 36.1 物理 dp ❌ → §2.7 换算抬到 56dp
                             .height(portraitTouchTarget(44.dp)),
-                        shape = RoundedCornerShape(8.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 120,
-                        containerColor = NasMusicColors.Primary,
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
-                        contentColor = NasMusicColors.OnPrimary,
-                        focusedContentColor = NasMusicColors.OnPrimary,
+                        shape = FlatShape.sm,
+                        animationDurationMs = FlatMotion.QUICK,
+                        contentColor = NasMusicColors.Primary,
                         focusRequester = closeFocusRequester,
                         requestFocusOnLaunch = true
                     ) {

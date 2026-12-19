@@ -35,6 +35,7 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.launch
 import com.nasmusic.tv.backend.download.model.stateOfSong
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /** 歌曲列表 Tab（原 LibraryScreen SongsTab，含分页加载，逻辑逐行搬迁） */
 @Composable
@@ -115,11 +116,11 @@ internal fun SongsTab(
             text = titleText,
             color = NasMusicColors.TextPrimary,
             fontSize = FontSize.subtitle(),
-            modifier = Modifier.padding(bottom = 12.dp)
+            modifier = Modifier.padding(bottom = FlatSpace.s3)
         )
         if (songs.isEmpty() && !songsPaging.isLoading && !isSearching) {
             Box(
-                modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = FlatSpace.s6),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -133,8 +134,8 @@ internal fun SongsTab(
                 state = listState,
                 columns = songGridColumns(),
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
             ) {
                 itemsIndexed(songs, key = { index, it -> "${index}_${it.id}" }) { index, song ->
                     UnifiedSongRow(
@@ -157,7 +158,7 @@ internal fun SongsTab(
                 if (songsPaging.isLoading) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(FlatSpace.s4),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(

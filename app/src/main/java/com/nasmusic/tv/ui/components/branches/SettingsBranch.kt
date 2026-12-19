@@ -417,8 +417,6 @@ internal fun SettingsBranchContent(
                     val equalizerPreset by viewModel.equalizerPreset.collectAsState(initial = com.nasmusic.tv.data.model.EqualizerPreset.NORMAL)
                     // v2.36.0 屏幕方向（L1 全局策略）
                     val screenOrientation by viewModel.prefs.display.screenOrientation.collectAsState(initial = "auto")
-                    // v2.39.7 焦点高亮开关（初值必须与偏好默认值一致：true，否则进页瞬间会闪一下）
-                    val focusHighlightEnabled by viewModel.prefs.display.focusHighlightEnabled.collectAsState(initial = true)
                     // v2.39.45：照片墙运行态 + 动作构造下沉（MethodTooLarge 根治）
                     val (photoWallRuntime, photoWallActions) = rememberPhotoWallState(viewModel, coroutineScope)
                     // T8b：剩余空间（CACHE「占用与存储」首行）
@@ -443,8 +441,6 @@ SettingsScreenParams(
                         onChangeScreenOrientation = { value ->
                         coroutineScope.launch { viewModel.prefs.display.setScreenOrientation(value) }
                         },
-                        focusHighlightEnabled = focusHighlightEnabled,
-                        onChangeFocusHighlight = { viewModel.updateFocusHighlightEnabled(it) },
                         settings = settings,
                         onChangeThemeMode = { viewModel.updateThemeMode(it) },
                         onToggleAutoPlayNext = { viewModel.updateAutoPlayNext(it) },
@@ -468,6 +464,9 @@ SettingsScreenParams(
                         onSetCacheLimit = viewModel::setRoadmapCacheLimit,
                         onSetOfflinePolicy = { viewModel.setOfflinePolicy(it) },
                         onOpenEqualizer = { viewModel.navVM.navigateTo(Screen.Equalizer) },
+                        onOpenNetdisk = { viewModel.navVM.navigateTo(Screen.Netdisk) },
+                        onOpenServerPlaylists = { viewModel.navVM.navigateTo(Screen.PlaylistManagement) },
+                        onPushLocalPlaylists = null,
                         onOpenPlayStats = { viewModel.navVM.navigateTo(Screen.PlayStats) },
                         quickPickStats = viewModel.quickPickStats.collectAsState(initial = emptyList()).value,
                         quickPickCategories = viewModel.quickPickCategories,

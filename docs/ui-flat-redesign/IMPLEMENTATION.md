@@ -1,11 +1,14 @@
 # NASMusicTV 扁平化 UI · 开发实施手册
 
-> 配套方案：[README.md](./README.md)（v1.11 设计决策与实施计划）· [index.html](./index.html)（可视化原型）
+> 配套方案：[FINAL-SPEC.md](./FINAL-SPEC.md)（最终开发规格）· [README.md](./README.md)（v1.11 历史）· [prototype.html](./prototype.html)（视觉）
 > 本手册定位：**把方案翻译成可直接开工的工程产物**。方案回答"为什么 / 做成什么样"，本手册回答"第几步、改哪个文件、写什么代码、跑什么命令算过"。
 > 基线：`main` / `versionName 2.39.52` / `versionCode 237`；所有数字由 `scripts/audit_ui_token_drift.py`（见 [§9 审计脚本](#9-审计脚本完整可落盘)）在该基线上实测。
-> 逐 call-site 明细见 [SITES.md](./SITES.md)（94 文件 / 265 圆角 / 497 padding / 114 spacedBy / 119 focusScale / 126+121 焦点色 / 46 符号）。
+> 逐 call-site 明细见 [SITES.md](./SITES.md)（94 文件 / 265 圆角 / 497 padding / 114 spacedBy / 123 focusScale / 126+121 焦点色 / 46 符号）。
 >
 > ⚠️ **本手册是实施规格，不是已完成代码**。`FlatTokens.kt` / 审计脚本 / 门禁测试在本文给出完整可落盘代码，需要按 Phase 0 步骤创建；创建后本手册的代码块即为唯一真源。
+
+> ⛔ **v1.12 最终基线（2026-12-18）**：本手册 v1.11 的 `FocusEmphasis` / `focusEmphasis` / `highlightEnabled` / `focusedScale` / 按钮样式档已作废。**开发以 [FINAL-SPEC.md](./FINAL-SPEC.md) 为准**；本文保留步骤 / 脚本 / 门禁骨架，冲突处以 FINAL-SPEC 为准。
+> 配套：[FINAL-SPEC.md](./FINAL-SPEC.md)（最终开发规格）· [README.md](./README.md)（历史）· [prototype.html](./prototype.html)（视觉）· [SITES.md](./SITES.md)（call-site）。
 
 ---
 
@@ -15,7 +18,7 @@
 - [1. 开工前决策清单（Go / No-Go）](#1-开工前决策清单go--no-go)
 - [2. Phase 0 · 基线与脚手架](#2-phase-0--基线与脚手架)
 - [3. Phase 1 · 全局 token 替换](#3-phase-1--全局-token-替换)
-- [4. Phase 2 · 焦点与控件态](#4-phase-2--焦点与控件态)
+- [4. Phase 2 · 控件纯扁平 + 焦点](#4-phase-2--控件纯扁平--焦点)
 - [5. Phase 3 · 区块重排](#5-phase-3--区块重排)
 - [6. Phase 4 · 我的 / 队列 / 连接](#6-phase-4--我的--队列--连接)
 - [7. Phase 5 · 搜索弹层 / 浅色 / 性能](#7-phase-5--搜索弹层--浅色--性能)
@@ -34,9 +37,9 @@
 
 | 文档 | 回答什么 | 谁读 |
 |---|---|---|
-| `README.md` | 为什么改、改成什么样、11 轮裁决的来龙去脉 | 决策者 / 评审 |
-| `index.html` | 视觉长什么样（可玩原型、逐屏前后对比） | 设计 / 所有者 |
-| **本手册** | 先做什么、改哪个文件、写什么代码、怎么验 | **开发者** |
+| **`FINAL-SPEC.md`** | **最终开发基线**：最终形态、组件、页面、接口、阶段、门禁、验收 | **开发者 / 评审** |
+| `README.md` | 为什么改、改成什么样、11 轮裁决的来龙去脉（历史） | 决策者 / 评审 |
+| **本手册** | 先做什么、改哪个文件、写什么代码、怎么验（步骤骨架） | **开发者** |
 | `SITES.md` | 每一处 token 漂移在哪个文件哪一行 | 开发者（按值批量改时查） |
 
 ### 三条执行纪律
@@ -47,24 +50,42 @@
 
 ### 开工前置条件（不满足则停）
 
-- [ ] 已读 [README.md](./README.md) §0 / §3 / §4 / §5 / §8，已看 [index.html](./index.html) 逐屏对比。
-- [ ] §1 决策清单三项全部有明确结论（焦点默认档的真机原型可在 Phase 0 内做，但责任人要定）。
+- [ ] 已读 [FINAL-SPEC.md](./FINAL-SPEC.md) §0 / §1 / §3 / §4 / §6 / §7；README 仅作历史参考，已看 [prototype.html](./prototype.html) 三形态。
+- [ ] §1 的 D1 / D2 / D3 均已收口（v1.12；D3 本期完成）。
 - [ ] 本机可构建：`JAVA_HOME`、`local.properties` 两开关、`keystore.properties`（含 `cryptoPassphrase`）已就位（见 `AGENTS.md`）。
 - [ ] 视觉基线采集责任人已定：电视截图由**所有者本人拍摄**（代理不得自主操作电视），手机 `adb screencap` 取证。
 
 ---
 
+### v1.12 代码差异（先读）
+
+| 项 | v1.11 | v1.12 强制 |
+|---|---|---|
+| FlatTokens | 含 `FocusEmphasis` / `LocalFocusEmphasis` | 删除；`FlatFocus` 只留 `ringWidth=3dp` / `barWidth=3dp` |
+| FocusableSurface | `focusedScale` / `focusedContainerColor` / halo | 透明底、`focusedScale=1f`、`pressedScale=1f`、焦点不变色、3dp 环 |
+| 偏好 | `focusEmphasis` / `highlightEnabled` / `animationsEnabled` | 全部删除；不新增 `uiStyle` |
+| 搜索 | 弹层复用 `SearchTab` + 结果；per-tab 过滤 | 弹层只做输入/来源/最近/关闭；结果落曲库 tab；per-tab 过滤删除 |
+| 我的 | 3 tab + 快捷链接 | 3 tab + 播放全部 + 管理歌单；手机端去头部队列/设置 |
+| 艺术家 | 单内容 | 专辑/歌曲 tab |
+| 竖屏播放 | MiniPlayer | 无 MiniPlayer；五键底栏 |
+| 设置 | 12 分区 | 48 卡（47 + 歌单卡）；缓存 4 统计；歌单卡服务端歌单/推送；百度网盘卡浏览网盘 |
+| 门禁 | 旧 7 项 | 新增 PureFlat/NoFocusScale/SearchFlow/MineTabs/ArtistTabs/PortraitNowPlaying/SettingsCoverage |
+
+> 完整代码契约见 FINAL-SPEC §6；本节只列差异，避免误用旧片段。
+
+---
+
 ## 1. 开工前决策清单（Go / No-Go）
 
-方案 v1.11 已裁决 9 条（E61–E69），但仍有 3 项**明确留给开工时定**。这三项不阻塞 Phase 0/1 的 token 工作，但必须在对应 Phase 开工前有结论。
+v1.12 后 D1 / D2 / D3 全部收口，不再有待定项。
 
-| # | 待决策 | 方案落点 | 何时必须定 | 决策所需的输入 | 建议 |
-|---|---|---|---|---|---|
-| D1 | 「焦点强调」默认档 = `OUTLINE` 还是 `OUTLINE_AND_SCALE` | §4.6 / E61 / §9.3 | Phase 2 接入设置项前（Phase 0 做原型） | 基准机（创维 5.1.1）3 米距离实测：`OUTLINE`（无柔光带）能否一眼看到焦点 | 先做原型测；看不见就默认 `OUTLINE_AND_SCALE`，**不得先删后判通过** |
-| D2 | 「为你推荐」= 两子行（随心听 + 智能电台）还是合并单行 | §5.3 / 附录 E-1 | Phase 3 首页重排前 | 两源不同源：`randomSongs` vs `smartRadioBatch`，且"换一批"只属后者 | 保守取**两子行**，避免把不同数据源塞进一个组件；合并需额外理由 |
-| D3 | 均衡器 BACK 来源记忆（从播放页进入后应回播放页）是否本期做 | §5.5 / 附录 E-2 | Phase 3 播放页收尾前 | `Screen.Equalizer` 已存在、入口在设置→播放；BACK 现回设置 | 属 I8 来源记忆推广的一部分，建议**本期做**（`detailOrigin` 现成机制，成本低） |
+| # | 决策 | 状态 / 结论 | 落点 |
+|---|---|---|---|
+| D1 | 焦点强调默认档 | **已关闭**（v1.12 / E71 / E78）：固定 3dp 描边、无缩放、无柔光带；不接设置项，不做真机二选一 | FINAL-SPEC §2.6 / §6.2 |
+| D2 | 为你推荐 | **已关闭**（FINAL-SPEC §4.1）：保留两子行（随心听 + 智能电台），不合并 | FINAL-SPEC §4.1 |
+| D3 | 均衡器 BACK 来源记忆（从播放页进入后应回播放页） | **已关闭（本期完成）**：新增 `equalizerOrigin`；从设置→播放或播放页进入，BACK 回来源；无来源回设置 | FINAL-SPEC §4.12 / §5.6 / §6.1 |
 
-> 这三项都不是"设计没想清楚"，是**方案刻意留给实测/产品判断**的口子。决策写进本表（打勾 + 结论），不要留在聊天记录里。
+> D3 已按「本期完成」写入 FINAL-SPEC §4.12 / §5.6；`AppRoot` 不再把 `Screen.Equalizer` 固定回设置。
 
 ---
 
@@ -80,18 +101,18 @@
 | 1 | 创建 `ui/theme/FlatTokens.kt`（代码见 §2.2） | 编译通过 |
 | 2 | `NasPalette` 追加 `hairline` / `hairlineStrong` 两字段 + 深浅两套值（§2.3） | `ThemeContrastTest` 新断言绿 |
 | 3 | `NasMusicColors` 追加两个 composable getter（§2.3） | 编译通过 |
-| 4 | 新增 `LocalFocusEmphasis`（`compositionLocalOf`，§2.4） | 编译通过 |
-| 5 | 新增 `FocusEmphasis` 枚举 + 档位→三元组映射（§2.4） | 单测断言三元组 |
+| 4 | **确认不新增** `LocalFocusEmphasis`；焦点固定描边（v1.12 / E71） | `grep LocalFocusEmphasis` = 0 |
+| 5 | **确认不新增** `FocusEmphasis`；`FlatFocus` 只留 `ringWidth` / `barWidth` | `grep FocusEmphasis` = 0 |
 | 6 | 新增 `Modifier.flatFocusBar()`（§2.5） | 编译通过 |
 | 7 | `FocusableSurface` 内部默认值改读 token（**签名不变**，§2.6） | 现有 39 个契约测试跑绿 |
 | 8 | `ThemeContrastTest` 扩 hairline 深/浅断言（§10.1） | 新断言绿 |
 | 9 | 创建 `scripts/audit_ui_token_drift.py`（§9） | 输出与 §0 数字一致 |
 | 10 | 创建 `FlatTokenLiteralGateTest`（§10.2） | 当前代码应**红**（有待改字面量）；先登记白名单机制 |
 | 11 | 创建 `NoSymbolGlyphInTextTest`（§10.3） | 同上 |
-| 12 | 新增偏好 `focusEmphasis` + 备份可空解析（§2.7） | `ThemeBackupCompatTest` 补例绿 |
-| 13 | 删除死偏好 `animationsEnabled`（§2.8） | 编译通过、无残留引用 |
+| 12 | **删除** `highlightEnabled` / `focusEmphasis` 偏好与设置行（§2.7） | `grep` 残留 = 0；`ThemeBackupCompatTest` 绿 |
+| 13 | 删除死偏好 `animationsEnabled`（§2.7） | 编译通过、无残留引用 |
 | 14 | 采集视觉基线到 `docs/snapshot/v2.40-flat/`（§2.9） | 16 页 × 3 形态齐 |
-| 15 | 对账 icons 版本 + `AutoMirrored` 类名（§2.10） | 版本写进 README §4.5 |
+| 15 | 对账 icons 版本 + `AutoMirrored` 类名（§2.8） | 版本写进 README §4.5 |
 
 ### 2.2 `FlatTokens.kt`（完整可落盘）
 
@@ -100,23 +121,19 @@
 package com.nasmusic.tv.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * 扁平化风格令牌（唯一真源）—— 方案 §4。
+ * 扁平化风格令牌（唯一真源）—— FINAL-SPEC §2。
  *
- * ⛔ 业务文件不得再写圆角 / 间距 / 时长 / 焦点缩放的裸字面量，
- *    门禁见 FlatTokenLiteralGateTest。
- * ⛔ 本文件不新增任何颜色值：颜色一律来自 NasPalette（含本次追加的
- *    hairline / hairlineStrong 两档；⛔ 不新增 surface3，E62）。深色既有 hex 冻结不动。
+ * ⛔ 业务文件不得再写圆角 / 间距 / 时长 / 焦点缩放的裸字面量。
+ * ⛔ 本文件不新增颜色值：颜色来自 NasPalette（hairline / hairlineStrong；不新增 surface3）。
+ * ⛔ 焦点固定描边：3dp 环 + 行左 3dp 条；无 halo、无缩放（v1.12 / E71）。
  */
 object FlatShape {
     val none = RoundedCornerShape(0.dp)              // 通栏条、分隔
-    val xs   = RoundedCornerShape(4.dp)              // 徽标、标签、来源角标
-    val sm   = RoundedCornerShape(8.dp)              // 按钮、输入、封面、图标底板
+    val xs   = RoundedCornerShape(4.dp)              // 徽标、角标
+    val sm   = RoundedCornerShape(8.dp)              // 按钮、输入、封面
     val md   = RoundedCornerShape(14.dp)             // 卡片、弹层（半径档，不属 4dp 栅格）
     val lg   = RoundedCornerShape(20.dp)             // 大容器（设置侧栏、对话框）
     val pill = RoundedCornerShape(percent = 50)      // 开关、chip、圆形头像
@@ -128,53 +145,27 @@ object FlatSpace {
 }
 
 object FlatMotion {
-    const val INSTANT  = 90    // 按压反馈、开关滑块
-    const val QUICK    = 150   // 焦点态切换、hover
+    const val INSTANT  = 90    // 按压反馈
+    const val QUICK    = 150   // 焦点态切换
     const val STANDARD = 220   // tab 滑动、卡片展开
 }
 
 object FlatFocus {
     val ringWidth = 3.dp       // ⛔ 不降到 2dp（FocusIndicator.kt:78 实测结论）
     val barWidth  = 3.dp       // 列表行左指示条
-    val emphasisScale = 1.08f  // OUTLINE_AND_SCALE 档
-    val pressScale = 0.98f     // 触屏按下；TV 沿用现状 0.96f 直到 §9.3 确认
+    // ⛔ 不设 haloWidth / emphasisScale：固定描边、无柔光带、无缩放（v1.12 / E71）
 }
 
 object FlatIconSize {
     val small  = 16.dp
     val medium = 20.dp
     val large  = 24.dp
-    // TV 侧 ×1.25 → 20 / 25 / 30（进 token，不留字面量）
     val smallTv  = 20.dp
     val mediumTv = 25.dp
     val largeTv  = 30.dp
 }
 
-/**
- * 焦点强调两档（v1.11 / E61）—— 档位 → 三元组，写死在这里，别散落。
- * ⛔ 不设"关"档：焦点默认必须可见（E13 远距可视结论）。
- */
-enum class FocusEmphasis {
-    OUTLINE,             // (ring=3dp, halo=0,    scale=1.0)
-    OUTLINE_AND_SCALE;   // (ring=3dp, halo=7dp,  scale=1.08)
-
-    val ringWidth: Dp get() = FlatFocus.ringWidth
-    val haloWidth: Dp get() = when (this) {
-        OUTLINE -> 0.dp
-        OUTLINE_AND_SCALE -> 7.dp
-    }
-    val haloAlpha: Float get() = when (this) {
-        OUTLINE -> 0f
-        OUTLINE_AND_SCALE -> 0.26f
-    }
-    val scale: Float get() = when (this) {
-        OUTLINE -> 1.0f
-        OUTLINE_AND_SCALE -> FlatFocus.emphasisScale
-    }
-}
-
-/** ⛔ 用 compositionLocalOf 而非 staticCompositionLocalOf：开关切换只重组读取者，不整屏闪（理由同 LocalHighContrast 的 L18 注释）。 */
-val LocalFocusEmphasis = compositionLocalOf { FocusEmphasis.OUTLINE }
+// ⛔ 不新增 FocusEmphasis / LocalFocusEmphasis / focusEmphasis（v1.12 / E71/E72）。
 ```
 
 > **为什么 `FlatShape` 用 `Shape` 而不是 `Dp`**：`RoundedCornerShape` 是 Compose `Shape`，业务代码写 `shape = FlatShape.md`；门禁扫的是创建处的裸 `RoundedCornerShape(14.dp)`，集中到本文件后由白名单放行。
@@ -221,28 +212,10 @@ val LocalFocusEmphasis = compositionLocalOf { FocusEmphasis.OUTLINE }
 
 > **1,466 个既有 `NasMusicColors.X` 调用点零改动**——只追加，不改名。
 
-### 2.4 `LocalFocusEmphasis` 接入主题
+### 2.4 焦点常量（v1.12：不新增 CompositionLocal）
 
-`NASMusicTVTheme`（`Theme.kt:522`）的 `CompositionLocalProvider` 增加一项。偏好值从调用方传入：
-
-```kotlin
-@Composable
-fun NASMusicTVTheme(
-    darkTheme: Boolean = true,
-    focusEmphasis: FocusEmphasis = FocusEmphasis.OUTLINE,   // 新增；由 MainActivity 从偏好读
-    content: @Composable () -> Unit
-) {
-    // ...既有 palette / colorScheme / lyricsTheme / isHighContrast 计算不变...
-    CompositionLocalProvider(
-        LocalNasPalette provides palette,
-        LocalLyricsTheme provides lyricsTheme,
-        LocalHighContrast provides isHighContrast,
-        LocalFocusEmphasis provides focusEmphasis,          // 新增
-    ) { /* MaterialTheme 不变 */ }
-}
-```
-
-`MainActivity` 从 DataStore 读 `focusEmphasis` 传入（见 §2.7）。
+> ⛔ 不再新增 `LocalFocusEmphasis` / `FocusEmphasis` / `focusEmphasis`。焦点固定 3dp 描边，无 halo、无缩放。
+> 最终常量见 FINAL-SPEC §6.2；`FlatFocus` 只有 `ringWidth` / `barWidth`。
 
 ### 2.5 `Modifier.flatFocusBar()`（加在 FocusIndicator.kt）
 
@@ -277,71 +250,29 @@ fun Modifier.flatFocusBar(
 
 ### 2.6 `FocusableSurface` 内部改造（签名不变）
 
-现状（`FocusableSurface.kt:110-131`）默认值：
+v1.12 默认值（最终；完整契约见 FINAL-SPEC §6.3）：
 
 ```kotlin
-    focusedScale: Float = 1.08f,
-    containerColor: Color = NasMusicColors.Surface,
-    focusedContainerColor: Color = NasMusicColors.Primary.copy(alpha = 0.2f),
-    focusedContentColor: Color = ButtonColors.FocusedContent,
+focusedScale: Float = 1f
+pressedScale: Float = 1f
+containerColor: Color = Color.Transparent
+focusedContainerColor: Color = Color.Transparent
+focusedContentColor: Color = contentColor   // 焦点不变色
 ```
 
-改为（**只改默认值来源 + 缩放驱动**）：
+- 焦点环固定 3dp；不读 `FocusEmphasis`；不传 halo。
+- 逐页删除 123 处 `focusedScale`（119 数值 + 4 token 表达式）、126 处 `focusedContainerColor`、121 处 `focusedContentColor` 显式覆盖。
+- `pressedScale` 保留参数但固定 1f；按压走内容色/透明度 150ms，不做 `graphicsLayer` 缩放。
 
-```kotlin
-@Composable
-fun FocusableSurface(
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-    shape: Shape = FlatShape.sm,                                       // 圆角 token
-    focusedScale: Float? = null,                                       // null = 读 FocusEmphasis
-    animationDurationMs: Int = FlatMotion.QUICK,                       // 动效 token
-    containerColor: Color = NasMusicColors.Surface,                    // = surface1
-    focusedContainerColor: Color? = null,                              // null = surface2 实底
-    contentColor: Color = ButtonColors.DefaultContent,
-    focusedContentColor: Color? = null,                                // null = 不变色（TextPrimary）
-    pressedScale: Float = 0.96f,                                       // 现状值，TV 保持
-    // ...其余参数签名不变...
-) {
-    val emphasis = LocalFocusEmphasis.current
-    val effectiveScale = focusedScale ?: emphasis.scale
-    val effectiveFocusContainer = focusedContainerColor ?: NasMusicColors.SurfaceVariant  // surface2
-    val effectiveFocusContent = focusedContentColor ?: NasMusicColors.TextPrimary
-    // activeFocus 判据不变（shouldShowFocusVisuals），动画驱动不变，focusRing 调用改为：
-    //   .focusRing(shape, color, visible, ringWidth = emphasis.ringWidth, haloWidth = emphasis.haloWidth)
-    // ⚠️ focusRing 的 haloAlpha 目前硬编码 0.26f（FocusIndicator.kt:471）；OUTLINE 档 haloWidth=0
-    //    时 .border(0.dp, ...) 不画，无需额外分支。OUTLINE_AND_SCALE 档沿用 0.26f。
-}
-```
+### 2.7 删除旧焦点 / 动画偏好 + 备份兼容
 
-> ⛔ **签名里 `focusedScale` 改 `Float?` 是唯一允许的签名变化**——它让"显式传参"（119 处）与"读 token"区分开。145 个调用点里显式传值的在 Phase 2 逐个删掉（改为不传 → null → 读档位）。
-> ⚠️ 若不想动签名（保守派），可保留 `Float = 1.08f` 但**改默认值来源**：`focusedScale: Float = LocalFocusEmphasis.current.scale`（Composable 默认参数可调用 composable）——但显式传参的 119 处仍要在 Phase 2 删。两种做法二选一，写进提交说明。
+v1.12 删除：
 
-### 2.7 `focusEmphasis` 偏好 + 备份兼容
+- `FocusVisualPreference.highlightEnabled`（12 处）+ `AppPreferences.focusHighlightEnabled` / `setFocusHighlightEnabled`（24 处）+ `GeneralSettingsSection.kt:104` 设置行。
+- `animationsEnabled`（`AppSettings.kt:36` + `AppPreferences.kt:1051/1162/2647` + `PlayerPrefs.kt:41`）。
+- **不新增** `focusEmphasis`；不建 `uiStyle`。
 
-`AppSettings.kt` 增加偏好键（仿 `themeMode` 的 enum + resolve 模式）：
-
-```kotlin
-// data/prefs/AppSettings.kt
-enum class FocusEmphasisPref(val token: FocusEmphasis) {
-    OUTLINE(FocusEmphasis.OUTLINE),
-    OUTLINE_AND_SCALE(FocusEmphasis.OUTLINE_AND_SCALE);
-    companion object {
-        fun fromName(name: String?): FocusEmphasisPref =
-            entries.firstOrNull { it.name == name } ?: OUTLINE
-    }
-}
-```
-
-`AppPreferences.kt`：
-- 新增 `private val keyFocusEmphasis = stringPreferencesKey("focus_emphasis")`（约 `:727` 附近，`keySearchHistory` 旁）。
-- 读：`Settings` data class 加 `focusEmphasis: String? = null`；读取处（`:1044-1051`）加 `focusEmphasis = prefs[keyFocusEmphasis]`。
-- 写：新增 `suspend fun setFocusEmphasis(v: FocusEmphasisPref)`。
-- 备份恢复（`:2641-2647`）：`val focus = FocusEmphasisPref.fromName(settings.focusEmphasis)` → `prefs[keyFocusEmphasis] = focus.name`。**必须可空解析**（老备份无该字段），仿 `resolveThemeMode` 的处理。
-
-> ⛔ `highlightEnabled` 旧键按 E61 **删除**（24 处引用 + `GeneralSettingsSection.kt:104` 设置行 + `FocusIndicator.kt:119-126,359`），备份恢复时忽略旧字段，不留"关"态。
-> ⛔ `animationsEnabled`（`AppSettings.kt:36` + `AppPreferences.kt:1051/1162/2647` + `PlayerPrefs.kt:41`）按 E66 **删除**，不引入动画开关。
+备份恢复：老备份中的 `focusEmphasis` / `highlightEnabled` / `animationsEnabled` 字段一律忽略；`ThemeBackupCompatTest` / `BackupGsonTest` 补“旧字段被忽略”用例。
 
 ### 2.8 icons 版本实证（Phase 0 第 15 步）
 
@@ -362,7 +293,7 @@ enum class FocusEmphasisPref(val token: FocusEmphasis) {
 
 - [ ] `FlatTokens.kt` / 审计脚本 / 三个门禁测试已落盘并纳入版本控制。
 - [ ] `NasPalette` 两字段 + 对比度断言绿（深/浅各自过）。
-- [ ] 偏好 `focusEmphasis` 读写 + 备份兼容绿；`animationsEnabled` / `highlightEnabled` 残留 grep = 0。
+- [ ] 旧偏好残留 grep = 0（`focusEmphasis` / `highlightEnabled` / `animationsEnabled`）；备份兼容绿。
 - [ ] 48 张基线截图到位。
 - [ ] `./gradlew test` 绿（门禁测试此时应红——因为还有待改字面量；把已知违规登记进白名单后转绿，白名单是"待办清单"不是"永久豁免"）。
 
@@ -489,7 +420,7 @@ private fun AppTextStyle(size: TextUnit, weight: FontWeight, color: Color,
 | `NasMusicBrushes.coverGlow`（播放页封面下） | 移除，纯色阶留白 |
 | `NasMusicBrushes.pageBackground` 渐变 | 控制层改 `NasMusicColors.Background`（= surface0） |
 | `NasMusicBrushes.progressBar` 渐变 | 分段实色：已播主色 / 缓冲 20% 主色 / 未播 hairline |
-| `PlayerControls` 发光描边按钮 | 实底主色圆 |
+| `PlayerControls` 发光描边按钮 | 透明底；主播放键用主色图标 + 焦点 3dp 环 |
 | `VinylCover` 自绘阴影 | 1px hairline |
 | `Surface.copy(alpha=0.5f)` 容器类 | 实底色阶；遮罩类保留 |
 
@@ -507,51 +438,58 @@ git diff --stat                          # 每域一个提交
 
 ---
 
-## 4. Phase 2 · 焦点与控件态
+## 4. Phase 2 · 控件纯扁平 + 焦点
 
-> 目标：全应用焦点态只有一种表达（`surface2` 实底 + 主色 3dp 内描边 + 列表行 3dp 左指示条），文字不变色。
-> 提交：`feat(ui-flat): phase2 focus states`。**v1.10 复核人日 3.0**（E44：247 处显式焦点色参数 + tv-material 自带焦点面 + 39 契约测试）。
+> 目标：**控件**默认透明、无边框；焦点固定 3dp 主色环 + 列表行左 3dp 条；**无缩放、无柔光带**；**容器**（卡片/面板/输入框/弹层）保留 1px `hairline`。提交：`feat(ui-flat): phase2 focus states`。
+> 完整规格见 [FINAL-SPEC.md](./FINAL-SPEC.md) §2.7 / §3 / §6.3；本节只列施工清单。
 
-### 4.1 焦点面清单（必须全清，否则只改默认值不生效）
+### 4.1 必须清理的显式焦点参数
 
 | 类别 | 数量 | 明细 | 改法 |
 |---|---|---|---|
-| 显式 `focusedContainerColor=` | **126**（其中 95 处 `Primary.copy(alpha=…)`） | SITES F | 删除，走默认 `surface2` |
-| 显式 `focusedContentColor=` | **121** | SITES F | 删除，走默认 `TextPrimary`（不变色） |
-| 直接 `focusRing(` | 5（`UnifiedSongRow.kt:325/681/731` 等） | SITES G | 走 `FocusableSurface` 内部，或改读 `FocusEmphasis` |
-| 显式 `focusedScale` | 119 | SITES D | 删除，走 `FocusEmphasis` |
-| `androidx.tv.material3` 自带焦点面 | 6 页：Equalizer / Karaoke / MV / ServerConnect / PlayerControls / LibraryBranch | 人工 | 只改控制层，用 `FlatFocus` 参数覆盖 |
+| 显式 `focusedContainerColor=` | **126**（其中 95 处 `Primary.copy(alpha=…)`） | SITES F | 删除，走默认透明 |
+| 显式 `focusedContentColor=` | **121** | SITES F | 删除，走默认内容色（焦点不变色） |
+| 直接 `focusRing(` | 4 调用（`FocusableSurface.kt:220`、`UnifiedSongRow.kt:325/681/731`）+ 1 声明（`FocusIndicator.kt:458`） | SITES G | 保留调用但 ring 固定 3dp、不传 halo；优先改走 `FocusableSurface` |
+| 显式 `focusedScale` | **123**（119 个数值 + 4 个 token 表达式） | SITES D | 删除，默认 1f；无缩放 |
+| `androidx.tv.material3` 自带焦点面 | 6 页：Equalizer / Karaoke / MV / ServerConnect / PlayerControls / LibraryBranch | 人工 | 只改控制层，用透明容器 + 3dp 环覆盖 |
 
-> ⛔ **只改 `FocusableSurface` 默认值不够**——126+121 处显式传参会盖掉默认值，大多数页面仍停在旧焦点样式，与 §5.0-3"焦点态只有一种"冲突。
+> ⛔ 只改 `FocusableSurface` 默认值不够：126+121 处显式传参会盖掉默认值。必须按 SITES D/F 全清。
 
-### 4.2 状态对照表（实现照此写）
+### 4.2 状态对照表（v1.12 纯扁平）
 
-| 状态 | 容器 | 描边 | 文字 | 缩放 |
+| 状态 | 控件容器 | 边框/指示 | 文字/图标 | 缩放 |
 |---|---|---|---|---|
-| 默认 | `surface1` 实底 | `hairline` 1px | `TextPrimary` | 1.0 |
-| 聚焦 | `surface2` 实底 | 主色 3dp 内描边 + 左 3dp 指示条 | `TextPrimary`（不变色） | 档位决定 |
-| 选中（未聚焦） | `surface1` | `hairlineStrong` | 主色 | 1.0 |
-| 选中+聚焦 | 叠加 | 主色 3dp | 主色 | 档位决定 |
-| 按下 | `surface2` | — | — | 触屏 0.98 / TV 0.96（现状） |
-| 禁用 | `surface1` | — | `TextSecondary`，图标 40% alpha | 1.0（不放大） |
+| 默认 | 透明 | 无 | `textPrimary`（主操作 `primary`） | 1.0 |
+| 聚焦 | 透明 | 3dp `primary` 环；行加左 3dp 条 | 不变色 | 1.0 |
+| 选中（未聚焦） | 透明 | 2dp 下划线 / 左 3dp 条 / 勾选 | `primary` | 1.0 |
+| 选中+聚焦 | 透明 | 选中表达 + 3dp 环 | `primary` | 1.0 |
+| 按下 | 透明 | 无 | 内容色/透明度 150ms | 1.0 |
+| 禁用 | 透明 | 无 | 内容 40% alpha | 1.0 |
+
+- 容器（Card / Panel / GroupCard / Input / Dialog / Table）才使用 `surface1` + `hairline`；控件不得填底/加框。
+- 焦点环用 `boxShadow` / `drawBehind`，不改变布局；不得用 `border` 增加 1px 导致抖动。
+- 高对比：`hairline → hairlineStrong`；取消半透明容器。
 
 ### 4.3 操作步骤
 
-1. `FocusableSurface` 内部按 §2.6 改完；`focusRing()` 传 `emphasis.ringWidth` / `emphasis.haloWidth`。
-2. `FocusIndicator.kt` 新增 `flatFocusBar()`（§2.5）；`focusRing()` 的 `haloWidth` 已可传 0（现状签名已支持，见 `:458-463`）。
-3. 设置项「焦点强调」两档接入（通用分区，默认 D1 决策）；删 `highlightEnabled`（24 处引用 + 设置行）。
-4. 高对比度打通（I10）：高对比下 `hairline` → `hairlineStrong`、描边 2→3dp、取消 alpha 容器。
-5. 逐页清理 SITES D/F/G：145 个 `FocusableSurface` 调用点的显式 `focusedScale` + 126/121 显式色 + 5 处 `focusRing` + tv-material 自带焦点面。
+1. `FocusableSurface` 默认值改为透明、`focusedScale=1f`、`pressedScale=1f`、焦点不变色、3dp 环（FINAL-SPEC §6.3）。
+2. `FocusIndicator.kt` 新增 `flatFocusBar()`（§2.5）；`focusRing()` 固定 3dp、不传 halo；删除 halo/scale 分支。
+3. **删除** `FocusEmphasis` / `LocalFocusEmphasis` / `focusEmphasis`（若已加）；删除 `FocusVisualPreference.highlightEnabled`（12 处）+ `focusHighlightEnabled`（24 处）+ `GeneralSettingsSection.kt:104` 设置行 + `NasMusicApp.kt:516` collect；**不新增** `uiStyle`。
+4. 高对比度打通（I10）：`hairline → hairlineStrong`、焦点环 3dp、取消 alpha 容器。
+5. 逐页清理 SITES D/F/G：123 处 `focusedScale` + 126/121 显式色 + 5 处 `focusRing`（4 调用 + 1 声明）+ tv-material 自带焦点面。
 6. 更新 `FocusIndicatorContractTest` 的 **39 个 `@Test`**（特别是"焦点环必须画在 background 之后"那条）+ `FocusableSurfaceColorContractTest`；改前跑红、改后跑绿，**不得删测试绕过**。
+7. 删除死偏好 `animationsEnabled`（`AppSettings.kt:36` + `AppPreferences.kt:1051/1162/2647` + `PlayerPrefs.kt:41`）；老备份字段忽略。
 
 ### 4.4 Phase 2 验收
 
 ```bash
 ./gradlew test --tests "*FocusIndicatorContractTest" --tests "*FocusableSurfaceColorContractTest" --tests "*ThemeContrastTest"
 grep -rn "focusedContainerColor\s*=" app/src/main/java/com/nasmusic/tv/ui/ | grep -v "FocusableSurface.kt"   # 应为 0（白名单除外）
+grep -rn "focusedScale\s*=" app/src/main/java/com/nasmusic/tv/ui/ | grep -v "FocusableSurface.kt"             # 应为 0（白名单除外）
+grep -rn "FocusEmphasis\|focusEmphasis\|highlightEnabled" app/src/main/java app/src/test                    # 应为 0
 ```
 
-TV 真机方向键遍历 16 页：每个可聚焦元素一眼分辨"聚焦/选中/默认"三态（关灯 + 开灯反光两条件）。默认档 `OUTLINE` 3 米可见性按 D1 决策收口。
+TV 真机方向键遍历 16 页：每个可聚焦元素一眼分辨"聚焦/选中/默认"三态（关灯 + 开灯反光两条件）。焦点环固定 3dp，**不再有默认档选择**（D1 已关闭）；3 米不可见按 R3 处理，不切回缩放/柔光带。
 
 ---
 
@@ -590,11 +528,12 @@ TV 真机方向键遍历 16 页：每个可聚焦元素一眼分辨"聚焦/选�
 ```
 
 ⚠️ **只改呈现层，枚举与统计桶保留**：
-- `LibraryTab.SEARCH / GENRES / YEARS` 枚举值**不删**。
+- `LibraryTab.SEARCH / GENRES / YEARS` 枚举值可保留（统计桶兼容），但**可见 tab 与 pager 只列 5 项**（专辑 / 艺术家 / 歌曲 / 发现 / 电台）。
 - `quickPickCategory()` 用 `tab.name` 分桶、`onRecordQuickPick` 两个写入点**不变**（否则 `QuickPickStats` 历史归零）。
 - 六维度筛选**原地不动**（`DiscoverTab` 内），不挑到 tab 行——`BrowseDimension.Option.keywords` 打网络音乐，与 `GenresTab: List<Genre>` 读曲库元数据**不同源**（E1）。
 - per-tab 过滤取消（E65），只保留全局搜索弹层（Phase 5）。
-- 播放全部常驻工具行最右（该页唯一实底）；A–Z 索引 12dp 小点 → 24dp 宽面板、当前字母主色实心方块。
+- 播放全部常驻工具行最右（主色文字/图标，不填底；该页唯一主色动作）；A–Z 索引 12dp 小点 → 24dp 宽面板、当前字母主色实心方块。
+- 工具行**不保留排序/数量 select**（现有系统无用户可切换排序或数量过滤；排序占位已删除，A–Z 仅本地首字母分组）。
 - 网格列数沿用 `adaptiveColumns(tv=6, phonePortrait=3, medium=6)`。
 
 ### 5.4 播放页（§5.5）
@@ -604,9 +543,9 @@ TV 真机方向键遍历 16 页：每个可聚焦元素一眼分辨"聚焦/选�
 | 层 | 内容 | 处置 |
 |---|---|---|
 | T1 传输 | 队列快切（半圆拨盘 `QueueMusic` 图标，队列非空才显示）/ ⏮ / ▶ / ⏭ / 循环 | 用原图标 `Icons.Filled.QueueMusic`；点弹 `ArcDialDialog`；**不改拨盘交互**，只换外壳配色 |
-| T2 模式 | 频谱 / K歌 / MTV | 描边胶囊 + 文字标签与 T1 用 16dp + hairline 分组；**常驻不折叠**；竖屏不显示 |
+| T2 模式 | 频谱 / K歌 / MTV | 透明 pill + 文字标签（无底无框）；与 T1 用间距分组；**常驻不折叠**；竖屏不显示 |
 | 写真 | 封面点击唯一入口 → ↑↓ 切封面/黑胶/写真 | 不新增常驻按钮；发现性靠封面聚焦角标 |
-| T3 参数 | 歌词来源 / 高亮模式 / 字体 / 睡眠定时 | 右对齐描边 chip；**不加均衡器/⋯**（E64） |
+| T3 参数 | 歌词来源 / 高亮模式 / 字体 / 睡眠定时 | 右对齐透明 chip（选中主色文字 + 2dp 下划线）；**不加均衡器/⋯**（E64） |
 | 歌词来源 | 4 个 `SourceTag` → 1 个 chip 显示当前真实源名 + 下拉列全部 4 源 | 不可用源置灰禁用（DPAD 跳过），可用性沿用 `lyricsAvailability` |
 | 收藏 / 下载 | 封面上方标题行，紧邻，图标化（无文字） | 语义靠 `contentDescription` + 焦点态 |
 | 音质徽标 | 封面下方「信息 + 来源」行，只留技术字面（`♪ FLAC 1.4M` / `NAS`） | 去中文注解；可点切换进「⋯ 更多」 |
@@ -616,13 +555,17 @@ TV 真机方向键遍历 16 页：每个可聚焦元素一眼分辨"聚焦/选�
 
 ⚠️ 竖屏 `PortraitSecondaryChips` 与 `PortraitMoreMenu` 同一批动作重复两处 ⇒ 统一：TV/横屏模式入口常驻左栏；竖屏 chips 只留音质/重新解析/定时/音量，模式按钮不显示（「⋯ 更多」兜底）。B1 谓词只写 `PhonePortrait`。
 
+- **D3 均衡器来源记忆（本期）**：`NavViewModel` 增 `equalizerOrigin`（settings 入口记为 `Settings`，播放页入口若存在记为 `NowPlaying`）；入口在 `navigateTo(Screen.Equalizer)` 前记录；`AppRoot` 的 `Screen.Equalizer` BACK 优先回 `equalizerOrigin`，缺省 `navSettings()` 并清除记录。
+- **竖屏播放（v1.12 原型）**：歌词区 `weight(1f)` 吃满剩余高度（完整 7 行），进度条紧贴底栏上沿（内容底部 padding 0/进度条底部 2dp）；`NowPlaying` 之外仍显示 MiniPlayer。
+- **竖屏动作按钮**：带图标按钮只显示图标（`contentDescription` 取原文字），无图标文字按钮保留；TV/横屏不改。
+
 ### 5.5 详情页（§5.6）
 
 现状只有 2 个动作（播放全部 / 加入队列），真问题是**批量动作缺失**：
 
-- 播放全部 `Primary.copy(0.85f)` → `Primary` 实底 + `OnPrimary`（唯一实底）。
-- 加入队列 `Surface.copy(0.7f)` → `surface1` + `hairline`。
-- 补「下载全部」「添加到歌单」（描边次动作）——属新功能（附录 E-5），可另发版。
+- 播放全部 → `Primary` 文字/图标，**不填底**（唯一主色动作）。
+- 加入队列 → 透明底、无框、`TextPrimary`（次动作）。
+- 补「下载全部」「添加到歌单」（透明次动作）——属新功能（附录 E-5），可另发版。
 - 竖横两套布局合并为 `DetailActionRow(primary, secondary[], overflow)`（§11.2）。
 - 单曲行 `☰ / ✓ / ♡` → 矢量图标；长按行 = 上下文菜单（加速路径，行内按钮保留保底，附录 G）。
 
@@ -645,17 +588,19 @@ TV 真机方向键遍历 16 页：每个可聚焦元素一眼分辨"聚焦/选�
 
 | Screen | TV | 手机横屏 | 手机竖屏 | 设置侧入口 |
 |---|---|---|---|---|
-| `Netdisk` | 现：我的页 | 现：我的页 | 现：我的页 | 待填 |
-| `PlaylistManagement` | 现：我的页 | 现：我的页 | 现：我的页 | 待填 |
+| `Netdisk` | 现：我的页 | 现：我的页 | 现：我的页 | 设置 → 音乐来源 → 百度网盘卡 → 浏览网盘（v1.12 新增） |
+| `PlaylistManagement` | 现：我的页 | 现：我的页 | 现：我的页 | 设置 → 音乐来源 → 歌单卡 → 服务端歌单；另 Mine 歌单 tab → 管理歌单 |
 
-**确认三种形态下设置侧入口都可达，才删我的页入口**——否则删入口必断一处。`AppRoot` 的 branch 与 BACK 保持。
+**确认三种形态下设置侧入口都可达，才删我的页入口**——否则删入口必断一处。`AppRoot` 的 branch 与 BACK 保持。v1.12 要求给 `SourcesSettingsSection` 增加 `onOpenNetdisk` / `onOpenServerPlaylists`，并在百度网盘卡 / 歌单卡内落地对应行。
 
 ### 6.2 步骤
 
 1. **设置侧栏分组**：`SettingsSection` 加 `group: SettingsGroup` 字段（3 组：播放体验 / 内容与来源 / 系统与维护），侧栏 240 → 264dp。⛔ 枚举本身不合并（该文件注释：无持久化顺序、无测试断言顺序，插入安全）。⛔ 不做「搜索设置」。
 2. **我的页 3 tab**：收藏 / 歌单 / 下载。「下载」数据源已存在（`DownloadRepository.getCompleted()` / `observeCompleted()`，`DownloadRepository.kt:101/120`），只是未接到我的页（`MineScreen` 现只收 `downloadStates: Map<String, DownloadState>`）——**接线即可，不是新数据源**（E48）。
-3. **队列长按菜单**：长按行 = 上移 / 下移 / 删除（行内按钮保留）。
-4. **连接页卡片化**：5 种后端类型改「图标 + 名称 + 一句话说明」卡片（现状纯文字 chip），表单加"测试连接"实时状态点。
+3. **来源页入口**：音乐来源新增「歌单」卡（服务端歌单 / 推送到 NAS）；百度网盘卡加「浏览网盘」；`SourcesSettingsSection` 增加 `onOpenNetdisk` / `onOpenServerPlaylists`；确认 TV / 横屏 / 竖屏三种形态都能从设置到达 `Netdisk` / `PlaylistManagement` 后，才删 Mine 的旧快捷入口。
+4. **队列长按菜单**：长按行 = 上移 / 下移 / 删除（行内按钮保留）。
+5. **连接页卡片化**：5 种后端类型改「图标 + 名称 + 一句话说明」卡片（现状纯文字 chip）；竖屏 2 列 46dp 紧凑卡，只保留图标 + 名称、隐藏说明；表单加"测试连接"实时状态点。
+6. **元数据清理**：删除界面「关闭」按钮，只保留标题 + 编辑/重复 tab；返回用系统 BACK。
 
 ---
 
@@ -664,6 +609,8 @@ TV 真机方向键遍历 16 页：每个可聚焦元素一眼分辨"聚焦/选�
 > 2.0 人日。提交：`feat(ui-flat): phase5 search-perf`
 
 ### 7.1 全局搜索弹层（E47/E65）
+> ⛔ **v1.12 更新**：弹层不显示结果；提交后进入曲库 `SONGS` tab，按 `query + sources` 过滤；历史仍用 `AppPreferences`，不新建 Store。
+
 
 **⚠️ 相对方案文档的重要更正**：方案 E47 写"需抽 `SearchHistoryStore`"——本轮实测发现 `AppPreferences` **已有完整响应式搜索历史 API**：
 
@@ -677,11 +624,11 @@ suspend fun purgeExpiredSearchHistory()                 // :2299
 // 消费者已有：ui/components/branches/LibraryBranch.kt、ui/viewmodel/MainViewModel.kt
 ```
 
-⇒ **不要新建 `SearchHistoryStore`**，直接复用 `AppPreferences`。全局搜索弹层接顶栏 ⌕，复用 `SearchTab` 主体（跨源 chip / 结果批量动作），历史读写走上述 API。
+⇒ **不要新建 `SearchHistoryStore`**，直接复用 `AppPreferences`。全局搜索弹层接顶栏 ⌕，只做输入 / 来源 chip / 最近搜索 / 关闭；**不渲染结果、不带批量动作**；提交后进入曲库 `SONGS` tab，由现有 `SearchViewModel.searchSongsOnServer(query)`（`searchResults`）+ `LibraryScreen` 搜索态过滤展示。
 
 - `LibraryScreen` 的 `TextInputDialog` 历史一并迁走（复用同一 API）。
 - per-tab 过滤取消（E65），曲库页不再保留第二个搜索框。
-- TV 遥控器按键直输；搜索页保留最近 10 条 + 跨源开关可视化。
+- TV 遥控器按键直输；搜索页保留最近 5 条 + 跨源开关可视化（5 源 + 全部；设置关闭源显示「已关」第三态）。
 - 全局搜索 `⌕` 排在 4 个导航项之后，属主动使用区，不占浏览域焦点位。
 
 ### 7.2 浅色 / 对比度
@@ -713,14 +660,14 @@ adb shell dumpsys gfxinfo com.nasmusic.tv framestats
 > 1.5 人日。提交：`chore(ui-flat): phase6 closeout`
 
 1. §12 真机回归清单逐项走查，未观察项记「待观察」。
-2. 按 D1 决策定「焦点强调」默认档（`OUTLINE` / `OUTLINE_AND_SCALE`）。
+2. 确认焦点固定 3dp 描边（无缩放/柔光带；D1 已关闭），不新增设置项。
 3. `CHANGELOG.md` 每个版本一行（**只写完成结果**，不写实现细节/类名/机制）；`docs/technical-overview.md` §10.N 写细节；`docs/archive/README.md` 归档索引补一轮。
 4. 文档校验：
    ```bash
    python scripts/check_docs_links.py
    python scripts/check_doc_parity.py
    ```
-   ⚠️ `check_docs_links.py` 现状有 **30 条存量死链**（v1.10 实测，多为归档搬迁未改引用）——Phase 0 就要决定"修存量"还是"落基线快照"，否则本项验收无法成立。`check_doc_parity.py` 当前 ✅，但本目录入库后必须同步到 `feat/e51-private`。
+   ✅ `check_docs_links.py` 当前 **0 条死链**（7 条 private-only 属 feat/e51-private 例外）；`check_doc_parity.py` 对当前 refs ✅；本目录仍未提交，入库后必须同步到 `feat/e51-private` 再复跑。
 
 ### 8.1 版本与发版口径
 
@@ -818,6 +765,8 @@ if __name__ == "__main__":
 ---
 
 ## 10. 门禁测试（完整可落盘）
+> v1.12 新增：`PureFlatGateTest` / `NoFocusScaleGateTest` / `SearchFlowGateTest` / `MineTabsGateTest` / `ArtistTabsGateTest` / `PortraitNowPlayingGateTest` / `SettingsCoverageGateTest`。
+
 
 > 全部放 `app/src/test/java/com/nasmusic/tv/ui/theme/`（源码层扫描，仿 `LibrarySearchConsistencyGateTest` 风格：先对当前源码判正、对注入回归判负）。
 > 三个测试在 Phase 0 创建；此时因待改字面量会红——**把已知违规登记进白名单后转绿，白名单是"待办清单"不是"永久豁免"**，Phase 1/2 改一处删一条。
@@ -1004,33 +953,32 @@ class StringsKeyParityTest {
 > 方案里只给了名字，这里给出可直接落地的接口契约。行为细节仍以 README §5 / §6 为准。
 
 ### 11.1 全局搜索弹层 `GlobalSearchDialog`
+> ⛔ **v1.12 签名**：`GlobalSearchDialog(open, initialQuery, sources, history, onToggleSource, onEnableAllSources, onSubmit, onClearHistory, onDismiss)`；不接收结果 / 播放全部回调。以下 v1.11 签名仅作历史。
+
 
 ```kotlin
-/**
- * 全局搜索弹层（顶栏 ⌕ 入口）。复用 SearchTab 主体，历史走 AppPreferences（见 §7.1）。
- * ⛔ 不新建 SearchHistoryStore —— AppPreferences 已有完整 API。
- */
 @Composable
 fun GlobalSearchDialog(
-    onDismiss: () -> Unit,
-    enabledSources: Set<SearchSource>,                 // 跨源 chip（对应 SearchTab 的 enabledSearchSources）
-    searchHistory: List<SearchHistoryItem>,            // AppPreferences.searchHistory 收集
-    onRecordSearch: (String) -> Unit,                   // = appPreferences::recordSearch
+    open: Boolean,
+    initialQuery: String,
+    sources: Set<MusicSourceType>,
+    history: List<SearchHistoryItem>,
+    onToggleSource: (MusicSourceType) -> Unit,
+    onEnableAllSources: () -> Unit,
+    onSubmit: (query: String) -> Unit,
     onClearHistory: () -> Unit,
-    onPlayAll: (List<Song>) -> Unit,                    // 对应 onSearchTabPlayAll
-    onAddAllToQueue: (List<Song>) -> Unit,              // 对应 onSearchTabAddAllToQueue
-    viewModel: MainViewModel = hiltViewModel(),         // 跨源搜索沿用现有 VM
+    onDismiss: () -> Unit,
 )
 ```
 
 ### 11.2 `DetailActionRow`（详情页统一动作行）
 
 ```kotlin
-/** 竖横两套布局合并为一个（§5.6）；每页至多一个实底主按钮（§5.0-1）。 */
+/** 竖横两套布局合并为一个（§5.6）；每页至多一个主色动作，不填实底（§5.0-1 / v1.12）。 */
 @Composable
 fun DetailActionRow(
-    primary: ActionButton,                 // 播放全部：Primary 实底 + OnPrimary
-    secondary: List<ActionButton> = emptyList(),  // 下载全部 / 加入歌单 / 加入队列：surface1 + hairline
+    primary: ActionButton,                 // 播放全部：Primary 文字/图标，不填底
+    secondary: List<ActionButton> = emptyList(),  // 下载全部 / 加入歌单 / 加入队列：透明、无框、TextPrimary
     overflow: List<ActionButton> = emptyList(),   // 更多
     modifier: Modifier = Modifier,
 )
@@ -1043,7 +991,7 @@ data class ActionButton(
 )
 ```
 
-### 11.3 `RemoteHintRow`（遥控器提示行，替符号画图标）
+### 11.3 `RemoteHintRow`（v1.11 历史；v1.12 已删除操作提示，不再落地）
 
 ```kotlin
 /** strings.xml 里 "◀ ▶ 导航 | ◀◀ ▶▶ 切歌" 这类用符号画图标的提示串 → 真图标（§4.5 本地化收益）。 */
@@ -1086,7 +1034,7 @@ class FocusMemoryStore {
 ```kotlin
 @Composable
 fun BackendTypeCard(
-    type: ServerType,          // Jellyfin / Navidrome / Emby / ... 5 种
+    type: String,              // ServerConfig.TYPE_*（Jellyfin / Navidrome / Subsonic / 道理鱼 / 飞牛）
     icon: ImageVector,
     name: String,              // strings.xml
     description: String,       // 一句话说明，strings.xml
@@ -1116,6 +1064,8 @@ python scripts/check_doc_parity.py
 ```
 
 ### 12.2 定向门禁（对应 §10）
+> v1.12 新增：`--tests "*PureFlatGateTest"`、`"*NoFocusScaleGateTest"`、`"*SearchFlowGateTest"`、`"*MineTabsGateTest"`、`"*ArtistTabsGateTest"`、`"*PortraitNowPlayingGateTest"`、`"*SettingsCoverageGateTest"`。
+
 
 ```bash
 ./gradlew test --tests "*FlatTokenLiteralGateTest"
@@ -1138,7 +1088,7 @@ python scripts/check_doc_parity.py
 - [ ] 3D 地球 / 生态球维持"硬件归因、不再修改"结论，本次改动不使其变差。
 - [ ] BACK 三层体系 + 来源记忆在 16 页正确。
 - [ ] 长按 OK = 上下文菜单（I3/附录 G）：基准机 + 备用遥控器 ×10 成功率 100%；长按松开不误触发播放；不通过则回退行内按钮。
-- [ ] 焦点环去掉柔光带后 3 米仍可见（D1）；不可见则默认切 `OUTLINE_AND_SCALE`。
+- [ ] 焦点环固定 3dp 后 3 米仍可见；不可见按 R3 补主色/20% 主色底（仅图标），不切回缩放/柔光带。
 - [ ] 进度条聚焦：圆球出现、←/→ ±15s 跟手、失焦圆球消失。
 - [ ] 队列快切半圆拨盘（`ArcDialDialog` dPadMode=TV）：旋转/确认/返回正常，外壳扁平化后遮罩对比度不降。
 - [ ] 歌词来源下拉：不可用源置灰且 DPAD 跳过，当前源高亮。
@@ -1169,10 +1119,12 @@ python scripts/check_doc_parity.py
 
 > 口径差异不是勘误——方案 v1.10 已声明"脚本落盘时二选一并写进表头"。本手册选定**首参口径**并写进 `audit_ui_token_drift.py` 注释。
 
+> ⛔ **v1.12 追加**：C3 的 `emphasis.haloWidth` 不再使用（固定 3dp、无 halo）；焦点 / 搜索 / 我的 / 艺术家 / 竖屏 / 设置以 FINAL-SPEC §6 为准。
+
 ---
 
 ## 附录 · 文档维护
 
 - 本手册的数字由 `scripts/audit_ui_token_drift.py` 产出；代码改完后重跑，`SITES.md` 需同步重新生成（脚本 `--json` → 聚合脚本）。
-- 方案文档（README / index.html）记录**决策与理由**，本手册记录**步骤与代码**。实施中若发现新的事实更正，加进 §13，不悄悄改数字。
+- 方案文档（README、历史）记录**决策与理由**，本手册记录**步骤与代码**。实施中若发现新的事实更正，加进 §13，不悄悄改数字。
 - ⛔ 文档双分支逐字节一致：改完复跑 `check_doc_parity.py`；本目录（新文件）入库后必须同步到 `feat/e51-private`。

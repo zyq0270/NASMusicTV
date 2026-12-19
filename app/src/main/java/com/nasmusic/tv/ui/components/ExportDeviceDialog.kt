@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -29,6 +28,9 @@ import com.nasmusic.tv.ui.theme.LocalUiMode
 import com.nasmusic.tv.ui.theme.UiMode
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 导出设备选择对话框（§8.8.9）
@@ -59,8 +61,8 @@ fun ExportDeviceDialog(
         Column(
             modifier = Modifier
                 .then(responsiveDialogSize(480.dp, scrollable = true))
-                .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                .padding(32.dp),
+                .background(NasMusicColors.Surface, FlatShape.lg)
+                .padding(FlatSpace.s6),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -79,14 +81,10 @@ fun ExportDeviceDialog(
                         // 52dp 竖屏仅 42.6 物理 dp，且 `padding` 在 `clickable` 之前会把热区再削到 36 ❌
                         // → 竖屏抬到 56dp **并取消垂直 padding**（TV/横屏逐字不变，B1）
                         .height(portraitTouchTarget(52.dp))
-                        .padding(vertical = if (LocalUiMode.current == UiMode.PhonePortrait) 0.dp else 4.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    focusedScale = 1.08f,
-                    animationDurationMs = 150,
-                    containerColor = NasMusicColors.SurfaceVariant,
-                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
+                        .padding(vertical = if (LocalUiMode.current == UiMode.PhonePortrait) 0.dp else FlatSpace.s1),
+                    shape = FlatShape.md,
+                    animationDurationMs = FlatMotion.QUICK,
                     contentColor = NasMusicColors.TextPrimary,
-                    focusedContentColor = NasMusicColors.TextPrimary,
                     pressedScale = 0.95f
                 ) {
                     Box(
@@ -98,7 +96,7 @@ fun ExportDeviceDialog(
                             color = NasMusicColors.TextPrimary,
                             fontSize = FontSize.button(),
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                            modifier = Modifier.padding(horizontal = FlatSpace.s4)
                         )
                     }
                 }
@@ -116,13 +114,9 @@ fun ExportDeviceDialog(
                         .width(140.dp)
                         // 52dp 在竖屏只有 42.6 物理 dp ❌ → §2.7 换算抬到 56dp（TV/横屏保持 52dp，B1）
                         .height(portraitTouchTarget(52.dp)),
-                    shape = RoundedCornerShape(10.dp),
-                    focusedScale = 1.08f,
-                    animationDurationMs = 150,
-                    containerColor = NasMusicColors.Primary,
-                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
-                    contentColor = NasMusicColors.OnPrimary,
-                    focusedContentColor = NasMusicColors.OnPrimary,
+                    shape = FlatShape.md,
+                    animationDurationMs = FlatMotion.QUICK,
+                    contentColor = NasMusicColors.Primary,
                     pressedScale = 0.95f,
                     focusRequester = cancelFocusRequester,
                     requestFocusOnLaunch = true
@@ -133,7 +127,7 @@ fun ExportDeviceDialog(
                     ) {
                         Text(
                             text = stringResource(R.string.common_cancel),
-                            color = NasMusicColors.OnPrimary,
+                            color = NasMusicColors.Primary,
                             fontSize = FontSize.button(),
                             fontWeight = FontWeight.Bold
                         )

@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +31,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.backend.download.model.DownloadState
@@ -46,6 +50,10 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.launch
 import com.nasmusic.tv.backend.download.model.stateOfSong
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 统一搜索 Tab（曲库搜索）
@@ -147,7 +155,7 @@ fun SearchTab(
         when {
             isSearching -> {
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = FlatSpace.s6),
                     contentAlignment = Alignment.Center
                 ) {
                     LoadingIndicator()
@@ -155,7 +163,7 @@ fun SearchTab(
             }
             searchKeyword.isNotBlank() && searchResults.isEmpty() -> {
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(top = 40.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = FlatSpace.s6),
                     contentAlignment = Alignment.Center
                 ) {
                         Text(
@@ -197,7 +205,7 @@ fun SearchTab(
                         },
                         color = NasMusicColors.TextSecondary,
                         fontSize = FontSize.small(),
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                        modifier = Modifier.fillMaxWidth().padding(bottom = FlatSpace.s2)
                     )
                 }
 
@@ -206,8 +214,8 @@ fun SearchTab(
                     columns = songGridColumns(),
                     state = listState,
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+                    verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
                 ) {
                     items(searchResults.size, key = { "${it}_${searchResults[it].id}" }) { index ->
                         val song = searchResults[index]
@@ -235,7 +243,7 @@ fun SearchTab(
                                 text = stringResource(R.string.common_loading),
                                 color = NasMusicColors.TextSecondary,
                                 fontSize = FontSize.small(),
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+                                modifier = Modifier.fillMaxWidth().padding(vertical = FlatSpace.s3)
                             )
                         }
                     }
@@ -244,7 +252,7 @@ fun SearchTab(
             else -> {
                 // 无搜索关键词：引导
                 Box(
-                    modifier = Modifier.fillMaxWidth().padding(top = 60.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = FlatSpace.s8),
                     contentAlignment = Alignment.Center
                 ) {
                         Text(
@@ -311,7 +319,7 @@ private fun SearchSourceBar(
             text = stringResource(R.string.search_filter_sources),
             color = NasMusicColors.TextSecondary,
             fontSize = FontSize.body(),
-            modifier = Modifier.padding(end = 10.dp)
+            modifier = Modifier.padding(end = FlatSpace.s3)
         )
         Row(
             modifier = Modifier
@@ -334,40 +342,17 @@ private fun SearchSourceBar(
             Spacer(modifier = Modifier.width(8.dp))
             FocusableSurface(
                 onClick = { onToggleSource(source) },
-                shape = RoundedCornerShape(8.dp),
-                focusedScale = 1.08f,
-                animationDurationMs = 150,
-                containerColor = when {
-                    // 设置开 · 已点亮 → 主色实底（既有行为，不改）
-                    isLit -> NasMusicColors.Primary
-                    // 设置开 · 未点亮 → 主色淡底（既有行为，不改）
-                    !isOffInSettings -> NasMusicColors.Primary.copy(alpha = 0.2f)
-                    // 设置关 → **中性灰**底（不用主色，一眼就和"未点亮"分开），且更弱
-                    else -> NasMusicColors.TextSecondary.copy(alpha = 0.15f)
-                },
-                focusedContainerColor = when {
-                    // 聚焦的"设置关"chip 用**实灰底**：与"聚焦的实色主底"（点亮态）一眼可分，
-                    // 又守住中性灰的"被关掉"语义；焦点环 + 缩放仍由 FocusableSurface 负责。
-                    isOffInSettings -> NasMusicColors.TextSecondary.copy(alpha = 0.45f)
-                    else -> NasMusicColors.Primary
-                },
+                shape = FlatShape.sm,
+                animationDurationMs = FlatMotion.QUICK,
                 contentColor = when {
-                    isLit -> NasMusicColors.OnPrimary
-                    // 设置关 → 源名也压暗一档（比未点亮更弱）
-                    isOffInSettings -> NasMusicColors.TextPrimary.copy(alpha = 0.75f)
+                    isLit -> NasMusicColors.Primary
+                    // 设置关 → 中性灰（第三态，与未点亮/点亮区分；纯扁平用文字色不用底）
+                    isOffInSettings -> NasMusicColors.TextSecondary
                     else -> NasMusicColors.TextPrimary
                 },
-                focusedContentColor = when {
-                    // 实灰底上用高亮文字，保证聚焦时依旧清晰可读
-                    isOffInSettings -> NasMusicColors.TextPrimary
-                    else -> NasMusicColors.OnPrimary
-                }
-            ) {
-                // ⛔ 保持既有排版骨架：单个 Text 里 "● "/"○ " 前缀 + 源名。
-                // 第三态的小标用 AnnotatedString 的 span 追加在源名后面
-                // （不新增外层容器、不重排 chip 布局，小一号字号 + 次级灰与源名拉开层级）。
+                ) {
+                // 点亮状态用矢量圆点区分（●/○ → Icon），第三态小标仍走 AnnotatedString。
                 val chipText = remember(
-                    isLit,
                     isOffInSettings,
                     sourceName,
                     offBadge,
@@ -375,7 +360,6 @@ private fun SearchSourceBar(
                     badgeColor
                 ) {
                     buildAnnotatedString {
-                        append(if (isLit) "● " else "○ ")
                         append(sourceName)
                         if (isOffInSettings) {
                             append("  ")
@@ -385,30 +369,37 @@ private fun SearchSourceBar(
                         }
                     }
                 }
-                Text(
-                    text = chipText,
-                    color = LocalFocusableContentColor.current,
-                    fontSize = FontSize.small(),
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
+                ) {
+                    Icon(
+                        imageVector = if (isLit) Icons.Filled.Circle else Icons.Outlined.RadioButtonUnchecked,
+                        contentDescription = null,
+                        tint = LocalFocusableContentColor.current,
+                        modifier = Modifier.size(FlatIconSize.small)
+                    )
+                    Spacer(modifier = Modifier.width(FlatSpace.s1))
+                    Text(
+                        text = chipText,
+                        color = LocalFocusableContentColor.current,
+                        fontSize = FontSize.small()
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.width(8.dp))
         FocusableSurface(
             onClick = onEnableAll,
-            shape = RoundedCornerShape(8.dp),
-            focusedScale = 1.08f,
-            animationDurationMs = 150,
-            containerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
-            focusedContainerColor = NasMusicColors.Primary,
+            shape = FlatShape.sm,
+            animationDurationMs = FlatMotion.QUICK,
             contentColor = NasMusicColors.TextPrimary,
-            focusedContentColor = NasMusicColors.OnPrimary
-        ) {
+            ) {
             Text(
                 text = stringResource(R.string.search_all_sources),
                 color = LocalFocusableContentColor.current,
                 fontSize = FontSize.small(),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
             )
         }
         }

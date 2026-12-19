@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.outlined.MusicNote
@@ -54,6 +53,8 @@ import com.nasmusic.tv.ui.theme.NasMusicBrushes
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.delay
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /** 拖拽跳转指示条的纵向位置（顶部 fade mask 下方） */
 private val INDICATOR_OFFSET_Y = 88.dp
@@ -123,7 +124,7 @@ private fun LyricsViewInner(
                     imageVector = Icons.Outlined.MusicNote,
                     contentDescription = null,
                     tint = NasMusicColors.TextSecondary,
-                    modifier = Modifier.size(64.dp).padding(bottom = 16.dp)
+                    modifier = Modifier.size(64.dp).padding(bottom = FlatSpace.s4)
                 )
                 Text(
                     text = stringResource(R.string.player_no_lyrics),
@@ -380,8 +381,8 @@ private fun LyricsViewInner(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                vertical = if (isCurrent) 22.dp else 14.dp,
-                                horizontal = 32.dp
+                                vertical = if (isCurrent) FlatSpace.s5 else FlatSpace.s4,
+                                horizontal = FlatSpace.s6
                             )
                     )
                 } else {
@@ -393,8 +394,8 @@ private fun LyricsViewInner(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                vertical = if (isCurrent) 22.dp else 14.dp,
-                                horizontal = 32.dp
+                                vertical = if (isCurrent) FlatSpace.s5 else FlatSpace.s4,
+                                horizontal = FlatSpace.s6
                             )
                     )
                 }
@@ -418,7 +419,7 @@ private fun LyricsViewInner(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
-                    .padding(top = INDICATOR_OFFSET_Y - 14.dp)
+                    .padding(top = INDICATOR_OFFSET_Y - FlatSpace.s4)
             ) {
                 Text(
                     text = timeLabel,
@@ -426,14 +427,14 @@ private fun LyricsViewInner(
                     style = LocalLyricsTheme.current.normalLine,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .padding(start = 24.dp)
-                        .background(NasMusicColors.Surface.copy(alpha = 0.85f), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 10.dp, vertical = 2.dp)
+                        .padding(start = FlatSpace.s5)
+                        .background(NasMusicColors.Surface, FlatShape.xs)
+                        .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s1)
                 )
                 Canvas(
                     Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(start = 88.dp, end = 24.dp)
+                        .padding(start = FlatSpace.s8, end = FlatSpace.s5)
                         .height(2.dp)
                         .fillMaxWidth()
                 ) {

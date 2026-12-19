@@ -111,10 +111,10 @@ class SearchSourceDisabledStateGateTest {
             "G3：缺少「已关」小标（`search_source_disabled_badge`）。",
             src.contains("R.string.search_source_disabled_badge")
         )
-        // 第三态必须用**中性灰**而非主色淡底，否则与「未点亮」分不开
+        // 第三态必须用**中性灰**而非主色（v1.12 纯扁平：用文字色而非容器底色）
         assertTrue(
-            "G3：第三态没有用中性灰容器 —— 会与「未点亮」的主色淡底难以区分。",
-            src.contains("NasMusicColors.TextSecondary.copy(alpha = 0.15f)")
+            "G3：第三态没有用中性灰 —— 会与「未点亮」的主色难以区分。",
+            src.contains("isOffInSettings -> NasMusicColors.TextSecondary")
         )
         // 灰显 ≠ 不可点：点击仍要交给上层判定
         assertTrue(

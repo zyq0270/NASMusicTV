@@ -560,7 +560,7 @@ class MoonlitWaterTest {
 
     // ── 夹具与助手 ─────────────────────────────────────────────────────────────
 
-    /** 验收机画幅（`docs/AGENTS.md` 记的创维真机：1920×1080 / density 240 ⇒ 1.5）。 */
+    /** 验收机画幅（`AGENTS.md` 记的创维真机：1920×1080 / density 240 ⇒ 1.5）。 */
     private fun fillTable(level: MoonLevel): Double = when (level) {
         MoonLevel.LOW -> MoonOpItem.GLITTER.fillLow
         MoonLevel.MEDIUM -> MoonOpItem.GLITTER.fillMed

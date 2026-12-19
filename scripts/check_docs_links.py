@@ -27,6 +27,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_REF = 'feat/e51-private'
 SKIP_DIRS = {'.git', 'build', '.gradle', 'logs_temp', 'output', '.codegraph', 'node_modules'}
+# 第三方上游快照/厂商脚本：其中的 docs/… 是上游仓路径或 three.js 的文档 URL，不是本仓文档引用。
+SKIP_PREFIXES = ('app/src/e54-upstream/', 'app/src/globe-upstream/', 'app/src/main/assets/globe/')
 TEXT_EXT = ('.md', '.kt', '.kts', '.py', '.mjs', '.js', '.xml', '.java', '.gradle', '.txt', '.yml', '.yaml')
 PAT = re.compile(r'docs/[A-Za-z0-9_./\u4e00-\u9fff-]+\.(?:md|html|json|txt|py|mjs|js|sh)')
 
@@ -35,7 +37,7 @@ def private_tree_files():
     """私有分支上的文件集合（相对仓库根）。"""
     try:
         out = subprocess.check_output(
-            ['git', 'ls-tree', '-r', '--name-only', PRIVATE_REF],
+            ['git', '-c', 'safe.directory=' + ROOT, 'ls-tree', '-r', '--name-only', PRIVATE_REF],
             cwd=ROOT, stderr=subprocess.DEVNULL)
         return set(out.decode('utf-8', 'ignore').split('\n'))
     except Exception:
@@ -52,7 +54,7 @@ def main():
         for fn in filenames:
             p = os.path.join(dirpath, fn)
             rel = os.path.relpath(p, ROOT).replace('\\', '/')
-            if rel == self_rel:
+            if rel == self_rel or rel.startswith(SKIP_PREFIXES):
                 continue
             if not rel.endswith(TEXT_EXT):
                 continue

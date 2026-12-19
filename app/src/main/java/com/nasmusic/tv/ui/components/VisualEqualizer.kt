@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +32,7 @@ import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import com.nasmusic.tv.ui.theme.FlatShape
 
 /**
  * 绘制期复用缓冲（M37）：本组件以约 30fps 重绘，此前 `computeBarWidths` / `drawClassicalWave`
@@ -157,8 +157,8 @@ fun VisualEqualizer(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(NasMusicColors.SurfaceVariant.copy(alpha = 0.5f))
+            .clip(FlatShape.xs)
+            .background(NasMusicColors.SurfaceVariant)
     ) {
         Canvas(modifier = Modifier.fillMaxWidth().height(48.dp)) {
             if (tick >= 0) { /* no-op, just read tick */ }

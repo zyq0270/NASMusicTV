@@ -165,6 +165,7 @@ internal fun NowPlayingBranch(
                             remoteControlUrl = if (isTV) viewModel.remoteControlUrl.collectAsState().value else null,
                             onSeek = { viewModel.playerVM.seekTo(it) },
                             onSwitchLyricsSource = { viewModel.switchLyricsSource(it) },
+                            onResearchLyrics = { viewModel.researchLyricsAndCover() },
                             onChangeHighlightMode = { viewModel.setLyricsHighlightMode(it) },
                             // 统一走 toggleNetworkFavorite：内部按歌曲类型分流（NAS→adapter，其他→DataStore）
                             onToggleFavorite = currentSong?.let { song ->
@@ -177,9 +178,7 @@ internal fun NowPlayingBranch(
                                 viewModel.openArtistFromName(keyword)
                             },
                             onSearchSong = { keyword ->
-                                viewModel.selectLibraryTab(LibraryTab.SEARCH)
-                                viewModel.setLibrarySearchKeyword(keyword)
-                                viewModel.navVM.navigateTo(Screen.Library)
+                                viewModel.submitGlobalSearch(keyword)
                             },
                             // === v2.35.0 多码率：音质档位（方案 §5.1） ===
                             qualityTier = qualityTier,

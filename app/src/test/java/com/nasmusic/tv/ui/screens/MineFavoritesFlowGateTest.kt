@@ -55,27 +55,18 @@ class MineFavoritesFlowGateTest {
     // ── 缺陷 1：服务端歌单页可达 + 进入即加载 + 返回回「我的」 ──
 
     @Test
-    fun `T1 MineScreen 必须有服务端歌单入口回调并在两种布局都渲染按钮`() {
+    fun `T1 MineScreen 歌单 tab 必须有管理歌单入口回调并渲染`() {
+        // v1.12 E74：我的页 3 tab；歌单 tab 工具行提供「管理歌单」入口（跳 PlaylistManagement）
         val src = flatten(source("ui/screens/MineScreen.kt"))
         assertTrue("T1 空转自证：读到的不是 MineScreen", src.contains("fun MineScreen("))
         assertTrue(
-            "T1（回调声明）：MineScreen 缺 onOpenServerPlaylists 参数——无法从「我的」页进服务端歌单页。",
-            src.contains("onOpenServerPlaylists: () -> Unit")
+            "T1（回调声明）：MineScreen 缺 onOpenPlaylistManagement 参数",
+            src.contains("onOpenPlaylistManagement: () -> Unit")
         )
-        // 手机竖屏标题行 + TV 横屏 PlaylistsPane 两处都必须有入口按钮
-        assertTrue(
-            "T1（手机布局）：竖屏歌单标题行未绑定 onOpenServerPlaylists。",
-            src.contains("onClick = onOpenServerPlaylists")
-        )
-        assertTrue(
-            "T1（TV 布局）：PlaylistsPane 未接收并渲染 onOpenServerPlaylists。",
-            src.contains("onOpenServerPlaylists = onOpenServerPlaylists") &&
-                src.contains("onClick = onOpenServerPlaylists")
-        )
-        assertTrue(
-            "T1（字符串）：入口按钮文案资源 mine_server_playlists 未使用。",
-            src.contains("R.string.mine_server_playlists")
-        )
+        assertTrue("T1（歌单工具行）：缺管理歌单按钮文案 mine_manage_playlists", src.contains("R.string.mine_manage_playlists"))
+        assertTrue("T1（工具行绑定）：PlaylistsTabContent 未绑定 onOpenPlaylistManagement",
+            src.contains("onClick = onOpenPlaylistManagement"))
+        assertTrue("T1（旧入口兼容）：服务端歌单文案常量仍保留", src.contains("mine_server_playlists") || src.contains("onOpenServerPlaylists"))
     }
 
     @Test

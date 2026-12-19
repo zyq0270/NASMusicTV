@@ -39,6 +39,9 @@
     <string name="library_discover">Discover</string>
     <string name="library_radio">Radio</string>
     <string name="home_ready">Ready</string>
+    <string name="home_connected_format">Connected · %1$s</string>
+    <string name="home_for_you">For You</string>
+    <string name="home_stats_summary">%1$s %2$d · %3$s %4$d · %5$s %6$d · %7$s %8$d</string>
     <string name="home_album_count">Albums</string>
     <string name="home_song_count">Songs</string>
     <string name="home_artist_count">Artists</string>
@@ -50,7 +53,7 @@
     <string name="home_shuffle_play">Shuffle Play</string>
 
     <string name="library_recently_added">Recently Added</string>
-    <string name="library_remote_hint">◀ ▶ Navigate  |  ◀◀ ▶▶ Switch song  |  OK Play  |  Long Press Menu  |  Side index Jump</string>
+    <string name="library_remote_hint">Navigate  |  Switch song  |  OK Play  |  Long Press Menu  |  Side index Jump</string>
     <string name="library_search_hint">Enter song, artist, or pinyin initials</string>
     <string name="library_no_genres">No genre data</string>
     <string name="library_no_years">No year data</string>
@@ -85,7 +88,7 @@
     <string name="player_no_song_selected">No song selected</string>
     <string name="player_highlight_word">Word</string>
     <string name="player_highlight_line">Line</string>
-    <string name="player_radio_live">● Live Radio</string>
+    <string name="player_radio_live">Live Radio</string>
     <string name="player_cover">Cover</string>
     <string name="player_info">Info</string>
 
@@ -137,8 +140,8 @@
     <string name="settings_hq_mode_downloaded">High Quality Mode (HT-Demucs FT)</string>
     <string name="settings_hq_mode_not_downloaded">High Quality Mode (Model not downloaded)</string>
     <string name="settings_download_model_hint">Download separation model (166MB) for high quality mode</string>
-    <string name="settings_onnx_inference">Using ONNX inference 🧠</string>
-    <string name="settings_dsp_inference">Using real-time DSP inference ⚡</string>
+    <string name="settings_onnx_inference">Using ONNX inference</string>
+    <string name="settings_dsp_inference">Using real-time DSP inference</string>
     <string name="settings_downloading_model">Downloading separation model… (HT-Demucs FT)</string>
     <string name="settings_model_downloaded_size">Separation model downloaded (%.1fMB)</string>
     <string name="settings_model_path">Path: %s</string>
@@ -531,10 +534,6 @@
     <string name="settings_theme_system">Follow System</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_theme_light">Light</string>
-    <string name="settings_animations">Animations</string>
-    <string name="settings_animations_desc">Page transitions and focus animations</string>
-    <string name="settings_focus_highlight">Focus highlight</string>
-    <string name="settings_focus_highlight_desc">Outline the item chosen with the remote</string>
     <string name="settings_font_size">Font Size</string>
     <string name="settings_auto_play">Auto Play Next</string>
     <string name="settings_auto_play_desc">Automatically play next song in queue when current ends</string>
@@ -661,7 +660,7 @@
     <string name="settings_logs_detail_copy">Copy</string>
     <string name="settings_logs_detail_scroll_hint">Press ↑ ↓ to scroll</string>
     <string name="settings_logs_detail_size">%1$d lines · %2$d chars</string>
-    <string name="settings_logs_detail_truncated">⚠ This entry was cut off while being written; the end may be missing</string>
+    <string name="settings_logs_detail_truncated">This entry was cut off while being written; the end may be missing</string>
     <string name="settings_logs_detail_copied">Copied %1$d chars</string>
     <string name="settings_logs_detail_close">Close</string>
     <!-- Data section three card titles (T8) -->
@@ -818,6 +817,10 @@
 
     <!-- Library Screen -->
     <string name="library_search_placeholder">Search songs, albums, artists…</string>
+    <string name="library_search_banner">Search “%1$s” · Songs %2$d / Albums %3$d / Artists %4$d</string>
+    <string name="library_count_items">%1$d items</string>
+    <string name="library_search_results_title">Search results</string>
+    <string name="library_query_sub">“%1$s” · %2$d items</string>
     <string name="library_connect_or_local_hint">Connect a NAS server, scan local music, or index Baidu Netdisk</string>
     <string name="library_empty_albums">No albums yet</string>
     <string name="library_empty_albums_hint">Albums will appear here after you connect a NAS or scan local music</string>
@@ -902,8 +905,8 @@
     <string name="server_connect_hint_daoliyu">http://192.168.1.100:4000</string>
     <string name="server_connect_hint_feiniu">http://192.168.1.100:5666</string>
     <string name="server_connect_hint_default">https://jellyfin.example.com or http://192.168.1.100:8096</string>
-    <string name="server_connect_success">✓ Connected: %s</string>
-    <string name="server_connect_failed">✗ %s</string>
+    <string name="server_connect_success">Connected: %s</string>
+    <string name="server_connect_failed">%s</string>
 
     <!-- Netdisk Screen -->
     <string name="netdisk_back">Back</string>
@@ -911,7 +914,7 @@
     <string name="netdisk_search_placeholder">Search netdisk music…</string>
     <string name="netdisk_status_baidu_not_logged_in">Baidu Netdisk not logged in, go to Settings → Netdisk to enable and login</string>
     <string name="netdisk_path_label">Directory:</string>
-    <string name="netdisk_play_all">Play All ▶</string>
+    <string name="netdisk_play_all">Play All</string>
     <string name="netdisk_parent_dir">Up</string>
     <string name="netdisk_loading_files">Loading…</string>
     <string name="netdisk_empty_dir">No files in this directory</string>
@@ -929,9 +932,9 @@
     <string name="search_artist_source_count_loaded">Network · %1$s %2$d songs (all loaded)</string>
 
     <!-- Discover Tab -->
-    <string name="discover_play_all">Play All ▶</string>
+    <string name="discover_play_all">Play All</string>
     <string name="discover_add_queue">Add to Queue</string>
-    <string name="discover_change_batch">Refresh ↻</string>
+    <string name="discover_change_batch">Refresh</string>
     <string name="discover_song_count">%d songs</string>
     <string name="discover_pick_dimension">Select a filter above to start discovering music</string>
     <string name="library_no_search_results">No matching songs</string>
@@ -978,9 +981,14 @@
 
     <!-- Queue -->
     <string name="queue_song_count">%d songs</string>
+    <string name="queue_song_count_duration">%1$d songs · %2$s total</string>
+    <string name="queue_total_duration_hm">%1$d h %2$d min</string>
+    <string name="queue_total_duration_m">%1$d min</string>
 
     <!-- Weather Radio -->
     <string name="weather_radio_songs_title">Radio Songs</string>
+    <string name="weather_meta_format">%1$s · Humidity %2$d%% · Wind %3$d km/h</string>
+    <string name="weather_hero_fit">Mood: %1$s</string>
     <string name="weather_radio_no_songs">No radio songs</string>
 
     <!-- Baidu Auth -->
@@ -1024,7 +1032,7 @@
     <string name="hq_progress_loading_model">Loading model</string>
     <string name="hq_progress_stage_elapsed">%1$s [%2$.1fs]</string>
     <string name="hq_progress_done">Done [%1$.1fs]</string>
-    <string name="hq_success_separation_done">✓ Separation complete [%1$.1fs]</string>
+    <string name="hq_success_separation_done">Separation complete [%1$.1fs]</string>
     <string name="demucs_error_model_not_found">Model file not found</string>
     <string name="demucs_error_oom_load_model">Out of memory, unable to load model (%dMB)</string>
     <string name="demucs_error_init_failed">Model initialization failed: %s</string>
@@ -1416,6 +1424,8 @@
     <!-- 本地化提取：枚举显示名（2026-10-06 M8 硬编码改造） -->
     <!-- lyrics_source -->
     <string name="lyrics_source_cached">Cached</string>
+    <string name="lyrics_source_title">Lyrics source</string>
+    <string name="lyrics_research_action">Search lyrics &amp; cover again</string>
     <string name="lyrics_source_embedded">Embedded</string>
     <string name="lyrics_source_local_file">Local file</string>
     <string name="lyrics_source_network">Online</string>
@@ -1951,4 +1961,53 @@
     <string name="photo_carousel">Portrait carousel</string>
     <string name="photo_carousel_interval">Carousel interval</string>
     <string name="photo_carousel_off">Off</string>
+    <!-- Flat UI icon contentDescription (zh/en parity, ui-flat Phase 1 §4.5) -->
+    <string name="cd_action_favorite">Favorite</string>
+    <string name="cd_action_unfavorite">Remove from favorites</string>
+    <string name="cd_action_download">Download</string>
+    <string name="cd_action_download_queued">Waiting to download</string>
+    <string name="cd_action_downloading">Downloading</string>
+    <string name="cd_action_remove_download">Remove download</string>
+    <string name="cd_action_queue_add">Add to queue</string>
+    <string name="cd_action_queue_added">In queue</string>
+    <string name="cd_action_add_to_playlist">Add to playlist</string>
+    <string name="cd_action_delete">Delete</string>
+    <string name="cd_action_play">Play</string>
+    <string name="cd_action_selected">Selected</string>
+    <string name="cd_action_move_up">Move up</string>
+    <string name="cd_action_move_down">Move down</string>
+    <string name="cd_action_locked">Not downloaded</string>
+    <string name="cd_action_expand">Expand</string>
+    <string name="cd_action_collapse">Collapse</string>
+    <!-- v1.12 Flat UI: Mine tabs / settings playlist card & cache stats -->
+    <string name="mine_tab_playlists">Playlists</string>
+    <string name="mine_tab_downloads">Downloads</string>
+    <string name="mine_manage_playlists">Manage Playlists</string>
+    <string name="mine_favorites_count">%1$d favorites</string>
+    <string name="mine_playlists_count">%1$d playlists</string>
+    <string name="mine_downloads_count">%1$d downloads</string>
+    <string name="mine_downloads_empty">No downloaded songs</string>
+    <string name="settings_group_playlists">Playlists</string>
+    <string name="settings_group_playlists_desc">Server playlists and pushing local playlists</string>
+    <string name="settings_server_playlists">Server Playlists</string>
+    <string name="settings_push_to_nas">Push to NAS</string>
+    <string name="settings_browse_netdisk">Browse Netdisk</string>
+    <string name="settings_cache_stat_total">Total</string>
+    <string name="settings_cache_stat_cover">Covers</string>
+    <string name="settings_cache_stat_lyrics">Lyrics</string>
+    <string name="settings_cache_stat_free">Free</string>
+
+    <string name="settings_sidebar_group_playback">Playback</string>
+    <string name="settings_sidebar_group_sources">Content &amp; Sources</string>
+    <string name="settings_sidebar_group_system">System &amp; Maintenance</string>
+
+    <string name="server_desc_jellyfin">Jellyfin media server</string>
+    <string name="server_desc_navidrome">Navidrome music library</string>
+    <string name="server_desc_subsonic">Subsonic-compatible service</string>
+    <string name="server_desc_daoliyu">Daoliyu Music</string>
+    <string name="server_desc_feiniu">Feiniu Music (fnOS)</string>
+
+    <string name="settings_browse_netdisk_desc">Browse music files on Baidu Netdisk</string>
+    <string name="settings_server_playlists_desc">View and manage server playlists</string>
+    <string name="settings_push_to_nas_desc">Push local playlists to the connected NAS</string>
 </resources>

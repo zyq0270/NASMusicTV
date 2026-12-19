@@ -115,10 +115,10 @@ class LibraryBrowseCardStyleGateTest {
     @Test
     fun `令牌取值必须有层级差且只在 BrowseTokens 出现`() {
         val tokens = browseSource("BrowseTokens.kt")
-        assertTrue("cardShape 必须是 10.dp（外壳）", Regex("""cardShape\s*=\s*RoundedCornerShape\(10\.dp\)""").containsMatchIn(tokens))
-        assertTrue("coverShape 必须是 8.dp（封面，比外壳更紧一档）", Regex("""coverShape\s*=\s*RoundedCornerShape\(8\.dp\)""").containsMatchIn(tokens))
-        assertTrue("countBadgeShape 必须是 12.dp（度量胶囊）", Regex("""countBadgeShape\s*=\s*RoundedCornerShape\(12\.dp\)""").containsMatchIn(tokens))
-        assertTrue("gridGap 必须是 12.dp（专辑与艺术家块同间距）", Regex("""gridGap\s*=\s*12\.dp""").containsMatchIn(tokens))
+        assertTrue("cardShape 必须是 FlatShape.md（外壳）", Regex("""cardShape\s*=\s*FlatShape\.md""").containsMatchIn(tokens))
+        assertTrue("coverShape 必须是 FlatShape.sm（封面，比外壳更紧一档）", Regex("""coverShape\s*=\s*FlatShape\.sm""").containsMatchIn(tokens))
+        assertTrue("countBadgeShape 必须是 FlatShape.pill（度量胶囊）", Regex("""countBadgeShape\s*=\s*FlatShape\.pill""").containsMatchIn(tokens))
+        assertTrue("gridGap 必须是 FlatSpace.s3（专辑与艺术家块同间距）", Regex("""gridGap\s*=\s*FlatSpace\.s3""").containsMatchIn(tokens))
         assertTrue("focusScale 必须是 1.06f", Regex("""focusScale\s*=\s*1\.06f""").containsMatchIn(tokens))
     }
 

@@ -19,16 +19,15 @@ import com.nasmusic.tv.data.model.AppSettings
 import com.nasmusic.tv.data.model.ThemeMode
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatSpace
 
-/** 通用设置分区状态（语言/主题/动画/焦点高亮/字号/屏幕方向） */
+/** 通用设置分区状态（语言/主题/字号/屏幕方向） */
 data class GeneralSettingsState(
     val settings: AppSettings,
     val language: String,
     val fontAdjustment: Int,
     /** v2.36.0：屏幕方向策略 "auto" / "portrait" / "landscape" */
     val screenOrientation: String = "auto",
-    /** v2.39.7：遥控器焦点高亮开关（**默认开**，所有者裁决） */
-    val focusHighlightEnabled: Boolean = true,
 )
 
 /** 通用设置分区动作 */
@@ -38,8 +37,6 @@ data class GeneralSettingsActions(
     val onChangeFontAdjustment: (Int) -> Unit,
     /** v2.36.0：改屏幕方向（L1 全局策略，唯一真相之源） */
     val onChangeScreenOrientation: ((String) -> Unit)? = null,
-    /** v2.39.7：改焦点高亮开关（写偏好，组合期读的是进程级快照） */
-    val onChangeFocusHighlight: ((Boolean) -> Unit)? = null,
 )
 
 /** 通用设置分区（原 SettingsScreen GENERAL 分支，逻辑逐行搬迁；由 SettingsScreen 以 LazyColumn item 包装） */
@@ -58,7 +55,7 @@ internal fun GeneralSettingsSection(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 listOf(
@@ -75,7 +72,7 @@ internal fun GeneralSettingsSection(
                 }
             }
         }
-        // 卡② 外观与动效：主题模式（三态） / 动画效果 / 字号调整（原 settings_font_size 小节并入）
+        // 卡② 外观：主题模式（三态） / 字号调整（原 settings_font_size 小节并入）
         SettingsGroupCard(
             title = stringResource(R.string.settings_group_theme),
             description = stringResource(R.string.settings_theme_desc),
@@ -83,7 +80,7 @@ internal fun GeneralSettingsSection(
             SettingsHint(stringResource(R.string.settings_theme_mode))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 listOf(
@@ -99,15 +96,12 @@ internal fun GeneralSettingsSection(
                     )
                 }
             }
-            // v2.39.7：焦点高亮 —— 遥控器看不见焦点时的用户侧自救开关（所有者裁决：默认开）。
-            // 2026-11-21：原「动画效果」开关已移除（无任何消费方，详见设置页审查 P0-1）。
-            SettingSwitch(label = stringResource(R.string.settings_focus_highlight), description = stringResource(R.string.settings_focus_highlight_desc), checked = state.focusHighlightEnabled, onClick = { actions.onChangeFocusHighlight?.invoke(!state.focusHighlightEnabled) })
             // 字体字号调整（在当前Theme档位基础上增减）
             // 芯片/调整行的说明位走 SettingsHint（§4.5）—— 此前这行**没有任何说明**
             SettingsHint(stringResource(R.string.settings_group_font_hint))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AdjustButton("-", onClick = { actions.onChangeFontAdjustment((state.fontAdjustment - 1).coerceAtLeast(-8)) })
@@ -115,7 +109,7 @@ internal fun GeneralSettingsSection(
                     text = if (state.fontAdjustment == 0) stringResource(R.string.settings_font_standard) else if (state.fontAdjustment > 0) "+${state.fontAdjustment}" else "${state.fontAdjustment}",
                     color = NasMusicColors.Primary,
                     fontSize = FontSize.title(),
-                    modifier = Modifier.widthIn(min = 100.dp).padding(horizontal = 8.dp),
+                    modifier = Modifier.widthIn(min = 100.dp).padding(horizontal = FlatSpace.s2),
                     textAlign = TextAlign.Center
                 )
                 AdjustButton("+", onClick = { actions.onChangeFontAdjustment((state.fontAdjustment + 1).coerceAtMost(8)) })
@@ -128,7 +122,7 @@ internal fun GeneralSettingsSection(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 listOf(

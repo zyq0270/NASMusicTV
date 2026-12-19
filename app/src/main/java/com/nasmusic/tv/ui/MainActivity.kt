@@ -73,6 +73,7 @@ import com.nasmusic.tv.util.MediaKeyHandler
 import com.nasmusic.tv.util.NetworkMonitor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 主 TV Activity —— NAS Music TV
@@ -476,18 +477,18 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .align(Alignment.TopCenter)
-                                .padding(top = 80.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                .padding(top = FlatSpace.s8),
+                            verticalArrangement = Arrangement.spacedBy(FlatSpace.s3),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             errorMessage?.let {
                                 TransientMessageBar(it, NasMusicColors.Danger.copy(alpha = 0.9f))
                             }
                             autoReloadMessage?.let {
-                                TransientMessageBar(it, NasMusicColors.Surface.copy(alpha = 0.95f))
+                                TransientMessageBar(it, NasMusicColors.Surface)
                             }
                             connectMessage?.let {
-                                TransientMessageBar(it, NasMusicColors.Surface.copy(alpha = 0.95f))
+                                TransientMessageBar(it, NasMusicColors.Surface)
                             }
                         }
                     }

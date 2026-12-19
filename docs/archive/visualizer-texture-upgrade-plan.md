@@ -5224,7 +5224,7 @@ class OffscreenFx(private val downscale: Int = 3) {
 | **A17** | `PhotoTransitionRegistryTest` 有 **5 处硬断言**依赖转场数量：`76`（枚举总数）、`15`（P0）、`43`（P1 累计）、`15`（P0 参数表）、`900+300`（百叶窗时长）⇒ C5 新增转场必改 **3 处**（`:58-59` 的 `76`、`:66` 的 `43`、`:225` 的时长参数表；`:64` / `:223` 的 P0 计数**不受影响** —— 新转场全属 P1，见 §15.5） | `PhotoTransitionRegistryTest.kt:58-59`、`:64`、`:66`、`:223`、`:228` |
 | **A18** | `VisualizerViewModel.kt:402-403` 的注释「主题一变，`RendererSwapper` 的既有 crossfade 就接管了」在 v1.14 之前**与事实不符**（`VisualizerStage.kt:178` 恒传 `false`）；✅ **v1.14 起裁决项 4 = 启用** ⇒ `false` → `true`，注释描述的**方向已成立**，但**机制描述仍不准确**（不是"自动接管"，而是 `VisualizerStage.kt:178` **显式传 `true`**）⇒ 措辞仍需按 §15.7 第 3 条修正 | `VisualizerViewModel.kt:402-403` vs `VisualizerStage.kt:176-178` |
 | **A19** | `BatchFourRenderers.kt:256` 附近注释「⛔ 绝不能用常量种子」是对的（切效果时 `RendererSwapper.sync` 走 `factory(theme)` 造全新实例）⇒ 本方案新增的 `ProceduralTexture` 若用常量种子，**同一进程内多次进入效果会得到相同纹理** —— 这是**期望行为**（纹理应稳定），但**粒子/布局类随机必须继续用每渲染器独立的 `VisualizerRandom`** | `BatchFourRenderers.kt:256`、`VisualizerRandom.kt` |
-| **A20** | `androidx.compose.material3` **不在编译类路径**（既有结论，本轮未变）⇒ `fx/` 包只能 import `compose.ui` / `compose.foundation` / `androidx.tv.material3`；⛔ 不要 import `material3` 的 `Color`/`Brush` 相关别名 | 全仓库 `import androidx.compose.material3` 计数为 0；`docs/AGENTS.md` 已记录 |
+| **A20** | `androidx.compose.material3` **不在编译类路径**（既有结论，本轮未变）⇒ `fx/` 包只能 import `compose.ui` / `compose.foundation` / `androidx.tv.material3`；⛔ 不要 import `material3` 的 `Color`/`Brush` 相关别名 | 全仓库 `import androidx.compose.material3` 计数为 0；`AGENTS.md` 已记录 |
 
 #### 15.4.4 采样与批量绘制 API（2026-09-29 增补 —— E23 性能优化 + E24 波形表 + E30 旋转扫掠扇 + **E38 合批** + **§5.5 基类**专用）
 

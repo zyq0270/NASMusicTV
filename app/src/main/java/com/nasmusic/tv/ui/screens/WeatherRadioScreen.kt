@@ -1,6 +1,7 @@
 package com.nasmusic.tv.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,10 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.backend.download.model.DownloadState
@@ -34,6 +38,7 @@ import com.nasmusic.tv.data.model.WeatherRadioQueue
 import com.nasmusic.tv.ui.components.BackButton
 import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
+import com.nasmusic.tv.ui.components.flatSelectedUnderline
 import com.nasmusic.tv.ui.components.common.LoadingIndicator
 import com.nasmusic.tv.ui.components.common.SectionHeader
 import com.nasmusic.tv.ui.components.song.UnifiedSongRow
@@ -42,6 +47,10 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.theme.pagePadding
 import com.nasmusic.tv.backend.download.model.stateOfSong
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 天气电台页面
@@ -80,13 +89,13 @@ fun WeatherRadioScreen(
             .fillMaxSize()
             .padding(pagePadding())
     ) {
-        // 返回 + 标题 + 播放全部
+        // 返回 + 标题 + 主操作（播放全部 / 换一批）—— FINAL-SPEC §4.14 / prototype weather
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             BackButton(onClick = onBack)
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(FlatSpace.s4))
             Text(
                 text = stringResource(R.string.home_weather_radio),
                 color = NasMusicColors.TextPrimary,
@@ -96,102 +105,132 @@ fun WeatherRadioScreen(
             if (weatherRadioQueue != null && weatherRadioQueue.songs.isNotEmpty()) {
                 FocusableSurface(
                     onClick = onPlayAll,
-                    shape = RoundedCornerShape(8.dp),
-                    focusedScale = 1.05f,
-                    animationDurationMs = 200,
-                    containerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
-                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.35f),
+                    shape = FlatShape.sm,
+                    animationDurationMs = FlatMotion.STANDARD,
                     contentColor = NasMusicColors.Primary,
-                    focusedContentColor = NasMusicColors.Primary
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = NasMusicColors.Primary,
+                            modifier = Modifier.size(FlatIconSize.medium)
+                        )
+                        Spacer(modifier = Modifier.width(FlatSpace.s1))
+                        Text(
+                            text = stringResource(R.string.common_play_all),
+                            color = NasMusicColors.Primary,
+                            fontSize = FontSize.button()
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.width(FlatSpace.s2))
+                // 「换一批」= 按当前 mood 重新生成队列
+                FocusableSurface(
+                    onClick = { onSwitchMood(currentMood) },
+                    shape = FlatShape.sm,
+                    animationDurationMs = FlatMotion.STANDARD,
+                    contentColor = NasMusicColors.TextPrimary,
                 ) {
                     Text(
-                        text = "\u25B6 " + stringResource(R.string.common_play_all),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        fontSize = FontSize.button()
+                        text = stringResource(R.string.home_smart_radio_next),
+                        color = NasMusicColors.TextPrimary,
+                        fontSize = FontSize.button(),
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(FlatSpace.s4))
 
-        // ===== 天气信息(1/3) + 心情按钮(2/3) 并列 =====
-        // 天气获取失败时 VM 仍按默认 mood 构建了歌曲队列，mood 切换按钮必须始终可用；
-        // 旧实现把整行包在 `weatherData != null` 内 ⇒ 有歌却看不到任何 mood 按钮。
+        // ===== 天气 Hero（surface1 + 1px hairline + 14dp 圆角）=====
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(NasMusicColors.Surface, FlatShape.md)
+                .border(1.dp, NasMusicColors.Hairline, FlatShape.md)
+                .padding(FlatSpace.s5),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-                // 左侧：天气信息条（占 1/3 宽度）
-                Box(
-                    modifier = Modifier.weight(1f)
-                        .background(NasMusicColors.Surface.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = currentMood.icon,
-                            fontSize = FontSize.display(),
-                            color = LocalFocusableContentColor.current
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = if (weatherData != null) "${weatherData.temperature.toInt()}\u00B0C" else "--\u00B0C",
-                                fontSize = FontSize.title(),
-                                fontWeight = FontWeight.Bold,
-                                color = NasMusicColors.TextPrimary
-                            )
-                            Text(
-                                text = if (weatherData == null || weatherData.cityName.isBlank()) {
-                                    stringResource(R.string.weather_unknown_location)
-                                } else {
-                                    "${weatherData.cityName}  \u00B7  ${weatherData.description}"
-                                },
-                                fontSize = FontSize.small(),
-                                color = LocalFocusableContentColor.current
-                            )
-                        }
-                    }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (weatherData == null || weatherData.cityName.isBlank()) {
+                        stringResource(R.string.weather_unknown_location)
+                    } else weatherData.cityName,
+                    color = NasMusicColors.TextSecondary,
+                    fontSize = FontSize.small(),
+                )
+                Text(
+                    text = weatherData?.let { "${it.temperature.toInt()}\u00B0" } ?: "--\u00B0",
+                    color = NasMusicColors.TextPrimary,
+                    fontSize = FontSize.displayLarge(),
+                    fontWeight = FontWeight.Bold,
+                )
+                if (weatherData != null) {
+                    Text(
+                        text = stringResource(
+                            R.string.weather_meta_format,
+                            weatherData.description.ifBlank { "—" },
+                            weatherData.humidity.toInt(),
+                            weatherData.windSpeed.toInt(),
+                        ),
+                        color = NasMusicColors.TextSecondary,
+                        fontSize = FontSize.small(),
+                    )
                 }
-
-                // 右侧：心情选择按钮（占 2/3 宽度，两行排列）
-                Column(modifier = Modifier.weight(2f), verticalArrangement = Arrangement.Center) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        WeatherMood.quickSwitches().forEach { mood ->
-                            val isSelected = currentMood == mood
-                            FocusableSurface(
-                                onClick = { onSwitchMood(mood) },
-                                shape = RoundedCornerShape(8.dp),
-                                focusedScale = 1.05f,
-                                animationDurationMs = 200,
-                                containerColor = if (isSelected) NasMusicColors.Primary.copy(alpha = 0.25f)
-                                                else NasMusicColors.Surface.copy(alpha = 0.5f),
-                                focusedContainerColor = if (isSelected) NasMusicColors.Primary.copy(alpha = 0.35f)
-                                                        else NasMusicColors.Primary.copy(alpha = 0.15f),
-                                contentColor = if (isSelected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-                                focusedContentColor = NasMusicColors.Primary
-                            ) {
-                                Text(
-                                    text = "${mood.icon} ${stringResource(mood.displayNameRes)}",
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                    fontSize = FontSize.small(),
-                                    color = if (isSelected) NasMusicColors.Primary else LocalFocusableContentColor.current
-                                )
-                            }
-                        }
-                    }
-                }
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = currentMood.icon,
+                    color = NasMusicColors.TextPrimary,
+                    fontSize = FontSize.display(),
+                )
+                Spacer(modifier = Modifier.height(FlatSpace.s2))
+                Text(
+                    text = stringResource(
+                        R.string.weather_hero_fit,
+                        stringResource(currentMood.displayNameRes)
+                    ),
+                    color = NasMusicColors.TextSecondary,
+                    fontSize = FontSize.small(),
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(FlatSpace.s4))
+
+        // 心情 chip（天气获取失败时 VM 仍按默认 mood 构建了歌曲队列，mood 切换按钮必须始终可用）
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+            verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)
+        ) {
+            WeatherMood.quickSwitches().forEach { mood ->
+                val isSelected = currentMood == mood
+                FocusableSurface(
+                    onClick = { onSwitchMood(mood) },
+                    modifier = Modifier.flatSelectedUnderline(
+                        isSelected, NasMusicColors.Primary, horizontalInset = 12.dp
+                    ),
+                    shape = FlatShape.sm,
+                    animationDurationMs = FlatMotion.STANDARD,
+                    contentColor = if (isSelected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                    ) {
+                    Text(
+                        text = stringResource(mood.displayNameRes),
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                        fontSize = FontSize.small(),
+                        color = if (isSelected) NasMusicColors.Primary else LocalFocusableContentColor.current
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(FlatSpace.s4))
 
         // ===== 电台歌曲列表（占满宽度）=====
         if (isLoading && (weatherRadioQueue == null || weatherRadioQueue.songs.isEmpty())) {
@@ -204,7 +243,7 @@ fun WeatherRadioScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(FlatSpace.s1)
             ) {
                 itemsIndexed(
                     items = weatherRadioQueue.songs,

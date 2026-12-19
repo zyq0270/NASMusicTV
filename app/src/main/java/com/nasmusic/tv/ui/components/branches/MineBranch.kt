@@ -3,8 +3,8 @@ package com.nasmusic.tv.ui.components.branches
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +35,8 @@ import com.nasmusic.tv.ui.screens.stats.*
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.viewmodel.*
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * Mine 分支提取自 AppRoot（Method too large 根治：分支下沉 branches/）。
@@ -61,6 +63,9 @@ internal fun MineBranch(
     } else null
     Box(modifier = Modifier.fillMaxSize()) {
                     val songDownloadStates by viewModel.songDownloadStates.collectAsState(initial = emptyMap())
+                    // v1.12：下载 tab 数据源（既有 DownloadRepository.getCompleted()）
+                    val downloadedSongs by viewModel.downloadVM.downloadedSongs.collectAsState(initial = emptyList())
+                    LaunchedEffect(Unit) { viewModel.downloadVM.refreshDownloadedSongs() }
                     val favoriteSongsState by viewModel.favoriteSongs.collectAsState(initial = UiState.Success(emptyList()))
                     val networkFavoriteSongs by viewModel.networkFavoriteSongs.collectAsState(initial = emptyList())
                     val queueSongIds by viewModel.queueSongIds.collectAsState(initial = emptySet())
@@ -94,6 +99,8 @@ internal fun MineBranch(
                         // 批量「加入队列」只增不删；逐首 ☰/✓ 才走 toggleQueueSong。
                         onAddSongsToQueue = { songs -> viewModel.playerVM.addSongsToQueue(songs) },
                     onCreatePlaylist = { name -> viewModel.playlistVM.createLocalPlaylist(name) },
+                    onOpenPlaylistManagement = { viewModel.navVM.navigateTo(Screen.PlaylistManagement) },
+                    downloadedSongs = downloadedSongs,
                     onOpenServerPlaylists = {
                         // G8-06：⛔ 不要在这里拉歌单 —— PlaylistManagementBranch 的
                         // LaunchedEffect(Unit) 已覆盖所有入口，两处都调会发两个相同请求，
@@ -123,7 +130,10 @@ internal fun MineBranch(
                         // 歌曲下载状态
                         downloadStates = songDownloadStates,
                         onDownloadSong = { song -> viewModel.downloadVM.downloadSong(song) },
-                        onDeleteDownloadSong = { song -> viewModel.downloadVM.deleteDownload(song) },
+                        onDeleteDownloadSong = { song ->
+                            viewModel.downloadVM.deleteDownload(song)
+                            viewModel.downloadVM.refreshDownloadedSongs()
+                        },
                         // 歌单导入（阶段5）
                         songReachability = songReachability,
                         enrichProgress = enrichProgress,
@@ -131,19 +141,15 @@ internal fun MineBranch(
                     )
         FocusableSurface(
             onClick = { viewModel.navVM.navigateTo(Screen.MetadataCleanup) },
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 24.dp),
-            shape = RoundedCornerShape(10.dp),
-            focusedScale = 1.05f,
-            containerColor = NasMusicColors.Surface,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = FlatSpace.s8, end = FlatSpace.s5),
+            shape = FlatShape.md,
             contentColor = NasMusicColors.TextPrimary,
-            focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
-            focusedContentColor = NasMusicColors.Primary,
         ) {
             Text(
                 text = stringResource(R.string.metadata_cleanup_title),
                 color = LocalFocusableContentColor.current,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
             )
         }
     }

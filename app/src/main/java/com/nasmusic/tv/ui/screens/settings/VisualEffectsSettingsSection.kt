@@ -18,6 +18,7 @@ import com.nasmusic.tv.data.model.AppSettings
 import com.nasmusic.tv.data.model.VisualQuality
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 视觉特效分区状态（v2.39.0 从 `PlayerSettingsSection` 切出，方案 §3 / Task 3）。
@@ -64,7 +65,7 @@ internal fun VisualEffectsSettingsSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, top = 4.dp)
+                    .padding(start = FlatSpace.s4, top = FlatSpace.s1)
             ) {
                 // 遍历单一真相源（三档），避免"档位加了 UI 忘了加"的漂移
                 VisualQuality.entries.forEach { q ->
@@ -79,7 +80,8 @@ internal fun VisualEffectsSettingsSection(
                         VisualQuality.HIGH -> stringResource(R.string.settings_visualizer_quality_high_desc)
                     }
                     SettingActionButton(
-                        label = if (state.visualizerQuality == q) "▶ $label" else label,
+                        label = label,
+                        selected = state.visualizerQuality == q,
                         description = desc,
                         onClick = { actions.onChangeVisualizerQuality(q) }
                     )
@@ -106,13 +108,13 @@ internal fun VisualEffectsSettingsSection(
                     text = stringResource(R.string.settings_cover_blur_radius, state.coverFilterBlurRadius.toInt()),
                     color = NasMusicColors.TextPrimary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(start = 4.dp)
+                    modifier = Modifier.padding(start = FlatSpace.s1)
                 )
                 SettingsHint(stringResource(R.string.settings_cover_blur_desc))
                 // Blur radius buttons
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1),
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AdjustButton("-", onClick = {
@@ -123,7 +125,7 @@ internal fun VisualEffectsSettingsSection(
                         text = "%.0fpx".format(state.coverFilterBlurRadius),
                         color = NasMusicColors.Primary,
                         fontSize = FontSize.title(),
-                        modifier = Modifier.width(64.dp).padding(horizontal = 8.dp)
+                        modifier = Modifier.width(64.dp).padding(horizontal = FlatSpace.s2)
                     )
                     AdjustButton("+", onClick = {
                         val new = (state.coverFilterBlurRadius + 2f).coerceAtMost(40f)
@@ -134,12 +136,12 @@ internal fun VisualEffectsSettingsSection(
                     text = stringResource(R.string.settings_cover_dark_overlay, (state.coverFilterDarkOverlay * 100).toInt()),
                     color = NasMusicColors.TextPrimary,
                     fontSize = FontSize.button(),
-                    modifier = Modifier.padding(start = 4.dp)
+                    modifier = Modifier.padding(start = FlatSpace.s1)
                 )
                 SettingsHint(stringResource(R.string.settings_cover_dark_desc))
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1),
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     AdjustButton("-", onClick = {
@@ -150,7 +152,7 @@ internal fun VisualEffectsSettingsSection(
                         text = "${(state.coverFilterDarkOverlay * 100).toInt()}%",
                         color = NasMusicColors.Primary,
                         fontSize = FontSize.title(),
-                        modifier = Modifier.width(64.dp).padding(horizontal = 8.dp)
+                        modifier = Modifier.width(64.dp).padding(horizontal = FlatSpace.s2)
                     )
                     AdjustButton("+", onClick = {
                         val new = (state.coverFilterDarkOverlay + 0.1f).coerceAtMost(1f)

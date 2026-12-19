@@ -22,6 +22,7 @@ import com.nasmusic.tv.data.model.PlaylistImportHistoryItem
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 最近导入记录行（docs/archive/playlist-import-feature-plan.md §4.4.4）。
@@ -40,7 +41,7 @@ internal fun ImportedPlaylistRow(
     // 外层那圈 `padding(vertical = 4.dp)` 移到瓦片的 modifier 上，视觉与改动前一致。
     SettingsTile(
         onClick = onOpen,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = FlatSpace.s1),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()

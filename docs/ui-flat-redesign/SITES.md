@@ -1,7 +1,10 @@
 # UI 扁平化改造 · 逐 call-site 明细清单
 
-> 由 `scripts/audit_ui_token_drift.py` 于 `main` / `2.39.52`(237) 实测生成；路径相对 `ui/`。
+> 实测生成（口径同 `IMPLEMENTATION.md` §9 `scripts/audit_ui_token_drift.py`；该脚本尚未落盘，排期在 Phase 0 创建）；基线 `main` / `2.39.52`(237)，路径相对 `ui/`。
 > 用法：按「现值」分组批量替换，改完一组跑一次门禁；行号仅用于定位，改后以 grep 复核为准。
+> 计数口径：`highlightEnabled` 12 处 = main 5 + test 7；`focusHighlightEnabled` 24 处 = main 24 行含 `ocusHighlight`（含 `set/updateFocusHighlightEnabled` 与大写 `FocusHighlightEnabled`）。
+>
+> ⛔ **v1.12 最终基线**：本清单用于 Phase 1 token 替换与 Phase 2 显式焦点参数清理；交互/布局以 [`FINAL-SPEC.md`](./FINAL-SPEC.md) 为准。`focusedScale` 最终全部删除（默认 1f，不缩放）；`focusedContainerColor` / `focusedContentColor` 全部删除（纯扁平）。
 
 ## A. 圆角（265 处 / 16 值）
 
@@ -75,22 +78,27 @@
 - **6** → `s2`=8（20 处）：`components/VolumeControl.kt:139` `screens/MineScreen.kt:177` `screens/MineScreen.kt:536` `screens/MineScreen.kt:649` `screens/NowPlayingScreen.kt:1983` `screens/NowPlayingScreen.kt:2505` `screens/PlaylistPickerDialog.kt:133` `screens/PlaylistSyncDialog.kt:189` `screens/PlaylistSyncDialog.kt:259` `screens/PlaylistSyncDialog.kt:293` `screens/TextInputDialog.kt:456` `screens/TextInputDialog.kt:647` `screens/TextInputDialog.kt:648` `screens/TextInputDialog.kt:656` `screens/library/DiscoverTab.kt:143` `screens/library/SearchTab.kt:210` `screens/library/browse/SongList.kt:137` `screens/netdisk/NetdiskScreen.kt:206` `screens/netdisk/NetdiskScreen.kt:299` `screens/stats/QuickPickStatsScreen.kt:89`
 - **8** → 已在栅格 → `FlatSpace`（24 处）：`components/PhoneTopBar.kt:100` `screens/BackupTransferDialog.kt:207` `screens/ModelTransferDialog.kt:225` `screens/NowPlayingScreen.kt:1447` `screens/NowPlayingScreen.kt:1467` `screens/PlaylistSyncDialog.kt:420` `screens/ServerConnectScreen.kt:368` `screens/WeatherRadioScreen.kt:165` `screens/WeatherRadioScreen.kt:166` `screens/library/DiscoverTab.kt:142` `screens/library/DiscoverTab.kt:320` `screens/library/MetadataCleanupScreen.kt:199` `screens/library/SearchTab.kt:209` `screens/library/browse/SongList.kt:136` `screens/netdisk/NetdiskScreen.kt:205` `screens/netdisk/NetdiskScreen.kt:298` `screens/settings/LyricsKaraokeSettingsSection.kt:118` `screens/settings/LyricsKaraokeSettingsSection.kt:138` `screens/settings/PhotoWallSettingsSection.kt:648` `screens/settings/PhotoWallSettingsSection.kt:650` `screens/settings/PlaylistImportUploadDialog.kt:201` `screens/settings/SettingsSectionList.kt:47` `screens/stats/PlayStatsScreen.kt:110` `screens/stats/PlayStatsScreen.kt:441`
 
-## D. focusedScale（119 处 / 12 值）
+## D. focusedScale（123 处 / 12 数值档：119 数值 + 4 token 表达式）
+
+> v1.12：全部删除，不替换；`FocusableSurface` 默认 `focusedScale = 1f`。
 
 ### focusedScale = n.f
 
-- **1.0** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（3 处）：`components/PhoneNavBar.kt:96` `screens/NowPlayingScreen.kt:2710` `screens/QueueScreen.kt:505`
-- **1.01** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（1 处）：`screens/HomeScreen.kt:803`
-- **1.02** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（8 处）：`components/QualityPickerDialog.kt:197` `screens/EqualizerScreen.kt:138` `screens/HomeScreen.kt:718` `screens/PlaylistPickerDialog.kt:140` `screens/PlaylistSyncDialog.kt:592` `screens/PlaylistSyncDialog.kt:620` `screens/ServerConnectScreen.kt:808` `screens/settings/SettingsSectionList.kt:81`
-- **1.03** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（1 处）：`components/VolumeControl.kt:246`
-- **1.04** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（1 处）：`components/QualityPickerDialog.kt:255`
-- **1.05** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（23 处）：`components/KaraokePlaybackScreen.kt:1002` `components/KaraokePlaybackScreen.kt:975` `components/VolumeControl.kt:116` `components/VolumeControl.kt:158` `components/branches/MineBranch.kt:136` `screens/BackupTransferDialog.kt:176` `screens/LibraryScreen.kt:694` `screens/MineScreen.kt:474` `screens/ModelTransferDialog.kt:195` `screens/NowPlayingScreen.kt:1049` `screens/NowPlayingScreen.kt:1114` `screens/NowPlayingScreen.kt:1157` `screens/ServerConnectScreen.kt:697` `screens/ServerConnectScreen.kt:752` `screens/TextInputDialog.kt:620` `screens/WeatherRadioScreen.kt:100` `screens/WeatherRadioScreen.kt:173` `screens/library/MetadataCleanupScreen.kt:291` `screens/library/RadioTab.kt:157` `screens/library/RadioTab.kt:234` `screens/library/RadioTab.kt:93` `screens/netdisk/BaiduAuthDialog.kt:165` `screens/settings/PlaylistImportUploadDialog.kt:171`
-- **1.06** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（13 处）：`components/MiniPlayer.kt:204` `components/playlist/UnifiedPlaylistCard.kt:55` `screens/HomeScreen.kt:482` `screens/HomeScreen.kt:591` `screens/HomeScreen.kt:653` `screens/LyricsSettingsDialog.kt:115` `screens/NowPlayingScreen.kt:2463` `screens/PlaylistManagementScreen.kt:202` `screens/PlaylistPickerDialog.kt:189` `screens/PlaylistPickerDialog.kt:208` `screens/QueueScreen.kt:452` `screens/library/DiscoverTab.kt:173` `screens/library/browse/BrowseComponents.kt:369`
-- **1.08** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（56 处）：`components/BaiduDirPickerDialog.kt:167` `components/BaiduDirPickerDialog.kt:216` `components/BaiduDirPickerDialog.kt:234` `components/CommonComponents.kt:49` `components/ConfirmDialog.kt:131` `components/ConnectPromptDialog.kt:115` `components/ExportDeviceDialog.kt:120` `components/ExportDeviceDialog.kt:84` `components/KaraokePlaybackScreen.kt:710` `components/KaraokePlaybackScreen.kt:912` `components/PhoneTopBar.kt:323` `components/VisualizerStage.kt:958` `components/VolumeControl.kt:278` `components/common/ActionBar.kt:52` `components/common/ActionBar.kt:73` `components/common/ActionBar.kt:94` `components/common/ListStateIndicators.kt:145` `components/common/ListStateIndicators.kt:91` `components/common/SectionHeader.kt:60` `screens/AlbumDetailScreen.kt:119` `screens/AlbumDetailScreen.kt:138` `screens/ArtistDetailScreen.kt:125` `screens/ArtistDetailScreen.kt:144` `screens/BackupTransferDialog.kt:216` `screens/ExitConfirmDialog.kt:109` `screens/HomeScreen.kt:540` `screens/HomeScreen.kt:558` `screens/MineScreen.kt:244` `screens/MineScreen.kt:263` `screens/MineScreen.kt:602` `screens/MineScreen.kt:621` `screens/ModelTransferDialog.kt:234` `screens/NowPlayingScreen.kt:1201` `screens/NowPlayingScreen.kt:1223` `screens/NowPlayingScreen.kt:1266` `screens/PlaylistManagementScreen.kt:359` `screens/QueueScreen.kt:584` `screens/ServerConnectScreen.kt:337` `screens/ServerConnectScreen.kt:537` `screens/ServerConnectScreen.kt:650` `screens/SettingsScreen.kt:2060` `screens/SettingsScreen.kt:2083` `screens/SettingsScreen.kt:465` `screens/TextInputDialog.kt:742` `screens/library/DiscoverTab.kt:216` `screens/library/DiscoverTab.kt:234` `screens/library/DiscoverTab.kt:252` `screens/library/DiscoverTab.kt:337` `screens/library/SearchTab.kt:338` `screens/library/SearchTab.kt:400` `screens/library/browse/BrowseComponents.kt:278` `screens/netdisk/BaiduAuthDialog.kt:202` `screens/netdisk/BaiduAuthDialog.kt:292` `screens/netdisk/NetdiskScreen.kt:251` `screens/settings/PlaylistImportUploadDialog.kt:210` `screens/settings/SettingsSectionList.kt:146`
-- **1.1** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（5 处）：`components/KaraokePlaybackScreen.kt:873` `components/KaraokePlaybackScreen.kt:938` `components/SongInfoPanel.kt:77` `screens/LyricsSettingsDialog.kt:78` `screens/NowPlayingScreen.kt:1363`
-- **1.10** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（1 处）：`screens/TextInputDialog.kt:707`
-- **1.12** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（6 处）：`components/AppRoot.kt:747` `components/KaraokePlaybackScreen.kt:667` `components/MvPlaybackScreen.kt:548` `components/PlayerControls.kt:448` `components/VocalToggleButton.kt:52` `screens/NowPlayingScreen.kt:1311`
-- **1.15** → `focusedScale` 显式传参 → 删除，走 `FocusEmphasis` 默认（两档 1.0 / 1.08）（1 处）：`screens/QueueScreen.kt:645`
+- **1.0** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（3 处）：`components/PhoneNavBar.kt:96` `screens/NowPlayingScreen.kt:2710` `screens/QueueScreen.kt:505`
+- **1.01** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（1 处）：`screens/HomeScreen.kt:803`
+- **1.02** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（8 处）：`components/QualityPickerDialog.kt:197` `screens/EqualizerScreen.kt:138` `screens/HomeScreen.kt:718` `screens/PlaylistPickerDialog.kt:140` `screens/PlaylistSyncDialog.kt:592` `screens/PlaylistSyncDialog.kt:620` `screens/ServerConnectScreen.kt:808` `screens/settings/SettingsSectionList.kt:81`
+- **1.03** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（1 处）：`components/VolumeControl.kt:246`
+- **1.04** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（1 处）：`components/QualityPickerDialog.kt:255`
+- **1.05** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（23 处）：`components/KaraokePlaybackScreen.kt:1002` `components/KaraokePlaybackScreen.kt:975` `components/VolumeControl.kt:116` `components/VolumeControl.kt:158` `components/branches/MineBranch.kt:136` `screens/BackupTransferDialog.kt:176` `screens/LibraryScreen.kt:694` `screens/MineScreen.kt:474` `screens/ModelTransferDialog.kt:195` `screens/NowPlayingScreen.kt:1049` `screens/NowPlayingScreen.kt:1114` `screens/NowPlayingScreen.kt:1157` `screens/ServerConnectScreen.kt:697` `screens/ServerConnectScreen.kt:752` `screens/TextInputDialog.kt:620` `screens/WeatherRadioScreen.kt:100` `screens/WeatherRadioScreen.kt:173` `screens/library/MetadataCleanupScreen.kt:291` `screens/library/RadioTab.kt:157` `screens/library/RadioTab.kt:234` `screens/library/RadioTab.kt:93` `screens/netdisk/BaiduAuthDialog.kt:165` `screens/settings/PlaylistImportUploadDialog.kt:171`
+- **1.06** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（13 处）：`components/MiniPlayer.kt:204` `components/playlist/UnifiedPlaylistCard.kt:55` `screens/HomeScreen.kt:482` `screens/HomeScreen.kt:591` `screens/HomeScreen.kt:653` `screens/LyricsSettingsDialog.kt:115` `screens/NowPlayingScreen.kt:2463` `screens/PlaylistManagementScreen.kt:202` `screens/PlaylistPickerDialog.kt:189` `screens/PlaylistPickerDialog.kt:208` `screens/QueueScreen.kt:452` `screens/library/DiscoverTab.kt:173` `screens/library/browse/BrowseComponents.kt:369`
+- **1.08** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（56 处）：`components/BaiduDirPickerDialog.kt:167` `components/BaiduDirPickerDialog.kt:216` `components/BaiduDirPickerDialog.kt:234` `components/CommonComponents.kt:49` `components/ConfirmDialog.kt:131` `components/ConnectPromptDialog.kt:115` `components/ExportDeviceDialog.kt:120` `components/ExportDeviceDialog.kt:84` `components/KaraokePlaybackScreen.kt:710` `components/KaraokePlaybackScreen.kt:912` `components/PhoneTopBar.kt:323` `components/VisualizerStage.kt:958` `components/VolumeControl.kt:278` `components/common/ActionBar.kt:52` `components/common/ActionBar.kt:73` `components/common/ActionBar.kt:94` `components/common/ListStateIndicators.kt:145` `components/common/ListStateIndicators.kt:91` `components/common/SectionHeader.kt:60` `screens/AlbumDetailScreen.kt:119` `screens/AlbumDetailScreen.kt:138` `screens/ArtistDetailScreen.kt:125` `screens/ArtistDetailScreen.kt:144` `screens/BackupTransferDialog.kt:216` `screens/ExitConfirmDialog.kt:109` `screens/HomeScreen.kt:540` `screens/HomeScreen.kt:558` `screens/MineScreen.kt:244` `screens/MineScreen.kt:263` `screens/MineScreen.kt:602` `screens/MineScreen.kt:621` `screens/ModelTransferDialog.kt:234` `screens/NowPlayingScreen.kt:1201` `screens/NowPlayingScreen.kt:1223` `screens/NowPlayingScreen.kt:1266` `screens/PlaylistManagementScreen.kt:359` `screens/QueueScreen.kt:584` `screens/ServerConnectScreen.kt:337` `screens/ServerConnectScreen.kt:537` `screens/ServerConnectScreen.kt:650` `screens/SettingsScreen.kt:2060` `screens/SettingsScreen.kt:2083` `screens/SettingsScreen.kt:465` `screens/TextInputDialog.kt:742` `screens/library/DiscoverTab.kt:216` `screens/library/DiscoverTab.kt:234` `screens/library/DiscoverTab.kt:252` `screens/library/DiscoverTab.kt:337` `screens/library/SearchTab.kt:338` `screens/library/SearchTab.kt:400` `screens/library/browse/BrowseComponents.kt:278` `screens/netdisk/BaiduAuthDialog.kt:202` `screens/netdisk/BaiduAuthDialog.kt:292` `screens/netdisk/NetdiskScreen.kt:251` `screens/settings/PlaylistImportUploadDialog.kt:210` `screens/settings/SettingsSectionList.kt:146`
+- **1.1** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（5 处）：`components/KaraokePlaybackScreen.kt:873` `components/KaraokePlaybackScreen.kt:938` `components/SongInfoPanel.kt:77` `screens/LyricsSettingsDialog.kt:78` `screens/NowPlayingScreen.kt:1363`
+- **1.10** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（1 处）：`screens/TextInputDialog.kt:707`
+- **1.12** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（6 处）：`components/AppRoot.kt:747` `components/KaraokePlaybackScreen.kt:667` `components/MvPlaybackScreen.kt:548` `components/PlayerControls.kt:448` `components/VocalToggleButton.kt:52` `screens/NowPlayingScreen.kt:1311`
+- **1.15** → `focusedScale` 显式传参 → 删除，走默认 1f（无缩放）（1 处）：`screens/QueueScreen.kt:645`
+
+
+- **token 表达式**（4 处，计入总数 123，未计入上列 119 个数值）：`screens/library/browse/BrowseComponents.kt:93`（`BrowseTokens.focusScale`=1.06）`screens/settings/SettingsComponents.kt:158`（`when`：1.0 / 1.06 / 1.03）`screens/settings/LxScriptsSubBlock.kt:278`（`SettingsTokens.focusScaleDisabled`=1.0）`screens/settings/LxScriptsSubBlock.kt:531`（同前）
 
 ## E. animationDurationMs（113 处 / 5 值）
 
@@ -104,9 +112,11 @@
 
 ## F. 焦点显式色参数（容器 126 / 内容 121；容器含 Primary.copy 95）
 
+> v1.12：全部删除，走透明默认；纯扁平焦点只加 3dp 主色环，不填容器色。
+
 ### focusedContainerColor=（126 处 / 53 文件）
 
-目标：删除显式传参，走 `FocusableSurface` 默认值（聚焦 = `surface2` 实底 + 主色描边，文字不变色）。
+目标：删除显式传参，走 `FocusableSurface` 默认值（透明底 + 3dp 主色环，焦点不变色）。
 
 - `components/AppRoot.kt` — :750
 - `components/BaiduDirPickerDialog.kt` — :170 :219 :237
@@ -164,7 +174,7 @@
 
 ### focusedContentColor=（121 处 / 52 文件）
 
-目标：删除显式传参，走 `FocusableSurface` 默认值（聚焦 = `surface2` 实底 + 主色描边，文字不变色）。
+目标：删除显式传参，走 `FocusableSurface` 默认值（透明底 + 3dp 主色环，焦点不变色）。
 
 - `components/AppRoot.kt` — :753
 - `components/BaiduDirPickerDialog.kt` — :172 :221 :239
@@ -219,7 +229,9 @@
 - `screens/settings/SettingsComponents.kt` — :182
 - `screens/settings/SettingsSectionList.kt` — :86 :145
 
-## G. 直接 focusRing（5 处）
+## G. 直接 focusRing（5 处 = 4 调用 + 1 声明）
+
+> v1.12：保留 `focusRing(` 调用，但 ring 固定 3dp、不传 halo；不缩放。
 
 - `components/FocusableSurface.kt:220` — .focusRing(
 - `components/FocusIndicator.kt:458` — fun Modifier.focusRing(

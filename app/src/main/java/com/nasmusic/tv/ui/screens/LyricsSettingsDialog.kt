@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,8 +22,12 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.ui.components.FocusableSurface
+import com.nasmusic.tv.ui.components.flatSelectedUnderline
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 歌词设置对话框
@@ -49,9 +52,9 @@ fun LyricsSettingsDialog(
     Column(
         modifier = Modifier
             .fillMaxWidth(0.5f)
-            .padding(24.dp),
+            .padding(FlatSpace.s5),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(FlatSpace.s4)
     ) {
         Text(
             text = stringResource(R.string.lyrics_settings_adjust_font),
@@ -67,32 +70,28 @@ fun LyricsSettingsDialog(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
             verticalAlignment = Alignment.CenterVertically
         ) {
             scales.forEach { (scale, label) ->
                 val isSelected = currentFontScale == scale
                 FocusableSurface(
                     onClick = { onFontScaleChange(scale) },
-                    shape = RoundedCornerShape(10.dp),
-                    focusedScale = 1.1f,
-                    animationDurationMs = 150,
-                    containerColor = if (isSelected)
+                    modifier = Modifier.flatSelectedUnderline(
+                        isSelected, NasMusicColors.Primary, horizontalInset = 12.dp
+                    ),
+                    shape = FlatShape.md,
+                    animationDurationMs = FlatMotion.QUICK,
+                    contentColor = if (isSelected)
                         NasMusicColors.Primary
                     else
-                        NasMusicColors.Surface.copy(alpha = 0.7f),
-                    focusedContainerColor = NasMusicColors.Primary,
-                    contentColor = if (isSelected)
-                        NasMusicColors.OnPrimary
-                    else
                         NasMusicColors.TextPrimary,
-                    focusedContentColor = NasMusicColors.OnPrimary
-                ) {
+                    ) {
                     Text(
                         text = label,
-                        color = if (isSelected) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
+                        color = if (isSelected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
                         fontSize = FontSize.body(),
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
                     )
                 }
             }
@@ -111,19 +110,15 @@ fun LyricsSettingsDialog(
         // 关闭按钮
         FocusableSurface(
             onClick = onDismiss,
-            shape = RoundedCornerShape(8.dp),
-            focusedScale = 1.06f,
-            animationDurationMs = 150,
-            containerColor = NasMusicColors.Surface.copy(alpha = 0.7f),
-            focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+            shape = FlatShape.sm,
+            animationDurationMs = FlatMotion.QUICK,
             contentColor = NasMusicColors.TextPrimary,
-            focusedContentColor = NasMusicColors.Primary
-        ) {
+            ) {
             Text(
                 text = stringResource(R.string.common_close),
                 color = NasMusicColors.TextPrimary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = FlatSpace.s5, vertical = FlatSpace.s2)
             )
         }
     }

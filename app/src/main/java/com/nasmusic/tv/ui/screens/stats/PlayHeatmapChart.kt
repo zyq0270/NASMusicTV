@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -32,6 +31,7 @@ import com.nasmusic.tv.R
 import com.nasmusic.tv.data.stats.PlayHeatmap
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
 
 /**
  * 听歌热力图（F2-5）——GitHub 贡献图样式的「按日期看播放」。
@@ -184,7 +184,7 @@ fun PlayHeatmapChart(
                     Box(
                         modifier = Modifier
                             .size(12.dp)
-                            .background(color, RoundedCornerShape(3.dp))
+                            .background(color, FlatShape.xs)
                     )
                     Spacer(modifier = Modifier.width(3.dp))
                 }

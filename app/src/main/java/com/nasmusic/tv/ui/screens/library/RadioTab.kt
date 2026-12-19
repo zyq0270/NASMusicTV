@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,9 +46,13 @@ import com.nasmusic.tv.data.model.UiState
 import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.components.SearchField
+import com.nasmusic.tv.ui.components.flatSelectedUnderline
 import com.nasmusic.tv.ui.screens.TextInputDialog
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 电台 Tab（曲库子 Tab）
@@ -89,20 +92,18 @@ fun RadioTab(
                     val isSelected = radioActiveTag == tag && radioActiveQuery.isBlank()
                     FocusableSurface(
                         onClick = { onLoadTag(tag) },
-                        shape = RoundedCornerShape(8.dp),
-                        focusedScale = 1.05f,
-                        animationDurationMs = 150,
-                        containerColor = if (isSelected) NasMusicColors.Primary
-                                        else NasMusicColors.Surface.copy(alpha = 0.6f),
-                        focusedContainerColor = NasMusicColors.Primary,
-                        contentColor = if (isSelected) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
-                        focusedContentColor = NasMusicColors.OnPrimary
-                    ) {
+                        modifier = Modifier.flatSelectedUnderline(
+                            isSelected, NasMusicColors.Primary, horizontalInset = 12.dp
+                        ),
+                        shape = FlatShape.sm,
+                        animationDurationMs = FlatMotion.QUICK,
+                        contentColor = if (isSelected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                        ) {
                         Text(
                             text = tag,
                             color = LocalFocusableContentColor.current,
                             fontSize = FontSize.small(),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
@@ -153,19 +154,15 @@ fun RadioTab(
                     Spacer(modifier = Modifier.height(12.dp))
                     FocusableSurface(
                         onClick = onLoadDefault,
-                        shape = RoundedCornerShape(8.dp),
-                        focusedScale = 1.05f,
-                        animationDurationMs = 150,
-                        containerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
-                        focusedContainerColor = NasMusicColors.Primary,
-                        contentColor = NasMusicColors.OnPrimary,
-                        focusedContentColor = NasMusicColors.OnPrimary
-                    ) {
+                        shape = FlatShape.sm,
+                        animationDurationMs = FlatMotion.QUICK,
+                        contentColor = NasMusicColors.Primary,
+                        ) {
                         Text(
                             text = stringResource(R.string.network_radio_retry),
                             color = LocalFocusableContentColor.current,
                             fontSize = FontSize.body(),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                            modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
                         )
                     }
                 }
@@ -187,8 +184,8 @@ fun RadioTab(
                         columns = GridCells.Fixed(adaptiveColumns(tv = 3, phonePortrait = 1, medium = 2)),
                         state = listState,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
+                        verticalArrangement = Arrangement.spacedBy(FlatSpace.s3)
                     ) {
                         itemsIndexed(stations, key = { _, s -> s.uuid }) { _, station ->
                             RadioStationCard(
@@ -230,19 +227,15 @@ private fun RadioStationCard(
 ) {
     FocusableSurface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        focusedScale = 1.05f,
-        animationDurationMs = 200,
-        containerColor = NasMusicColors.Surface.copy(alpha = 0.7f),
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary,
         pressedScale = 0.97f
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(FlatSpace.s3),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (station.faviconUrl != null) {
@@ -251,7 +244,7 @@ private fun RadioStationCard(
                     contentDescription = station.name,
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(FlatShape.sm)
                         .background(NasMusicColors.SurfaceVariant),
                     contentScale = ContentScale.Crop
                 )
@@ -259,7 +252,7 @@ private fun RadioStationCard(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(FlatShape.sm)
                         .background(NasMusicColors.SurfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
@@ -291,8 +284,8 @@ private fun RadioStationCard(
             if (station.bitrate > 0) {
                 Box(
                     modifier = Modifier
-                        .background(NasMusicColors.SurfaceVariant, RoundedCornerShape(5.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                        .background(NasMusicColors.SurfaceVariant, FlatShape.xs)
+                        .padding(horizontal = FlatSpace.s2, vertical = FlatSpace.s1)
                 ) {
                     Text(
                         text = "${station.bitrate}kb/s",

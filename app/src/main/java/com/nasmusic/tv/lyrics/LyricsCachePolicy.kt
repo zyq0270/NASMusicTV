@@ -9,7 +9,7 @@ package com.nasmusic.tv.lyrics
  * 为什么不在 `LyricsPersistentCache` 里注入 `AppPreferences`：
  * 该类是进程级单例、无 ViewModel 依赖，且被备份链路直接构造读取；
  * 注入 Flow 会把「缓存读」变成 suspend，进而污染 `LyricsManager.getLyrics`
- * 的同步调用点。用 volatile 快照与 `FocusVisualPreference` 同范式，开销为零。
+ * 的同步调用点。用 volatile 快照与焦点触摸抑制快照同范式，开销为零。
  */
 object LyricsCachePolicy {
     @Volatile

@@ -41,6 +41,9 @@ internal fun HomeBranch(
                     val recentSongsState by viewModel.recentSongs.collectAsState(initial = UiState.Success(emptyList()))
                     val recentSongsList = recentSongsState.dataOrNull() ?: emptyList()
                     val randomSongs by viewModel.randomSongs.collectAsState(initial = emptyList())
+                    // v1.12 §4.1 Hero 进度：progress 以 State 下传（不在这里解包，避免 1Hz 重组整个分支）
+                    val heroProgressState = viewModel.playerVM.progress.collectAsState(initial = 0L)
+                    val heroDuration by viewModel.playerVM.duration.collectAsState(initial = 0L)
 
                     // 进入首页时刷新数据
                     LaunchedEffect(Unit) {
@@ -61,6 +64,8 @@ internal fun HomeBranch(
                         recentSongs = recentSongsList,
                         currentSong = currentSong,
                         coverCandidates = coverCandidates,
+                        progressMs = heroProgressState,
+                        durationMs = heroDuration,
                         onPlaySong = { song ->
                             if (song.isNetworkSong) {
                                 // P1 修复：网络歌直链解析异步——只在真正开始播放后才跳页，
@@ -79,8 +84,8 @@ internal fun HomeBranch(
                         onOpenAlbumDetail = { album -> viewModel.openAlbumDetail(album) },
                         onNavigateToLibrary = { viewModel.navVM.navigateTo(Screen.Library) },
                         onNavigateToSearch = {
-                            viewModel.selectLibraryTab(LibraryTab.SEARCH)
-                            viewModel.navVM.navigateTo(Screen.Library)
+                            // v1.12 E73：唯一搜索入口 = 全局搜索弹层
+                            viewModel.openGlobalSearch()
                         },
                         onNavigateToQueue = { viewModel.navVM.navigateTo(Screen.Queue) },
                         onNavigateToNowPlaying = { viewModel.navVM.navigateTo(Screen.NowPlaying) },
@@ -95,6 +100,7 @@ internal fun HomeBranch(
                         onPlayRandomSongs = { songs, index ->
                             viewModel.playRandomSongs(songs, index)
                         },
+                        onRefreshRandomSongs = { viewModel.loadRandomSongs() },
                         // F2-3 首页列表化：智能电台浏览批次（随心听式，点卡片播歌）
                         smartRadioBatch = viewModel.smartRadioBatch.collectAsState().value,
                         onPlaySmartRadioAt = { index -> viewModel.playSmartRadioBatchAt(index) },

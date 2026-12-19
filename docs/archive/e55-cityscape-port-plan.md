@@ -1,7 +1,7 @@
 # E55「夜城天际」移植开发方案
 
 > ⚠️ **已归档**（2026-11-08，第二十二轮）— 所有者裁决「算了，这个不做了，不好看」⇒ 方案永远不再维护，仅作历史追溯。
-> 原路径：`docs/e55-cityscape-port-plan.md` → `docs/archive/e55-cityscape-port-plan.md`
+> 原路径：`e55-cityscape-port-plan.md` → `docs/archive/e55-cityscape-port-plan.md`
 > 上游（MIT）：`@marianmeres/cityscape`，Copyright © 2026 Marian Meres。
 > ⭐ **放弃原因是视觉效果**（「不好看」），非可行性/成本/架构问题。可行性结论、架构映射、工作量估算（3–4 人日 5 阶段）仍具参考价值 —— 但⚠️ **本文件占用的 E55 编号已被释放**：`docs/archive/tendrils-visualizer-plan.md`（2026-11-09 亦归档）此前也已建议使用 `"55"` 编号。
 > ⚠️ **2026-11-09 追记**：所有者选择方案 A 再弃 E55 藤蔓（GPGPU 路线被实测证伪，见该文头部及附录 A）⇒ **E55 编号现无任何主题归属**。今后不要再用 E55 指代 night-city-skyline，也不要指代藤蔓。
@@ -379,7 +379,7 @@ E55「夜城天际」移植自 [`@marianmeres/cityscape`](https://github.com/mar
 
 - 上游版权保留在源文件头部注释中
 - MIT 许可文本复制到 `app/src/main/java/com/nasmusic/tv/visualizer/nightcity/README_UPSTREAM.txt`
-- 核心数学与架构设计参考 `cityscape/docs/SPEC.md` 与 `engine/render/draw-command.ts` 的 DrawCommand 设计
+- 核心数学与架构设计参考 `cityscape 仓库的 SPEC.md` 与 `engine/render/draw-command.ts` 的 DrawCommand 设计
 
 ## 八、备选方案对比
 

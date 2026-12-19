@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,6 +36,8 @@ import com.nasmusic.tv.R
 import com.nasmusic.tv.backend.network.QualityTiers
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 码率选择面板（多码率方案 §5.2.1.1）。
@@ -98,8 +99,8 @@ fun DownloadQualityPickerDialog(
                     .width(panelWidth)
                     .heightIn(max = maxPanelHeight)
                     .verticalScroll(rememberScrollState())
-                    .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                    .padding(24.dp)
+                    .background(NasMusicColors.Surface, FlatShape.lg)
+                    .padding(FlatSpace.s5)
             ) {
                 Text(
                     text = stringResource(R.string.quality_picker_title, songTitle),
@@ -150,7 +151,7 @@ fun DownloadQualityPickerDialog(
                             ),
                             color = NasMusicColors.TextSecondary,
                             fontSize = FontSize.caption(),
-                            modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                            modifier = Modifier.padding(start = FlatSpace.s1, top = FlatSpace.s1)
                         )
                     }
                 }
@@ -160,7 +161,7 @@ fun DownloadQualityPickerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3, Alignment.End)
                 ) {
                     QualityDialogButton(
                         label = stringResource(R.string.common_cancel),

@@ -1,0 +1,17 @@
+# flat_token_whitelist.txt — 裸字面量门禁白名单（FlatTokenLiteralGateTest 读取）
+#
+# 键格式（每行一条，`|` 分隔，固定 3 段）：
+#   <仓库根相对路径（正斜杠）>|<key>|<该行 trim 后全文>
+#   key ∈ rounded / padding / spacedBy / focusedScale / focusedContainerColor / focusedContentColor
+# 说明：
+# - 键**不含行号**（内容稳定型）：Phase 1/2 减少或移动行不会让条目失效；
+#   同一文件里两行文本完全相同时一条条目会同时覆盖两行 —— 改代码后重跑审计并复核。
+# - `#` 开头的行与空行忽略；行尾不写注释（文本里可能含 `#`）。
+# - ⛔ 这是"待办清单"不是"永久豁免"：Phase 1/2 改掉一处就删一条。
+# - 由 `python scripts/audit_ui_token_drift.py --emit-whitelist <目录>` 生成，勿手改格式。
+
+app/src/main/java/com/nasmusic/tv/ui/theme/FlatTokens.kt|rounded|val lg   = RoundedCornerShape(20.dp)             // 大容器（设置侧栏、对话框）
+app/src/main/java/com/nasmusic/tv/ui/theme/FlatTokens.kt|rounded|val md   = RoundedCornerShape(14.dp)             // 卡片、弹层（半径档，不属 4dp 栅格）
+app/src/main/java/com/nasmusic/tv/ui/theme/FlatTokens.kt|rounded|val none = RoundedCornerShape(0.dp)              // 通栏条、分隔
+app/src/main/java/com/nasmusic/tv/ui/theme/FlatTokens.kt|rounded|val sm   = RoundedCornerShape(8.dp)              // 按钮、输入、封面
+app/src/main/java/com/nasmusic/tv/ui/theme/FlatTokens.kt|rounded|val xs   = RoundedCornerShape(4.dp)              // 徽标、角标

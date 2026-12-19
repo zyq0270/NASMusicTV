@@ -26,6 +26,7 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 播放设置分区状态（v2.39.0 收窄：人声分离/模型 → `LyricsKaraokeSettingsSection`，
@@ -114,7 +115,7 @@ internal fun PlayerSettingsSection(
                 text = stringResource(R.string.settings_seamless_mode),
                 color = NasMusicColors.TextPrimary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(start = 4.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1)
             )
             SettingsHint(stringResource(R.string.settings_seamless_mode_desc))
             SettingsChipRow(
@@ -125,7 +126,7 @@ internal fun PlayerSettingsSection(
                 ),
                 tv = 3,
                 phonePortrait = 1,
-                modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+                modifier = Modifier.padding(start = FlatSpace.s4, top = FlatSpace.s1),
             ) { mode ->
                 SettingsChip(
                     label = mode.second,
@@ -157,7 +158,7 @@ internal fun PlayerSettingsSection(
                     items = listOf(2, 4, 6, 8, 12),
                     tv = 5,
                     phonePortrait = 3,
-                    modifier = Modifier.padding(start = 16.dp, top = 4.dp),
+                    modifier = Modifier.padding(start = FlatSpace.s4, top = FlatSpace.s1),
                 ) { sec ->
                     // 顺带补上选中态：原来 5 枚完全看不出当前是哪一档（同一行本来就缺，非新增功能）
                     SettingsChip(
@@ -175,18 +176,18 @@ internal fun PlayerSettingsSection(
                 text = stringResource(R.string.settings_app_volume),
                 color = NasMusicColors.TextPrimary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(start = 4.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1)
             )
             Text(
                 text = stringResource(R.string.settings_app_volume_desc),
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.small(),
-                modifier = Modifier.padding(start = 4.dp, top = 2.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1, top = FlatSpace.s1)
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1),
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AdjustButton("-", onClick = {
@@ -198,7 +199,7 @@ internal fun PlayerSettingsSection(
                     color = NasMusicColors.Primary,
                     fontSize = FontSize.title(),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
+                    modifier = Modifier.weight(1f).padding(horizontal = FlatSpace.s2)
                 )
                 AdjustButton("+", onClick = {
                     val pct = (state.appVolume * 100).roundToInt()
@@ -218,7 +219,7 @@ internal fun PlayerSettingsSection(
                 text = stringResource(R.string.settings_quality_tier),
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.button(),
-                modifier = Modifier.padding(start = 4.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1)
             )
             if (state.qualityTier == QualityTiers.LOSSLESS && QualityTiers.isLosslessUnsupported()) {
                 SettingsHint(stringResource(R.string.settings_quality_lossless_unsupported))
@@ -236,13 +237,14 @@ internal fun PlayerSettingsSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, top = 4.dp)
+                    .padding(start = FlatSpace.s4, top = FlatSpace.s1)
             ) {
                 // 遍历单一真相源（含 192 档），避免"常量加了 UI 忘了加"的漂移
                 QualityTiers.uiTiers().forEach { tier ->
                     val label = stringResource(QualityTiers.labelResOf(tier))
                     SettingActionButton(
-                        label = if (state.qualityTier == tier) "▶ $label" else label,
+                        label = label,
+                        selected = state.qualityTier == tier,
                         description = if (tier == QualityTiers.AUTO) {
                             stringResource(R.string.quality_tier_auto_desc)
                         } else {

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -34,6 +33,7 @@ import com.nasmusic.tv.R
 import com.nasmusic.tv.backend.local.DuplicateMatch
 import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
+import com.nasmusic.tv.ui.components.flatSelectedUnderline
 import com.nasmusic.tv.ui.screens.TextInputDialog
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
@@ -41,6 +41,8 @@ import com.nasmusic.tv.ui.theme.pagePadding
 import com.nasmusic.tv.ui.viewmodel.MetadataCleanupEntry
 import com.nasmusic.tv.ui.viewmodel.MetadataCleanupUiState
 import com.nasmusic.tv.ui.viewmodel.MetadataCleanupViewModel
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 private enum class MetadataField { TITLE, ARTIST, ALBUM, YEAR, GENRE }
 
@@ -72,7 +74,7 @@ fun MetadataCleanupScreen(
             CleanupButton(stringResource(R.string.metadata_cleanup_close), onClose)
         }
         Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
             CleanupButton(
                 stringResource(R.string.metadata_cleanup_tab_edit),
                 { selectedTab = 0 },
@@ -99,7 +101,7 @@ fun MetadataCleanupScreen(
                             text = stringResource(R.string.list_retry),
                             color = NasMusicColors.Primary,
                             fontSize = FontSize.button(),
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
                         )
                     }
                 }
@@ -174,14 +176,14 @@ private fun EditList(
         EmptyText(stringResource(R.string.metadata_cleanup_empty))
         return
     }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
         items(state.songs, key = { it.stableKey }) { entry ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(FlatShape.md)
                     .background(NasMusicColors.Surface)
-                    .padding(14.dp),
+                    .padding(FlatSpace.s4),
             ) {
                 Text(
                     text = state.overrides[entry.stableKey]?.title ?: entry.song.title,
@@ -196,7 +198,7 @@ private fun EditList(
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
                 ) {
                     MetadataField.entries.forEach { field ->
                         CleanupButton(stringResource(field.labelRes), { onEdit(entry, field) })
@@ -215,7 +217,7 @@ private fun DuplicateList(
     onKeep: (DuplicateMatch, Boolean) -> Unit,
     onRestore: (String) -> Unit,
 ) {
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
         if (state.duplicateMatches.isEmpty()) {
             item(key = "duplicates_empty") { EmptyText(stringResource(R.string.metadata_cleanup_no_duplicates)) }
         }
@@ -223,9 +225,9 @@ private fun DuplicateList(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(FlatShape.md)
                     .background(NasMusicColors.Surface)
-                    .padding(14.dp),
+                    .padding(FlatSpace.s4),
             ) {
                 Text(
                     text = stringResource(R.string.metadata_cleanup_score, match.score),
@@ -234,7 +236,7 @@ private fun DuplicateList(
                 )
                 Text(match.first.song.title, color = NasMusicColors.TextPrimary, fontSize = FontSize.subtitle())
                 Text(match.second.song.title, color = NasMusicColors.TextSecondary, fontSize = FontSize.subtitle())
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
                     CleanupButton(stringResource(R.string.metadata_cleanup_keep_first), onClick = { onKeep(match, true) })
                     CleanupButton(stringResource(R.string.metadata_cleanup_keep_second), onClick = { onKeep(match, false) })
                 }
@@ -250,7 +252,7 @@ private fun DuplicateList(
             }
             items(state.resolutions.toList(), key = { it.first }) { (keepKey, resolution) ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(NasMusicColors.Surface).padding(12.dp),
+                    modifier = Modifier.fillMaxWidth().clip(FlatShape.sm).background(NasMusicColors.Surface).padding(FlatSpace.s3),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -274,7 +276,7 @@ private fun DuplicateList(
 
 @Composable
 private fun EmptyText(text: String) {
-    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.fillMaxWidth().padding(vertical = FlatSpace.s6), contentAlignment = Alignment.Center) {
         Text(text = text, color = NasMusicColors.TextSecondary, fontSize = FontSize.body())
     }
 }
@@ -287,18 +289,17 @@ private fun CleanupButton(
 ) {
     FocusableSurface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        focusedScale = 1.05f,
-        containerColor = if (selected) NasMusicColors.Primary else NasMusicColors.Surface,
-        contentColor = if (selected) NasMusicColors.OnPrimary else NasMusicColors.TextPrimary,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
-        focusedContentColor = NasMusicColors.Primary,
+        modifier = Modifier.flatSelectedUnderline(
+            selected, NasMusicColors.Primary, horizontalInset = 12.dp
+        ),
+        shape = FlatShape.sm,
+        contentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
     ) {
         Text(
             text = text,
             color = LocalFocusableContentColor.current,
             fontSize = FontSize.button(),
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3),
         )
     }
 }

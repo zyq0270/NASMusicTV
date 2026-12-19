@@ -10,6 +10,7 @@ import com.nasmusic.tv.visualizer.photo.PhotoTransitionId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -271,6 +272,7 @@ class BackupGsonTest {
      *
      * 另塞两个**从未进过** `BackupData` 的键（`spectrumEnabled` / `lyricsOffsetMs`），
      * 只为验证"任意未知键都不会让整份备份解析失败"这一宽容度，不代表历史格式。
+     * `appSettings.animationsEnabled` 则是 v2.40.0（ui-flat-redesign §2.7）删除的真旧字段。
      */
     @Test
     fun `旧备份含已删除字段时必须仍能导入且忽略它们`() {
@@ -285,7 +287,10 @@ class BackupGsonTest {
         val settings = data.appSettings
         assertNotNull("appSettings 必须被解析出来", settings)
         assertEquals(true, settings!!.darkTheme)
-        assertEquals(false, settings.animationsEnabled)
+        assertNull(
+            "旧字段 animationsEnabled 没有 themeMode 字段可迁移，必须原样忽略",
+            settings.themeMode
+        )
     }
 
     /**
@@ -300,7 +305,7 @@ class BackupGsonTest {
         val json = backupGson.toJson(AppPreferences.BackupData(appSettings = AppSettings()))
         for (gone in listOf(
             "weatherEnabled", "weatherManualCity", "weatherAutoRefresh",
-            "spectrumEnabled", "lyricsOffsetMs",
+            "spectrumEnabled", "lyricsOffsetMs", "animationsEnabled",
         )) {
             assertTrue(
                 "导出 JSON 仍含被删字段 $gone —— 备份格式没跟着设置一起清，json=$json",

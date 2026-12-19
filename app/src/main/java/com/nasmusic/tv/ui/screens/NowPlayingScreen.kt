@@ -6,6 +6,7 @@ import com.nasmusic.tv.ui.components.common.SourceBadge
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,10 +46,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -61,8 +65,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
 import com.nasmusic.tv.R
@@ -90,11 +106,22 @@ import com.nasmusic.tv.ui.components.SongInfoPanel
 import com.nasmusic.tv.ui.components.VolumeControl
 import com.nasmusic.tv.ui.components.PHONE_TOUCH_TARGET
 import com.nasmusic.tv.ui.components.portraitTouchTarget
+import com.nasmusic.tv.ui.components.flatSelectedUnderline
 import com.nasmusic.tv.ui.theme.NasMusicBrushes
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.theme.NasOverlayColors
 import com.nasmusic.tv.ui.theme.PhotoAccent
 import com.nasmusic.tv.data.model.PhotoQuality
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
 
 /**
  * 正在播放屏幕（主界面）
@@ -144,8 +171,12 @@ fun NowPlayingScreen(
     onOpenQuickSwitch: () -> Unit = {},
     onSeek: (Long) -> Unit,
     onSwitchLyricsSource: (com.nasmusic.tv.data.model.LyricsSource) -> Unit,
+    /** 重新搜索歌词与封面（歌词来源下拉里的显式入口；v2.40.2 真机反馈） */
+    onResearchLyrics: () -> Unit = {},
     onChangeHighlightMode: (LyricsHighlightMode) -> Unit = {},
     onToggleFavorite: (() -> Unit)? = null,
+    /** v1.12 §4.3：收藏旁紧邻的下载图标（null = 隐藏；竖屏/横屏/TV 共用） */
+    onDownloadCurrent: (() -> Unit)? = null,
     lyricsFontScale: Float = 1.0f,
     onLyricsFontScaleChange: (Float) -> Unit = {},
     coverFilterEnabled: Boolean = false,
@@ -228,6 +259,8 @@ fun NowPlayingScreen(
     // F2-2b：睡眠定时弹窗显隐（按钮在歌词来源行 A+ 右侧）
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     val playPauseFocusRequester = remember { FocusRequester() }
+    // v1.12 §4.3 T3：「歌词来源 ▾」单 chip → 下拉选择 4 源（当前高亮、不可用置灰不可聚焦）
+    var showLyricsSourcePicker by remember { mutableStateOf(false) }
 
     // ── 全屏 KARAOKE 页面 ──
     if (showKaraoke) {
@@ -301,6 +334,7 @@ fun NowPlayingScreen(
             onOpenQuickSwitch = onOpenQuickSwitch,
             onSeek = onSeek,
             onSwitchLyricsSource = onSwitchLyricsSource,
+            onResearchLyrics = onResearchLyrics,
             onChangeHighlightMode = onChangeHighlightMode,
             onToggleFavorite = onToggleFavorite,
             lyricsFontScale = lyricsFontScale,
@@ -333,6 +367,7 @@ fun NowPlayingScreen(
             onReloadCurrentSong = onReloadCurrentSong,
             resolvingAgain = resolvingAgain,
             playPauseFocusRequester = playPauseFocusRequester,
+            onDownloadCurrent = onDownloadCurrent,
         )
         return
     }
@@ -390,11 +425,11 @@ fun NowPlayingScreen(
             .fillMaxSize()
             .background(
                 // 沉浸模式：整屏纯黑（左半封面右缘渐黑 + 右半歌词区均落在黑底上，无缝衔接）
-                // 普通模式：主题纵向渐变（深色与历史逐字节一致）
+                // 普通模式：主题底色 surface0（v1.12 取消整页纵向渐变）
                 if (isImmersiveMode) {
                     Brush.verticalGradient(listOf(Color.Black, Color.Black))
                 } else {
-                    NasMusicBrushes.pageBackground
+                    SolidColor(NasMusicColors.Background)
                 }
             )
     ) {
@@ -437,10 +472,10 @@ fun NowPlayingScreen(
         }
         Column(
             modifier = Modifier.fillMaxSize().padding(
-                start = if (isPhoneLandscape) 16.dp else 24.dp,
-                end = if (isPhoneLandscape) 16.dp else 24.dp,
+                start = if (isPhoneLandscape) FlatSpace.s4 else FlatSpace.s5,
+                end = if (isPhoneLandscape) FlatSpace.s4 else FlatSpace.s5,
                 top = nowPlayingTopPadding,
-                bottom = if (isPhoneLandscape) 0.dp else 24.dp
+                bottom = if (isPhoneLandscape) 0.dp else FlatSpace.s5
             )
         ) {
             // 中部：专辑封面(1/3) + 歌词(2/3)
@@ -478,7 +513,8 @@ fun NowPlayingScreen(
                 } else {
                     Column(
                         modifier = Modifier
-                            .width(if (isPhoneLandscape) 300.dp else 380.dp)
+                            // FINAL-SPEC §4.3：左栏 380dp（TV / 手机横屏同规格；300dp 封面居中放得下）
+                            .width(380.dp)
                             .fillMaxHeight()
                             .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally
@@ -504,12 +540,14 @@ fun NowPlayingScreen(
                             qualityLabel = qualityLabel,
                             onOpenQuality = { showQualityDialog = true },
                             onReloadCurrentSong = onReloadCurrentSong,
-                            resolvingAgain = resolvingAgain
+                            resolvingAgain = resolvingAgain,
+                            onDownloadCurrent = onDownloadCurrent
                         )
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        // 播放控制按钮（置于封面图下方，歌词框不变）
+                        // T1 传输五键（v1.12 §4.3）：快切 / ⏮ / ▶ / ⏭ / 循环
+                        // ⚠️ T2 模式入口（频谱 / K歌 / MTV）已从本行拆出，见下方 T2 三 pill
                         ControlButtonsRow(
                             isPlaying = isPlaying,
                             playMode = playMode,
@@ -519,16 +557,44 @@ fun NowPlayingScreen(
                             onTogglePlayMode = onTogglePlayMode,
                             showQuickSwitchButton = showQuickSwitchButton,
                             onOpenQuickSwitch = onOpenQuickSwitch,
-                            showVisualizerButton = currentSong != null,
+                            showVisualizerButton = false,
                             onEnterVisualizer = onEnterVisualizer,
-                            showVocalButton = currentSong != null,
+                            showVocalButton = false,
                             onEnterKaraoke = onEnterKaraoke,
-                            showMvButton = true,
+                            showMvButton = false,
                             mvAvailable = mvAvailable,
                             onEnterMv = onEnterMv,
                             compact = true,
                             playPauseFocusRequester = playPauseFocusRequester
                         )
+
+                        // T2 模式三 pill（v1.12 §4.3）：频谱 / K歌 / MTV；图标主色 + 文字正文色
+                        // ⚠ 竖屏不走这里（竖屏隐藏 T2，由「⋯ 更多」兜底）
+                        if (currentSong != null) {
+                            Spacer(modifier = Modifier.height(FlatSpace.s3))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ModePill(
+                                    icon = Icons.Filled.GraphicEq,
+                                    label = stringResource(R.string.player_visualizer_short),
+                                    onClick = onEnterVisualizer,
+                                )
+                                ModePill(
+                                    icon = Icons.Filled.Mic,
+                                    label = stringResource(R.string.player_karaoke),
+                                    onClick = onEnterKaraoke,
+                                )
+                                ModePill(
+                                    icon = Icons.Filled.Movie,
+                                    label = "MTV",
+                                    onClick = { if (mvAvailable) onEnterMv() },
+                                    dimmed = !mvAvailable,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -548,7 +614,7 @@ fun NowPlayingScreen(
                     // ⚠️ 沉浸模式隐藏此行（仅保留封面 + 歌词）
                     if (!isImmersiveMode) {
                     Box(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(bottom = FlatSpace.s2),
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         Row(
@@ -556,37 +622,18 @@ fun NowPlayingScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                         val currentSource = lyrics?.source
-                        SourceTag(
-                            label = stringResource(com.nasmusic.tv.data.model.LyricsSource.EMBEDDED.displayNameRes),
-                            available = lyricsAvailability.hasBackend,
-                            selected = currentSource == com.nasmusic.tv.data.model.LyricsSource.EMBEDDED,
-                            onClick = { onSwitchLyricsSource(com.nasmusic.tv.data.model.LyricsSource.EMBEDDED) }
+                        val sourceLabel = stringResource(
+                            currentSource?.displayNameRes
+                                ?: com.nasmusic.tv.data.model.LyricsSource.NETWORK.displayNameRes
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        // v1.12 §4.3：4 个来源 chip 收敛为 1 个「当前歌词源 ▾」下拉入口
                         SourceTag(
-                            label = stringResource(com.nasmusic.tv.data.model.LyricsSource.LOCAL_FILE.displayNameRes),
-                            // 2026-11-22：本地歌词可由用户主动切换（LyricsManager.getLyricsFromSource
-                            // 的 LOCAL_FILE 分支会读同目录 .lrc；无文件时按既有逻辑回退）。
-                            // 原 available 仅当前来源为本地才 true + onClick=null ⇒ 用户永远切不到。
+                            label = sourceLabel + " \u25BE",
                             available = true,
-                            selected = currentSource == com.nasmusic.tv.data.model.LyricsSource.LOCAL_FILE,
-                            onClick = { onSwitchLyricsSource(com.nasmusic.tv.data.model.LyricsSource.LOCAL_FILE) }
+                            selected = true,
+                            onClick = { showLyricsSourcePicker = !showLyricsSourcePicker }
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        SourceTag(
-                            label = stringResource(com.nasmusic.tv.data.model.LyricsSource.NETWORK.displayNameRes),
-                            available = true,
-                            selected = currentSource == com.nasmusic.tv.data.model.LyricsSource.NETWORK,
-                            onClick = { onSwitchLyricsSource(com.nasmusic.tv.data.model.LyricsSource.NETWORK) }
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        SourceTag(
-                            label = stringResource(com.nasmusic.tv.data.model.LyricsSource.CACHED.displayNameRes),
-                            available = lyricsAvailability.hasCached,
-                            selected = currentSource == com.nasmusic.tv.data.model.LyricsSource.CACHED,
-                            onClick = { onSwitchLyricsSource(com.nasmusic.tv.data.model.LyricsSource.CACHED) }
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
                         // 高亮模式切换按钮
                         SourceTag(
                             label = if (highlightMode == LyricsHighlightMode.WORD_BY_WORD) stringResource(R.string.player_highlight_word) else stringResource(R.string.player_highlight_line),
@@ -656,6 +703,23 @@ fun NowPlayingScreen(
                         )
                     }
 
+                    // v1.12 §4.3：T3「歌词来源 ▾」下拉（4 源全列；不可用源置灰不可聚焦）
+                    if (showLyricsSourcePicker) {
+                        LyricsSourcePickerDialog(
+                            current = lyrics?.source,
+                            lyricsAvailability = lyricsAvailability,
+                            onPick = { source ->
+                                showLyricsSourcePicker = false
+                                onSwitchLyricsSource(source)
+                            },
+                            onDismiss = { showLyricsSourcePicker = false },
+                            onResearch = {
+                                showLyricsSourcePicker = false
+                                onResearchLyrics()
+                            },
+                        )
+                    }
+
                     // v2.35.0 多码率：音质选择面板（方案 §5.1）
                     if (showQualityDialog) {
                         com.nasmusic.tv.ui.components.QualityPickerDialog(
@@ -669,16 +733,11 @@ fun NowPlayingScreen(
                     }
                     } // end if (!isImmersiveMode) — 歌词上方按钮行 + 弹窗
 
-                    // 歌词内容区域（沉浸模式移除半透明背景，避免与封面遮罩叠加）
+                    // 歌词内容区域（原型 `.lyrics`：直接浮在页面底色上，不再包一层 surface 卡片）
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .background(
-                                if (isImmersiveMode) Color.Transparent
-                                else NasMusicColors.Surface.copy(alpha = 0.3f),
-                                RoundedCornerShape(8.dp)
-                            )
                     ) {
                         if (currentSong?.networkSource?.isRadioSong() == true) {
                             Box(
@@ -708,7 +767,7 @@ fun NowPlayingScreen(
                                 fadeMaskColor = if (isImmersiveMode) Color.Transparent else null,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                                    .padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1)
                             )
                         }
                     }
@@ -792,7 +851,7 @@ private fun PhotoImmersiveScreen(
                 .align(Alignment.CenterEnd)
                 .fillMaxWidth(0.5f)
                 .fillMaxHeight()
-                .padding(start = 8.dp, end = 28.dp, top = 56.dp, bottom = 56.dp),
+                .padding(start = FlatSpace.s2, end = FlatSpace.s6, top = FlatSpace.s8, bottom = FlatSpace.s8),
         ) {
             if (isRadio) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -870,7 +929,7 @@ private fun ImmersiveCoverHalf(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .fillMaxHeight()
-                    .padding(top = 36.dp, end = 26.dp, bottom = 36.dp)
+                    .padding(top = FlatSpace.s6, end = FlatSpace.s5, bottom = FlatSpace.s6)
             ) {
                 val titleSize = FontSize.title()
                 val artistSize = FontSize.body()
@@ -883,7 +942,7 @@ private fun ImmersiveCoverHalf(
                 val maxArtistChars = (maxHeight / artistCharH).toInt().coerceIn(2, 18)
                 Row(
                     verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)
                 ) {
                     // 左列：艺术家
                     if (songArtist != null) {
@@ -925,23 +984,23 @@ private fun ImmersiveThinProgress(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2)
             .height(2.dp)
     ) {
         // 轨道底色
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(1.dp))
-                .background(NasMusicColors.SurfaceVariant.copy(alpha = 0.6f))
+                .clip(FlatShape.xs)
+                .background(NasMusicColors.Hairline)
         )
         // 渐变进度填充
         Box(
             modifier = Modifier
                 .fillMaxWidth(fraction)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(1.dp))
-                .background(NasMusicBrushes.progressBar)
+                .clip(FlatShape.xs)
+                .background(NasMusicColors.Primary)
         )
     }
 }
@@ -1027,17 +1086,18 @@ private fun CoverColumn(
     qualityLabel: String = "",
     onOpenQuality: () -> Unit = {},
     onReloadCurrentSong: () -> Unit = {},
-    resolvingAgain: Boolean = false
+    resolvingAgain: Boolean = false,
+    /** v1.12 §4.3：收藏旁紧邻的下载图标（null = 隐藏） */
+    onDownloadCurrent: (() -> Unit)? = null
 ) {
     Column(
-        modifier = Modifier.width(300.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // 歌曲标题 + 收藏按钮
+        // 标题行（原型 `.np-title`）：歌名（flex 1、粗体、单行省略）+ 收藏 + 下载
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 歌曲名可聚焦，点击跳转到网络搜索
@@ -1045,22 +1105,20 @@ private fun CoverColumn(
             if (!title.isNullOrBlank()) {
                 FocusableSurface(
                     onClick = { onSearchSong(title) },
-                    shape = RoundedCornerShape(6.dp),
-                    focusedScale = 1.05f,
-                    animationDurationMs = 150,
-                    containerColor = Color.Transparent,
-                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.15f),
+                    modifier = Modifier.weight(1f),
+                    shape = FlatShape.xs,
+                    animationDurationMs = FlatMotion.QUICK,
                     contentColor = NasMusicColors.TextPrimary,
-                    focusedContentColor = NasMusicColors.Primary
                 ) {
-Text(
+                    Text(
                         text = title,
                         color = NasMusicColors.TextPrimary,
                         fontSize = FontSize.title(),
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Start,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1)
                     )
                 }
             } else {
@@ -1068,7 +1126,7 @@ Text(
                     text = stringResource(R.string.player_no_song_selected),
                     color = NasMusicColors.TextPrimary,
                     fontSize = FontSize.title(),
-                    textAlign = TextAlign.Center,
+                    textAlign = TextAlign.Start,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -1076,22 +1134,40 @@ Text(
                 FavoriteButton(
                     isFavorite = isFavorite,
                     onClick = onToggleFavorite,
-                    modifier = Modifier.padding(start = 8.dp)
+                    modifier = Modifier.padding(start = FlatSpace.s2)
                 )
+            }
+            // v1.12 §4.3：下载按钮紧邻收藏（图标无文字，语义走 contentDescription）
+            if (onDownloadCurrent != null && currentSong != null) {
+                FocusableSurface(
+                    onClick = onDownloadCurrent,
+                    shape = FlatShape.sm,
+                    animationDurationMs = FlatMotion.QUICK,
+                    contentColor = NasMusicColors.TextPrimary,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Download,
+                        contentDescription = stringResource(R.string.cd_action_download),
+                        tint = LocalFocusableContentColor.current,
+                        modifier = Modifier
+                            .padding(FlatSpace.s3)
+                            .size(FlatIconSize.large)
+                    )
+                }
             }
         }
 
-        // 任务 3: 专辑名移至封面图上方
+        // 专辑名（原型 `.np-album`）：次级信息，左对齐单行
         if (!currentSong?.album.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(FlatSpace.s1))
             Text(
                 text = currentSong?.album ?: "",
-                color = NasMusicColors.TextSecondary.copy(alpha = 0.7f),
-                fontSize = FontSize.button(),
-                textAlign = TextAlign.Center,
-                maxLines = 2,
+                color = NasMusicColors.TextSecondary,
+                fontSize = FontSize.small(),
+                textAlign = TextAlign.Start,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                modifier = Modifier.fillMaxWidth()
             )
         }
 
@@ -1107,31 +1183,24 @@ Text(
             )
         } else {
             // 可聚焦的封面容器 — OK 键切换沉浸模式
+            // FINAL-SPEC §4.3：300dp 封面 + 1px hairline；外框 40dp 是焦点环呼吸位
             FocusableSurface(
                 onClick = onToggleImmersive,
-                modifier = Modifier.size(240.dp + 40.dp),
-                shape = RoundedCornerShape(20.dp),
-                focusedScale = 1.05f,
-                animationDurationMs = 150,
-                containerColor = Color.Transparent,
-                focusedContainerColor = Color.Transparent,
+                modifier = Modifier.size(300.dp + 40.dp),
+                shape = FlatShape.sm,
+                animationDurationMs = FlatMotion.QUICK,
                 contentColor = Color.Transparent,
                 pressedScale = 0.97f
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    // 发光光晕
-                    Box(
-                        modifier = Modifier
-                            .size(240.dp + 20.dp)
-                            .background(NasMusicColors.AccentGlow, shape = RoundedCornerShape(50.dp))
-                    )
                     // 实际封面（使用 CoverCarousel 组件，支持多封面轮播）
                     // 注意：封面滤镜仅在全屏沉浸模式生效，不在普通播放界面应用
                     Box(
                         modifier = Modifier
-                            .size(240.dp)
-                            .clip(RoundedCornerShape(20.dp))
+                            .size(300.dp)
+                            .clip(FlatShape.sm)
                             .background(NasMusicColors.Surface)
+                            .border(1.dp, NasMusicColors.Hairline, FlatShape.sm)
                     ) {
                         key(currentSong?.id) {
                             CoverCarousel(
@@ -1153,14 +1222,10 @@ Text(
         if (artist != null) {
             FocusableSurface(
                 onClick = { onSearchArtist(artist) },
-                shape = RoundedCornerShape(6.dp),
-                focusedScale = 1.05f,
-                animationDurationMs = 150,
-                containerColor = Color.Transparent,
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.12f),
+                shape = FlatShape.xs,
+                animationDurationMs = FlatMotion.QUICK,
                 contentColor = NasMusicColors.TextPrimary,
-                focusedContentColor = NasMusicColors.Primary
-            ) {
+                ) {
 Text(
                     text = artist,
                     color = LocalFocusableContentColor.current,
@@ -1168,7 +1233,7 @@ Text(
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1)
                 )
             }
         } else {
@@ -1181,10 +1246,11 @@ Text(
             )
         }
 
-        // 信息按钮（封面/信息切换）+ 歌曲来源 + 音质入口
+        // 信息行（FINAL-SPEC §4.3 / 原型 `.np-info`）：ℹ / 重新解析 / 来源 / 音质
+        // 图标化按钮 + 纯文字 badge + 底部 1px hairline（与竖屏信息行同款）
         Spacer(modifier = Modifier.height(6.dp))
         Row(
-            // 手机窄屏下三者（信息 / 来源 / 音质）可能超出 380dp，
+            // 手机窄屏下四项（信息 / 重解析 / 来源 / 音质）可能超出 380dp，
             // 加横向滚动保证音质入口始终可达（与 ControlButtonsRow 同样的处理）
             modifier = Modifier
                 .fillMaxWidth()
@@ -1197,102 +1263,99 @@ Text(
                     if (!showInfoPanel) onLoadTechnicalInfo()
                     onToggleInfoPanel()
                 },
-                shape = RoundedCornerShape(6.dp),
-                focusedScale = 1.08f,
-                animationDurationMs = 150,
-                containerColor = if (showInfoPanel) NasMusicColors.Primary.copy(alpha = 0.2f)
-                                 else NasMusicColors.Surface.copy(alpha = 0.3f),
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
-                contentColor = if (showInfoPanel) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-                focusedContentColor = NasMusicColors.Primary
+                shape = FlatShape.sm,
+                animationDurationMs = FlatMotion.QUICK,
+                contentColor = if (showInfoPanel) NasMusicColors.Primary else NasMusicColors.TextSecondary,
             ) {
-                Text(
-                    text = if (showInfoPanel) stringResource(R.string.player_cover) else stringResource(R.string.player_info),
-                    color = if (showInfoPanel) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-                    fontSize = FontSize.small(),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                Icon(
+                    imageVector = Icons.Filled.Info,
+                    contentDescription = stringResource(R.string.np_song_info_cd),
+                    tint = LocalFocusableContentColor.current,
+                    modifier = Modifier.padding(FlatSpace.s2).size(FlatIconSize.medium),
                 )
             }
             // 短曲重解析：横屏放在「信息」右侧；⛔ FocusableSurface 没有 enabled 参数，
-            // 在 onClick 首行短路并改文案/颜色表达在途（v2.39.42）
+            // 在 onClick 首行短路并改颜色/描述表达在途（v2.39.42）
             if (currentSong?.isNetworkSong == true && currentSong?.networkSource != "weather") {
-                Spacer(modifier = Modifier.width(8.dp))
                 FocusableSurface(
                     onClick = { if (!resolvingAgain) onReloadCurrentSong() },
-                    shape = RoundedCornerShape(6.dp),
-                    focusedScale = 1.08f,
-                    animationDurationMs = 150,
-                    containerColor = NasMusicColors.Surface.copy(alpha = if (resolvingAgain) 0.15f else 0.3f),
-                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
-                    contentColor = if (resolvingAgain) NasMusicColors.TextSecondary else NasMusicColors.Primary,
-                    focusedContentColor = NasMusicColors.Primary
+                    shape = FlatShape.sm,
+                    animationDurationMs = FlatMotion.QUICK,
+                    contentColor = if (resolvingAgain) NasMusicColors.TextSecondary.copy(alpha = 0.4f) else NasMusicColors.Primary,
                 ) {
-                    Text(
-                        text = if (resolvingAgain) stringResource(R.string.np_resolving)
-                               else stringResource(R.string.np_resolve_again),
-                        color = if (resolvingAgain) NasMusicColors.TextSecondary else NasMusicColors.Primary,
-                        fontSize = FontSize.small(),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = if (resolvingAgain) stringResource(R.string.np_resolving)
+                                              else stringResource(R.string.np_resolve_again),
+                        tint = LocalFocusableContentColor.current,
+                        modifier = Modifier.padding(FlatSpace.s2).size(FlatIconSize.medium),
                     )
                 }
             }
-            // 歌曲来源标识：统一走 MusicSourceType / SourceBadge 体系
-            // （修复：原为硬编码 "NET"，百度网盘 / Jamendo / 电台等一律显示 NET）
+            // 歌曲来源标识：统一走 MusicSourceType / SourceBadge 体系（纯文字 badge）
             if (currentSong != null) {
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(FlatSpace.s2))
                 SourceBadge(song = currentSong)
             }
             // v2.35.0 多码率：音质标识，与「信息 + 来源」同一行（方案 §5.1）。
-            //
-            // 两种形态：
-            // - **网络歌曲**：可点击 → 弹出音质选择面板（显示当前档位标签，如「无损」/「320k」）
-            // - **本地 / NAS / 下载歌曲**：只读展示**真实码率**（如「♪ 320k」/「♪ FLAC」），
-            //   不可点击 —— 这类歌曲的码率由文件本身决定，无法切换，但用户理应看得到。
-            //   数据来自 `Song.bitrate`（NAS 适配器解析时填充；飞牛为 0=未知，不显示）
-            //   与 `Song.resolvedQuality`（已下载歌曲的实际落盘档位）。
-            //
-            // 放在这一行而不是底部控制按钮行：底部行在 380dp 宽度下已容纳 7 个控件，
-            // 第 8 个会被裁掉（手机端实测看不到入口）。
+            // 网络歌曲可点击弹音质面板；本地 / NAS / 下载只读展示真实码率。
+            // badge 纯文字（无底色无胶囊 padding）—— FINAL-SPEC §3.5
             val autoLabel = stringResource(R.string.quality_badge_auto)
             val losslessLabel = stringResource(R.string.quality_badge_lossless)
             val qualityBadgeText = com.nasmusic.tv.ui.components.qualityBadgeLabel(currentSong, qualityLabel, autoLabel, losslessLabel)
             if (qualityBadgeText != null) {
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(FlatSpace.s2))
                 if (currentSong?.isNetworkSong == true) {
-                    // 可点击：网络歌曲支持切换档位
                     FocusableSurface(
                         onClick = onOpenQuality,
-                        shape = RoundedCornerShape(6.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 150,
-                        containerColor = NasMusicColors.Surface.copy(alpha = 0.3f),
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.3f),
+                        shape = FlatShape.xs,
+                        animationDurationMs = FlatMotion.QUICK,
                         contentColor = NasMusicColors.Primary,
-                        focusedContentColor = NasMusicColors.Primary
                     ) {
-                        Text(
-                            text = qualityBadgeText,
-                            color = NasMusicColors.Primary,
-                            fontSize = FontSize.small(),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MusicNote,
+                                contentDescription = null,
+                                tint = NasMusicColors.Primary,
+                                modifier = Modifier.size(FlatIconSize.small)
+                            )
+                            Spacer(modifier = Modifier.width(FlatSpace.s1))
+                            Text(
+                                text = qualityBadgeText,
+                                color = NasMusicColors.Primary,
+                                fontSize = FontSize.caption(),
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            )
+                        }
                     }
                 } else {
-                    // 只读：本地/NAS 歌曲码率固定，展示但不可点击
-                    Text(
-                        text = qualityBadgeText,
-                        color = NasMusicColors.TextSecondary,
-                        fontSize = FontSize.small(),
-                        modifier = Modifier
-                            .background(
-                                NasMusicColors.Surface.copy(alpha = 0.3f),
-                                RoundedCornerShape(6.dp)
-                            )
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.MusicNote,
+                            contentDescription = null,
+                            tint = NasMusicColors.TextSecondary,
+                            modifier = Modifier.size(FlatIconSize.small)
+                        )
+                        Spacer(modifier = Modifier.width(FlatSpace.s1))
+                        Text(
+                            text = qualityBadgeText,
+                            color = NasMusicColors.TextSecondary,
+                            fontSize = FontSize.caption(),
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                        )
+                    }
                 }
             }
         }
+        // 信息行与 T1 之间 1px hairline（原型 `.np-info` border-bottom）
+        Spacer(modifier = Modifier.height(FlatSpace.s2))
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(NasMusicColors.Hairline))
     }
 }
 
@@ -1307,20 +1370,20 @@ private fun FavoriteButton(
     FocusableSurface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        focusedScale = 1.12f,
-        animationDurationMs = 150,
-        containerColor = if (isFavorite) NasMusicColors.Warning.copy(alpha = 0.2f) else Color.Transparent,
-        focusedContainerColor = NasMusicColors.Warning.copy(alpha = 0.3f),
+        shape = FlatShape.sm,
+        animationDurationMs = FlatMotion.QUICK,
         contentColor = if (isFavorite) NasMusicColors.Warning else NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Warning,
         pressedScale = 0.95f
     ) {
-        Text(
-            text = if (isFavorite) "♥" else "♡",
-            color = LocalFocusableContentColor.current,
-            fontSize = FontSize.subtitle(),
-            modifier = Modifier.padding(10.dp)
+        Icon(
+            imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            contentDescription = stringResource(
+                if (isFavorite) R.string.cd_action_unfavorite else R.string.cd_action_favorite
+            ),
+            tint = LocalFocusableContentColor.current,
+            modifier = Modifier
+                .padding(FlatSpace.s3)
+                .size(FlatIconSize.large)
         )
     }
 }
@@ -1334,11 +1397,10 @@ private fun SourceTag(
     // L11 修复：onClick 允许 null —— 纯展示标签（如 LOCAL_FILE 来源标记）不应可聚焦
     onClick: (() -> Unit)?
 ) {
-    val tagContainer = if (!available) NasMusicColors.Surface.copy(alpha = 0.3f)
-                       else if (selected) NasMusicColors.Primary
-                       else NasMusicColors.Surface.copy(alpha = 0.8f)
+    // FINAL-SPEC §3.3 / §4.3：T3 参数 chip 透明底、无框、无胶囊底色；
+    // 选中 = 主色文字 + 2dp 下划线（原型 `.purebtns .chip.on::after`）。
     val tagContent = if (!available) NasMusicColors.TextSecondary.copy(alpha = 0.4f)
-                     else if (selected) NasMusicColors.OnPrimary
+                     else if (selected) NasMusicColors.Primary
                      else NasMusicColors.TextPrimary
 
     // M25：onClick == null 的纯展示标签此前仍走 FocusableSurface，只是把回调兜底成空 lambda
@@ -1347,9 +1409,10 @@ private fun SourceTag(
     if (onClick == null) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(tagContainer)
-                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .defaultMinSize(minHeight = 36.dp)
+                .flatSelectedUnderline(selected, NasMusicColors.Primary, horizontalInset = 12.dp)
+                .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+            contentAlignment = Alignment.Center,
         ) {
             Text(text = label, color = tagContent, fontSize = FontSize.small())
         }
@@ -1358,24 +1421,62 @@ private fun SourceTag(
 
     FocusableSurface(
         onClick = { if (available) onClick() },
-        modifier = Modifier,
-        shape = RoundedCornerShape(6.dp),
-        focusedScale = 1.1f,
-        animationDurationMs = 150,
-        containerColor = tagContainer,
-        focusedContainerColor = if (selected) NasMusicColors.Primary
-                                else NasMusicColors.Primary.copy(alpha = 0.3f),
+        modifier = Modifier
+            .defaultMinSize(minHeight = 36.dp)
+            .flatSelectedUnderline(selected, NasMusicColors.Primary, horizontalInset = 12.dp),
+        shape = FlatShape.pill,
+        animationDurationMs = FlatMotion.QUICK,
         contentColor = tagContent,
-        focusedContentColor = if (selected) NasMusicColors.OnPrimary else NasMusicColors.Primary,
-        pressedScale = 0.95f,
         showFocusBorder = available  // L11：不可用的来源不画焦点框
     ) {
         Text(
             text = label,
             color = tagContent,
             fontSize = FontSize.small(),
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
         )
+    }
+}
+
+/**
+ * T2 模式 pill（v1.12 §4.3）：高 44dp、pill 形、无底无框；图标主色 + 文字正文色。
+ * 纯扁平：聚焦只出 3dp 主色环（FocusableSurface 统一绘制）。
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun ModePill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    dimmed: Boolean = false,
+) {
+    FocusableSurface(
+        onClick = onClick,
+        modifier = Modifier
+            .height(portraitTouchTarget(44.dp))
+            .alpha(if (dimmed) 0.4f else 1f),
+        shape = FlatShape.pill,
+        animationDurationMs = FlatMotion.QUICK,
+        contentColor = NasMusicColors.TextPrimary,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = FlatSpace.s4),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = NasMusicColors.Primary,
+                modifier = Modifier.size(FlatIconSize.medium),
+            )
+            Spacer(modifier = Modifier.width(FlatSpace.s2))
+            Text(
+                text = label,
+                color = NasMusicColors.TextPrimary,
+                fontSize = FontSize.button(),
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -1396,8 +1497,8 @@ private fun SleepTimerPickerDialog(
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
-                .background(NasMusicColors.Surface, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .background(NasMusicColors.Surface, FlatShape.md)
+                .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s4),
             horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally
         ) {
             Text(
@@ -1410,17 +1511,17 @@ private fun SleepTimerPickerDialog(
             // - / N 分钟 / +
             Row(
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)
             ) {
                 com.nasmusic.tv.ui.components.FocusableSurface(
                     onClick = { if (minutes > 5) minutes -= 5 },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                    shape = FlatShape.sm
                 ) {
                     Text(
                         text = "-",
                         color = NasMusicColors.TextPrimary,
                         fontSize = FontSize.title(),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s1)
                     )
                 }
                 Text(
@@ -1428,65 +1529,65 @@ private fun SleepTimerPickerDialog(
                     color = NasMusicColors.Primary,
                     fontSize = FontSize.subtitle(),
                     fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier.padding(horizontal = FlatSpace.s1)
                 )
                 com.nasmusic.tv.ui.components.FocusableSurface(
                     onClick = { if (minutes < 300) minutes += 5 },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                    shape = FlatShape.sm
                 ) {
                     Text(
                         text = "+",
                         color = NasMusicColors.TextPrimary,
                         fontSize = FontSize.title(),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s1)
                     )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
             // 快捷档：15 / 30
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)) {
                 listOf(15, 30).forEach { min ->
                     com.nasmusic.tv.ui.components.FocusableSurface(
                         onClick = {
                             minutes = min
                             onStart(min)
                         },
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                        shape = FlatShape.sm
                     ) {
                         Text(
                             text = stringResource(R.string.np_sleep_timer_min, min),
                             color = NasMusicColors.TextPrimary,
                             fontSize = FontSize.body(),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
                         )
                     }
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
             // 确认 / 取消定时
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)) {
                 com.nasmusic.tv.ui.components.FocusableSurface(
                     onClick = { onStart(minutes) },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                    shape = FlatShape.sm
                 ) {
                     Text(
                         text = "OK",
                         color = NasMusicColors.Primary,
                         fontSize = FontSize.body(),
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
                     )
                 }
                 // 关闭定时（常驻，未运行时点击为 no-op 安全）
                 com.nasmusic.tv.ui.components.FocusableSurface(
                     onClick = onCancel,
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                    shape = FlatShape.sm
                 ) {
                     Text(
                         text = stringResource(R.string.np_sleep_timer_cancel),
                         color = NasMusicColors.Warning,
                         fontSize = FontSize.body(),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
                     )
                 }
             }
@@ -1603,6 +1704,8 @@ private fun NowPlayingPortrait(
     onOpenQuickSwitch: () -> Unit = {},
     onSeek: (Long) -> Unit,
     onSwitchLyricsSource: (com.nasmusic.tv.data.model.LyricsSource) -> Unit,
+    /** 重新搜索歌词与封面（歌词来源下拉里的显式入口；v2.40.2 真机反馈） */
+    onResearchLyrics: () -> Unit = {},
     onChangeHighlightMode: (LyricsHighlightMode) -> Unit,
     onToggleFavorite: (() -> Unit)?,
     lyricsFontScale: Float,
@@ -1635,44 +1738,21 @@ private fun NowPlayingPortrait(
     onReloadCurrentSong: () -> Unit = {},
     resolvingAgain: Boolean = false,
     playPauseFocusRequester: FocusRequester,
+    /** v1.12 §4.3：收藏旁紧邻的下载图标（无回调时隐藏） */
+    onDownloadCurrent: (() -> Unit)? = null,
 ) {
-    var mode by remember { mutableStateOf(PortraitNowPlayingMode.COVER) }
-    // v2.36.3 跟手滑动 pager：pageFraction ∈ [0,1]，0 = 封面页，1 = 歌词页。
-    // 拖动期间由 dragAccumPx 驱动 graphicsLayer 实时平移；松手后 snapTo 对齐当前
-    // 跟手位置（无跳变），再 animateTo 吸附到目标页（见上方跟手滑动说明）。
-    val pagerScope = rememberCoroutineScope()
-    val pagerWidthPx = remember { mutableIntStateOf(0) }
-    val pageFraction = remember { Animatable(0f) }
-    var dragging by remember { mutableStateOf(false) }
-    var dragAccumPx by remember { mutableFloatStateOf(0f) }
-    // 松手 / 取消的统一出口：按「过半」判定目标页并吸附。
-    val settlePager: () -> Unit = {
-        val w = pagerWidthPx.intValue.coerceAtLeast(1).toFloat()
-        val base = if (mode == PortraitNowPlayingMode.LYRICS) 1f else 0f
-        val current = (base - dragAccumPx / w).coerceIn(0f, 1f)
-        val target = if (current > 0.5f) PortraitNowPlayingMode.LYRICS
-        else PortraitNowPlayingMode.COVER
-        pagerScope.launch {
-            pageFraction.snapTo(current)
-            mode = target
-            pageFraction.animateTo(
-                if (target == PortraitNowPlayingMode.LYRICS) 1f else 0f,
-                tween(PORTRAIT_SWIPE_SETTLE_MS),
-            )
-        }
-    }
     var showMoreMenu by remember { mutableStateOf(false) }
     var showQualityDialog by remember { mutableStateOf(false) }
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showInfoPanel by remember { mutableStateOf(false) }
+    // T3「歌词来源 ▾」下拉（4 源全列：当前主色、不可用置灰且不可聚焦）
+    var showSourceMenu by remember { mutableStateOf(false) }
 
     val isRadio = currentSong?.networkSource?.isRadioSong() == true
 
-    // ── 全屏沉浸式播放页（v2.36.7：点击封面进入）──
+    // ── 全屏沉浸式播放页（点击封面进入）──
     // 版式：上方封面按宽度 1:1 等比铺满、下沿虚化渐黑；下方纯黑歌词区；
     // 最底部一条细线显示播放进度（只显示、不做进度控制）。
-    // ⚠️ 必须放在**所有 remember 之后**：进出沉浸态时 mode / pageFraction 等状态不能丢，
-    //    否则退出沉浸会回到封面页（早期写在 remember 之前会踩这个坑）。
     if (isImmersiveMode) {
         PortraitImmersiveLyrics(
             currentSong = currentSong,
@@ -1696,456 +1776,373 @@ private fun NowPlayingPortrait(
         return
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                // 沉浸态已在上方提前返回，这里只剩普通态背景
-                NasMusicBrushes.pageBackground
-            )
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // ── ① 顶栏 56dp：收起 / 标题 / 更多 ──
+    // v1.12 §4.4 竖屏播放页 = **单页**（对齐 prototype.html mode=port，取代 v2.36 的双页横滑）：
+    //   ① 标题行：歌名 + 收藏 / 下载 / 更多        ② 封面 180（点击 = 写真唯一入口）
+    //   ③ 艺术家（点击 = 搜索）                     ④ 信息行：ℹ / ↻ / 来源 / 音质
+    //   hairline 分隔
+    //   ⑤ T3：歌词来源 ▾（下拉 4 源）/ 逐字 / A+ / 定时（右对齐）
+    //   ⑥ 歌词区（weight(1f) 吃满剩余高度）          ⑦ 进度条（紧贴底部五键栏上沿，tap/drag seek）
+    // ⛔ T2 模式（频谱 / K 歌 / MTV）竖屏隐藏，由「⋯ 更多」兜底；
+    //    播放控制走 AppRoot 渲染的底部五键栏 PortraitNowPlayingBar（本页不再画控制行）。
+    Box(modifier = Modifier.fillMaxSize().background(NasMusicColors.Background)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = FlatSpace.s4),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // ① 标题行
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = FlatSpace.s1),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                PortraitTopBarButton(
-                    label = "\u2304",
-                    contentDescription = stringResource(R.string.common_back),
-                    onClick = onCollapse,
-                )
                 Text(
                     text = currentSong?.title ?: stringResource(R.string.player_no_song_selected),
                     color = NasMusicColors.TextPrimary,
-                    fontSize = FontSize.button(),
+                    fontSize = FontSize.title(),
+                    fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable {
+                            currentSong?.title?.takeIf { it.isNotBlank() }?.let(onSearchSong)
+                        },
                 )
-                PortraitTopBarButton(
-                    label = "\u22EF",
+                if (onToggleFavorite != null && currentSong != null) {
+                    FavoriteButton(isFavorite = isFavorite, onClick = onToggleFavorite)
+                }
+                if (currentSong != null && onDownloadCurrent != null) {
+                    PortraitIconButton(
+                        icon = Icons.Filled.Download,
+                        contentDescription = stringResource(R.string.cd_action_download),
+                        onClick = onDownloadCurrent,
+                    )
+                }
+                PortraitIconButton(
+                    icon = Icons.Filled.MoreHoriz,
                     contentDescription = stringResource(R.string.np_more),
                     onClick = { showMoreMenu = true },
                 )
             }
 
-            // v2.36.3：跟手滑动 pager（原 AnimatedContent 横推改为实时跟手）。
-            // ⚠️ 两页**常驻组合**（原 AnimatedContent 仅过渡期 ~260ms 双树）：两个模式页均无
-            // 组合期副作用（无 LaunchedEffect / 无一次性加载），常驻双树安全；
-            // 若日后往模式页里加 `LaunchedEffect(Unit)` 一次性加载，需确认其幂等性。
-            // ⚠️ 手势挂在 pager 容器上：歌词页竖直滚动（更深层节点先消费竖直事件）、
-            // 封面页 Chip 横向滚动（更深层节点先消费水平事件）均不受影响。
+            // ② 封面 180（点击 = 写真唯一入口）
+            Spacer(modifier = Modifier.height(FlatSpace.s2))
+            Box(
+                modifier = Modifier
+                    .size(180.dp)
+                    .clip(FlatShape.md)
+                    .background(NasMusicColors.SurfaceVariant),
+            ) {
+                key(currentSong?.id) {
+                    CoverCarousel(
+                        coverCandidates = coverCandidates,
+                        isPlaying = isPlaying,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(onClick = onToggleImmersive)
+                )
+            }
+
+            // ③ 艺术家（点击 = 搜索该艺术家）
+            Spacer(modifier = Modifier.height(FlatSpace.s3))
+            val artist = currentSong?.artist.orEmpty()
+            Text(
+                text = artist.ifBlank { "—" },
+                color = NasMusicColors.TextPrimary,
+                fontSize = FontSize.button(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clickable {
+                    if (artist.isNotBlank()) onSearchArtist(artist)
+                },
+            )
+
+            // ④ 信息行：ℹ / ↻ / 来源 / 音质（与 TV 同款数据源）
+            Spacer(modifier = Modifier.height(FlatSpace.s2))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PortraitIconButton(
+                    icon = Icons.Filled.Info,
+                    contentDescription = stringResource(R.string.np_song_info_cd),
+                    onClick = {
+                        if (!showInfoPanel) onLoadTechnicalInfo()
+                        showInfoPanel = !showInfoPanel
+                    },
+                )
+                if (currentSong?.isNetworkSong == true && currentSong?.networkSource != "weather") {
+                    PortraitIconButton(
+                        icon = Icons.Filled.Refresh,
+                        contentDescription = if (resolvingAgain) stringResource(R.string.np_resolving)
+                                            else stringResource(R.string.np_resolve_again),
+                        onClick = { if (!resolvingAgain) onReloadCurrentSong() },
+                    )
+                }
+                if (currentSong != null) {
+                    SourceBadge(
+                        song = currentSong,
+                        modifier = Modifier.padding(horizontal = FlatSpace.s1),
+                    )
+                }
+                val autoLabel = stringResource(R.string.quality_badge_auto)
+                val losslessLabel = stringResource(R.string.quality_badge_lossless)
+                val qualityBadgeText = com.nasmusic.tv.ui.components.qualityBadgeLabel(
+                    currentSong, qualityLabel, autoLabel, losslessLabel
+                )
+                if (qualityBadgeText != null) {
+                    if (currentSong?.isNetworkSong == true) {
+                        // 网络歌曲：可点击 → 音质选择面板
+                        FocusableSurface(
+                            onClick = { showQualityDialog = true },
+                            shape = FlatShape.xs,
+                            animationDurationMs = FlatMotion.QUICK,
+                            contentColor = NasMusicColors.Primary,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.MusicNote,
+                                    contentDescription = null,
+                                    tint = NasMusicColors.Primary,
+                                    modifier = Modifier.size(FlatIconSize.small),
+                                )
+                                Spacer(modifier = Modifier.width(FlatSpace.s1))
+                                Text(
+                                    text = qualityBadgeText,
+                                    color = NasMusicColors.Primary,
+                                    fontSize = FontSize.caption(),
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.MusicNote,
+                                contentDescription = null,
+                                tint = NasMusicColors.TextSecondary,
+                                modifier = Modifier.size(FlatIconSize.small),
+                            )
+                            Spacer(modifier = Modifier.width(FlatSpace.s1))
+                            Text(
+                                text = qualityBadgeText,
+                                color = NasMusicColors.TextSecondary,
+                                fontSize = FontSize.caption(),
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 分隔线（1px hairline）
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
-                    .onSizeChanged { pagerWidthPx.intValue = it.width }
-                    .pointerInput(Unit) {
-                        detectHorizontalDragGestures(
-                            onDragStart = {
-                                dragging = true
-                                dragAccumPx = 0f
-                            },
-                            onDragEnd = {
-                                dragging = false
-                                settlePager()
-                            },
-                            onDragCancel = {
-                                dragging = false
-                                settlePager()
-                            },
-                        ) { _, dragAmount ->
-                            dragAccumPx += dragAmount
-                        }
-                    },
-            ) {
-                // ── 模式 A：封面 ──（translationX = −fraction × 页宽；拖动中按跟手分数实时平移）
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val w = size.width.coerceAtLeast(1f)
-                            val frac = if (dragging) {
-                                val base = if (mode == PortraitNowPlayingMode.LYRICS) 1f else 0f
-                                (base - dragAccumPx / w).coerceIn(0f, 1f)
-                            } else {
-                                pageFraction.value
-                            }
-                            translationX = -frac * w
+                    .padding(vertical = FlatSpace.s2)
+                    .height(1.dp)
+                    .background(NasMusicColors.Hairline)
+            )
+
+            // ⑤ T3 行：歌词来源 ▾ / 逐字 / A+ / 定时（右对齐）
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+                ) {
+                    val currentSource = lyrics?.source
+                    val sourceLabel = stringResource(
+                        currentSource?.displayNameRes
+                            ?: com.nasmusic.tv.data.model.LyricsSource.NETWORK.displayNameRes
+                    )
+                    SourceTag(
+                        label = sourceLabel + " \u25BE",
+                        available = true,
+                        selected = true,
+                        onClick = { showSourceMenu = !showSourceMenu },
+                    )
+                    SourceTag(
+                        label = if (highlightMode == LyricsHighlightMode.WORD_BY_WORD) {
+                            stringResource(R.string.player_highlight_word)
+                        } else {
+                            stringResource(R.string.player_highlight_line)
                         },
-                ) {
-                // 竖屏体验修复：进度条 + 控制按钮要「贴屏幕底部」，上方空间全留给封面。
-                // 原实现整列 `verticalScroll` → 控制区紧跟封面，屏幕下方空一大片。
-                // 现拆为「弹性区（封面 + 歌名，居中）+ 固定贴底区（进度 / 控制 / Chip）」。
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    // ② 弹性区：封面 + 歌名，在剩余高度内居中
-                    BoxWithConstraints(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        // 封面边长 = min(可用宽, 弹性区高 − 歌名区预留, 320dp)。
-                        // 必须显式扣掉歌名高度：`aspectRatio` 的高度回退只看**自身**约束，
-                        // 不知道下面还有歌名 —— 否则封面按高度收缩后仍会把歌名挤出弹性区。
-                        //
-                        // ⚠️ 预留量按**实际字号**算，不能写死常量：
-                        // `FontSize.title()` / `small()` 会被用户在设置里的全局字号调节
-                        // （-8 ~ +8 sp，见 `GeneralSettingsSection`）放大 —— 写死 96dp 在 +8 档下
-                        // 歌名两行 + 艺术家一行约需 115dp，会溢出弹性区**压到下方进度条上**。
-                        // 标题 `maxLines = 2`、艺术家/专辑 `maxLines = 1`。
-                        val density = LocalDensity.current
-                        val titleReserve = with(density) {
-                            FontSize.title().toDp() * PORTRAIT_TITLE_LINE_RATIO * 2 +
-                                FontSize.small().toDp() * PORTRAIT_TITLE_LINE_RATIO
-                        } + PORTRAIT_TITLE_SPACING
-                        val coverSide = minOf(
-                            maxWidth,
-                            // 不设下限：宁可封面缩小，也不要歌名溢出压住控制区（极窄屏 + 超大字号时）
-                            (maxHeight - titleReserve).coerceAtLeast(0.dp),
-                            320.dp,
-                        )
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(
-                                modifier = Modifier
-                                    .size(coverSide)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(NasMusicColors.SurfaceVariant),
-                            ) {
-                        key(currentSong?.id) {
-                            CoverCarousel(
-                                coverCandidates = coverCandidates,
-                                isPlaying = isPlaying,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                        // 点击封面 → 沉浸模式
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clickable(onClick = onToggleImmersive)
-                        )
-                        // D8：封面右上角 ⓘ 图标按钮 → 歌曲信息（不用长按）
-                        // M28：本层必须声明在上面的全屏 clickable **之后**。Compose 的命中测试按
-                        // 声明顺序倒序进行，后声明者先拿到事件；此前 ⓘ 声明在前，被全屏 clickable
-                        // 完全盖住 —— 点 ⓘ 只会进沉浸模式，歌曲信息面板永远打不开。
-                        Box(modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
-                            PortraitTopBarButton(
-                                label = "\u24D8",
-                                contentDescription = stringResource(R.string.np_song_info_cd),
-                                onClick = { showInfoPanel = !showInfoPanel },
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // ③ 歌名 / 艺术家 / 专辑 + 收藏
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = currentSong?.title ?: stringResource(R.string.player_no_song_selected),
-                                color = NasMusicColors.TextPrimary,
-                                fontSize = FontSize.title(),
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.clickable {
-                                    currentSong?.title?.takeIf { it.isNotBlank() }?.let(onSearchSong)
-                                },
-                            )
-                            val artist = currentSong?.artist.orEmpty()
-                            Text(
-                                text = buildString {
-                                    append(artist.ifBlank { "—" })
-                                    val album = currentSong?.album.orEmpty()
-                                    if (album.isNotBlank()) append(" · ").append(album)
-                                },
-                                color = NasMusicColors.TextSecondary,
-                                fontSize = FontSize.small(),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.clickable {
-                                    if (artist.isNotBlank()) onSearchArtist(artist)
-                                },
-                            )
-                        }
-                        if (onToggleFavorite != null && currentSong != null) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            FavoriteButton(isFavorite = isFavorite, onClick = onToggleFavorite)
-                        }
-                    }
-                        }   // 内层 Column（封面 + 歌名）
-                    }       // BoxWithConstraints（弹性区）
-
-                    // ④ 进度条（触摸 tap/drag seek 已支持）—— 以下为「固定贴底区」
-                    ProgressSection(
-                        progressMs = progressMs,
-                        durationMs = durationMs,
-                        onSeek = onSeek,
-                        compact = true,
-                        isLive = isRadio,
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    // ⑤ 控制行（播放键 64dp）
-                    ControlButtonsRow(
-                        isPlaying = isPlaying,
-                        playMode = playMode,
-                        onPlayPause = onPlayPause,
-                        onNext = onNext,
-                        onPrevious = onPrevious,
-                        onTogglePlayMode = onTogglePlayMode,
-                        showQuickSwitchButton = showQuickSwitchButton,
-                        onOpenQuickSwitch = onOpenQuickSwitch,
-                        showVisualizerButton = false,
-                        onEnterVisualizer = onEnterVisualizer,
-                        showVocalButton = false,
-                        onEnterKaraoke = onEnterKaraoke,
-                        showMvButton = false,
-                        mvAvailable = mvAvailable,
-                        onEnterMv = onEnterMv,
-                        compact = true,
-                        playPauseFocusRequester = playPauseFocusRequester,
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // ⑥ 次级操作 Chip 横排可滚动（音质 / 定时 / 频谱 / K 歌 / MTV / 音量）
-                    PortraitSecondaryChips(
-                        qualityLabel = qualityLabel,
-                        onOpenQuality = { showQualityDialog = true },
-                        reloadAvailable = currentSong?.isNetworkSong == true && currentSong?.networkSource != "weather",
-                        resolvingAgain = resolvingAgain,
-                        onReloadCurrentSong = onReloadCurrentSong,
-                        sleepTimerState = sleepTimerState,
-                        onOpenSleepTimer = { showSleepTimerDialog = true },
-                        onEnterVisualizer = onEnterVisualizer,
-                        onEnterKaraoke = onEnterKaraoke,
-                        mvAvailable = mvAvailable,
-                        onEnterMv = onEnterMv,
-                        appVolume = appVolume,
-                        onChangeAppVolume = onChangeAppVolume,
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-                }   // 封面页 graphicsLayer Box
-                // ── 模式 B：歌词 ──（translationX = (1 − fraction) × 页宽）
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val w = size.width.coerceAtLeast(1f)
-                            val frac = if (dragging) {
-                                val base = if (mode == PortraitNowPlayingMode.LYRICS) 1f else 0f
-                                (base - dragAccumPx / w).coerceIn(0f, 1f)
-                            } else {
-                                pageFraction.value
-                            }
-                            translationX = (1f - frac) * w
-                        },
-                ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                ) {
-                    // ③ 歌词工具条：来源循环 / 高亮模式 / 字号循环 / 睡眠定时（右对齐）
-                    //
-                    // 竖屏体验修复（v2.36.1）：本行原先位于歌词框**下方**，现上移到歌词框**右上方**，
-                    // 与横屏 TV 端歌词工具条的位置一致（对照 `NowPlayingScreen.kt` 的 TV 分支：
-                    // `Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.End)`）。
-                    // 同时接收从封面页移来的「逐行/逐字」高亮 Chip —— 该 Chip 属于歌词阅读设置，
-                    // 放在封面页属于错位（封面页已移除）。
-                    //
-                    // ⚠️ 外层必须再套一层 `Box(fillMaxWidth, contentAlignment = CenterEnd)`：
-                    // 直接给带 `horizontalScroll` 的 Row 加 `Arrangement.End` 是**无效**的 ——
-                    // `horizontalScroll` 会用 `Constraints(maxWidth = Infinity)` 测量内容，
-                    // Row 宽度恒等于内容宽度，没有「多余空间」可供 End 分配。
-                    // 套 Box 后：Row 先被约束到父宽并右靠，内容窄于父宽时整体贴右；
-                    // 内容溢出（超大字号 + 4 个 Chip）时仍可横向滚动，不会截断。
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            // 来源循环 Chip
-                            val currentSource = lyrics?.source
-                            val sourceIdx = LYRICS_SOURCE_CYCLE.indexOf(currentSource).let { if (it < 0) 1 else it }
-                            SourceTag(
-                                label = stringResource(currentSource?.displayNameRes
-                                    ?: com.nasmusic.tv.data.model.LyricsSource.NETWORK.displayNameRes),
-                                available = true,
-                                selected = true,
-                                onClick = {
-                                    // 循环到下一个可用来源
-                                    for (step in 1..LYRICS_SOURCE_CYCLE.size) {
-                                        val next = LYRICS_SOURCE_CYCLE[(sourceIdx + step) % LYRICS_SOURCE_CYCLE.size]
-                                        val usable = when (next) {
-                                            com.nasmusic.tv.data.model.LyricsSource.EMBEDDED -> lyricsAvailability.hasBackend
-                                            com.nasmusic.tv.data.model.LyricsSource.CACHED -> lyricsAvailability.hasCached
-                                            // 2026-11-22：本地歌词纳入循环（VM 与 LyricsManager 均已支持）
-                                            com.nasmusic.tv.data.model.LyricsSource.LOCAL_FILE -> true
-                                            else -> true
-                                        }
-                                        if (usable) {
-                                            onSwitchLyricsSource(next)
-                                            break
-                                        }
-                                    }
-                                },
-                            )
-                            // 高亮模式 Chip（逐行 / 逐字，与 TV 端同款：逐字态选中高亮）
-                            SourceTag(
-                                label = if (highlightMode == LyricsHighlightMode.WORD_BY_WORD) {
-                                    stringResource(R.string.player_highlight_word)
+                        available = true,
+                        selected = highlightMode == LyricsHighlightMode.WORD_BY_WORD,
+                        onClick = {
+                            onChangeHighlightMode(
+                                if (highlightMode == LyricsHighlightMode.WORD_BY_WORD) {
+                                    LyricsHighlightMode.LINE_BY_LINE
                                 } else {
-                                    stringResource(R.string.player_highlight_line)
-                                },
-                                available = true,
-                                selected = highlightMode == LyricsHighlightMode.WORD_BY_WORD,
+                                    LyricsHighlightMode.WORD_BY_WORD
+                                }
+                            )
+                        },
+                    )
+                    val fontIdx = lyricsFontIndex(lyricsFontScale)
+                    SourceTag(
+                        label = listOf("A", "A+", "A++", "A+++")[fontIdx],
+                        available = true,
+                        selected = false,
+                        onClick = {
+                            onLyricsFontScaleChange(
+                                LYRICS_FONT_SCALES[(fontIdx + 1) % LYRICS_FONT_SCALES.size]
+                            )
+                        },
+                    )
+                    SourceTag(
+                        label = when (val st = sleepTimerState) {
+                            is com.nasmusic.tv.player.SleepTimerController.State.Running ->
+                                stringResource(
+                                    R.string.np_sleep_timer_on,
+                                    st.remainingMinutesDisplay()
+                                )
+                            else -> stringResource(R.string.np_sleep_timer_off)
+                        },
+                        available = true,
+                        selected = sleepTimerState is com.nasmusic.tv.player.SleepTimerController.State.Running,
+                        onClick = { showSleepTimerDialog = true },
+                    )
+                }
+            }
+
+            // 歌词来源下拉：4 源全列（当前源主色；不可用源置灰 + 纯文本不可聚焦 ⇒ DPAD 跳过）
+            if (showSourceMenu) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = FlatSpace.s1)
+                        .clip(FlatShape.md)
+                        .background(NasMusicColors.Surface)
+                        .border(1.dp, NasMusicColors.Hairline, FlatShape.md)
+                        .padding(FlatSpace.s1),
+                ) {
+                    val currentSource = lyrics?.source
+                    LYRICS_SOURCE_CYCLE.forEach { source ->
+                        val usable = when (source) {
+                            com.nasmusic.tv.data.model.LyricsSource.EMBEDDED -> lyricsAvailability.hasBackend
+                            com.nasmusic.tv.data.model.LyricsSource.CACHED -> lyricsAvailability.hasCached
+                            else -> true
+                        }
+                        val isCurrent = source == currentSource
+                        val label = stringResource(source.displayNameRes)
+                        if (!usable) {
+                            Text(
+                                text = label,
+                                color = NasMusicColors.TextSecondary.copy(alpha = 0.4f),
+                                fontSize = FontSize.small(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                            )
+                        } else {
+                            FocusableSurface(
                                 onClick = {
-                                    onChangeHighlightMode(
-                                        if (highlightMode == LyricsHighlightMode.WORD_BY_WORD) {
-                                            LyricsHighlightMode.LINE_BY_LINE
-                                        } else {
-                                            LyricsHighlightMode.WORD_BY_WORD
-                                        }
-                                    )
+                                    onSwitchLyricsSource(source)
+                                    showSourceMenu = false
                                 },
-                            )
-                            // 字号循环 Chip（4 档循环）
-                            val fontIdx = lyricsFontIndex(lyricsFontScale)
-                            SourceTag(
-                                label = listOf("A", "A+", "A++", "A+++")[fontIdx],
-                                available = true,
-                                selected = false,
-                                onClick = {
-                                    onLyricsFontScaleChange(LYRICS_FONT_SCALES[(fontIdx + 1) % LYRICS_FONT_SCALES.size])
-                                },
-                            )
-                            // 睡眠定时（保留独立状态指示）
-                            SourceTag(
-                                label = when (val st = sleepTimerState) {
-                                    is com.nasmusic.tv.player.SleepTimerController.State.Running ->
-                                        stringResource(
-                                            R.string.np_sleep_timer_on,
-                                            st.remainingMinutesDisplay()  // L11：公式收敛到 SleepTimerController.State
-                                        )
-                                    else -> stringResource(R.string.np_sleep_timer_off)
-                                },
-                                available = true,
-                                selected = sleepTimerState is com.nasmusic.tv.player.SleepTimerController.State.Running,
-                                onClick = { showSleepTimerDialog = true },
-                            )
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = FlatShape.sm,
+                                contentColor = if (isCurrent) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (isCurrent) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                                    fontSize = FontSize.small(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                                )
+                            }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
+                    // 显式入口：重新搜索歌词与封面（单 chip 下拉后「再点一次在线来源换候选」的替代）
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f)
-                            .background(NasMusicColors.Surface.copy(alpha = 0.3f), RoundedCornerShape(8.dp)),
+                            .padding(vertical = FlatSpace.s1)
+                            .height(1.dp)
+                            .background(NasMusicColors.Hairline)
+                    )
+                    FocusableSurface(
+                        onClick = {
+                            showSourceMenu = false
+                            onResearchLyrics()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = FlatShape.sm,
+                        contentColor = NasMusicColors.TextPrimary,
                     ) {
-                        if (isRadio) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = stringResource(R.string.player_radio_live),
-                                    fontSize = FontSize.title(),
-                                    fontWeight = FontWeight.Bold,
-                                    color = NasMusicColors.Primary,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        } else {
-                            LyricsView(
-                                lyrics = lyrics,
-                                currentTimeMs = progressMs,
-                                highlightMode = highlightMode,
-                                isPlaying = actualPlaying,
-                                fontSizeMultiplier = lyricsFontScale,
-                                onSeekToLine = onSeek,
-                                // 手机竖屏：长按进入歌词跳转模式（规避与横滑切页的轴向手势冲突）
-                                longPressSeekEnabled = true,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                        Row(
+                            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = null,
+                                tint = NasMusicColors.TextPrimary,
+                                modifier = Modifier.size(FlatIconSize.small),
+                            )
+                            Spacer(modifier = Modifier.width(FlatSpace.s2))
+                            Text(
+                                text = stringResource(R.string.lyrics_research_action),
+                                color = NasMusicColors.TextPrimary,
+                                fontSize = FontSize.small(),
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // ④ 细进度条 2dp
-                    PortraitThinProgress(progressMs = progressMs, durationMs = durationMs)
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // ⑤ 精简控制行
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        ControlButtonsRow(
-                            isPlaying = isPlaying,
-                            playMode = playMode,
-                            onPlayPause = onPlayPause,
-                            onNext = onNext,
-                            onPrevious = onPrevious,
-                            onTogglePlayMode = onTogglePlayMode,
-                            showQuickSwitchButton = showQuickSwitchButton,
-                            onOpenQuickSwitch = onOpenQuickSwitch,
-                            showVisualizerButton = false,
-                            onEnterVisualizer = onEnterVisualizer,
-                            showVocalButton = false,
-                            onEnterKaraoke = onEnterKaraoke,
-                            showMvButton = false,
-                            mvAvailable = mvAvailable,
-                            onEnterMv = onEnterMv,
-                            compact = true,
-                            playPauseFocusRequester = playPauseFocusRequester,
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(6.dp))
                 }
-                }   // 歌词页 graphicsLayer Box
-            }   // 跟手滑动 pager Box
+            }
 
-            // ⑦ 模式指示器（点击切换；左右滑由 pager 容器手势处理）
-            PortraitModeIndicator(
-                mode = mode,
-                onSwitch = { target ->
-                    // 点击指示器：与手势松手同一条动画路径，平滑吸附到目标页
-                    mode = target
-                    pagerScope.launch {
-                        pageFraction.animateTo(
-                            if (target == PortraitNowPlayingMode.LYRICS) 1f else 0f,
-                            tween(PORTRAIT_SWIPE_SETTLE_MS),
+            // ⑥ 歌词区：吃满剩余高度（竖屏最常见的 7 行完整可见）
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                if (isRadio) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = stringResource(R.string.player_radio_live),
+                            fontSize = FontSize.title(),
+                            fontWeight = FontWeight.Bold,
+                            color = NasMusicColors.Primary,
+                            textAlign = TextAlign.Center,
                         )
                     }
-                },
+                } else {
+                    LyricsView(
+                        lyrics = lyrics,
+                        currentTimeMs = progressMs,
+                        highlightMode = highlightMode,
+                        isPlaying = actualPlaying,
+                        fontSizeMultiplier = lyricsFontScale,
+                        onSeekToLine = onSeek,
+                        // 手机竖屏：长按进入歌词跳转模式
+                        longPressSeekEnabled = true,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1),
+                    )
+                }
+            }
+
+            // ⑦ 进度条：紧贴底部五键栏上沿（内容区底部不再留 padding），tap / drag seek
+            PortraitThinProgress(
+                progressMs = progressMs,
+                durationMs = durationMs,
+                onSeek = onSeek,
+                isLive = isRadio,
             )
-            Spacer(modifier = Modifier.height(8.dp))
         }
 
-        // 歌曲信息底部弹层（D8：由封面右上角 ⓘ 触发）
+        // 歌曲信息底部弹层
         if (showInfoPanel) {
             PortraitInfoOverlay(
                 currentSong = currentSong,
@@ -2155,7 +2152,7 @@ private fun NowPlayingPortrait(
             )
         }
 
-        // ⋯ 更多菜单
+        // ⋯ 更多菜单（低频入口兜底：队列 / 音质 / 定时 / 频谱 / K歌 / MTV）
         if (showMoreMenu) {
             PortraitMoreMenu(
                 qualityLabel = qualityLabel,
@@ -2274,7 +2271,7 @@ private fun PortraitImmersiveLyrics(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .fillMaxHeight(0.4f)
-                    .padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
+                    .padding(start = FlatSpace.s4, end = FlatSpace.s4, bottom = FlatSpace.s6),
             ) {
                 if (isRadio) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -2355,7 +2352,7 @@ private fun PortraitImmersiveLyrics(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+                            .padding(start = FlatSpace.s5, end = FlatSpace.s5, bottom = FlatSpace.s3),
                     ) {
                         if (songTitle != null) {
                             Text(
@@ -2383,7 +2380,7 @@ private fun PortraitImmersiveLyrics(
                     }
 
                     // 左上角退出按钮（⌄，与竖屏顶栏「收起」同款图标语义）
-                    Box(modifier = Modifier.align(Alignment.TopStart).padding(4.dp)) {
+                    Box(modifier = Modifier.align(Alignment.TopStart).padding(FlatSpace.s1)) {
                         PortraitTopBarButton(
                             label = "\u2304",
                             contentDescription = stringResource(R.string.common_back),
@@ -2423,7 +2420,7 @@ private fun PortraitImmersiveLyrics(
                         longPressSeekEnabled = true,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = FlatSpace.s3),
                     )
                 }
             }
@@ -2453,15 +2450,11 @@ private fun PortraitTopBarButton(
         modifier = Modifier
             .size(PHONE_TOUCH_TARGET)
             .semantics { this.contentDescription = contentDescription },
-        shape = RoundedCornerShape(8.dp),
-        containerColor = Color.Transparent,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+        shape = FlatShape.sm,
         // P2-34：手机触摸没有焦点边框，按下高亮是唯一的"已响应"视觉反馈
         pressedContainerColor = NasMusicColors.Primary.copy(alpha = 0.35f),
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary,
-        focusedScale = 1.06f,
-        animationDurationMs = 150,
+        animationDurationMs = FlatMotion.QUICK,
         pressedScale = 0.94f,
     ) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -2471,152 +2464,161 @@ private fun PortraitTopBarButton(
 }
 
 /**
- * 次级操作 Chip 横排（可滚动）—— 封面模式的次级操作。
- *
- * 2026-09-20 竖屏真机反馈调整（**只影响竖屏**）：
- * - **移出**高亮模式（逐行 / 逐字）→ 归入歌词页工具条（它只对歌词有意义）；
- * - **删除**收藏 → 歌曲名旁已有心形图标，重复；
- * - **删除**播放队列 → 底部主按钮（`PhoneNavBar`）已有直达入口；
- * - 「封面」文案 → **「频谱」**：该 Chip 的 `onClick` 本就是 `onEnterVisualizer`，
- *   文案与行为不符。现复用 [R.string.player_visualizer_short]（TV / 横屏同款文案）。
+ * 竖屏进度条（FINAL-SPEC §4.4）：时间 + 细条，紧贴底部五键栏上沿；tap / drag seek。
+ * 复用 [ProgressSection] 的 `compact` 档（时间字号 caption、轨道 2dp 纯色），
+ * 名字保留给 `PortraitNowPlayingGateTest` 的源码门禁（"PortraitThinProgress("）。
  */
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun PortraitSecondaryChips(
-    qualityLabel: String,
-    onOpenQuality: () -> Unit,
-    reloadAvailable: Boolean = false,
-    resolvingAgain: Boolean = false,
-    onReloadCurrentSong: () -> Unit = {},
-    sleepTimerState: com.nasmusic.tv.player.SleepTimerController.State?,
-    onOpenSleepTimer: () -> Unit,
-    onEnterVisualizer: () -> Unit,
-    onEnterKaraoke: () -> Unit,
-    mvAvailable: Boolean,
-    onEnterMv: () -> Unit,
-    appVolume: Float,
-    onChangeAppVolume: (Float) -> Unit,
+private fun PortraitThinProgress(
+    progressMs: androidx.compose.runtime.State<Long>,
+    durationMs: Long,
+    onSeek: (Long) -> Unit,
+    isLive: Boolean = false,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (qualityLabel.isNotBlank()) {
-            SourceTag(label = qualityLabel, available = true, selected = false, onClick = onOpenQuality)
-        }
-        if (reloadAvailable) {
-            SourceTag(
-                label = if (resolvingAgain) stringResource(R.string.np_resolving)
-                        else stringResource(R.string.np_resolve_again),
-                available = !resolvingAgain,
-                selected = false,
-                onClick = onReloadCurrentSong,
-            )
-        }
-        SourceTag(
-            label = when (val st = sleepTimerState) {
-                is com.nasmusic.tv.player.SleepTimerController.State.Running ->
-                    stringResource(
-                        R.string.np_sleep_timer_on,
-                        st.remainingMinutesDisplay()
-                    )
-                else -> stringResource(R.string.np_sleep_timer_off)
-            },
-            available = true,
-            selected = sleepTimerState is com.nasmusic.tv.player.SleepTimerController.State.Running,
-            onClick = onOpenSleepTimer,
-        )
-        SourceTag(
-            label = stringResource(R.string.player_visualizer_short),
-            available = true,
-            selected = false,
-            onClick = onEnterVisualizer,
-        )
-        SourceTag(
-            label = stringResource(R.string.player_karaoke),
-            available = true,
-            selected = false,
-            onClick = onEnterKaraoke,
-        )
-        if (mvAvailable) {
-            SourceTag(label = "MTV", available = true, selected = false, onClick = onEnterMv)
-        }
-        // 应用内音量（手机分支：点 chip 展开成 − / +，3s 无操作自动收起）
-        VolumeControl(
-            volume = appVolume,
-            onChangeVolume = onChangeAppVolume,
-        )
-    }
-}
-
-/** 歌词模式的 2dp 细进度条（不可 seek；seek 在封面模式的完整进度条上做） */
-@Composable
-private fun PortraitThinProgress(progressMs: androidx.compose.runtime.State<Long>, durationMs: Long) {
-    // M26：进度读点在这个叶子里 —— 1Hz 的 tick 只让这条细线重组，不再驱动整页
-    val fraction = if (durationMs > 0L) (progressMs.value.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(2.dp)
-            .background(NasMusicColors.SurfaceVariant, RoundedCornerShape(1.dp))
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(fraction)
-                .height(2.dp)
-                .background(NasMusicColors.Primary, RoundedCornerShape(1.dp))
-        )
-    }
+    ProgressSection(
+        progressMs = progressMs,
+        durationMs = durationMs,
+        onSeek = onSeek,
+        modifier = Modifier.fillMaxWidth(),
+        compact = true,
+        isLive = isLive,
+    )
 }
 
 /**
- * ⑦ 模式指示器（两圆点，点击切换）。
- *
- * ⚠️ v2.36.0 竖屏体验修复：此前把「左右滑」手势挂在这条 28dp 的指示器上，且不分方向只做 toggle
- * —— 用户发现不了，体验上等于"不支持左右滑"。现手势上移到整块内容区（[portraitModeSwipe]），
- * 这里只保留点击 + 状态指示。
- *
- * ⚠️ P0-26 触摸目标：圆点视觉只有 6~8dp，此前**直接把 `clickable` 挂在圆点上**，
- * 热区仅 6~8dp（物理 4.9~6.6dp），远低于 44dp 无障碍下限 —— 而且 P0-26 的静态自查 grep
- * 只覆盖 40~53dp 区间，**漏掉了这种"小尺寸 + clickable"的写法**。
- * 现改为「外层 `size(portraitTouchTarget(44.dp))` 承担热区（竖屏 56dp ≈ 45.9 物理 dp）
- * + 内层小圆点只做视觉」，两个热区相邻排布，圆点间距随之变为 56dp。
+ * 竖屏图标按钮（标题行 / 信息行用）：56 Compose dp 热区（≈45.9 物理 dp ≥ 44），
+ * 图标 24dp、`TextSecondary` 着色（v1.12 纯扁平：无底、无框、无缩放）。
  */
+@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-private fun PortraitModeIndicator(
-    mode: PortraitNowPlayingMode,
-    onSwitch: (PortraitNowPlayingMode) -> Unit,
+private fun PortraitIconButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+    FocusableSurface(
+        onClick = onClick,
+        modifier = Modifier
+            .size(PHONE_TOUCH_TARGET)
+            .semantics { this.contentDescription = contentDescription },
+        shape = FlatShape.pill,
+        pressedContainerColor = NasMusicColors.Primary.copy(alpha = 0.30f),
+        contentColor = NasMusicColors.TextSecondary,
+        animationDurationMs = FlatMotion.QUICK,
     ) {
-        listOf(PortraitNowPlayingMode.COVER, PortraitNowPlayingMode.LYRICS).forEach { m ->
-            val active = m == mode
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = LocalFocusableContentColor.current,
+                modifier = Modifier.size(FlatIconSize.large),
+            )
+        }
+    }
+}
+
+
+/**
+ * v1.12 §4.3 T3：歌词来源下拉弹层（TV / 手机横屏用；竖屏走页内下拉）。
+ * 4 源全列：当前来源主色、可用项可点（DPAD 可聚焦）、不可用项置灰且不可聚焦（DPAD 跳过）。
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun LyricsSourcePickerDialog(
+    current: com.nasmusic.tv.data.model.LyricsSource?,
+    lyricsAvailability: com.nasmusic.tv.data.model.LyricsAvailability,
+    onPick: (com.nasmusic.tv.data.model.LyricsSource) -> Unit,
+    onDismiss: () -> Unit,
+    /** 下拉底部「重新搜索歌词与封面」入口（旧版再点「在线」来源的替代） */
+    onResearch: () -> Unit = {},
+) {
+    RegisterDialogBackHandler(onDismiss)
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .widthIn(min = 240.dp)
+                .clip(FlatShape.md)
+                .background(NasMusicColors.Surface)
+                .border(1.dp, NasMusicColors.Hairline, FlatShape.md)
+                .padding(FlatSpace.s2),
+        ) {
+            Text(
+                text = stringResource(R.string.lyrics_source_title),
+                color = NasMusicColors.TextSecondary,
+                fontSize = FontSize.caption(),
+                modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+            )
+            LYRICS_SOURCE_CYCLE.forEach { source ->
+                val usable = when (source) {
+                    com.nasmusic.tv.data.model.LyricsSource.EMBEDDED -> lyricsAvailability.hasBackend
+                    com.nasmusic.tv.data.model.LyricsSource.CACHED -> lyricsAvailability.hasCached
+                    else -> true
+                }
+                val isCurrent = source == current
+                val label = stringResource(source.displayNameRes)
+                if (!usable) {
+                    // 不可用：置灰纯文本（不参与焦点遍历）
+                    Text(
+                        text = label,
+                        color = NasMusicColors.TextSecondary.copy(alpha = 0.4f),
+                        fontSize = FontSize.body(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3),
+                    )
+                } else {
+                    FocusableSurface(
+                        onClick = { onPick(source) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = FlatShape.sm,
+                        contentColor = if (isCurrent) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (isCurrent) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                            fontSize = FontSize.body(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3),
+                        )
+                    }
+                }
+            }
+            // 显式入口：重新搜索歌词与封面（单 chip 下拉后「再点一次在线来源换候选」的替代）
             Box(
                 modifier = Modifier
-                    .size(portraitTouchTarget(44.dp))
-                    .clickable { onSwitch(m) },
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(vertical = FlatSpace.s1)
+                    .height(1.dp)
+                    .background(NasMusicColors.Hairline)
+            )
+            FocusableSurface(
+                onClick = { onResearch() },
+                modifier = Modifier.fillMaxWidth(),
+                shape = FlatShape.sm,
+                contentColor = NasMusicColors.TextPrimary,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(if (active) 8.dp else 6.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(
-                            if (active) NasMusicColors.Primary
-                            else NasMusicColors.TextSecondary.copy(alpha = 0.5f)
-                        )
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Refresh,
+                        contentDescription = null,
+                        tint = NasMusicColors.TextPrimary,
+                        modifier = Modifier.size(FlatIconSize.medium),
+                    )
+                    Spacer(modifier = Modifier.width(FlatSpace.s2))
+                    Text(
+                        text = stringResource(R.string.lyrics_research_action),
+                        color = NasMusicColors.TextPrimary,
+                        fontSize = FontSize.body(),
+                    )
+                }
             }
         }
     }
 }
-
 /** 歌曲信息底部弹层（自建，走 `RegisterDialogBackHandler` 语义的 Box 覆盖层） */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -2643,7 +2645,7 @@ private fun PortraitInfoOverlay(
                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .background(NasMusicColors.Surface)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(FlatSpace.s4),
         ) {
             SongInfoPanel(
                 song = currentSong,
@@ -2684,7 +2686,7 @@ private fun PortraitMoreMenu(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                 .background(NasMusicColors.Surface)
-                .padding(vertical = 12.dp),
+                .padding(vertical = FlatSpace.s3),
         ) {
             PortraitMenuItem(stringResource(R.string.nav_queue), onOpenQueue)
             if (qualityLabel.isNotBlank()) {
@@ -2706,19 +2708,93 @@ private fun PortraitMenuItem(label: String, onClick: () -> Unit) {
     FocusableSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(0.dp),
-        focusedScale = 1.0f,
-        animationDurationMs = 120,
-        containerColor = Color.Transparent,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.18f),
+        shape = FlatShape.none,
+        animationDurationMs = FlatMotion.QUICK,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary,
     ) {
         Text(
             text = label,
             color = LocalFocusableContentColor.current,
             fontSize = FontSize.body(),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s4),
         )
+    }
+}
+
+
+/**
+ * 竖屏播放底栏（FINAL-SPEC §4.4 / §6.6）：队列快切 / 上一首 / 播放 / 下一首 / 循环，五键等距。
+ * 高度 64dp；主播放键用主色图标 + 3dp 焦点环，无实底（v1.12 纯扁平）。
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun PortraitNowPlayingBar(
+    onQueue: () -> Unit,
+    onPrev: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onMode: () -> Unit,
+    isPlaying: Boolean = false,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(64.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PortraitBarButton(
+            icon = Icons.Filled.QueueMusic,
+            contentDescription = stringResource(R.string.nav_queue),
+            onClick = onQueue,
+        )
+        PortraitBarButton(
+            icon = Icons.Filled.SkipPrevious,
+            contentDescription = stringResource(R.string.playback_previous),
+            onClick = onPrev,
+        )
+        // 播 / 停图标跟随播放态（此前恒定 PlayArrow，播放中也显示播放三角）
+        PortraitBarButton(
+            icon = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            contentDescription = if (isPlaying) stringResource(R.string.miniplayer_cd_pause)
+                                else stringResource(R.string.player_play),
+            onClick = onPlayPause,
+            primary = true,
+            sizeDp = 48,
+        )
+        PortraitBarButton(
+            icon = Icons.Filled.SkipNext,
+            contentDescription = stringResource(R.string.miniplayer_cd_next),
+            onClick = onNext,
+        )
+        PortraitBarButton(
+            icon = Icons.Filled.Repeat,
+            contentDescription = stringResource(R.string.notif_play_mode),
+            onClick = onMode,
+        )
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun PortraitBarButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    primary: Boolean = false,
+    sizeDp: Int = 46,
+) {
+    FocusableSurface(
+        onClick = onClick,
+        modifier = Modifier.size(sizeDp.dp),
+        shape = FlatShape.pill,
+        contentColor = if (primary) NasMusicColors.Primary else NasMusicColors.TextSecondary,
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = LocalFocusableContentColor.current,
+                modifier = Modifier.size(if (primary) 26.dp else 22.dp),
+            )
+        }
     }
 }

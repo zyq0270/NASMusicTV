@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Folder
@@ -39,6 +38,9 @@ import com.nasmusic.tv.R
 import com.nasmusic.tv.data.model.BaiduFile
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 百度网盘目录树选择对话框
@@ -103,8 +105,8 @@ fun BaiduDirPickerDialog(
                 modifier = Modifier
                     .then(responsiveDialogSize(640.dp))
                     .height(660.dp)
-                    .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                    .padding(28.dp)
+                    .background(NasMusicColors.Surface, FlatShape.lg)
+                    .padding(FlatSpace.s6)
             ) {
                 Text(
                     text = stringResource(R.string.netdisk_dir_picker_title),
@@ -163,14 +165,10 @@ fun BaiduDirPickerDialog(
                                         .width(160.dp)
                                         // 44dp 在竖屏只有 36.1 物理 dp ❌ → §2.7 换算抬到 56dp
                                         .height(portraitTouchTarget(44.dp)),
-                                    shape = RoundedCornerShape(8.dp),
-                                    focusedScale = 1.08f,
-                                    animationDurationMs = 120,
-                                    containerColor = NasMusicColors.SurfaceVariant,
-                                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
+                                    shape = FlatShape.sm,
+                                    animationDurationMs = FlatMotion.QUICK,
                                     contentColor = NasMusicColors.TextPrimary,
-                                    focusedContentColor = NasMusicColors.OnPrimary
-                                ) {
+                                    ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                                         Text(text = stringResource(R.string.netdisk_dir_picker_retry), color = LocalFocusableContentColor.current, fontSize = FontSize.body())
                                     }
@@ -205,21 +203,17 @@ fun BaiduDirPickerDialog(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
                     FocusableSurface(
                         onClick = { onConfirm(currentPath) },
                         modifier = Modifier
                             .width(200.dp)
                             // 44dp 在竖屏只有 36.1 物理 dp ❌ → §2.7 换算抬到 56dp
                             .height(portraitTouchTarget(44.dp)),
-                        shape = RoundedCornerShape(8.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 120,
-                        containerColor = NasMusicColors.SurfaceVariant,
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
+                        shape = FlatShape.sm,
+                        animationDurationMs = FlatMotion.QUICK,
                         contentColor = NasMusicColors.TextPrimary,
-                        focusedContentColor = NasMusicColors.OnPrimary
-                    ) {
+                        ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                             Text(text = stringResource(R.string.netdisk_dir_picker_select), color = LocalFocusableContentColor.current, fontSize = FontSize.button())
                         }
@@ -230,14 +224,10 @@ fun BaiduDirPickerDialog(
                             .width(140.dp)
                             // 44dp 在竖屏只有 36.1 物理 dp ❌ → §2.7 换算抬到 56dp
                             .height(portraitTouchTarget(44.dp)),
-                        shape = RoundedCornerShape(8.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 120,
-                        containerColor = NasMusicColors.SurfaceVariant,
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
+                        shape = FlatShape.sm,
+                        animationDurationMs = FlatMotion.QUICK,
                         contentColor = NasMusicColors.TextPrimary,
-                        focusedContentColor = NasMusicColors.OnPrimary
-                    ) {
+                        ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                             Text(text = stringResource(R.string.common_cancel), color = LocalFocusableContentColor.current, fontSize = FontSize.button())
                         }
@@ -260,12 +250,12 @@ private fun DirRow(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        shape = RoundedCornerShape(10.dp)
+            .padding(vertical = FlatSpace.s1),
+        shape = FlatShape.md
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
         ) {
             Icon(icon, contentDescription = null, tint = NasMusicColors.Primary, modifier = Modifier.width(22.dp))
             Spacer(modifier = Modifier.width(14.dp))

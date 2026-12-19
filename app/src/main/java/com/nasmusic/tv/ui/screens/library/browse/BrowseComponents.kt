@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
@@ -64,6 +63,10 @@ import com.nasmusic.tv.ui.theme.LocalPhoneCompact
 import com.nasmusic.tv.ui.theme.HighContrastColors
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.util.PinyinUtils
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * R-3 拆分：NAS 曲库浏览子包共享组件（原 LibraryScreen.kt 私有组件迁出并放开可见性）。
@@ -90,12 +93,8 @@ internal fun MediaCardShell(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = BrowseTokens.cardShape,
-        focusedScale = BrowseTokens.focusScale,
         animationDurationMs = BrowseTokens.animMs,
-        containerColor = NasMusicColors.Surface,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = BrowseTokens.focusedContainerAlpha),
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary,
         pressedContainerColor = NasMusicColors.Background,
         focusRequester = focusRequester,
         content = content
@@ -170,7 +169,12 @@ internal fun AlbumCard(
                     AsyncImage(model = album.coverUrl, contentDescription = album.name, modifier = Modifier.fillMaxSize())
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(text = "♪", color = LocalFocusableContentColor.current, fontSize = FontSize.displayLarge())
+                        Icon(
+                            imageVector = Icons.Filled.MusicNote,
+                            contentDescription = null,
+                            tint = LocalFocusableContentColor.current,
+                            modifier = Modifier.size(FlatIconSize.large)
+                        )
                     }
                 }
                 // Task 9: 右上角来源徽标（走公共 SourceBadge）；无来源时同位置显示歌曲数
@@ -253,7 +257,7 @@ internal fun ArtistCard(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Task 10: 主要流派（与专辑卡末行「艺术家名」同位）
-                // ⛔ 不画"▶播放"字样：整卡进详情、播放统一走详情页的「播放全部」（与 AlbumCard 同口径）。
+                // ⛔ 不画"播放"字样：整卡进详情、播放统一走详情页的「播放全部」（与 AlbumCard 同口径）。
                 // 原实现让 onPlay 只作显示判据、文本却非独立焦点靶，点它会落回卡片 onClick 进详情 = 误导。
                 Text(
                     text = primaryGenre ?: "—",
@@ -274,16 +278,12 @@ internal fun ButtonChip(text: String, onClick: () -> Unit, modifier: Modifier = 
     FocusableSurface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        focusedScale = 1.08f,
-        animationDurationMs = 200,
-        containerColor = NasMusicColors.Primary,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.85f),
-        contentColor = NasMusicColors.OnPrimary,
-        focusedContentColor = NasMusicColors.OnPrimary,
+        shape = FlatShape.lg,
+        animationDurationMs = FlatMotion.STANDARD,
+        contentColor = NasMusicColors.Primary,
         pressedScale = 0.95f
     ) {
-        Text(text = text, color = NasMusicColors.OnPrimary, fontSize = FontSize.button(), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Text(text = text, color = NasMusicColors.Primary, fontSize = FontSize.button(), modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s2))
     }
 }
 
@@ -351,7 +351,7 @@ internal fun EmptyHint(
                 text = title,
                 color = accent,
                 fontSize = FontSize.title(),
-                modifier = Modifier.padding(horizontal = 32.dp)
+                modifier = Modifier.padding(horizontal = FlatSpace.s6)
             )
             if (subtitle.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -365,18 +365,14 @@ internal fun EmptyHint(
                 Spacer(modifier = Modifier.height(20.dp))
                 FocusableSurface(
                     onClick = onRetry,
-                    shape = RoundedCornerShape(10.dp),
-                    focusedScale = 1.06f,
-                    animationDurationMs = 200,
-                    containerColor = NasMusicColors.Surface,
-                    focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+                    shape = FlatShape.md,
+                    animationDurationMs = FlatMotion.STANDARD,
                     contentColor = NasMusicColors.TextPrimary,
-                    focusedContentColor = NasMusicColors.Primary,
                     pressedContainerColor = NasMusicColors.Background
                 ) {
                     Text(
                         text = stringResource(R.string.library_songs_retry),
-                        modifier = Modifier.padding(horizontal = 28.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = FlatSpace.s6, vertical = FlatSpace.s3),
                         fontSize = FontSize.button()
                     )
                 }
@@ -421,7 +417,7 @@ internal fun SideLetterIndex(
         modifier = modifier
             .fillMaxHeight()
             .width(letterSize + 8.dp)
-            .padding(end = 4.dp)
+            .padding(end = FlatSpace.s1)
             .then(if (isPhone) Modifier.verticalScroll(scrollState) else Modifier)
             .focusRequester(letterFocusRequester)
             .focusTarget()
@@ -472,7 +468,7 @@ internal fun SideLetterIndex(
                     .then(
                         if (isCurrent) Modifier.background(
                             NasMusicColors.Primary.copy(alpha = 0.3f),
-                            RoundedCornerShape(4.dp)
+                            FlatShape.xs
                         ) else Modifier
                     ),
                 contentAlignment = Alignment.Center

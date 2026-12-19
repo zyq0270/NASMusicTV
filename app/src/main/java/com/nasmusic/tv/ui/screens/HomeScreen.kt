@@ -6,12 +6,14 @@ import com.nasmusic.tv.ui.theme.pagePadding
 import com.nasmusic.tv.ui.theme.UiMode
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,11 +25,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
+import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import androidx.compose.foundation.Image
 import coil.compose.AsyncImage
@@ -51,9 +57,14 @@ import com.nasmusic.tv.data.model.WeatherData
 import com.nasmusic.tv.data.model.WeatherMood
 import com.nasmusic.tv.ui.LocalListBackHandler
 import com.nasmusic.tv.ui.components.FocusableSurface
+import com.nasmusic.tv.ui.components.common.CoverImage
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.launch
+import com.nasmusic.tv.ui.theme.FlatIconSize
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 首页仪表盘
@@ -79,6 +90,9 @@ fun HomeScreen(
     recentSongs: List<Song>,
     currentSong: Song? = null,
     coverCandidates: List<String> = emptyList(),
+    /** v1.12 §4.1 Hero 进度：当前播放进度（State 形式下传，只在叶子读取，避免 1Hz 重组整页） */
+    progressMs: androidx.compose.runtime.State<Long>? = null,
+    durationMs: Long = 0L,
     onPlaySong: (Song) -> Unit,
     onPlayAlbum: (Album) -> Unit,
     onOpenAlbumDetail: (Album) -> Unit,
@@ -90,6 +104,8 @@ fun HomeScreen(
     onNavigateToWeatherRadio: () -> Unit = {},
     randomSongs: List<Song> = emptyList(),
     onPlayRandomSongs: (List<Song>, Int) -> Unit = { _, _ -> },
+    /** 随心听「换一批」（null = 不显示按钮） */
+    onRefreshRandomSongs: (() -> Unit)? = null,
     /** F2-3 首页列表化：智能电台浏览批次（随心听式），onLoadSmartRadio = null 隐藏区块 */
     smartRadioBatch: List<Song> = emptyList(),
     /** 播放批次中第 index 首 */
@@ -101,14 +117,11 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val listBackHandler = LocalListBackHandler.current
-    // v2.36.0：LazyColumn 内容 lambda 不是 @Composable 上下文，形态必须在组合内先读出来
     val uiMode = LocalUiMode.current
     val isPhonePortrait = uiMode == UiMode.PhonePortrait
 
-    // F2-3 首页列表化：首次进入自动生成智能电台批次（只生成不播放；防重入在 MainViewModel）
     LaunchedEffect(Unit) { onLoadSmartRadio?.invoke() }
 
-    // Level 1.5: 列表回顶
     DisposableEffect(Unit) {
         val handler: () -> Boolean = {
             val atTop = listState.firstVisibleItemIndex == 0 &&
@@ -116,9 +129,7 @@ fun HomeScreen(
             if (!atTop) {
                 scope.launch { listState.scrollToItem(0) }
                 true
-            } else {
-                false
-            }
+            } else false
         }
         listBackHandler.value = handler
         onDispose { if (listBackHandler.value === handler) listBackHandler.value = null }
@@ -128,58 +139,42 @@ fun HomeScreen(
         state = listState,
         modifier = modifier
             .fillMaxSize()
-            // v2.36.0 竖屏（方案 §4.1）：页 padding 32→16，窄屏可用宽度 328dp
-            // v2.39.18 对齐：原来只判 `isPhonePortrait`，导致手机横屏落进 else 取 32dp
-            // （其它 6 个页面横屏都是 16dp）⇒ 统一走 pagePadding 口径。
-            // ⚠️ 纵向显式 0：本页用 verticalArrangement.spacedBy(20.dp) 提供块间距，
-            //    再叠页面纵向 padding 会让首屏与顶栏之间凭空多 20dp。
             .padding(pagePadding(vertical = 0.dp)),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
+        verticalArrangement = Arrangement.spacedBy(FlatSpace.s4)
     ) {
-        // 1. 欢迎 + 统计卡片
-        item(key = "welcome") {
-            WelcomeSection(
-                isConnected = isConnected,
-                isLibraryLoading = isLibraryLoading,
-                serverDisplayName = serverDisplayName,
-                dashboardData = dashboardData,
-                weatherData = weatherData
+        item(key = "status_line") {
+            HomeStatusLine(isConnected, isLibraryLoading, serverDisplayName)
+        }
+        item(key = "hero") {
+            HomeHeroSection(
+                currentSong = currentSong,
+                coverCandidates = coverCandidates,
+                weatherData = weatherData,
+                weatherLoading = weatherLoading,
+                weatherError = weatherError,
+                progressMs = progressMs,
+                durationMs = durationMs,
+                onPlay = { if (currentSong != null) onPlaySong(currentSong) else onNavigateToNowPlaying() },
+                onQueue = onNavigateToQueue,
+                onWeatherRadio = onNavigateToWeatherRadio,
             )
         }
-
-        // 1.5 当前播放卡片（有歌曲正在播放时显示）
-        // v2.36.0 竖屏：与底部 MiniPlayer 重复 → 隐藏（方案 §4.1）
-        // v2.36.0 横屏体验修复（用户反馈「横屏不要 mini 播放条，太占空间」）：
-        // 这是一条**全宽 72dp** 的横向播放条（48dp 封面 + 歌名/艺术家 + 「正在播放 ▶」）。
-        // 手机横屏的可用高度只有 ~439 Compose dp，它一条就吃掉 ~16%，而 TV 顶栏本就有
-        // 「正在播放」入口 —— 故手机横屏也一并隐藏。
-        // ⚠️ B1 说明：这里**显式**读 `LocalUiMode` 做"横屏独立分支"，理由是用户明确要求；
-        //    TV 端行为保持不变（仍是原来的显示条件），故不构成 TV 回归。
-        if (currentSong != null && uiMode == UiMode.TV) {
-            item(key = "now_playing") {
-                NowPlayingCard(
-                    song = currentSong,
-                    coverCandidates = coverCandidates,
-                    onClick = onNavigateToNowPlaying
+        if (recentSongs.isNotEmpty()) {
+            item(key = "recent_played_header") {
+                SectionHeader(
+                    title = stringResource(R.string.library_recent),
+                    count = recentSongs.size,
+                    onViewAll = { onPlayAllRecent() }
                 )
             }
-        }
-
-        // 2. 快捷操作按钮
-        // v2.36.2 竖屏：**移除**「曲库 / 搜索 / 播放队列」快捷行 —— 三者均有更近的常驻入口
-        // （曲库/队列在底部导航、搜索在顶栏右上角），首页再放一遍属于重复。
-        // ⚠️ 仅竖屏隐藏；TV 端无底部导航，快捷行保留（B1：TV 行为逐字不变）。
-        if (!isPhonePortrait) {
-            item(key = "quick_actions") {
-                QuickActionRow(
-                    onNavigateToLibrary = onNavigateToLibrary,
-                    onNavigateToSearch = onNavigateToSearch,
-                    onNavigateToQueue = onNavigateToQueue
-                )
+            item(key = "recent_played") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
+                    itemsIndexed(recentSongs.take(20), key = { index, song -> "${index}_${song.id}" }) { _, song ->
+                        HomeSongCard(song = song, onClick = { onPlaySong(song) })
+                    }
+                }
             }
         }
-
-        // 3. 最新添加专辑（仅当有数据时显示）
         val recentAlbums = dashboardData.recentlyAddedAlbums
         if (recentAlbums.isNotEmpty()) {
             item(key = "recent_albums_header") {
@@ -189,7 +184,7 @@ fun HomeScreen(
                 )
             }
             item(key = "recent_albums") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
                     items(recentAlbums, key = { it.id }) { album ->
                         HomeAlbumCard(
                             album = album,
@@ -200,49 +195,6 @@ fun HomeScreen(
                 }
             }
         }
-
-        // 4. 最近播放歌曲
-        if (recentSongs.isNotEmpty()) {
-            item(key = "recent_played_header") {
-                SectionHeader(
-                    title = stringResource(R.string.library_recent),
-                    count = recentSongs.size,
-                    onViewAll = { onPlayAllRecent() }
-                )
-            }
-            item(key = "recent_played") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    itemsIndexed(recentSongs.take(20), key = { index, song -> "${index}_${song.id}" }) { _, song ->
-                        HomeSongCard(
-                            song = song,
-                            onClick = { onPlaySong(song) }
-                        )
-                    }
-                }
-            }
-        }
-
-        // 4.5 随心听（随机歌曲推荐）
-        if (randomSongs.isNotEmpty()) {
-            item(key = "shuffle_play_header") {
-                SectionHeader(
-                    title = stringResource(R.string.home_shuffle_play),
-                    count = randomSongs.size
-                )
-            }
-            item(key = "shuffle_play") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(randomSongs, key = { it.id }) { song ->
-                        HomeSongCard(
-                            song = song,
-                            onClick = { onPlayRandomSongs(randomSongs, randomSongs.indexOf(song)) }
-                        )
-                    }
-                }
-            }
-        }
-
-        // 5. 收藏歌曲展示
         val favoriteSongs = dashboardData.favoriteSongs
         if (favoriteSongs.isNotEmpty()) {
             item(key = "favorites_header") {
@@ -252,54 +204,298 @@ fun HomeScreen(
                 )
             }
             item(key = "favorites") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
                     items(favoriteSongs.take(20), key = { it.id }) { song ->
-                        HomeSongCard(
-                            song = song,
-                            onClick = { onPlaySong(song) }
-                        )
+                        HomeSongCard(song = song, onClick = { onPlaySong(song) })
                     }
                 }
             }
         }
-
-        // 5.5 智能电台（F2-3 首页列表化：随心听式——展示推荐批次，点卡片播歌，"换一批"重新生成）
-        if (onLoadSmartRadio != null && smartRadioBatch.isNotEmpty()) {
-            item(key = "smart_radio_header") {
+        // 为你推荐（随心听 / 智能电台两子行，D2 保留不合并）
+        if (randomSongs.isNotEmpty() || (onLoadSmartRadio != null && smartRadioBatch.isNotEmpty())) {
+            item(key = "for_you_header") {
                 SectionHeader(
-                    title = stringResource(R.string.home_smart_radio),
-                    count = smartRadioBatch.size,
-                    actionLabel = stringResource(R.string.home_smart_radio_next),
-                    onAction = onLoadSmartRadio
+                    title = stringResource(R.string.home_for_you),
+                    count = randomSongs.size + smartRadioBatch.size
                 )
             }
-            item(key = "smart_radio") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    itemsIndexed(smartRadioBatch, key = { _, s -> s.id }) { index, song ->
-                        HomeSongCard(
-                            song = song,
-                            onClick = { onPlaySmartRadioAt(index) }
+            if (randomSongs.isNotEmpty()) {
+                item(key = "shuffle_play_header") {
+                    SectionHeader(
+                        title = stringResource(R.string.home_shuffle_play),
+                        count = randomSongs.size,
+                        actionLabel = stringResource(R.string.home_smart_radio_next),
+                        onAction = onRefreshRandomSongs,
+                    )
+                }
+                item(key = "shuffle_play") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
+                        items(randomSongs, key = { it.id }) { song ->
+                            HomeSongCard(
+                                song = song,
+                                onClick = { onPlayRandomSongs(randomSongs, randomSongs.indexOf(song)) }
+                            )
+                        }
+                    }
+                }
+            }
+            if (onLoadSmartRadio != null && smartRadioBatch.isNotEmpty()) {
+                item(key = "smart_radio_header") {
+                    SectionHeader(
+                        title = stringResource(R.string.home_smart_radio),
+                        count = smartRadioBatch.size,
+                        actionLabel = stringResource(R.string.home_smart_radio_next),
+                        onAction = onLoadSmartRadio
+                    )
+                }
+                item(key = "smart_radio") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
+                        itemsIndexed(smartRadioBatch, key = { _, s -> s.id }) { index, song ->
+                            HomeSongCard(song = song, onClick = { onPlaySmartRadioAt(index) })
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "stats_line") {
+            HomeStatsLine(
+                totalAlbums = dashboardData.totalAlbums,
+                totalArtists = dashboardData.totalArtists,
+                totalSongs = dashboardData.totalSongs,
+                favoriteCount = favoriteSongs.size,
+            )
+        }
+        item(key = "bottom_spacer") { Spacer(modifier = Modifier.height(FlatSpace.s4)) }
+    }
+}
+
+/** 顶栏下一行状态：`已连接 · 服务器名`（FINAL-SPEC §4.1）。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun HomeStatusLine(
+    isConnected: Boolean,
+    isLibraryLoading: Boolean,
+    serverDisplayName: String,
+) {
+    val name = serverDisplayName.ifBlank { stringResource(R.string.app_name) }
+    val text = when {
+        isLibraryLoading -> stringResource(R.string.common_loading)
+        isConnected -> stringResource(R.string.home_connected_format, name)
+        else -> stringResource(R.string.common_not_connected)
+    }
+    Text(
+        text = text,
+        color = if (isConnected) NasMusicColors.Success else NasMusicColors.TextSecondary,
+        fontSize = FontSize.small(),
+        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+    )
+}
+
+/** Hero：120dp 封面 + 歌名/艺术家 + 播放/队列 + 右侧天气与天气电台。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun HomeHeroSection(
+    currentSong: Song?,
+    coverCandidates: List<String>,
+    weatherData: WeatherData?,
+    weatherLoading: Boolean,
+    weatherError: String?,
+    progressMs: androidx.compose.runtime.State<Long>? = null,
+    durationMs: Long = 0L,
+    onPlay: () -> Unit,
+    onQueue: () -> Unit,
+    onWeatherRadio: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(NasMusicColors.Surface, FlatShape.md)
+            .border(1.dp, NasMusicColors.Hairline, FlatShape.md)
+            .padding(FlatSpace.s4),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverImage(
+            coverUrl = currentSong?.let { song -> coverCandidates.firstOrNull() ?: song.coverUrl },
+            contentDescription = currentSong?.title,
+            size = 120.dp,
+            cornerRadius = 8.dp,
+        )
+        Spacer(modifier = Modifier.width(FlatSpace.s4))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FlatSpace.s1)) {
+            Text(
+                text = currentSong?.title ?: stringResource(R.string.player_no_song_selected),
+                color = NasMusicColors.TextPrimary,
+                fontSize = FontSize.display(),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = currentSong?.artist ?: stringResource(R.string.home_ready),
+                color = NasMusicColors.TextSecondary,
+                fontSize = FontSize.small(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // Hero 进度条（FINAL-SPEC §4.1：4dp 轨道 + 当前/总时长）：只在叶子读 progress State
+            if (progressMs != null && durationMs > 0) {
+                HomeHeroProgress(progressMs = progressMs, durationMs = durationMs)
+            }
+            Row(
+                modifier = Modifier.padding(top = FlatSpace.s2),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
+            ) {
+                FocusableSurface(onClick = onPlay, shape = FlatShape.sm, contentColor = NasMusicColors.Primary) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = NasMusicColors.Primary,
+                            modifier = Modifier.size(FlatIconSize.medium),
+                        )
+                        Spacer(modifier = Modifier.width(FlatSpace.s1))
+                        Text(
+                            text = stringResource(R.string.player_play),
+                            color = NasMusicColors.Primary,
+                            fontSize = FontSize.body(),
+                        )
+                    }
+                }
+                FocusableSurface(onClick = onQueue, shape = FlatShape.sm, contentColor = NasMusicColors.TextSecondary) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.QueueMusic,
+                            contentDescription = null,
+                            tint = NasMusicColors.TextSecondary,
+                            modifier = Modifier.size(FlatIconSize.medium),
+                        )
+                        Spacer(modifier = Modifier.width(FlatSpace.s1))
+                        Text(
+                            text = stringResource(R.string.nav_queue),
+                            color = NasMusicColors.TextSecondary,
+                            fontSize = FontSize.body(),
                         )
                     }
                 }
             }
         }
-
-        // 6. 天气信息（加载/错误/正常三种状态，与网络音乐页面统一）
-        item(key = "weather_card") {
-            HomeWeatherCard(
-                weatherData = weatherData,
-                isLoading = weatherLoading,
-                errorMessage = weatherError,
-                onClick = onNavigateToWeatherRadio
-            )
-        }
-
-        // 底部间距
-        item(key = "bottom_spacer") {
-            Spacer(modifier = Modifier.height(16.dp))
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(FlatSpace.s1)) {
+            when {
+                weatherData != null -> {
+                    val mood = WeatherMood.fromWeather(weatherData)
+                    Text(
+                        text = "${mood.icon} ${weatherData.temperature.toInt()}°",
+                        color = NasMusicColors.TextPrimary,
+                        fontSize = FontSize.subtitle(),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = weatherData.description.ifBlank {
+                            if (weatherData.cityName.isBlank()) stringResource(R.string.weather_unknown_location) else weatherData.cityName
+                        },
+                        color = NasMusicColors.TextSecondary,
+                        fontSize = FontSize.small(),
+                    )
+                }
+                weatherLoading -> Text(
+                    text = stringResource(R.string.common_loading),
+                    color = NasMusicColors.TextSecondary,
+                    fontSize = FontSize.small(),
+                )
+                else -> Text(
+                    text = weatherError ?: stringResource(R.string.home_weather_radio),
+                    color = NasMusicColors.TextSecondary,
+                    fontSize = FontSize.small(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            FocusableSurface(onClick = onWeatherRadio, shape = FlatShape.sm, contentColor = NasMusicColors.Primary) {
+                Text(
+                    text = stringResource(R.string.home_weather_radio),
+                    color = NasMusicColors.Primary,
+                    fontSize = FontSize.small(),
+                    modifier = Modifier.padding(horizontal = FlatSpace.s2, vertical = FlatSpace.s1),
+                )
+            }
         }
     }
+}
+
+/**
+ * Hero 进度条（FINAL-SPEC §4.1）：轨道 4dp `Hairline` + 已播 `Primary`，左右各一枚时长。
+ * ⚠️ progress 以 State 形式下传，**只在本叶子读 `.value`** —— 1Hz tick 不会驱动首页整页重组。
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun HomeHeroProgress(
+    progressMs: androidx.compose.runtime.State<Long>,
+    durationMs: Long,
+) {
+    val ms = progressMs.value.coerceIn(0L, durationMs)
+    val fraction = (ms.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = FlatSpace.s1),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = com.nasmusic.tv.util.TimeUtils.formatDuration(ms),
+            color = NasMusicColors.TextSecondary,
+            fontSize = FontSize.caption(),
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+        )
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = FlatSpace.s2)
+                .height(4.dp)
+                .clip(FlatShape.pill)
+                .background(NasMusicColors.Hairline),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(fraction)
+                    .fillMaxHeight()
+                    .background(NasMusicColors.Primary),
+            )
+        }
+        Text(
+            text = com.nasmusic.tv.util.TimeUtils.formatDuration(durationMs),
+            color = NasMusicColors.TextSecondary,
+            fontSize = FontSize.caption(),
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+        )
+    }
+}
+
+/** 底部统计行：专辑 / 艺术家 / 歌曲 / 收藏（数据行，不是提示文案）。 */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun HomeStatsLine(
+    totalAlbums: Int,
+    totalArtists: Int,
+    totalSongs: Int,
+    favoriteCount: Int,
+) {
+    Text(
+        text = stringResource(
+            R.string.home_stats_summary,
+            stringResource(R.string.home_album_count), totalAlbums,
+            stringResource(R.string.home_artist_count), totalArtists,
+            stringResource(R.string.home_song_count), totalSongs,
+            stringResource(R.string.library_favorites), favoriteCount,
+        ),
+        color = NasMusicColors.TextSecondary,
+        fontSize = FontSize.small(),
+        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+    )
 }
 
 /**
@@ -320,7 +516,7 @@ private fun WelcomeSection(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(NasMusicColors.Primary, RoundedCornerShape(10.dp)),
+                    .background(NasMusicColors.Primary, FlatShape.md),
                 contentAlignment = Alignment.Center
             ) {
                 Text(text = "\u266A", color = NasMusicColors.OnPrimary, fontSize = FontSize.title())
@@ -355,11 +551,11 @@ private fun WelcomeSection(
                 stringResource(R.string.home_playlist_count) to "${dashboardData.totalPlaylists}",
             )
             if (LocalUiMode.current == UiMode.PhonePortrait) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
                     stats.chunked(2).forEach { rowItems ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)
                         ) {
                             rowItems.forEach { (label, value) ->
                                 Box(modifier = Modifier.weight(1f)) {
@@ -376,7 +572,7 @@ private fun WelcomeSection(
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)
                 ) {
                     stats.forEach { (label, value) ->
                         Box(modifier = Modifier.weight(1f)) {
@@ -404,12 +600,12 @@ private fun StatCard(
     androidx.compose.foundation.layout.Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(NasMusicColors.Surface.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .background(NasMusicColors.Surface, FlatShape.md)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 14.dp),
+                .padding(vertical = FlatSpace.s4),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -439,7 +635,7 @@ private fun QuickActionRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)
     ) {
         Box(modifier = Modifier.weight(1f)) {
             QuickActionButton(
@@ -478,18 +674,14 @@ private fun QuickActionButton(
     FocusableSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        focusedScale = 1.06f,
-        animationDurationMs = 200,
-        containerColor = NasMusicColors.Surface.copy(alpha = 0.5f),
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.TextPrimary
-    ) {
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s4),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(text = emoji, fontSize = FontSize.title(), color = LocalFocusableContentColor.current)
@@ -536,37 +728,29 @@ private fun SectionHeader(
         if (actionLabel != null && onAction != null) {
             FocusableSurface(
                 onClick = onAction,
-                shape = RoundedCornerShape(6.dp),
-                focusedScale = 1.08f,
-                animationDurationMs = 150,
-                containerColor = Color.Transparent,
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+                shape = FlatShape.xs,
+                animationDurationMs = FlatMotion.QUICK,
                 contentColor = NasMusicColors.Primary,
-                focusedContentColor = NasMusicColors.Primary
-            ) {
+                ) {
                     Text(
                         text = actionLabel,
                         color = NasMusicColors.Primary,
                         fontSize = FontSize.body(),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = FlatSpace.s2, vertical = FlatSpace.s1)
                 )
             }
         } else if (onViewAll != null) {
             FocusableSurface(
                 onClick = onViewAll,
-                shape = RoundedCornerShape(6.dp),
-                focusedScale = 1.08f,
-                animationDurationMs = 150,
-                containerColor = Color.Transparent,
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+                shape = FlatShape.xs,
+                animationDurationMs = FlatMotion.QUICK,
                 contentColor = NasMusicColors.Primary,
-                focusedContentColor = NasMusicColors.Primary
-            ) {
+                ) {
                     Text(
                         text = stringResource(R.string.home_view_all) + " >",
                         color = NasMusicColors.Primary,
                         fontSize = FontSize.body(),
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = FlatSpace.s2, vertical = FlatSpace.s1)
                 )
             }
         }
@@ -587,23 +771,19 @@ private fun HomeAlbumCard(
         onClick = onClick,
         // v2.36.0 竖屏收窄到 140dp（方案 §3.4：横向 LazyRow 内一屏能露出更多张）
         modifier = Modifier.width(if (LocalUiMode.current == UiMode.PhonePortrait) 140.dp else 160.dp),
-        shape = RoundedCornerShape(12.dp),
-        focusedScale = 1.06f,
-        animationDurationMs = 200,
-        containerColor = NasMusicColors.Surface.copy(alpha = 0.6f),
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.15f),
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary
-    ) {
+        ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(6.dp)
+            modifier = Modifier.fillMaxWidth().padding(FlatSpace.s2)
         ) {
             // 正方形封面
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(FlatShape.sm)
                     .background(NasMusicColors.SurfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
@@ -649,23 +829,19 @@ private fun HomeSongCard(
         onClick = onClick,
         // v2.36.0 竖屏收窄到 140dp（方案 §3.4）
         modifier = Modifier.width(if (LocalUiMode.current == UiMode.PhonePortrait) 140.dp else 160.dp),
-        shape = RoundedCornerShape(12.dp),
-        focusedScale = 1.06f,
-        animationDurationMs = 200,
-        containerColor = NasMusicColors.Surface.copy(alpha = 0.6f),
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.15f),
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary
-    ) {
+        ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(6.dp)
+            modifier = Modifier.fillMaxWidth().padding(FlatSpace.s2)
         ) {
             // 封面
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(FlatShape.sm)
                     .background(NasMusicColors.SurfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
@@ -714,25 +890,21 @@ private fun NowPlayingCard(
     FocusableSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        focusedScale = 1.02f,
-        animationDurationMs = 200,
-        containerColor = NasMusicColors.Primary.copy(alpha = 0.12f),
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary
-    ) {
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 封面缩略图
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(FlatShape.sm)
                     .background(NasMusicColors.SurfaceVariant),
                 contentAlignment = Alignment.Center
             ) {
@@ -793,25 +965,21 @@ private fun HomeWeatherCard(
     val bgColor = if (weatherData != null) {
         NasMusicColors.Primary.copy(alpha = 0.2f)
     } else {
-        NasMusicColors.Surface.copy(alpha = 0.3f)
+        NasMusicColors.Surface
     }
 
     FocusableSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        focusedScale = 1.01f,
-        animationDurationMs = 200,
-        containerColor = NasMusicColors.Surface.copy(alpha = 0.3f),
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.1f),
+        shape = FlatShape.md,
+        animationDurationMs = FlatMotion.STANDARD,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContentColor = NasMusicColors.Primary
-    ) {
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(bgColor, RoundedCornerShape(14.dp))
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .background(bgColor, FlatShape.md)
+                .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s4),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isLoading && weatherData == null) {
@@ -844,11 +1012,20 @@ private fun HomeWeatherCard(
                     color = NasMusicColors.Primary
                 )
             } else if (errorMessage != null) {
-                Text(
-                    text = "⚠ $errorMessage",
-                    color = NasMusicColors.Warning,
-                    fontSize = FontSize.body()
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Filled.Warning,
+                        contentDescription = null,
+                        tint = NasMusicColors.Warning,
+                        modifier = Modifier.size(FlatIconSize.medium)
+                    )
+                    Spacer(modifier = Modifier.width(FlatSpace.s1))
+                    Text(
+                        text = errorMessage,
+                        color = NasMusicColors.Warning,
+                        fontSize = FontSize.body()
+                    )
+                }
             } else {
                 Text(
                     text = stringResource(R.string.common_loading),

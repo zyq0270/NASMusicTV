@@ -46,6 +46,19 @@ internal fun ArtistDetailBranch(
                         }
                     }
                     val favoriteIds by viewModel.favoriteIds.collectAsState(initial = emptySet())
+                    // v1.12：艺术家详情的专辑 tab 只列该艺术家的专辑（缺失时从歌曲专辑名兜底）
+                    val allAlbums by viewModel.mergedAlbums.collectAsState(initial = emptyList())
+                    val artistAlbums = remember(selectedArtistName, allAlbums, artistSongs) {
+                        val name = selectedArtistName ?: return@remember emptyList()
+                        val key = com.nasmusic.tv.util.ArtistSplitter.normalizeKey(name)
+                        val matched = allAlbums.filter {
+                            com.nasmusic.tv.util.ArtistSplitter.normalizeKey(it.artist) == key
+                        }
+                        if (matched.isNotEmpty()) matched
+                        else artistSongs.mapNotNull { it.album?.takeIf { a -> a.isNotBlank() } }
+                            .distinct()
+                            .map { com.nasmusic.tv.data.model.Album(id = "artist_album_$it", name = it, artist = name) }
+                    }
                     // 详情三态：按当前歌手名从 ViewModel 的按名状态中取值。
                     val detailLoading by viewModel.artistDetailLoading.collectAsState(initial = emptySet())
                     val detailErrors by viewModel.artistDetailErrors.collectAsState(initial = emptyMap())
@@ -78,7 +91,9 @@ internal fun ArtistDetailBranch(
                             onDeleteDownloadSong = { song -> viewModel.downloadVM.deleteDownload(song) },
                             isLoading = isDetailLoading,
                             errorMessage = detailError,
-                            onRetry = { selectedArtistName?.let { viewModel.openArtistDetail(it, forceReload = true) } }
+                            onRetry = { selectedArtistName?.let { viewModel.openArtistDetail(it, forceReload = true) } },
+                            albums = artistAlbums,
+                            onOpenAlbumDetail = { album -> viewModel.openAlbumDetail(album) }
                         )
                     }
 }

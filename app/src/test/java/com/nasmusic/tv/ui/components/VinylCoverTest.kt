@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * 沉浸页黑胶封面样式的纯逻辑单测（不依赖 Compose 运行时）。
@@ -123,17 +124,16 @@ class VinylCoverTest {
         )
     }
 
-    // ── T4b 投影方向：光从右上 ⇒ 影子偏左下（防被改回「四面均匀」）──
+    // ── T4b 扁平化（v1.12）：封面取消自绘阴影，改为 1px hairline 边界 ──
     @Test
-    fun `投影向左下偏移`() {
-        assertTrue(
-            "投影方向应为左下（光从右上角来），当前 dx=${IMMERSIVE_COVER_SHADOW_DX.value}",
-            IMMERSIVE_COVER_SHADOW_DX.value < 0f,
-        )
-        assertTrue(
-            "投影方向应为左下（光从右上角来），当前 dy=${IMMERSIVE_COVER_SHADOW_DY.value}",
-            IMMERSIVE_COVER_SHADOW_DY.value > 0f,
-        )
+    fun `封面用 1px hairline 取代自绘投影`() {
+        val src = File("src/main/java/com/nasmusic/tv/ui/components/VinylCover.kt").let {
+            if (it.isFile) it else File("app/src/main/java/com/nasmusic/tv/ui/components/VinylCover.kt")
+        }
+        assertTrue("读不到 VinylCover.kt：${src.absolutePath}", src.isFile)
+        val text = src.readText(Charsets.UTF_8)
+        assertTrue("封面必须画 1px hairline", text.contains("border(1.dp, NasMusicColors.Hairline"))
+        assertTrue("封面不得再自绘投影", !text.contains("immersiveCoverShadow"))
     }
 
     // ── T4 旋转周期常量（防误改到非正数导致动画不转；档位口径 = 2026-12-12 实测放缓后）──

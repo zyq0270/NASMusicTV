@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +22,8 @@ import com.nasmusic.tv.data.model.AppSettings
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 「网络音乐源」卡④ 的一行（方案 §7.5）。
@@ -122,6 +123,12 @@ data class SourcesActions(
     val onEditJamendoClientId: (() -> Unit)? = null,
     /** v2.39.45：NAS 曲库缓存「重建」（VM 内受 NAS 源开关门控；完整管理在缓存页） */
     val onRebuildNasCache: () -> Unit = {},
+    /** v1.12：百度网盘卡「浏览网盘」入口（跳 Screen.Netdisk） */
+    val onOpenNetdisk: (() -> Unit)? = null,
+    /** v1.12：歌单卡「服务端歌单」入口（跳 Screen.PlaylistManagement） */
+    val onOpenServerPlaylists: (() -> Unit)? = null,
+    /** v1.12：歌单卡「推送到 NAS」入口（无能力时禁用） */
+    val onPushLocalPlaylists: (() -> Unit)? = null,
 )
 
 /** 来源分区对话框触发回调（对话框宿主仍在 `SettingsScreen`，本任务只搬参数名） */
@@ -190,7 +197,7 @@ internal fun SourcesSettingsSection(
             else
                 stringResource(R.string.server_connect_desc)
             Text(statusText, color = NasMusicColors.TextPrimary, fontSize = FontSize.button(),
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+                modifier = Modifier.padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s2))
             SettingActionButton(
                 label = stringResource(R.string.server_config_title),
                 description = if (state.isConnected) stringResource(R.string.server_connected, state.serverDisplayName)
@@ -232,23 +239,23 @@ internal fun SourcesSettingsSection(
                     com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Idle -> NasMusicColors.TextSecondary
                 },
                 fontSize = FontSize.body(),
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2)
             )
             if (nasCacheState is com.nasmusic.tv.ui.viewmodel.MainViewModel.NasCacheRebuildState.Running) {
                 // 自定义进度条（TV Material3 无 LinearProgressIndicator，沿用项目惯例）
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 4.dp, end = 16.dp)
+                        .padding(start = FlatSpace.s1, end = FlatSpace.s4)
                         .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp))
+                        .clip(FlatShape.xs)
                         .background(NasMusicColors.SurfaceVariant)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(nasCacheState.progress / 100f)
                             .height(4.dp)
-                            .background(NasMusicColors.Primary, RoundedCornerShape(2.dp))
+                            .background(NasMusicColors.Primary, FlatShape.xs)
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -273,7 +280,7 @@ internal fun SourcesSettingsSection(
                 checked = s.localMusicEnabled,
                 onClick = { actions.onSetEnabled(!s.localMusicEnabled) }
             )
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s1)) {
                 SettingsInfoRow(
                     stringResource(R.string.settings_local_music_source),
                     stringResource(R.string.settings_local_music_count, state.libraryCount),
@@ -305,11 +312,18 @@ internal fun SourcesSettingsSection(
                 checked = state.baiduEnabled,
                 onClick = { actions.onToggleBaiduEnabled?.invoke(!state.baiduEnabled) },
             )
+            // v1.12：百度网盘卡新增「浏览网盘」入口（我的页旧入口已移除，入口统一在设置来源）
+            SettingActionButton(
+                label = stringResource(R.string.settings_browse_netdisk),
+                description = stringResource(R.string.settings_browse_netdisk_desc),
+                enabled = actions.onOpenNetdisk != null,
+                onClick = { actions.onOpenNetdisk?.invoke() },
+            )
 
             // 授权失败时，在登录按钮上方持续显示失败原因（即使对话框关闭也能看到）
             val baiduFailedState = state.baiduConnectionState as? NetworkMusicViewModel.BaiduConnectionState.Failed
             if (baiduFailedState != null) {
-                Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                Column(modifier = Modifier.padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s2)) {
                     Text(
                         text = stringResource(R.string.netdisk_auth_failed),
                         color = NasMusicColors.Warning,
@@ -328,7 +342,7 @@ internal fun SourcesSettingsSection(
             // 已登录但音乐根目录不存在，提示用户重新设置
             val baiduDirMissing = state.baiduConnectionState is NetworkMusicViewModel.BaiduConnectionState.DirMissing
             if (baiduDirMissing) {
-                Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+                Column(modifier = Modifier.padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s2)) {
                     Text(
                         text = stringResource(R.string.netdisk_dir_missing),
                         color = NasMusicColors.Warning,
@@ -398,7 +412,7 @@ internal fun SourcesSettingsSection(
                 else stringResource(R.string.settings_netdisk_index_desc, state.baiduIndexScanned),
                 color = NasMusicColors.TextSecondary,
                 fontSize = FontSize.body(),
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2)
             )
             // APIC 封面提取进度（放在已扫描歌曲数量下方、重建索引按钮上方）
             if (state.baiduApicExtracting || state.baiduApicTotal > 0) {
@@ -411,22 +425,22 @@ internal fun SourcesSettingsSection(
                     },
                     color = if (state.baiduApicExtracting) NasMusicColors.Primary else NasMusicColors.TextSecondary,
                     fontSize = FontSize.body(),
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                    modifier = Modifier.padding(start = FlatSpace.s1, bottom = FlatSpace.s2)
                 )
                 if (state.baiduApicExtracting && state.baiduApicTotal > 0) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 4.dp, end = 16.dp)
+                            .padding(start = FlatSpace.s1, end = FlatSpace.s4)
                             .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
+                            .clip(FlatShape.xs)
                             .background(NasMusicColors.SurfaceVariant)
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth((state.baiduApicExtracted.toFloat() / state.baiduApicTotal).coerceIn(0f, 1f))
                                 .height(4.dp)
-                                .background(NasMusicColors.Primary, RoundedCornerShape(2.dp))
+                                .background(NasMusicColors.Primary, FlatShape.xs)
                         )
                     }
                 }
@@ -558,7 +572,7 @@ internal fun SourcesSettingsSection(
                     text = stringResource(R.string.settings_default_source_not_catalog, defaultLabel),
                     color = NasMusicColors.Warning,
                     fontSize = FontSize.body(),
-                    modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(start = FlatSpace.s1, top = FlatSpace.s1, bottom = FlatSpace.s2),
                 )
             }
             if (candidates.isEmpty()) {
@@ -572,7 +586,7 @@ internal fun SourcesSettingsSection(
                     else stringResource(R.string.settings_no_music_source),
                     color = NasMusicColors.Warning,
                     fontSize = FontSize.body(),
-                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp)
+                    modifier = Modifier.padding(start = FlatSpace.s1, top = FlatSpace.s2, bottom = FlatSpace.s2)
                 )
             } else {
                 if (candidates.size == 1) {
@@ -582,12 +596,31 @@ internal fun SourcesSettingsSection(
                 candidates.forEach { row ->
                     val selected = state.defaultNetworkSource == row.key
                     SettingActionButton(
-                        label = if (selected) "▶ ${row.title}" else row.title,
+                        label = row.title,
+                        selected = selected,
                         description = row.status,
                         onClick = { actions.onChangeDefaultNetworkSource(row.key) }
                     )
                 }
             }
+        }
+        // v1.12 新增「歌单」卡（47 + 1 = 48 张）：服务端歌单 / 推送到 NAS
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_group_playlists),
+            description = stringResource(R.string.settings_group_playlists_desc),
+        ) {
+            SettingActionButton(
+                label = stringResource(R.string.settings_server_playlists),
+                description = stringResource(R.string.settings_server_playlists_desc),
+                enabled = actions.onOpenServerPlaylists != null,
+                onClick = { actions.onOpenServerPlaylists?.invoke() },
+            )
+            SettingActionButton(
+                label = stringResource(R.string.settings_push_to_nas),
+                description = stringResource(R.string.settings_push_to_nas_desc),
+                enabled = actions.onPushLocalPlaylists != null,
+                onClick = { actions.onPushLocalPlaylists?.invoke() },
+            )
         }
     }
 }

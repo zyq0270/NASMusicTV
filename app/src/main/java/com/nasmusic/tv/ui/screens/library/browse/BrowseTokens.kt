@@ -1,7 +1,9 @@
 package com.nasmusic.tv.ui.screens.library.browse
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 曲库浏览卡片的尺寸与动效令牌（专辑 / 艺术家 / 流派 / 年代 共用）。
@@ -18,25 +20,25 @@ import androidx.compose.ui.unit.dp
  * 来源标签走公共组件 `SourceBadge` 的 4dp 方角**标签**（文字），语义不同、不是漂移。
  */
 internal object BrowseTokens {
-    val cardShape = RoundedCornerShape(10.dp)
-    val coverShape = RoundedCornerShape(8.dp)
-    val countBadgeShape = RoundedCornerShape(12.dp)
+    val cardShape = FlatShape.md
+    val coverShape = FlatShape.sm
+    val countBadgeShape = FlatShape.pill
 
-    val cardPadding = 8.dp
-    val coverTextGap = 4.dp
-    val badgeInset = 4.dp
-    val badgeHPadding = 6.dp
-    val badgeVPadding = 2.dp
-    val inlineGap = 4.dp
+    val cardPadding = FlatSpace.s2
+    val coverTextGap = FlatSpace.s1
+    val badgeInset = FlatSpace.s1
+    val badgeHPadding = FlatSpace.s2
+    val badgeVPadding = FlatSpace.s1
+    val inlineGap = FlatSpace.s1
 
-    val gridGap = 12.dp
-    val headerCountGap = 12.dp
-    val headerLetterStart = 4.dp
-    val headerLetterTop = 8.dp
-    val headerLetterBottom = 4.dp
+    val gridGap = FlatSpace.s3
+    val headerCountGap = FlatSpace.s3
+    val headerLetterStart = FlatSpace.s1
+    val headerLetterTop = FlatSpace.s2
+    val headerLetterBottom = FlatSpace.s1
 
     val focusScale = 1.06f
-    const val animMs = 200
+    const val animMs = FlatMotion.STANDARD
     const val focusedContainerAlpha = 0.2f
     const val badgeFillAlpha = 0.95f
 }

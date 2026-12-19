@@ -42,27 +42,34 @@ import com.nasmusic.tv.R
  * ⚠️ 本项目**没有**持久化「分区顺序」，也没有任何测试断言 `entries` 的顺序
  * ⇒ 插入与重排安全（既有结论，重分类后仍成立）。
  */
-enum class SettingsSection(val titleRes: Int, val icon: ImageVector) {
-    GENERAL(R.string.settings_general, Icons.Default.Settings),           // 外观 · 语言 · 方向
-    PLAYBACK(R.string.settings_playback, Icons.Default.Audiotrack),       // 播放行为 · 过渡音量 · 音质 · 均衡器
+/** 设置侧栏 3 组（FINAL-SPEC §4.7 / §5.3）。 */
+enum class SettingsGroup(val titleRes: Int) {
+    PLAYBACK_EXPERIENCE(R.string.settings_sidebar_group_playback),
+    CONTENT_SOURCES(R.string.settings_sidebar_group_sources),
+    SYSTEM_MAINTENANCE(R.string.settings_sidebar_group_system),
+}
+
+enum class SettingsSection(val titleRes: Int, val icon: ImageVector, val group: SettingsGroup) {
+    GENERAL(R.string.settings_general, Icons.Default.Settings, SettingsGroup.PLAYBACK_EXPERIENCE),           // 外观 · 语言 · 方向
+    PLAYBACK(R.string.settings_playback, Icons.Default.Audiotrack, SettingsGroup.PLAYBACK_EXPERIENCE),       // 播放行为 · 过渡音量 · 音质 · 均衡器
     /** 新增：歌词显示（字号/高亮，T10）+ K 歌人声分离与模型管理 */
-    LYRICS_KARAOKE(R.string.settings_lyrics_karaoke, Icons.Default.Mic),
+    LYRICS_KARAOKE(R.string.settings_lyrics_karaoke, Icons.Default.Mic, SettingsGroup.PLAYBACK_EXPERIENCE),
     /** 新增：可视化画质与效果主题 + 封面滤镜。⚠️ 图标名 AutoFilmed 在 icons 1.7.8 里不存在（编译实证），换 AutoAwesome */
-    VISUAL_EFFECTS(R.string.settings_visual_effects, Icons.Default.AutoAwesome),
+    VISUAL_EFFECTS(R.string.settings_visual_effects, Icons.Default.AutoAwesome, SettingsGroup.PLAYBACK_EXPERIENCE),
     /** 照片墙（§7.1 / §7.2），原地不动 */
-    PHOTO_WALL(R.string.settings_photo_wall, Icons.Default.PhotoLibrary),
+    PHOTO_WALL(R.string.settings_photo_wall, Icons.Default.PhotoLibrary, SettingsGroup.PLAYBACK_EXPERIENCE),
     /** 新增：NAS 服务器 + 本地曲库 + 百度网盘 + 默认网络源，同为「曲库从哪来」 */
-    SOURCES(R.string.settings_sources, Icons.Default.Storage),
+    SOURCES(R.string.settings_sources, Icons.Default.Storage, SettingsGroup.CONTENT_SOURCES),
     /** 离线副本的生命周期（开关/上限/位置/清除/导出），与「来源」「缓存」都是不同域 ⇒ 保持独立 */
-    DOWNLOAD(R.string.settings_download, Icons.Default.Download),
+    DOWNLOAD(R.string.settings_download, Icons.Default.Download, SettingsGroup.CONTENT_SOURCES),
     /** 存储与缓存：缓存策略 + 占用与清理（T8b） */
-    CACHE(R.string.settings_cache, Icons.Default.Tune),
+    CACHE(R.string.settings_cache, Icons.Default.Tune, SettingsGroup.CONTENT_SOURCES),
     /** 端点与凭据配置（原 settings_network，重分类后改名「网络高级设置」） */
-    NETWORK(R.string.settings_network_advanced, Icons.Default.Wifi),
+    NETWORK(R.string.settings_network_advanced, Icons.Default.Wifi, SettingsGroup.SYSTEM_MAINTENANCE),
     /** 备份 · 歌单导入 · 播放统计 */
-    DATA(R.string.settings_data, Icons.Default.MusicNote),
+    DATA(R.string.settings_data, Icons.Default.MusicNote, SettingsGroup.SYSTEM_MAINTENANCE),
     /** 版本信息 · 连接信息 · 能力说明 · 开源与许可 */
-    ABOUT(R.string.settings_about, Icons.Default.Info),
+    ABOUT(R.string.settings_about, Icons.Default.Info, SettingsGroup.SYSTEM_MAINTENANCE),
     /**
      * v2.39.4 新增：运行日志（警告/错误持久化，可反复回看）。
      *
@@ -70,5 +77,5 @@ enum class SettingsSection(val titleRes: Int, val icon: ImageVector) {
      * 图标 `BugReport` 已对照 icons 1.7.8 的 jar 实证存在（⛔ 别换成未验证的名字，
      * `AutoFilmed` 就是这么编译失败的）。
      */
-    LOGS(R.string.settings_logs, Icons.Default.BugReport),
+    LOGS(R.string.settings_logs, Icons.Default.BugReport, SettingsGroup.SYSTEM_MAINTENANCE),
 }

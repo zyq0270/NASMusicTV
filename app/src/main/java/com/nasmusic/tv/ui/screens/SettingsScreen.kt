@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -41,6 +40,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -99,6 +99,7 @@ import com.nasmusic.tv.ui.screens.settings.SourcesActions
 import com.nasmusic.tv.ui.screens.settings.SourcesDialogActions
 import com.nasmusic.tv.ui.screens.settings.SourcesSettingsSection
 import com.nasmusic.tv.ui.screens.settings.SourcesSettingsState
+import com.nasmusic.tv.ui.screens.settings.SettingsGroup
 import com.nasmusic.tv.ui.screens.settings.SettingsSection
 import com.nasmusic.tv.ui.screens.settings.SettingsSectionBackHeader
 import com.nasmusic.tv.ui.screens.settings.SettingsSectionList
@@ -110,6 +111,9 @@ import com.nasmusic.tv.ui.theme.LocalUiMode
 import com.nasmusic.tv.ui.theme.pagePadding
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.theme.UiMode
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 设置屏幕 — 左侧为导航侧边栏（settings-sidebar），右侧为具体选项（settings-content）
@@ -155,6 +159,10 @@ internal data class SettingsScreenParams(
     val onSetOfflinePolicy: ((com.nasmusic.tv.data.model.OfflinePolicy) -> Unit)? = null,
     val onOpenEqualizer: (() -> Unit)? = null,
     val onOpenPlayStats: (() -> Unit)? = null,
+    // v1.12：设置→音乐来源 的「浏览网盘」/「服务端歌单」/「推送到 NAS」入口
+    val onOpenNetdisk: (() -> Unit)? = null,
+    val onOpenServerPlaylists: (() -> Unit)? = null,
+    val onPushLocalPlaylists: (() -> Unit)? = null,
     val quickPickStats: List<com.nasmusic.tv.data.model.QuickPickStat> = emptyList(),
     val quickPickCategories: List<String> = emptyList(),
     val onOpenQuickPickStats: ((String) -> Unit)? = null,
@@ -300,8 +308,6 @@ internal data class SettingsScreenParams(
     val onCloseSection: () -> Unit = {},
     val screenOrientation: String = "auto",
     val onChangeScreenOrientation: ((String) -> Unit)? = null,
-    val focusHighlightEnabled: Boolean = true,
-    val onChangeFocusHighlight: ((Boolean) -> Unit)? = null,
     val photoWallActions: PhotoWallSettingsActions = PhotoWallSettingsActions(),
     val photoWallRuntime: PhotoWallRuntimeState = PhotoWallRuntimeState(),
     val localMusicLibraryCount: Int = 0,
@@ -429,23 +435,23 @@ internal fun SettingsSidebar(
 if (!isPortraitPhone) {
 Column(
     modifier = Modifier
-        .width(240.dp)
+        .width(264.dp)
         .fillMaxHeight()
-        .clip(RoundedCornerShape(20.dp))
+        .clip(FlatShape.lg)
         .background(NasMusicColors.Surface)
-        .padding(20.dp)
+        .padding(FlatSpace.s5)
         .verticalScroll(rememberScrollState())
 ) {
     // 头部
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 16.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = FlatSpace.s4)) {
         Box(
             modifier = Modifier.size(32.dp).background(
                 NasMusicColors.Primary,
-                shape = RoundedCornerShape(8.dp)
+                shape = FlatShape.sm
             ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(imageVector = Icons.Default.Settings, contentDescription = null, tint = NasMusicColors.TextPrimary, modifier = Modifier.size(18.dp))
+            Icon(imageVector = Icons.Default.Settings, contentDescription = null, tint = NasMusicColors.OnPrimary, modifier = Modifier.size(18.dp))
         }
         Spacer(modifier = Modifier.width(12.dp))
         Text(text = stringResource(R.string.nav_settings), color = NasMusicColors.TextPrimary, fontSize = FontSize.title())
@@ -453,30 +459,57 @@ Column(
 
     Spacer(modifier = Modifier.height(12.dp))
 
-    SettingsSection.entries.forEach { section ->
-        val selected = section == activeSection
-        FocusableSurface(
-            onClick = { onSelectSection(section) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-                .focusRequester(navFocusRequesters.getValue(section)),
-            shape = RoundedCornerShape(12.dp),
-            focusedScale = 1.08f,
-            animationDurationMs = 250,
-            containerColor = if (selected) NasMusicColors.Primary.copy(alpha = 0.18f) else Color.Transparent,
-            contentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-            focusedContainerColor = if (selected) NasMusicColors.Primary.copy(alpha = 0.3f) else NasMusicColors.SurfaceVariant,
-            focusedContentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-            pressedScale = 0.97f
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+    // v1.12：3 组分区（播放体验 / 内容与来源 / 系统与维护）；选中 = 主色文字 + 左 3dp 条（无底色）
+    SettingsGroup.entries.forEach { group ->
+        Spacer(modifier = Modifier.height(FlatSpace.s2))
+        Text(
+            text = stringResource(group.titleRes),
+            color = NasMusicColors.TextSecondary,
+            fontSize = FontSize.caption(),
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(start = FlatSpace.s2, bottom = FlatSpace.s1),
+        )
+        SettingsSection.entries.filter { it.group == group }.forEach { section ->
+            val selected = section == activeSection
+            FocusableSurface(
+                onClick = { onSelectSection(section) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = FlatSpace.s1)
+                    .focusRequester(navFocusRequesters.getValue(section)),
+                shape = FlatShape.sm,
+                animationDurationMs = FlatMotion.STANDARD,
+                contentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                pressedScale = 0.97f,
             ) {
-                Icon(imageVector = section.icon, contentDescription = null, tint = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(text = stringResource(section.titleRes), color = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary, fontSize = FontSize.button())
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s2, vertical = FlatSpace.s2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .height(18.dp)
+                                .background(NasMusicColors.Primary, FlatShape.xs)
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.width(3.dp))
+                    }
+                    Spacer(modifier = Modifier.width(FlatSpace.s2))
+                    Icon(
+                        imageVector = section.icon,
+                        contentDescription = null,
+                        tint = if (selected) NasMusicColors.Primary else NasMusicColors.TextSecondary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(FlatSpace.s3))
+                    Text(
+                        text = stringResource(section.titleRes),
+                        color = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+                        fontSize = FontSize.button(),
+                    )
+                }
             }
         }
     }
@@ -510,7 +543,7 @@ internal fun SettingsSectionRouter(
         modifier = Modifier
             .fillMaxWidth()
             .weight(1f)
-            .padding(start = if (isPortraitPhone) 0.dp else 24.dp)
+            .padding(start = if (isPortraitPhone) 0.dp else FlatSpace.s5)
             .focusGroup()
             .focusProperties {
                 exit = {
@@ -534,8 +567,6 @@ internal fun SettingsSectionRouter(
                 onChangeLanguage = params.onChangeLanguage,
                 screenOrientation = params.screenOrientation,
                 onChangeScreenOrientation = params.onChangeScreenOrientation,
-                focusHighlightEnabled = params.focusHighlightEnabled,
-                onChangeFocusHighlight = params.onChangeFocusHighlight,
             )
                 }
                 SettingsSection.PLAYBACK -> item {
@@ -636,6 +667,9 @@ internal fun SettingsSectionRouter(
                 backendApiVersion = params.backendApiVersion,
                 apiVersions = params.apiVersions,
                 onDisconnect = params.onDisconnect,
+                onOpenNetdisk = params.onOpenNetdisk,
+                onOpenServerPlaylists = params.onOpenServerPlaylists,
+                onPushLocalPlaylists = params.onPushLocalPlaylists,
                 baiduEnabled = params.baiduEnabled,
                 baiduLoggedIn = params.baiduLoggedIn,
                 baiduConnectionState = params.baiduConnectionState,
@@ -769,6 +803,9 @@ internal fun SettingsSectionRouter(
                 backendApiVersion = params.backendApiVersion,
                 apiVersions = params.apiVersions,
                 onDisconnect = params.onDisconnect,
+                onOpenNetdisk = params.onOpenNetdisk,
+                onOpenServerPlaylists = params.onOpenServerPlaylists,
+                onPushLocalPlaylists = params.onPushLocalPlaylists,
                 baiduEnabled = params.baiduEnabled,
                 baiduLoggedIn = params.baiduLoggedIn,
                 baiduConnectionState = params.baiduConnectionState,
@@ -902,6 +939,9 @@ internal fun SettingsSectionRouter(
                 backendApiVersion = params.backendApiVersion,
                 apiVersions = params.apiVersions,
                 onDisconnect = params.onDisconnect,
+                onOpenNetdisk = params.onOpenNetdisk,
+                onOpenServerPlaylists = params.onOpenServerPlaylists,
+                onPushLocalPlaylists = params.onPushLocalPlaylists,
                 baiduEnabled = params.baiduEnabled,
                 baiduLoggedIn = params.baiduLoggedIn,
                 baiduConnectionState = params.baiduConnectionState,
@@ -1119,8 +1159,6 @@ internal fun SettingsGeneralSection(
     onChangeLanguage: ((String) -> Unit)? = null,
     screenOrientation: String = "auto",
     onChangeScreenOrientation: ((String) -> Unit)? = null,
-    focusHighlightEnabled: Boolean = true,
-    onChangeFocusHighlight: ((Boolean) -> Unit)? = null,
 ) {
             GeneralSettingsSection(
                 state = GeneralSettingsState(
@@ -1128,14 +1166,12 @@ internal fun SettingsGeneralSection(
                     language = language,
                     fontAdjustment = fontAdjustment,
                     screenOrientation = screenOrientation,
-                    focusHighlightEnabled = focusHighlightEnabled,
                 ),
                 actions = GeneralSettingsActions(
                     onChangeLanguage = onChangeLanguage,
                     onChangeThemeMode = onChangeThemeMode,
                     onChangeFontAdjustment = onChangeFontAdjustment,
                     onChangeScreenOrientation = onChangeScreenOrientation,
-                    onChangeFocusHighlight = onChangeFocusHighlight,
                 )
             )
 }
@@ -1364,6 +1400,9 @@ internal fun SettingsScreenNetworkTail(
     backendApiVersion: String = "Unknown",
     apiVersions: List<com.nasmusic.tv.data.model.VersionInfo> = emptyList(),
     onDisconnect: (() -> Unit)? = null,
+    onOpenNetdisk: (() -> Unit)? = null,
+    onOpenServerPlaylists: (() -> Unit)? = null,
+    onPushLocalPlaylists: (() -> Unit)? = null,
     baiduEnabled: Boolean = false,
     baiduLoggedIn: Boolean = false,
     baiduConnectionState: com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState = com.nasmusic.tv.ui.viewmodel.NetworkMusicViewModel.BaiduConnectionState.Off,
@@ -1477,6 +1516,9 @@ internal fun SettingsScreenNetworkTail(
                 actions = SourcesActions(
                     onNavigateToServerConnect = onNavigateToServerConnect,
                     onDisconnect = onDisconnect,
+                    onOpenNetdisk = onOpenNetdisk,
+                    onOpenServerPlaylists = onOpenServerPlaylists,
+                    onPushLocalPlaylists = onPushLocalPlaylists,
                     onSetEnabled = onSetLocalMusicEnabled,
                     onRescan = onRescanLocalMusic,
                     onToggleBaiduEnabled = onToggleBaiduEnabled,
@@ -2031,8 +2073,8 @@ internal fun SettingsScreenDataTail(
                     // 520dp 在竖屏（Compose 口径 ≈439dp）会被对话框窗口裁掉 ❌ → §2.4 对话框族
                     // 统一响应式尺寸（TV/横屏仍返回 `width(520.dp)`，逐字等价，B1）
                     .then(responsiveDialogSize(520.dp, scrollable = true))
-                    .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                    .padding(24.dp),
+                    .background(NasMusicColors.Surface, FlatShape.lg)
+                    .padding(FlatSpace.s5),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -2050,26 +2092,22 @@ internal fun SettingsScreenDataTail(
                 Spacer(modifier = Modifier.height(20.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s4, Alignment.CenterHorizontally)
                 ) {
                     FocusableSurface(
                         onClick = { backupToDelete = null },
                         // 44dp 在竖屏只有 36.1 物理 dp ❌ → §2.7 换算抬到 56dp
                         modifier = Modifier.width(140.dp).height(portraitTouchTarget(44.dp)),
-                        shape = RoundedCornerShape(10.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 150,
-                        containerColor = NasMusicColors.SurfaceVariant,
+                        shape = FlatShape.md,
+                        animationDurationMs = FlatMotion.QUICK,
                         contentColor = NasMusicColors.TextPrimary,
-                        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
-                        focusedContentColor = NasMusicColors.TextPrimary
-                    ) {
+                        ) {
                         Text(
                             text = stringResource(R.string.common_cancel),
                             color = NasMusicColors.TextPrimary,
                             fontSize = FontSize.button(),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.fillMaxSize().padding(vertical = 12.dp)
+                            modifier = Modifier.fillMaxSize().padding(vertical = FlatSpace.s3)
                         )
                     }
                     FocusableSurface(
@@ -2079,21 +2117,17 @@ internal fun SettingsScreenDataTail(
                         },
                         // 44dp 在竖屏只有 36.1 物理 dp ❌ → §2.7 换算抬到 56dp
                         modifier = Modifier.width(140.dp).height(portraitTouchTarget(44.dp)),
-                        shape = RoundedCornerShape(10.dp),
-                        focusedScale = 1.08f,
-                        animationDurationMs = 150,
-                        containerColor = NasMusicColors.Warning,
-                        contentColor = NasMusicColors.OnWarning,
-                        focusedContainerColor = NasMusicColors.Warning.copy(alpha = 0.85f),
-                        focusedContentColor = NasMusicColors.OnWarning,
+                        shape = FlatShape.md,
+                        animationDurationMs = FlatMotion.QUICK,
+                        contentColor = NasMusicColors.Warning,
                         requestFocusOnLaunch = true
                     ) {
                         Text(
                             text = stringResource(R.string.settings_delete_backup),
-                            color = NasMusicColors.OnWarning,
+                            color = NasMusicColors.Warning,
                             fontSize = FontSize.button(),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.fillMaxSize().padding(vertical = 12.dp)
+                            modifier = Modifier.fillMaxSize().padding(vertical = FlatSpace.s3)
                         )
                     }
                 }

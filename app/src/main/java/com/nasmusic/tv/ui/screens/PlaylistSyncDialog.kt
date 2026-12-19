@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +48,8 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.viewmodel.PlaylistSyncUiState
 import com.nasmusic.tv.ui.viewmodel.PlaylistSyncViewModel
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 enum class PlaylistExportFormat { JSON, M3U }
 
@@ -104,8 +105,8 @@ fun PlaylistSyncDialog(
                 modifier = Modifier
                     .then(responsiveDialogSize(560.dp))
                     .fillMaxHeight(0.9f)
-                    .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                    .padding(20.dp),
+                    .background(NasMusicColors.Surface, FlatShape.lg)
+                    .padding(FlatSpace.s5),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -186,7 +187,7 @@ fun PlaylistSyncDialog(
                             LazyColumn(
                                 state = listState,
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2),
                             ) {
                                 itemsIndexed(localPlaylists, key = { _, item -> item.id }) { index, item ->
                                     SyncListRow(
@@ -224,7 +225,7 @@ fun PlaylistSyncDialog(
                                 ),
                                 color = NasMusicColors.TextSecondary,
                                 fontSize = FontSize.small(),
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = FlatSpace.s2),
                             )
                             SyncDialogButton(
                                 label = stringResource(R.string.playlist_sync_choose_save_location),
@@ -256,7 +257,7 @@ fun PlaylistSyncDialog(
                             else -> LazyColumn(
                                 state = listState,
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2),
                             ) {
                                 itemsIndexed(state.remotePlaylists, key = { _, item -> item.id }) { index, item ->
                                     SyncListRow(
@@ -290,7 +291,7 @@ fun PlaylistSyncDialog(
                             LazyColumn(
                                 state = listState,
                                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(FlatSpace.s2),
                             ) {
                                 itemsIndexed(localPlaylists, key = { _, item -> item.id }) { index, item ->
                                     SyncListRow(
@@ -341,8 +342,8 @@ fun PlaylistSyncDialog(
                 Column(
                     modifier = Modifier
                         .then(responsiveDialogSize(420.dp))
-                        .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                        .padding(20.dp),
+                        .background(NasMusicColors.Surface, FlatShape.lg)
+                        .padding(FlatSpace.s5),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -403,8 +404,8 @@ fun PlaylistSyncProgressDialog(state: PlaylistSyncUiState) {
         Column(
             modifier = Modifier
                 .then(responsiveDialogSize(420.dp))
-                .background(NasMusicColors.Surface, RoundedCornerShape(16.dp))
-                .padding(24.dp),
+                .background(NasMusicColors.Surface, FlatShape.lg)
+                .padding(FlatSpace.s5),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             PlaylistSyncStatus(state = state, mode = PlaylistSyncDialogMode.EXPORT)
@@ -417,7 +418,7 @@ private fun PlaylistSyncStatus(state: PlaylistSyncUiState, mode: PlaylistSyncDia
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(FlatSpace.s2),
     ) {
         when {
             state.busy -> Text(
@@ -588,14 +589,11 @@ private fun SyncListRow(
     FocusableSurface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        focusedScale = 1.02f,
-        containerColor = if (selected) NasMusicColors.Primary.copy(alpha = 0.25f) else NasMusicColors.SurfaceVariant,
+        shape = FlatShape.sm,
         contentColor = NasMusicColors.TextPrimary,
-        focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
         requestFocusOnLaunch = requestFocus,
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3)) {
             Text(text = title, color = LocalFocusableContentColor.current, fontSize = FontSize.button(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) {
                 Text(text = subtitle, color = LocalFocusableContentColor.current, fontSize = FontSize.small())
@@ -616,22 +614,14 @@ private fun SyncDialogButton(
     FocusableSurface(
         onClick = { if (enabled) onClick() },
         modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f),
-        shape = RoundedCornerShape(10.dp),
-        focusedScale = 1.02f,
-        containerColor = when {
-            selected -> NasMusicColors.Primary.copy(alpha = 0.25f)
-            secondary -> NasMusicColors.SurfaceVariant
-            else -> NasMusicColors.Primary
-        },
-        contentColor = if (secondary || selected) NasMusicColors.TextPrimary else NasMusicColors.OnPrimary,
-        focusedContainerColor = NasMusicColors.Primary,
-        focusedContentColor = NasMusicColors.OnPrimary,
+        shape = FlatShape.md,
+        contentColor = if (secondary || selected) NasMusicColors.TextPrimary else NasMusicColors.Primary,
     ) {
         Text(
             text = label,
             color = LocalFocusableContentColor.current,
             fontSize = FontSize.body(),
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
         )
     }
 }

@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,6 +49,8 @@ import com.nasmusic.tv.ui.theme.LocalUiMode
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.theme.UiMode
 import com.nasmusic.tv.ui.theme.pagePadding
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatSpace
 
 /**
  * 播放统计页面（F2-1 / F2-5）
@@ -107,7 +108,7 @@ fun PlayStatsScreen(
         // Tab 与年度报告入口放在可横向滚动焦点行，小屏也不会把入口裁掉。
         LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2)
         ) {
             items(StatsTab.entries.size) { index ->
                 val item = StatsTab.entries[index]
@@ -149,7 +150,7 @@ fun PlayStatsScreen(
                                     text = stringResource(R.string.list_retry),
                                     color = NasMusicColors.Primary,
                                     fontSize = FontSize.button(),
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                    modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
                                 )
                             }
                         }
@@ -231,7 +232,7 @@ private fun HeatmapContent(heatmap: PlayHeatmap?, loading: Boolean) {
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)
         ) {
             MiniStat(
                 value = stringResource(R.string.pstats_heatmap_days_format, heatmap.activeDays),
@@ -257,8 +258,8 @@ private fun HeatmapContent(heatmap: PlayHeatmap?, loading: Boolean) {
 private fun MiniStat(value: String, label: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .background(NasMusicColors.Surface, RoundedCornerShape(10.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .background(NasMusicColors.Surface, FlatShape.md)
+            .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3)
     ) {
         Text(
             text = value,
@@ -282,13 +283,13 @@ private fun MiniStat(value: String, label: String, modifier: Modifier = Modifier
 private fun StatsContent(bundle: StatsBundle) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(FlatSpace.s4),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 28.dp),
     ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(FlatSpace.s4)
             ) {
                 KpiCard(
                     value = stringResource(R.string.pstats_plays_format, bundle.totalPlays),
@@ -313,7 +314,7 @@ private fun StatsContent(bundle: StatsBundle) {
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     items(bundle.topArtists, key = { it.artist }) { artist ->
@@ -346,10 +347,10 @@ private fun StatsContent(bundle: StatsBundle) {
 private fun KpiCard(value: String, label: String, modifier: Modifier = Modifier) {
     // S03（2026-12-12 审查）：纯展示卡片不设焦点靶（原 FocusableSurface 空 onClick 产生死焦点）。
     Box(
-        modifier = modifier.background(NasMusicColors.Surface, RoundedCornerShape(12.dp))
+        modifier = modifier.background(NasMusicColors.Surface, FlatShape.md)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            modifier = Modifier.padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s4),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -376,7 +377,7 @@ private fun ArtistCard(artist: ArtistStat) {
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(6.dp)
+            modifier = Modifier.padding(FlatSpace.s2)
         ) {
             // 封面占位（圆形，未加载图片——首期用色块，避免引入图片加载依赖）
             Box(
@@ -438,7 +439,7 @@ private fun GenreBarChart(genres: List<GenreStat>, modifier: Modifier = Modifier
     val trackColor = NasMusicColors.Surface
     val labelColor = NasMusicColors.TextPrimary
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(FlatSpace.s2)) {
         rows.forEach { g ->
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth()) {
@@ -478,15 +479,15 @@ private fun GenreBarChart(genres: List<GenreStat>, modifier: Modifier = Modifier
 private fun StatsTabButton(text: String, selected: Boolean, onClick: () -> Unit) {
     FocusableSurface(
         onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        modifier = Modifier.padding(2.dp)
+        shape = FlatShape.sm,
+        modifier = Modifier.padding(FlatSpace.s1)
     ) {
         Text(
             text = text,
             color = if (selected) NasMusicColors.Primary else NasMusicColors.TextSecondary,
             fontSize = FontSize.body(),
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2)
         )
     }
 }

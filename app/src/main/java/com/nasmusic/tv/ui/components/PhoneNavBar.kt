@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Home
@@ -30,9 +29,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
+import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.data.model.Screen
+import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.ui.theme.FlatShape
+import com.nasmusic.tv.ui.theme.FlatMotion
 
 /**
  * 竖屏底部导航项（v2.36.1 起 **5 项**）。
@@ -83,7 +86,7 @@ fun PhoneNavBar(
             .fillMaxWidth()
             .background(NasMusicColors.Surface)
             .navigationBarsPadding()   // D9：竖屏显示系统栏 → 三键导航安全区生效
-            .height(56.dp),
+            .height(64.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -92,18 +95,15 @@ fun PhoneNavBar(
             FocusableSurface(
                 onClick = { onNavigate(item.screen) },
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                shape = RoundedCornerShape(0.dp),
-                focusedScale = 1.0f,          // 手机端不做缩放，避免整条抖动
-                animationDurationMs = 150,
-                containerColor = Color.Transparent,
-                focusedContainerColor = NasMusicColors.Primary.copy(alpha = 0.2f),
+                shape = FlatShape.none,
+                // 手机端不做缩放，避免整条抖动
+                animationDurationMs = FlatMotion.QUICK,
                 // v2.36.0 竖屏体验修复：未选中项此前用 TextSecondary(#8899B0)，
                 // 压在 Surface(#162032) 上偏暗、辨识度差 → 改用 TextPrimary(#E8EDF5)。
                 // ⚠️ 图标与文字都不再显式指定颜色：它们从 `LocalContentColor`（由
                 // FocusableSurface 下发）继承，否则 `Icon` 会回退到 tv-material3 的默认值
                 // **Color.Black**，在深色底上完全看不见。
                 contentColor = if (selected) NasMusicColors.Primary else NasMusicColors.TextPrimary,
-                focusedContentColor = NasMusicColors.Primary,
                 // 手机没有焦点边框，按下高亮是唯一的"已响应"视觉反馈（P2-34 约定）
                 pressedContainerColor = NasMusicColors.Primary.copy(alpha = 0.25f),
                 pressedScale = 0.96f,
@@ -118,7 +118,6 @@ fun PhoneNavBar(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        // v2.36.2：无文字后图标即整项，补无障碍标签（视觉去文字 ≠ 去语义）
                         .semantics { contentDescription = context.getString(item.labelRes) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -126,8 +125,14 @@ fun PhoneNavBar(
                     Icon(
                         imageVector = item.icon,
                         contentDescription = null,
-                        // v2.36.2：24dp → 32dp（等比放大，占用原文字空间）
-                        modifier = Modifier.size(32.dp)
+                        // 原型 pbnav：图标 22dp + 下方 10px 标签（v2.36.2 的无文字版本与原型不符）
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(item.labelRes),
+                        fontSize = FontSize.caption(),
+                        maxLines = 1,
                     )
                 }
             }
