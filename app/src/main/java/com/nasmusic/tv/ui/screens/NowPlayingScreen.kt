@@ -1183,16 +1183,20 @@ private fun CoverColumn(
             )
         } else {
             // 可聚焦的封面容器 — OK 键切换沉浸模式
-            // FINAL-SPEC §4.3：300dp 封面 + 1px hairline；外框 40dp 是焦点环呼吸位
+            // FINAL-SPEC §4.3：300dp 封面 + 1px hairline。
+            // 2026-12-19 电视实测反馈：焦点框右侧/下侧多出一块 —— 旧版外框 = 300+40dp
+            // 且内层 Box 用 Center 居中（但 FocusableSurface 的 Box 默认 TopStart ⇒ 封面贴在左上）
+            // ⇒ 环画在 340 框上，比封面大一圈。现在外框 = 封面同尺寸 300dp，
+            // 3dp 焦点环画在边界之内（focusRing 内置向内描边）⇒ 正好圈住封面。
             FocusableSurface(
                 onClick = onToggleImmersive,
-                modifier = Modifier.size(300.dp + 40.dp),
+                modifier = Modifier.size(300.dp),
                 shape = FlatShape.sm,
                 animationDurationMs = FlatMotion.QUICK,
                 contentColor = Color.Transparent,
                 pressedScale = 0.97f
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     // 实际封面（使用 CoverCarousel 组件，支持多封面轮播）
                     // 注意：封面滤镜仅在全屏沉浸模式生效，不在普通播放界面应用
                     Box(
@@ -1460,7 +1464,10 @@ private fun ModePill(
         contentColor = NasMusicColors.TextPrimary,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = FlatSpace.s4),
+            // 2026-12-19 电视实测反馈：焦点外框偏下 —— FocusableSurface 的内层 Box 默认
+            // 左上对齐（TopStart），未填满高度的 Row 会贴在顶边 ⇒ 文字/图标不居中。
+            // fillMaxHeight + verticalAlignment Center 让内容垂直居中于 44dp 胶囊内。
+            modifier = Modifier.fillMaxHeight().padding(horizontal = FlatSpace.s4),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(

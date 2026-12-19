@@ -214,6 +214,9 @@ private val VINYL_EDGE = Color(0xFF3A3A3E)
  *
  * ⚠️ `Modifier.blur` 在 API < 31 是 no-op（minSdk 22，电视 SDK 22 即如此）⇒ 退化为
  *    「不模糊的原图 + 蒙层」，蒙层已把亮度压住，不会出现满屏高饱和。
+ *    ⛔ 2026-12-19 电视实测反馈：电视上看到的就是**未模糊的清晰封面**，干扰歌词阅读
+ *    ⇒ API < 31 改走 [rememberBlurredCoverBitmap]（小图解码 + 软件盒式模糊 + 拉伸铺满）；
+ *    API ≥ 31 仍用 `Modifier.blur`。
  */
 @Composable
 fun ImmersiveCoverBackdrop(
@@ -226,15 +229,30 @@ fun ImmersiveCoverBackdrop(
 
     Box(modifier = modifier.fillMaxSize().background(accent)) {
         if (backdropUrl != null) {
-            AsyncImage(
-                model = backdropUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .blur(40.dp)
-                    .graphicsLayer { alpha = 0.92f },
-            )
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                AsyncImage(
+                    model = backdropUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .blur(40.dp)
+                        .graphicsLayer { alpha = 0.92f },
+                )
+            } else {
+                // 软件模糊回退：API 22 电视也要真模糊
+                val blurred = rememberBlurredCoverBitmap(backdropUrl)
+                if (blurred != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = blurred,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = 0.92f },
+                    )
+                }
+            }
         }
         // 统一蒙层：整屏同一个 alpha，⛔ 不要再按左/右、上/下做梯度
         Box(

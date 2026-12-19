@@ -176,3 +176,32 @@
   - `MetingApiService.searchCoverUrl` 改为 `items.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl`。
 - 门禁：`NetworkCoverResearchGateTest`（3 例：解耦 + 负自检、多级兜底、Meting 取首个带封面结果）、`util/NetworkCoverQueryTest`（6 例纯函数单测）。
 - 2026-12-19：全量 `testDebugUnitTest`：**4023 例，0 失败 / 1 跳过**（含本轮新门禁 3 例 + 纯函数单测 6 例）；`audit_ui_token_drift.py` 无新增违规。
+
+## 电视实测反馈修复（不升版本号，同归 v2.40.3 · 2026-12-19 16:xx）
+
+> 所有者指示：这些小修改不要升级版本号 ⇒ 仍为 versionCode 243 / v2.40.3。
+
+### 反馈 1 · T2 pill（频谱 / K歌 / MTV）焦点外框偏下
+
+- 根因：`ModePill` 的 FocusableSurface 固定高 44dp，内层 Box 默认 TopStart ⇒ 内容 Row 贴在顶边，焦点环（围绕 44 框）看起来偏下。
+- 修复：ModePill 的 Row 改 `Modifier.fillMaxHeight().padding(horizontal = FlatSpace.s4)`，内容在 44dp 胶囊内垂直居中。
+
+### 反馈 2 · 封面焦点框右侧/下侧多一块
+
+- 根因：`CoverColumn` 的外框是 `size(300.dp + 40.dp)`，内层 Box 用 Center 居中却因为外框内又被 TopStart 摆到左上 ⇒ 3dp 环画在 340 框上，比 300 封面大一圈。
+- 修复：可聚焦外框与封面同尺寸 `size(300.dp)`，内层 `fillMaxSize()`；`focusRing` 本身就是向内描边 ⇒ 正好圈住封面。
+
+### 反馈 3 · 沉浸页背景虚化在电视上无效（清晰封面）
+
+- 根因：`Modifier.blur` 在 API < 31 是 no-op，而主力电视是 Android 5.1（API 22）。
+- 修复：新增 `CoverBackdropBlur`（纯 Kotlin 可分离盒式模糊，O(n) 滑动窗口）+ `rememberBlurredCoverBitmap`（Coil 解码 72px 小图 → 3 遍盒式模糊 → `ContentScale.Crop` 全屏铺）+ `sdk >= 31` 才用 `Modifier.blur`。
+
+### 反馈 4 · 主界面右上角歌曲名总长限制
+
+- 新增 `util/ShortTitleForCapsule.shortTitleForCapsule(title, maxChars = 6)`：超过 6 个 code point 取前 6 + `…`（`offsetByCodePoints` 不拆 emoji）；`TvTopNavBar` 播放胶囊文本走它。
+
+### 验证记录
+
+- 定向新测试：`TvNowPlayingFeedbackGateTest` 4 例、`CoverBackdropBlurTest` 5 例、`ShortTitleForCapsuleTest` 5 例全绿。
+- 2026-12-19：全量 `testDebugUnitTest`：**4037 例，0 失败 / 1 跳过**；`audit_ui_token_drift.py` 无新增违规；`assembleRelease -Plofi.city=true` 成功（5m48s）→ `NASMusicTV-release-v2-40-3.apk`（**仍为 versionCode 243 / v2.40.3**，按所有者指示不升号）。
+- 设备复验待所有者（电视）：T2 pill 焦点环与文字/图标居中；封面焦点框正好圈住封面；沉浸页背景已虚化（API 22 软件模糊）；右上角播放胶囊歌名截断 6 字 + `…`。

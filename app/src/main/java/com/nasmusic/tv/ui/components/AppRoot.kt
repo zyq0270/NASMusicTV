@@ -768,7 +768,10 @@ private fun TvTopNavBar(
             contentColor = NasMusicColors.TextSecondary,
         ) {
             Text(
-                text = nowPlayingTitle?.takeIf { it.isNotBlank() } ?: stringResource(R.string.nav_now_playing),
+                // 2026-12-19 用户反馈：右上角歌曲名做总长限制（超过 6 个字符取前 6 + `…`）
+                text = nowPlayingTitle?.takeIf { it.isNotBlank() }
+                    ?.let { com.nasmusic.tv.util.shortTitleForCapsule(it) }
+                    ?: stringResource(R.string.nav_now_playing),
                 color = LocalFocusableContentColor.current,
                 fontSize = FontSize.small(),
                 maxLines = 1,
