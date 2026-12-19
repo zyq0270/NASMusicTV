@@ -204,4 +204,4 @@
 
 - 定向新测试：`TvNowPlayingFeedbackGateTest` 4 例、`CoverBackdropBlurTest` 5 例、`ShortTitleForCapsuleTest` 5 例全绿。
 - 2026-12-19：全量 `testDebugUnitTest`：**4037 例，0 失败 / 1 跳过**；`audit_ui_token_drift.py` 无新增违规；`assembleRelease -Plofi.city=true` 成功（5m48s）→ `NASMusicTV-release-v2-40-3.apk`（**仍为 versionCode 243 / v2.40.3**，按所有者指示不升号）。
-- 设备复验待所有者（电视）：T2 pill 焦点环与文字/图标居中；封面焦点框正好圈住封面；沉浸页背景已虚化（API 22 软件模糊）；右上角播放胶囊歌名截断 6 字 + `…`。
+- 设备复验（电视 · 2026-12-19 16:44 安装 v2.40.3 / 243）→ 所有者 2026-12-19 16:48 确认：T2 pill 焦点环与文字/图标居中 ✅；封面焦点框正好圈住封面 ✅；沉浸页背景已虚化（API 22 软件模糊）✅；右上角播放胶囊歌名截断 6 字 + `…` ✅。
