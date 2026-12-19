@@ -58,14 +58,23 @@ fun CoverImage(
                     .build(),
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Crop,
+                // L2（第二轮）：URL 非空但加载失败时也要走与空 URL 相同的音乐符号兜底，
+                // 否则列表里只剩 SurfaceVariant 灰块，与 KDoc 承诺不一致。
+                error = { CoverFallbackGlyph(size) },
             )
         } else {
-            Text(
-                text = "\u266A",
-                color = NasMusicColors.TextSecondary,
-                fontSize = (size.value * 0.4f).sp
-            )
+            CoverFallbackGlyph(size)
         }
     }
+}
+
+/** 封面缺失/加载失败的统一音乐符号占位。 */
+@Composable
+private fun CoverFallbackGlyph(size: Dp) {
+    Text(
+        text = "\u266A",
+        color = NasMusicColors.TextSecondary,
+        fontSize = (size.value * 0.4f).sp
+    )
 }

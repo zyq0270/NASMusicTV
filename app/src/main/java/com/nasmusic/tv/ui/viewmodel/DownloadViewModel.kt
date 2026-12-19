@@ -277,65 +277,27 @@ class DownloadViewModel(
     fun clearAllDownloads() {
         viewModelScope.launch {
             val app = nasMusicApp
-            val repo = app.downloadRepository
-            val completed = repo.getCompleted()
-
-            // 0. 无论 DB 是否有记录，都必须清空内存状态 Map
-            //    （否则搜索结果仍显示"已下载"）
-            app.songDownloadManager.clearAllStates()
-
-            if (completed.isEmpty()) {
-                // DB 已空，但 local_songs 可能有残留（路径不匹配导致之前没删干净）
+            // H1（第二轮）：必须走带 cancelGeneration++ / currentCall.cancel() / 清未完成行的
+            // SongDownloadManager.clearAll()。原实现只 clearAllStates()+repo.deleteAll()，
+            // 在途任务清完后继续写盘 → upsert COMPLETED → 「已清空」后歌曲复活。
+            val (_, freedBytes) = app.songDownloadManager.clearAll()
+            // local_songs 不属于 SongDownloadManager 的职责，仍由这里按 storageType 清。
+            // 用 deleteByStorageType 而非 removeByPaths：后者按 audioPath 匹配，
+            // 而 LocalSongEntity.path 存 "file://..." URI，与 audioPath 不匹配。
+            withContext(Dispatchers.IO) {
                 app.localMusicRepository.deleteByStorageType(StorageType.DOWNLOAD.name)
-                onLocalSongsChanged?.invoke()
-                _downloadStats.value = DownloadStats()
-                refreshDownloadedSongs()
-                return@launch
             }
-
-            // 1. 删除所有音频文件
-            // C07（2026-12-12 审查）：File.exists/length/delete 是阻塞 IO，留在 Main 上会卡遥控器。
-            val deletedBytes = withContext(Dispatchers.IO) {
-                var bytes = 0L
-                for (e in completed) {
-                    e.audioPath?.let { path ->
-                        val f = java.io.File(path)
-                        if (f.exists()) {
-                            bytes += f.length()
-                            f.delete()
-                        }
-                    }
-                    // 清理旁路文件
-                    e.coverPath?.let { java.io.File(it).delete() }
-                    e.lyricPath?.let { java.io.File(it).delete() }
-                }
-                bytes
-            }
-
-            // 2. 清空 download_songs 表
-            repo.deleteAll()
-
-            // 3. 从 local_songs 移除所有下载类歌曲
-            //    用 deleteByStorageType 而非 removeByPaths（后者按 audioPath 匹配，
-            //    但 LocalSongEntity.path 存的是 "file://..." URI，与 audioPath 不匹配）
-            app.localMusicRepository.deleteByStorageType(StorageType.DOWNLOAD.name)
-
-            // 4. 刷新内存
+            // 兜底：清掉无 DB 行的残留状态（如 UI 提前插入的 Queued）。
+            app.songDownloadManager.clearAllStates()
             onLocalSongsChanged?.invoke()
-
-            // 5. 提示
-            // 2026-09-14：原先把 deletedBytes(Long 裸字节数) 直接塞进 %1$s，
-            // UI 会显示"已清空全部下载（1234567890）"。改用 StorageUtils.formatSize
-            // 输出人类可读体积（"1.18 GB"），同时消除 StringFormatMatches 告警。
-            val msg = getApplication<Application>().getString(
-                R.string.download_cleared,
-                StorageUtils.formatSize(deletedBytes)
-            )
-            showMessage(msg)
-
-            // 刷新下载统计
             _downloadStats.value = DownloadStats()
             refreshDownloadedSongs()
+            // StorageUtils.formatSize 输出人类可读体积（"1.18 GB"），不塞裸字节数。
+            val msg = getApplication<Application>().getString(
+                R.string.download_cleared,
+                StorageUtils.formatSize(freedBytes)
+            )
+            showMessage(msg)
         }
     }
 
@@ -368,24 +330,13 @@ class DownloadViewModel(
                 playerManager.pause()
             }
 
-            withContext(Dispatchers.IO) {
-                targets.forEach { entity ->
-                    // 2. 删除文件（C07：阻塞 IO 移出主线程）
-                    entity.audioPath?.let { path ->
-                        val f = java.io.File(path)
-                        if (f.exists()) {
-                            f.delete()
-                        }
-                    }
-                    entity.coverPath?.let { java.io.File(it).delete() }
-                    entity.lyricPath?.let { java.io.File(it).delete() }
-                }
-            }
             targets.forEach { entity ->
-                // 3. 删除 download_songs 记录
-                repo.delete(entity.songKey)
-
-                // 4. 从 local_songs 移除（path 存的是 "file://..." URI，需加前缀匹配）
+                // 2. H2（第二轮）：走 manager.delete() 统一做「删文件 + 删库 + 清内存 Map
+                //    + 回收空目录」。原实现只删库/删文件，downloadStates 仍留 Completed ⇒
+                //    幽灵 ✓、同档位无法重下、下载 tab 与曲库列表状态不一致。
+                app.songDownloadManager.delete(entity.songKey)
+                // 3. 从 local_songs 移除（path 存的是 "file://..." URI，需加前缀匹配；
+                //    manager.delete 不负责 local_songs）
                 entity.audioPath?.let { path ->
                     app.localMusicRepository.removeByPaths(listOf("file://$path"))
                 }

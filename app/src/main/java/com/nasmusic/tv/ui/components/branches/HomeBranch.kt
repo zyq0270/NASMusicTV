@@ -78,15 +78,7 @@ internal fun HomeBranch(
                                 viewModel.navVM.navigateTo(Screen.NowPlaying)
                             }
                         },
-                        onPlayAlbum = { album ->
-                            viewModel.playAlbumMultiSource(album)
-                        },
                         onOpenAlbumDetail = { album -> viewModel.openAlbumDetail(album) },
-                        onNavigateToLibrary = { viewModel.navVM.navigateTo(Screen.Library) },
-                        onNavigateToSearch = {
-                            // v1.12 E73：唯一搜索入口 = 全局搜索弹层
-                            viewModel.openGlobalSearch()
-                        },
                         onNavigateToQueue = { viewModel.navVM.navigateTo(Screen.Queue) },
                         onNavigateToNowPlaying = { viewModel.navVM.navigateTo(Screen.NowPlaying) },
                         onNavigateToWeatherRadio = { viewModel.navVM.navigateTo(Screen.WeatherRadio) },

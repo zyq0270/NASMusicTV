@@ -96,10 +96,7 @@ fun HomeScreen(
     progressMs: androidx.compose.runtime.State<Long>? = null,
     durationMs: Long = 0L,
     onPlaySong: (Song) -> Unit,
-    onPlayAlbum: (Album) -> Unit,
     onOpenAlbumDetail: (Album) -> Unit,
-    onNavigateToLibrary: () -> Unit = {},
-    onNavigateToSearch: () -> Unit = {},
     onNavigateToQueue: () -> Unit = {},
     onNavigateToNowPlaying: () -> Unit = {},
     onPlayAllRecent: () -> Unit = {},
@@ -188,10 +185,11 @@ fun HomeScreen(
             item(key = "recent_albums") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(FlatSpace.s3)) {
                     items(recentAlbums, key = { it.id }) { album ->
+                        // L1（第二轮）：旧 onPlayAlbum 回调在函数体内从未被消费，
+                        // 首页专辑卡只保留「进详情」语义；死回调从签名与调用方一并删除。
                         HomeAlbumCard(
                             album = album,
                             onClick = { onOpenAlbumDetail(album) },
-                            onPlay = { onPlayAlbum(album) }
                         )
                     }
                 }
@@ -615,7 +613,6 @@ private fun SectionHeader(
 private fun HomeAlbumCard(
     album: Album,
     onClick: () -> Unit,
-    onPlay: (() -> Unit)? = null
 ) {
     FocusableSurface(
         onClick = onClick,

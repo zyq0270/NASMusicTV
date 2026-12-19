@@ -30595,3 +30595,14 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - **已知偏差**：`cameraDrift` 在 WebView 路线无关闭开关（原型无此接口）；竖屏 `PORTRAIT_PRESETS` 的 fov/距离适配本补丁未接入，固定用横屏常量。
 - **守卫**：`ForestCabinThemeWiringTest` 新增两条不变式断言（背景须带 alpha + 淡入链路齐备；环绕常量 + 逐帧 `orbit` 调用），防回归。
 - **验证状态**：源码落盘 + 字节级自查全绿；⛔ 编译/真机验证由所有者另行执行（本次未编译，其他进程正在开发）。
+
+### 10.463 第二轮近期版本审阅 19 项修复（v2.40.3 同版本二次补丁，2026-12-19，版本号不升）
+
+- **基准**：独立审阅 `5b31a82^..a92f6e9`（v2.39.54 → v2.40.3），19 项成立（0 Critical / 5 High / 8 Medium / 6 Low）。本轮只改源码/测试/文档，不升 `versionCode`/`versionName`。
+- **下载域三态一致性**：`clearAllDownloads()` 改走 `SongDownloadManager.clearAll()`（`cancelGeneration++` + 排空双队列 + `currentCall.cancel()` + 未完成行清 .part/落 FAILED），随后才按 `StorageType.DOWNLOAD` 清 `local_songs`；`deleteDownload()` 改走 `manager.delete(entity.songKey)`，由它统一删文件/删库/清 `_downloadStates`/回收空目录。`DownloadKeys.stateOfSong()` 对 `isLocalSong && path` 增加按 `DownloadState.Completed.path` 的兜底匹配，修复下载 tab 重建 Song 后按键 miss ⇒ 下载/删除按钮整列不渲染。完成监听判据从 `lastCompletedCount` 高水位改为 Completed **键集合**变化，清空/删除后新任务能再次触发刷新。
+- **网络封面与歌词竞态**：`searchNetworkCover()` 把「Meting 全变体 → iTunes 全变体」两段循环合并为按变体交叉，并给每个变体的 Meting 阶段加 `METING_STAGE_TIMEOUT_MS=6s`（总预算仍 15s），避免 5 端点 × 3s 吃光预算使兜底恒失效。`MetingEndpointHealth` 新增独立的 `coverStreak` / `coverCooldownUntil`，所有入口带 `coverPurpose` 形参；`searchCoverUrl()` 只在拿到 pic 时 `markSuccess`，「有歌无 pic」用封面桶记失败，不影响歌词/取链链健康口径。`loadLyricsForCurrentSong()` 捕获 `loadGeneration` + `loadSongId`，所有 `_currentLyrics` / `_lyricsAvailability` / `_networkCoverUrl` 写回前走 `loadStillCurrent()`（与 `switchLyricsSource` 共用代际计数）。
+- **UI**：`DownloadsTabContent` 新增 `favoriteIds` 入参（来自 `mergedFavorites`），不再硬编码 `isFavorited=false`；`PlaylistCard` / `PlaylistActionButton` 补 `shouldShowFocusVisuals()` 门控；`ServerConnectScreen` 删除从未被调用的 `onBaseUrlChange` 死参数，地址确认与后端类型切换均清 `testStatus`；竖屏来源下拉注册 `RegisterDialogBackHandler`；首页删除从未被消费的 `onPlayAlbum` / `onNavigateToLibrary` / `onNavigateToSearch` 回调；`CoverImage` 给 `AsyncImage` 加 `error` 分支，复用音乐符号占位。
+- **E59 WebView**：`BRIDGE_JS.applyQuality()` 之后追加 resize 监听重放当前档位（原型 `V1()` 的无条件 `setPixelRatio(min(dpr,2))` 会把降档冲掉）；`injected=true` 移入 `evaluateJavascript(BRIDGE_JS)` 回调，避免 audioPump 早于桥接定义调用；READY 轮询改为 Runnable 自行 `postDelayed`（`READY_MAX_ATTEMPTS=60`），不再依赖 evaluateJavascript 回调；`fadeIn()` 未 attach 时限次重试（`FADE_RETRY_MAX=10`）并新增 `onAttachedToWindow()` 主动触发。
+- **工具链**：`scripts/audit_ui_token_drift.py` 新增 `json_row(key, row)` 按 key 分别解包（`symbols_xml` 四元组 vs 其余五元组），JSON 同时输出完整 `raw` 与剥注释后的截断 `code`，修复 `--json` 在出现图标符号时抛 `ValueError` 的潜伏缺陷。
+- **门禁**：新增 `SecondRoundFixGateTest`（每条约等不变式谓词 + 同谓词负向自证），覆盖 19 项中的 17 条源码判据；刷白名单/字符串一致性与既有门禁不动。
+- **验证状态**：本轮只做静态源码复核与只读脚本复现，⛔ 未跑 Gradle、未操作设备；构建与真机验证按项目约定由所有者执行。

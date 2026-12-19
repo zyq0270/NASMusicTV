@@ -383,7 +383,7 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                                     description = stringResource(descRes),
                                     selected = backendType == type,
                                     compact = true,
-                                    onClick = { backendType = type },
+                                    onClick = { backendType = type; testStatus = "" },
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -402,7 +402,7 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                             description = stringResource(descRes),
                             selected = backendType == type,
                             compact = false,
-                            onClick = { backendType = type },
+                            onClick = { backendType = type; testStatus = "" },
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -414,7 +414,6 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
             // 表单字段 - 服务器地址（带测试按钮）
             ServerAddressField(
                 baseUrl = baseUrl,
-                onBaseUrlChange = { baseUrl = it; testStatus = "" },
                 onOpenKeyboard = { activeInputField = InputField.BASE_URL },
                 isTesting = isTesting,
                 testStatus = testStatus,
@@ -616,7 +615,12 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                 masked = dialogMasked,
                 onConfirm = { newText ->
                     when (activeInputField) {
-                        InputField.BASE_URL -> baseUrl = TextFieldValue(newText)
+                        // M5（第二轮）：地址确认绕过了已删除的 onBaseUrlChange，
+                        // 不在这里清 testStatus 会把针对旧地址的「成功/失败」留到新地址上。
+                        InputField.BASE_URL -> {
+                            baseUrl = TextFieldValue(newText)
+                            testStatus = ""
+                        }
                         InputField.USERNAME -> username = TextFieldValue(newText)
                         InputField.PASSWORD -> password = TextFieldValue(newText)
                         InputField.API_TOKEN -> apiToken = TextFieldValue(newText)
@@ -779,7 +783,6 @@ private fun TestConnectionButton(
 @Composable
 private fun ServerAddressField(
     baseUrl: TextFieldValue,
-    onBaseUrlChange: (TextFieldValue) -> Unit,
     onOpenKeyboard: () -> Unit,
     isTesting: Boolean,
     testStatus: String,

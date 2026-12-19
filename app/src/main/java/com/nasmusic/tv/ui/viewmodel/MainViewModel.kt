@@ -337,6 +337,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         const val PORTRAIT_KEY_PREFIX = "id:"
         /** 封面兜底链总预算（审查 H3）。 */
         const val COVER_SEARCH_TOTAL_TIMEOUT_MS = 15_000L
+        /** H4（第二轮）：单个变体的 Meting 阶段封顶。5 端点 × 3s 会吃满总预算，iTunes 永远拿不到机会。 */
+        const val METING_STAGE_TIMEOUT_MS = 6_000L
     }
 
     /** 头像解析结果：URL + 来源等级（等级决定能否落盘 / 能否被兜底图覆盖）。 */
@@ -2136,22 +2138,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
             }
         }
 
-        // 监听下载完成：songDownloadStates 中 Completed 数量增加时即时刷新本地曲库
-        // （SongDownloadManager.onCompleted 已把 ScannedSong 插入 local_songs，这里只需 reload）
-        // P1-19: distinctUntilChanged 避免相同 count 值触发无谓的 reload（Downloading 高频进度更新时）
+        // 监听下载完成：M1（第二轮）改为「Completed 键集合变化」而非「计数高水位」。
+        // 原判据在清空/删除后不回退：清空 N 首后再下 1 首，1 不大于旧高水位 N ⇒
+        // 统计与下载列表整个刷新分支被跳过，直到离开再进入 Mine 才自愈。
+        // SongDownloadManager.onCompleted 已把 ScannedSong 插入 local_songs，这里只需 reload。
         viewModelScope.launch {
-            var lastCompletedCount = 0
+            var lastCompletedKeys: Set<String> = emptySet()
             downloadVM.songDownloadStates
-                .map { states -> states.values.count { it is DownloadState.Completed } }
+                .map { states -> states.filterValues { it is DownloadState.Completed }.keys.toSet() }
                 .distinctUntilChanged()
-                .collect { completedCount ->
-                    if (completedCount > lastCompletedCount) {
-                        lastCompletedCount = completedCount
+                .collect { completedKeys ->
+                    if (completedKeys != lastCompletedKeys) {
+                        lastCompletedKeys = completedKeys
                         _localSongs.value = nasMusicApp.localMusicRepository.loadAllRaw()
                         updateMergedData()
-                        // 刷新下载统计
                         downloadVM.refreshDownloadStats()
-                        // 审查 M12：下载完成时同步刷新「我的 → 下载」列表（原仅刷新统计）
                         downloadVM.refreshDownloadedSongs()
                     }
                 }
@@ -5112,6 +5113,13 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         // 审查 H2：切歌时同样取消在途的「切换歌词来源/重新搜索」任务，避免旧歌结果覆盖新歌
         lyricsSwitchJob?.cancel()
         lyricsSwitchGeneration++
+        // M2（第二轮）：loadJob 此前只 cancel、无 generation，blocking IO 返回后越过挂起点
+        // 的非挂起写回不受 cancel 约束 ⇒ 旧歌歌词/封面可覆盖新歌。与 switchJob 共用代际。
+        val loadGeneration = lyricsSwitchGeneration
+        val loadSongId = song?.id
+        fun loadStillCurrent(): Boolean =
+            loadGeneration == lyricsSwitchGeneration &&
+                playerVM.playerState.value.currentSong?.id == loadSongId
         // 切歌时清空候选缓存和轮次状态
         lyricsManager.clearCachedCandidates()
         _currentLyrics.value = null
@@ -5144,6 +5152,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                     )
                     AppLog.d("NASMusic", "loadLyrics: localLrc=${localLrc != null}, validLrc=${localLrc?.let { LrcParser.isValidLrc(it) }}")
                     if (localLrc != null && LrcParser.isValidLrc(localLrc)) {
+                        if (!loadStillCurrent()) return@launch
                         val lyrics = LrcParser.parse(localLrc, song.id)
                             .copy(source = LyricsSource.LOCAL_FILE)
                         _currentLyrics.value = lyrics
@@ -5153,11 +5162,12 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                         AppLog.d("NASMusic", "loadLyrics: local downloaded lyrics, ${lyrics.lines.size} lines")
                         // 本地歌词已加载，仍异步检查后端/网络可用性（供用户手动切换）
                         val availability = lyricsManager.checkAvailability(song)
+                        if (!loadStillCurrent()) return@launch
                         _lyricsAvailability.value = availability.copy(cached = lyrics)
                         // 自动搜索封面（如果本地无旁路封面且无后端封面）
                         if (getCoverCandidates(song).isEmpty()) {
                             val networkCover = searchNetworkCover(song)
-                            if (networkCover != null) {
+                            if (networkCover != null && loadStillCurrent()) {
                                 _networkCoverUrl.value = networkCover
                             }
                         }
@@ -5167,7 +5177,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
 
                 // 1. 先查持久化缓存——快速读取，不阻塞歌词显示
                 val cachedLyrics = lyricsManager.getCachedNetworkLyrics(song)
-                if (cachedLyrics != null) {
+                if (cachedLyrics != null && loadStillCurrent()) {
                     _currentLyrics.value = cachedLyrics
                     _lyricsAvailability.value = LyricsAvailability(cached = cachedLyrics)
                     if (cachedLyrics.lines.any { it.wordTimestamps.isNotEmpty() }) {
@@ -5178,6 +5188,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
 
                 // 2. 后台检查后端 + 网络可用来源（更新标签状态，不影响已显示的歌词）
                 val availability = lyricsManager.checkAvailability(song)
+                if (!loadStillCurrent()) return@launch
                 // 保留已有的缓存状态
                 _lyricsAvailability.value = availability.copy(cached = _lyricsAvailability.value.cached)
                 AppLog.d("NASMusic", "loadLyrics: cached=${cachedLyrics != null}, backend=${availability.hasBackend}, network=${availability.hasNetwork}")
@@ -5187,7 +5198,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                 //    但用户手动为这首歌选过「在线歌词」时，尊重用户选择（不覆盖）。
                 val userForcedNetwork = song.id in userNetworkLyricsOverride
                 val backendLyrics = availability.backend
-                if (backendLyrics != null && !userForcedNetwork) {
+                if (backendLyrics != null && !userForcedNetwork && loadStillCurrent()) {
                     _currentLyrics.value = backendLyrics
                     if (backendLyrics.lines.any { it.wordTimestamps.isNotEmpty() }) {
                         _lyricsHighlightMode.value = LyricsHighlightMode.WORD_BY_WORD
@@ -5198,7 +5209,7 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                     )
                 } else if (cachedLyrics == null) {
                     val lyrics = availability.network
-                    if (lyrics != null) {
+                    if (lyrics != null && loadStillCurrent()) {
                         _currentLyrics.value = lyrics
                         if (lyrics.lines.any { it.wordTimestamps.isNotEmpty() }) {
                             _lyricsHighlightMode.value = LyricsHighlightMode.WORD_BY_WORD
@@ -5217,11 +5228,11 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                 // 4. 无封面时自动搜索网络封面（所有源歌曲通用）
                 if (getCoverCandidates(song).isEmpty()) {
                     val networkCover = searchNetworkCover(song)
-                    if (networkCover != null) {
+                    if (networkCover != null && loadStillCurrent()) {
                         _networkCoverUrl.value = networkCover
                         AppLog.d("NASMusic", "loadLyrics: auto-search cover found: ${networkCover.take(60)}")
                     } else {
-                        AppLog.d("NASMusic", "loadLyrics: auto-search cover: no result")
+                        AppLog.d("NASMusic", "loadLyrics: auto-search cover: no result / stale generation")
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -5513,17 +5524,20 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         val itunes = nasMusicApp.itunesCoverSearcher
         // 审查 H3：整条兜底链封总超时（最坏 4 变体 × 端点链 + 4 次 iTunes + 1 次专辑查询），
         // 避免一次点击长时间占住协程；超时/取消统一返回 null（外层还会做代际校验）。
+        // H4（第二轮）：改为「按变体交叉」并给 Meting 阶段单独封顶。原实现先跑完所有变体的
+        // Meting（单变体 5 端点 × 3s ≈ 15s）才轮到 iTunes，端点超时场景下兜底恒失效。
         return withTimeoutOrNull(COVER_SEARCH_TOTAL_TIMEOUT_MS) {
             for ((title, artist) in queries) {
-                try {
-                    meting.searchCoverUrl(title, artist)?.takeIf { it.isNotBlank() }
-                        ?.let { return@withTimeoutOrNull it }
-                } catch (e: Exception) {
-                    e.rethrowIfCancellation()
-                    AppLog.w("NASMusic", "searchNetworkCover meting failed: ${e.message?.take(60)}")
+                val metingCover = withTimeoutOrNull(METING_STAGE_TIMEOUT_MS) {
+                    try {
+                        meting.searchCoverUrl(title, artist)?.takeIf { it.isNotBlank() }
+                    } catch (e: Exception) {
+                        e.rethrowIfCancellation()
+                        AppLog.w("NASMusic", "searchNetworkCover meting failed: ${e.message?.take(60)}")
+                        null
+                    }
                 }
-            }
-            for ((title, artist) in queries) {
+                if (metingCover != null) return@withTimeoutOrNull metingCover
                 try {
                     itunes.searchTrack(title, artist)?.takeIf { it.isNotBlank() }
                         ?.let { return@withTimeoutOrNull it }

@@ -1770,6 +1770,11 @@ private fun NowPlayingPortrait(
     var showInfoPanel by remember { mutableStateOf(false) }
     // T3「歌词来源 ▾」下拉（4 源全列：当前主色、不可用置灰且不可聚焦）
     var showSourceMenu by remember { mutableStateOf(false) }
+    // M6（第二轮）：该下拉是页内 Column 而非 Dialog，此前没有 BACK 守卫 ⇒ 返回键穿透到
+    // MainActivity 分层，弹「退出播放」确认或直接切页。与 showInfoPanel/showMoreMenu 同款处理。
+    if (showSourceMenu) {
+        RegisterDialogBackHandler { showSourceMenu = false }
+    }
 
     val isRadio = currentSong?.networkSource?.isRadioSong() == true
 

@@ -9,6 +9,10 @@ import java.util.concurrent.ConcurrentHashMap
  * - 成功清计数与降级；
  * - 用户显式选择的端点不被移出链，只在**其余候选**里按健康度降序（`sortByHealth`）。
  *
+ * M3（第二轮）：封面链新增**独立**健康度桶（[coverStreak] / [coverCooldownUntil]）。
+ * 「搜索能返回歌曲但所有条目 pic 为空」对该用途就是失败，必须降级；但它对歌词/播放链
+ * 仍是合法响应，不能污染通用桶。所有带 `coverPurpose` 形参的入口走封面桶，默认仍走通用桶。
+ *
  * ⛔ 不要为了「两级语义统一」给端点凭空加脚本级——Meting 没有脚本概念。
  *
  * ⛔ 线程安全：`markFailure/markSuccess` 在 IO 线程（取链 / 搜索链）调用，
@@ -20,6 +24,17 @@ internal class MetingEndpointHealth(
 ) {
     private val streak = ConcurrentHashMap<String, Int>()
     private val cooldownUntil = ConcurrentHashMap<String, Long>()
+    private val coverStreak = ConcurrentHashMap<String, Int>()
+    private val coverCooldownUntil = ConcurrentHashMap<String, Long>()
+
+    private class Buckets(
+        val streak: ConcurrentHashMap<String, Int>,
+        val cooldown: ConcurrentHashMap<String, Long>,
+    )
+
+    private fun buckets(coverPurpose: Boolean): Buckets =
+        if (coverPurpose) Buckets(coverStreak, coverCooldownUntil)
+        else Buckets(streak, cooldownUntil)
 
     /** 健康三态（设置页徽标，方案 §4B）：正常 / 连败降级 / 失败冷却。 */
     enum class Status { HEALTHY, DEGRADED, COOLDOWN }
@@ -31,27 +46,30 @@ internal class MetingEndpointHealth(
 
     /** 设置页徽标快照查询；冷却到期时顺手清理计数（与 isHealthy 一致），否则徽标会卡在 DEGRADED。 */
     fun statusOf(endpoint: String): Status {
-        val until = cooldownUntil[endpoint]
+        val b = buckets(false)
+        val until = b.cooldown[endpoint]
         if (until != null) {
             if (clock() < until) return Status.COOLDOWN
-            cooldownUntil.remove(endpoint)
-            streak.remove(endpoint)
+            b.cooldown.remove(endpoint)
+            b.streak.remove(endpoint)
             return Status.HEALTHY
         }
-        return if ((streak[endpoint] ?: 0) > 0) Status.DEGRADED else Status.HEALTHY
+        return if ((b.streak[endpoint] ?: 0) > 0) Status.DEGRADED else Status.HEALTHY
     }
 
-    fun isHealthy(endpoint: String): Boolean {
-        val until = cooldownUntil[endpoint] ?: return true
+    fun isHealthy(endpoint: String, coverPurpose: Boolean = false): Boolean {
+        val b = buckets(coverPurpose)
+        val until = b.cooldown[endpoint] ?: return true
         if (clock() < until) return false
-        cooldownUntil.remove(endpoint)
-        streak.remove(endpoint)
+        b.cooldown.remove(endpoint)
+        b.streak.remove(endpoint)
         return true
     }
 
-    fun markFailure(endpoint: String) {
+    fun markFailure(endpoint: String, coverPurpose: Boolean = false) {
+        val b = buckets(coverPurpose)
         // ⚠️ 必须是**单次原子**更新：`streak[e] = (streak[e] ?: 0) + 1` 是「读 → 改 → 写」
-        // 三步，并行调用（取链 / 搜索链都在 IO 线程上跑）会丢更新 ⇒ streak 永远到不了阈值
+        // 三步，并行调用（取链 / 搜索链）会丢更新 ⇒ streak 永远到不了阈值
         // ⇒ 该降级的端点被无限重试。这里用 `putIfAbsent` / `replace` 的 CAS 循环保证原子。
         //
         // ⛔ **不能用 `ConcurrentHashMap.merge(k, 1, BiFunction)`**：它的 lambda 参数类型是
@@ -64,40 +82,45 @@ internal class MetingEndpointHealth(
         //
         // 冷却已到期但还没人查过健康状态时先归零（current 端点不走 isHealthy），
         // 否则陈旧 streak 会让之后的失败永远到不了阈值。
-        val until = cooldownUntil[endpoint]
+        val until = b.cooldown[endpoint]
         if (until != null && clock() >= until) {
-            cooldownUntil.remove(endpoint)
-            streak.remove(endpoint)
+            b.cooldown.remove(endpoint)
+            b.streak.remove(endpoint)
         }
         var next: Int
         while (true) {
-            val old = streak[endpoint]
+            val old = b.streak[endpoint]
             if (old == null) {
-                if (streak.putIfAbsent(endpoint, 1) == null) {
+                if (b.streak.putIfAbsent(endpoint, 1) == null) {
                     next = 1
                     break
                 }
             } else {
                 next = old + 1
-                if (streak.replace(endpoint, old, next)) break
+                if (b.streak.replace(endpoint, old, next)) break
             }
         }
         // 仅在**跨越阈值**的那一刻起算冷却：冷却期内继续失败不刷新截止时间，
         // 否则用户选中的端点每轮重试都会顺延 ⇒ 冷却永不到期。
-        if (next == FAIL_THRESHOLD) cooldownUntil[endpoint] = clock() + COOLDOWN_MS
+        if (next == FAIL_THRESHOLD) b.cooldown[endpoint] = clock() + COOLDOWN_MS
     }
 
-    fun markSuccess(endpoint: String) {
-        streak.remove(endpoint)
-        cooldownUntil.remove(endpoint)
+    fun markSuccess(endpoint: String, coverPurpose: Boolean = false) {
+        val b = buckets(coverPurpose)
+        b.streak.remove(endpoint)
+        b.cooldown.remove(endpoint)
     }
 
     /** 用户显式选中的 `current` 恒排第一；其余按健康度稳定排序（健康在前）。 */
-    fun sortByHealth(current: String, endpoints: List<String>): List<String> {
+    fun sortByHealth(
+        current: String,
+        endpoints: List<String>,
+        coverPurpose: Boolean = false,
+    ): List<String> {
         val stable = endpoints.distinct()
         return buildList {
             if (current in stable) add(current)
-            stable.filter { it != current }.sortedBy { !isHealthy(it) }.forEach { add(it) }
+            stable.filter { it != current }.sortedBy { !isHealthy(it, coverPurpose) }.forEach { add(it) }
         }
     }
 }

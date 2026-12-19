@@ -340,7 +340,10 @@ class MetingApiService(
     internal fun endpointStatus(url: String): com.nasmusic.tv.backend.network.MetingEndpointHealth.Status =
         endpointHealth.statusOf(url.trim().trimEnd('/'))
 
-    private fun buildEndpointFallbackOrder(currentBase: String): List<String> {
+    private fun buildEndpointFallbackOrder(
+        currentBase: String,
+        coverPurpose: Boolean = false,
+    ): List<String> {
         val normalized = currentBase.trim().trimEnd('/')
         val candidates = presetEndpoints.map { it.second.trim().trimEnd('/') }
         // 三轮订正：kg/tx 平台跳过已知 netease-only 端点，避免无效请求
@@ -350,10 +353,11 @@ class MetingApiService(
         }
         // M1：冷却中的端点不参与本轮尝试；但用户选中的 current 恒保留（冷却也试），
         // 保住「选中项第一」语义且至少尝试一个端点，其余候选按健康度过滤。
+        // M3（第二轮）：封面链用独立健康桶，避免「有歌无 pic」端点在歌词/播放链被误降级。
         val orderedCandidates = (listOf(normalized) + platformAllowed).filter { url ->
-            url == normalized || endpointHealth.isHealthy(url)
+            url == normalized || endpointHealth.isHealthy(url, coverPurpose)
         }
-        return endpointHealth.sortByHealth(normalized, orderedCandidates)
+        return endpointHealth.sortByHealth(normalized, orderedCandidates, coverPurpose)
     }
 
     /**
@@ -736,22 +740,25 @@ class MetingApiService(
         val keyword = listOf(title.trim(), artist.trim()).filter { it.isNotBlank() }.joinToString(" ")
         // 审查 H3：端点级兜底 —— 首个非空端点里可能所有条目都没有 pic（Meting 部分源如此），
         // 旧实现 searchViaEndpoints 拿到首个非空端点就返回 ⇒ searchCoverUrl 直接 null，
-        // 其余端点永远不被尝试。现在逐端点找「首个带封面的结果」，找到才返回；
-        // 端点返回了结果但无 pic 不记失败（合法响应），继续下一个端点。
+        // 其余端点永远不被尝试。现在逐端点找「首个带封面的结果」，找到才返回。
+        // M3（第二轮）：**有歌无 pic 只在本用途记为失败**（封面健康桶），否则该端点每轮
+        // markSuccess 后稳定排首位，白白吃掉 3s 预算甚至耗尽外层 15s 总预算；
+        // 通用桶不受影响，歌词/播放链口径保持不变。
         return withContext(Dispatchers.IO) {
-            val endpoints = buildEndpointFallbackOrder(baseUrl)
+            val endpoints = buildEndpointFallbackOrder(baseUrl, coverPurpose = true)
             for ((index, endpoint) in endpoints.withIndex()) {
                 val outcome = searchWithEndpoint(keyword, endpoint)
                 if (outcome.songs.isNotEmpty()) {
-                    endpointHealth.markSuccess(endpoint)
                     val cover = outcome.songs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl
                     if (cover != null) {
+                        endpointHealth.markSuccess(endpoint, coverPurpose = true)
                         AppLog.d(DIAG, "searchCoverUrl: endpoint[$index] hit")
                         return@withContext cover
                     }
-                    AppLog.d(DIAG, "searchCoverUrl: endpoint[$index] has results but no pic, trying next")
+                    endpointHealth.markFailure(endpoint, coverPurpose = true)
+                    AppLog.d(DIAG, "searchCoverUrl: endpoint[$index] has results but no pic, demote for cover")
                 } else if (outcome.failed) {
-                    endpointHealth.markFailure(endpoint)
+                    endpointHealth.markFailure(endpoint, coverPurpose = true)
                 }
             }
             AppLog.wThrottled(DIAG, "searchCoverUrl: all endpoints failed or no pic")

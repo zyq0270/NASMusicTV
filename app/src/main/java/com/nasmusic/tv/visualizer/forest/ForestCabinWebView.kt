@@ -44,6 +44,10 @@ internal class ForestCabinWebView(
     private val handler = Handler(Looper.getMainLooper())
     private var started = false
     private var injected = false
+    /** L4：READY 探测不再依赖 evaluateJavascript 回调推进，独立计数封顶。 */
+    private var readyAttempts = 0
+    /** L5：fadeIn 未 attach 时限次重试，避免只靠 5s 兜底。 */
+    private var fadeInTries = 0
     @Volatile
     private var lastFps = 0f
     private var lastFrame: AudioFrame? = null
@@ -112,7 +116,9 @@ internal class ForestCabinWebView(
     fun start() {
         if (started) return
         started = true
-        handler.post(waitReady)
+        readyAttempts = 0
+        fadeInTries = 0
+        handler.post(readyPoll)
         handler.postDelayed(audioPump, AUDIO_TICK_MS)
         // 兜底：即便 __READY__ 迟到/检测失败，也要显示画面，绝不留黑屏。
         handler.postDelayed(fadeInFallback, READY_FALLBACK_MS)
@@ -120,7 +126,8 @@ internal class ForestCabinWebView(
 
     fun stop() {
         started = false
-        handler.removeCallbacks(waitReady)
+        handler.removeCallbacks(readyPoll)
+        handler.removeCallbacks(fadeInRetry)
         handler.removeCallbacks(audioPump)
         handler.removeCallbacks(fadeInFallback)
         // 审查 H4：摘离时暂停页面 JS/渲染（destroy 由渲染器在脱离组合后主线程延后执行）
@@ -137,32 +144,54 @@ internal class ForestCabinWebView(
 
     fun currentFps(): Float = if (lastFps > 0f) lastFps else 0f
 
-    private val waitReady = object : Runnable {
+    /**
+     * L4（第二轮）：自我调度不再写在 evaluateJavascript 回调里 —— 回调一旦丢失（页面重载/
+     * WebView 异常）轮询会永久停止，画面永远不跟音乐。改成由 Runnable 自行 postDelayed，
+     * 回调只负责注入；注入本身幂等（BRIDGE_JS 首行判断 window.NasForestCabin）。
+     */
+    private val readyPoll = object : Runnable {
         override fun run() {
             if (!started || injected) return
+            if (readyAttempts >= READY_MAX_ATTEMPTS) return
+            readyAttempts++
             val probe = "(function(){try{return !!(window.__DIORAMA__ && window.__READY__)}catch(e){return false}})()"
             evaluateJavascript(probe) { value ->
                 if ("true" == value) {
-                    injected = true
+                    // L3（第二轮）：injected 必须在 BRIDGE_JS 执行完之后才置位，
+                    // 否则 100ms 的 audioPump 会调用尚未定义的 NasForestCabin.setAudio。
                     evaluateJavascript(BRIDGE_JS) {
                         Log.i(TAG, "bridge injected: $it")
+                        injected = true
                         evaluateJavascript("NasForestCabin.setQuality(${qualityOrdinal()})", null)
                     }
                     fadeIn()
-                } else {
-                    handler.postDelayed(this, READY_POLL_MS)
                 }
             }
+            handler.postDelayed(this, READY_POLL_MS)
         }
     }
 
-    /** 首帧就绪后淡入；READY 检测超时兜底，避免 WebView 永久隐藏。 */
+    /** 首帧就绪后淡入；未 attach 时限次短间隔重试，最坏仍有 READY 超时兜底。 */
     private fun fadeIn() {
-        if (!started || !isAttachedToWindow) return
-        animate().alpha(1f).setDuration(FADE_MS).start()
+        if (!started) return
+        if (isAttachedToWindow) {
+            animate().alpha(1f).setDuration(FADE_MS).start()
+            return
+        }
+        if (fadeInTries < FADE_RETRY_MAX) {
+            fadeInTries++
+            handler.postDelayed(fadeInRetry, FADE_RETRY_MS)
+        }
     }
 
+    private val fadeInRetry = Runnable { fadeIn() }
     private val fadeInFallback = Runnable { fadeIn() }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // L5：探测可能早于 attach 完成；attach 后主动再试一次，不等 5s 兜底。
+        if (started) fadeIn()
+    }
 
     /** 100 ms 一次：取当前帧 → JSON → 页面全局 `window.NasForestCabin.setAudio(...)`。 */
     private val audioPump = object : Runnable {
@@ -204,6 +233,11 @@ internal class ForestCabinWebView(
     companion object {
         private const val TAG = "ForestCabinWeb"
         private const val READY_POLL_MS = 100L
+        /** L4：最多探测 60 次（6s），超过后停止轮询，仍保留 5s 淡入兜底。 */
+        private const val READY_MAX_ATTEMPTS = 60
+        /** L5：未 attach 时最多重试 10 次 × 100ms。 */
+        private const val FADE_RETRY_MAX = 10
+        private const val FADE_RETRY_MS = 100L
         private const val AUDIO_TICK_MS = 100L
         private const val FADE_MS = 350L
         /** 首帧兜底上限：低端机 881 KB three.js 初始化较慢，超时也要出画。 */
@@ -253,6 +287,9 @@ internal class ForestCabinWebView(
     var ratio = q === 0 ? dpr : (q === 1 ? Math.min(dpr, 1) : 0.75);
     R.setPixelRatio(ratio);
   }
+  // M7（第二轮）：原型 V1() 的 resize 监听无条件 setPixelRatio(min(dpr,2))，
+  // 会把 MEDIUM/LOW 降档冲掉。本监听在 V1 之后注册，resize 时后执行 ⇒ 重放当前档位。
+  window.addEventListener('resize', function(){ applyQuality(S.quality); });
   window.NasForestCabin = {
     setAudio: function(a){ S.audio = a || S.audio; },
     setQuality: function(q){ applyQuality(q); }

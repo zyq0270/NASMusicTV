@@ -61,6 +61,7 @@ import com.nasmusic.tv.data.model.UiState
 import com.nasmusic.tv.data.prefs.AppPreferences
 import com.nasmusic.tv.ui.components.ConfirmDialog
 import com.nasmusic.tv.ui.components.FocusableSurface
+import com.nasmusic.tv.ui.components.shouldShowFocusVisuals
 import com.nasmusic.tv.ui.components.flatFocusBar
 import com.nasmusic.tv.ui.components.flatSelectedUnderline
 import com.nasmusic.tv.ui.components.focusRing
@@ -241,6 +242,7 @@ fun MineScreen(
             )
             MineTab.DOWNLOADS -> DownloadsTabContent(
                 songs = downloadedSongs,
+                favoriteIds = mergedFavorites.map { it.id }.toSet(),
                 queueSongIds = queueSongIds,
                 onPlayAll = onPlayAll,
                 onAddSongsToQueue = onAddSongsToQueue,
@@ -461,6 +463,7 @@ private fun FavoritesTabContent(
 @Composable
 private fun DownloadsTabContent(
     songs: List<Song>,
+    favoriteIds: Set<String>,
     queueSongIds: Set<String>,
     onPlayAll: (List<Song>) -> Unit,
     onAddSongsToQueue: (List<Song>) -> Unit = {},
@@ -517,7 +520,7 @@ private fun DownloadsTabContent(
                         song = song,
                         mode = SongRowMode.MODE_ROW,
                         onClick = { onPlaySong(song) },
-                        isFavorited = false,
+                        isFavorited = song.id in favoriteIds,
                         onToggleFavorite = { onToggleFavorite(song) },
                         isInQueue = song.id in queueSongIds,
                         onToggleQueue = { onToggleQueue(song) },
@@ -942,6 +945,8 @@ private fun PlaylistCard(
 ) {
     var isRowFocused by remember { mutableStateOf(false) }
     val isPortraitPhone = LocalUiMode.current == UiMode.PhonePortrait
+    // M4（第二轮）：歌单卡此前漏做 TV 焦点门控，触摸设备上焦点粘住后 focus bar / ring 永久残留。
+    val focusVisible = isRowFocused && shouldShowFocusVisuals()
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(
@@ -951,8 +956,8 @@ private fun PlaylistCard(
                 .clip(FlatShape.sm)
                 .background(Color.Transparent)
                 .onFocusChanged { state -> isRowFocused = state.hasFocus }
-                .flatFocusBar(visible = isRowFocused, color = NasMusicColors.FocusRing)
-                .focusRing(shape = FlatShape.sm, color = NasMusicColors.FocusRing, visible = isRowFocused)
+                .flatFocusBar(visible = focusVisible, color = NasMusicColors.FocusRing)
+                .focusRing(shape = FlatShape.sm, color = NasMusicColors.FocusRing, visible = focusVisible)
         ) {
             // 左侧：点击展开/收起（TV / 手机横屏 / 竖屏共用）
             val infoContent: @Composable (Modifier) -> Unit = { infoModifier ->
@@ -1120,11 +1125,13 @@ private fun PlaylistActionButton(
     onClick: () -> Unit
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    // M4（第二轮）：与同页 UnifiedSongRow 同口径，触摸设备不显示粘滞焦点。
+    val focusVisible = isFocused && shouldShowFocusVisuals()
 
     Box(
         modifier = Modifier
             .background(Color.Transparent, FlatShape.xs)
-            .focusRing(shape = FlatShape.xs, color = NasMusicColors.FocusRing, visible = isFocused)
+            .focusRing(shape = FlatShape.xs, color = NasMusicColors.FocusRing, visible = focusVisible)
             .onFocusChanged { isFocused = it.isFocused }
             .focusable()
             .clickable { onClick() },
@@ -1133,7 +1140,7 @@ private fun PlaylistActionButton(
         Text(
             text = text,
             fontSize = FontSize.button(),
-            color = if (isFocused) color else color.copy(alpha = 0.75f),
+            color = if (focusVisible) color else color.copy(alpha = 0.75f),
             modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s3)
         )
     }

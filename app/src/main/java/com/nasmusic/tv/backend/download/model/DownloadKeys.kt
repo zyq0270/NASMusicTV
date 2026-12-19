@@ -65,6 +65,15 @@ fun Song.downloadKeyOf(quality: Int): String {
 fun Map<String, DownloadState>.stateOfSong(song: Song): DownloadState {
     // 1. AUTO / 存量格式精确命中（最常见）
     this[song.downloadKey]?.let { return it }
+    // H3（第二轮）：「我的 → 下载」列表由 DownloadEntity 重建的 Song 必然 isLocalSong=true，
+    // 其 downloadKey=local_<id> 与实际状态键 ntwk_<src>_<id>:q<quality> 不可能相等；
+    // 按落盘路径兜底命中 Completed，否则该 tab 的 ✓/删除按钮永远不渲染。
+    if (song.isLocalSong && !song.path.isNullOrBlank()) {
+        val localPath = song.path
+        this.values.firstOrNull { st ->
+            st is DownloadState.Completed && st.path == localPath
+        }?.let { return it }
+    }
     if (!song.isNetworkSong || song.networkSource != NetworkSongId.METING_SOURCE) return DownloadState.None
     // 2. 前缀匹配该曲的所有档位（`ntwk_meting_<id>:q*`）
     val prefix = "${song.downloadKey}:q"

@@ -24,7 +24,9 @@
 - 本脚本是**审计/复算**工具，判红由门禁测试负责：`FlatTokenLiteralGateTest` /
   `NoSymbolGlyphInTextTest`；脚本自身也会在「存在未登记漂移」时以退出码 1 结束（审查 M7），
   扫描根不存在时以退出码 2 结束（防止错误 CWD 下得到假绿）。
-- JSON 的 `code` 字段截断到 120 字符（仅供阅读）；**白名单键里的文本是整行 trim 后全文**。
+- JSON 同时给出 `raw`（整行 trim 后全文，可直接还原白名单键）与 `code`
+  （剥注释后的代码，截断到 120 字符仅供阅读）。M8/L6（第二轮）：`symbols_xml` 是四元组，
+  ⛔ 不能与其余五元组一起按五变量解包，否则一有符号 `--json` 就抛 ValueError。
   生成 / 刷新白名单：`python scripts/audit_ui_token_drift.py --emit-whitelist <目录>`
   （写 `flat_token_whitelist.txt` + `flat_symbol_whitelist.txt`；键格式见两文件头部说明）。
 - 控制台输出强制 UTF-8（Windows 控制台默认 cp936 会把 ✕ ✓ 等符号 print 崩）。
@@ -158,6 +160,15 @@ def collect_xml_symbols():
                     if glyph_in(line, s):
                         out.append((rel(path), i, s, line.strip()))
     return out
+
+
+def json_row(key, row):
+    """M8/L6：按 key 分别解包；JSON 保留完整 raw 与剥注释后的截断 code。"""
+    if key == "symbols_xml":
+        f, l, v, raw = row
+        return {"f": f, "l": l, "v": v, "raw": raw, "code": raw[:120]}
+    f, l, v, raw, code = row
+    return {"f": f, "l": l, "v": v, "raw": raw, "code": code[:120]}
 
 
 def collect():
@@ -333,7 +344,7 @@ def main():
     print(f"{'files':22s} total={len(SCANNED):5d}  (扫描根 {rel(ROOT)}；有命中的文件 {len(files)})")
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
-            json.dump({k: [{"f": f, "l": l, "v": v, "code": c[:120]} for f, l, v, c, _ in vv]
+            json.dump({k: [json_row(k, row) for row in vv]
                        for k, vv in data.items()}, fh, ensure_ascii=False, indent=1)
     if args.emit_whitelist:
         emit_whitelist(args.emit_whitelist, data)
