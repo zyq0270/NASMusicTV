@@ -270,8 +270,9 @@ android {
         // ⭐ v2.40.0：扁平化 UI（token/焦点/图标/色彩 + 区块重排 + 全局搜索 + 竖屏播放底栏等，docs/ui-flat-redesign）。
         // ⭐ v2.40.1：真机反馈修复（深色前景色亮色化 + 按原型对照补齐选中下划线/队列时长/天气 Hero 等）。
         // ⭐ v2.40.2：真机反馈修复（手机横屏播放页按原型同步 + 歌词来源下拉重新搜索入口）。
-        versionCode = 242
-        versionName = "2.40.2"
+        // ⭐ v2.40.3：真机反馈修复（写真档逐字歌词已唱色与底色同色不可见；竖屏首页 Hero 播放/队列改只留图标）。
+        versionCode = 243
+        versionName = "2.40.3"
 
         // 洛雪宿主的引擎测试依赖 native 库，只能在设备上跑（见文件末尾 androidTestImplementation 注释）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

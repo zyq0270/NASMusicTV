@@ -140,3 +140,23 @@
 - 2026-12-19：全量 `testDebugUnitTest`：**4008 例，0 失败 / 1 跳过**（含 `NowPlayingLandscapeGateTest` 7 例）。
 - 2026-12-19：`assembleRelease -Plofi.city=true` 首次 `packageRelease` 打包步骤失败（无堆栈信息），原命令重跑 `packageRelease` 成功（3m47s）；产物 `app/build/outputs/apk/release/NASMusicTV-release-v2-40-2.apk`（versionCode 242 / versionName 2.40.2）。
 - 真机复验待所有者：手机横屏播放页（左栏 / 封面 300 / 信息行图标 / T1 / T3 无底 chip / 进度条）；歌词来源下拉底部「重新搜索歌词与封面」。
+
+## 真机反馈修复轮 3（v2.40.3 · 2026-12-19）
+
+### 反馈 1 · 写真模式逐字歌词总显示成逐行
+
+- 根因：`PhotoLyricsTheme` 把子树调色板的 `primary` 与 `karaokeHighlight` 都换成同一个暖橙 `accent`。逐字模式下 `LyricsView` 当前行底色读 `primary`、已唱覆盖层读 `karaokeHighlight` ⇒ 两色相同，逐字推进完全看不见，退化成整行变色。
+- 修复：`Theme.kt` 新增 `photoSungColor(accent)`（`PhotoAccent` 向白提亮 45% ≈ `#F0AC9C`）作已唱色；`PhotoLyricsTheme` 改为 `palette.copy(primary = accent, karaokeHighlight = photoSungColor(accent))`；横屏 / 竖屏写真两处接线点原已把 `highlightMode` 透传给 `LyricsView`，未改。
+- 门禁：`PhotoLyricsWordGateTest`（3 例：已唱色 ≠ 当前行色、`karaokeHighlight` 不得直接等于 accent + 负自检、两处接线点透传）。
+
+### 反馈 2 · 竖屏首页 Hero 播放/队列按钮文字折行
+
+- 修复：`HomeHeroSection` 新增 `isPhonePortrait` 分支，竖屏改用新 `HeroIconAction`（只留图标，`contentDescription` 用 `player_play` / `nav_queue`，触摸目标 `portraitTouchTarget(40.dp)` → 竖屏 56 Compose dp ≈ 45.9 物理 dp）；TV / 手机横屏分支（图标 + 文字）未动。
+- 门禁：`PortraitHeroIconGateTest`（3 例：竖屏图标分支 + 语义 + 触摸目标、非竖屏保留文字、负自检）。
+
+### 验证记录
+
+- `compileDebugKotlin` 通过；两个新门禁 6 例全绿；`testDebugUnitTest` 全量结果见下；`audit_ui_token_drift.py` 无新增违规。
+- 2026-12-19：全量 `testDebugUnitTest`：**4014 例，0 失败 / 1 跳过**（含 `PhotoLyricsWordGateTest` 3 例、`PortraitHeroIconGateTest` 3 例）。首次全量跑时 `PrivateOverlayDriftGateTest` 报了覆盖层 `VisualizerStage.kt` 与私有分支漂移（上一轮同步私有分支改了源码、覆盖层未跟）→ 跑 `python scripts/sync_private_overlay.py` 同步后全绿。
+- 2026-12-19：`assembleRelease -Plofi.city=true` 成功（4m46s）；产物 `app/build/outputs/apk/release/NASMusicTV-release-v2-40-3.apk`（versionCode 243 / versionName 2.40.3）。
+- 真机复验待所有者：写真模式切换逐字后歌词应能逐字推进（未唱暖橙 → 已唱提亮橙）；手机竖屏首页 Hero 播放/队列只显示图标不折行，TV/横屏仍为图标+文字。

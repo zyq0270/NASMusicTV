@@ -6,6 +6,13 @@
 
 类型：Added（新增） | Changed（变更） | Fixed（修复） | Removed（移除）
 
+## [v2.40.3] - 2026-12-19
+
+### Fixed
+
+- 写真档（沉浸模式 PHOTO 样式）逐字模式歌词看不见逐字推进：`PhotoLyricsTheme` 把 `primary` 与 `karaokeHighlight` 都抹成同一个暖橙（当前行底色 = 已唱色）⇒ 看起来总是逐行；新增 `photoSungColor(accent)`（向白提亮 45%）作已唱色，未唱底色仍为暖橙。
+- 手机竖屏首页 Hero（当前播放块）的「播放」「队列」按钮改为只留图标（文案会折行），语义走 contentDescription、触摸目标走 portraitTouchTarget；TV / 手机横屏保持图标 + 文字不变。
+
 ## [v2.40.2] - 2026-12-19
 
 ### Fixed

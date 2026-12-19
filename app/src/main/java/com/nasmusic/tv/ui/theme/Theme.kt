@@ -308,6 +308,26 @@ object NasOverlayColors {
  */
 val PhotoAccent: Color = Color(0xFFE4684C)
 
+/** 写真档逐字「已唱」色：把当前行色向白提亮的比例 */
+private const val PHOTO_SUNG_LIGHTEN = 0.45f
+
+/**
+ * 写真档逐字模式「已唱」字的高亮色（2026-12-19 真机反馈修复）。
+ *
+ * 逐字模式下 `LyricsView` 的当前行底色 = 调色板 `primary`，已唱覆盖层 = `karaokeHighlight`。
+ * `PhotoLyricsTheme` 此前把两者都换成 [PhotoAccent] ⇒ 两色相同，逐字推进完全看不见、
+ * 看起来就是逐行高亮（真机反馈：「写真模式歌词总是逐行显示」）。
+ * 现在已唱色取当前行色向白提亮 45%（#E4684C → 约 #F0AC9C），与未唱底色可区分。
+ *
+ * @param accent 当前行色（默认 [PhotoAccent]；若将来跟写真主色取色，传入同一个 accent 即可）
+ */
+fun photoSungColor(accent: Color = PhotoAccent): Color = Color(
+    red = accent.red + (1f - accent.red) * PHOTO_SUNG_LIGHTEN,
+    green = accent.green + (1f - accent.green) * PHOTO_SUNG_LIGHTEN,
+    blue = accent.blue + (1f - accent.blue) * PHOTO_SUNG_LIGHTEN,
+    alpha = 1f,
+)
+
 /** 在指定调色板下强制渲染子树（频谱舞台 / 照片墙专用） */
 @Composable
 fun ForceDarkPalette(content: @Composable () -> Unit) {

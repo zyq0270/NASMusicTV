@@ -41,6 +41,7 @@ import com.nasmusic.tv.ui.theme.LocalLyricsTheme
 import com.nasmusic.tv.ui.theme.LocalNasPalette
 import com.nasmusic.tv.ui.theme.LocalUiMode
 import com.nasmusic.tv.ui.theme.PhotoAccent
+import com.nasmusic.tv.ui.theme.photoSungColor
 import com.nasmusic.tv.ui.theme.UiMode
 import com.nasmusic.tv.ui.theme.photoLyricsThemeData
 import com.nasmusic.tv.util.AppLog
@@ -197,7 +198,10 @@ fun LyricsScrim(
  *    与 `NasMusicColors.KaraokeHighlight`，**不读** `LocalLyricsTheme` ⇒ 只覆盖歌词主题
  *    是看不见暖橙的。这里把子树内的调色板 `primary` / `karaokeHighlight` 一并换成 [accent]，
  *    视觉才落到目标稿；封面/黑胶档不在该子树内，颜色不受影响。
- *    等 `LyricsView` 改为消费 `LocalLyricsTheme.currentLine`（P1）后，这层调色板覆盖即可删除。
+ *    ⛔ `karaokeHighlight` 不能也取 [accent]：逐字模式下 `LyricsView` 的当前行底色 = `primary`，
+ *    已唱部分的覆盖层 = `karaokeHighlight` ⇒ 两色相同 = 逐字推进完全看不见、退化成逐行（真机反馈
+ *    2026-12-19）。已唱色用提亮的 [PhotoAccentSung]，未唱的底色仍是 accent。
+ *    等 `LyricsView` 改为消费 `LocalLyricsTheme.currentLine`（P1）后这层调色板覆盖即可删除。
  *
  * ✅ 接线点（2026-12-14 v2.39.52）：横屏 `PhotoImmersiveScreen` 与竖屏沉浸分支的
  *    `LyricsView` 各包一层本函数 —— 此前两处都没包，暖橙当前行实际未生效。
@@ -217,7 +221,7 @@ fun PhotoLyricsTheme(
     )
     val palette = LocalNasPalette.current
     val lyricsPalette = remember(palette, accent) {
-        palette.copy(primary = accent, karaokeHighlight = accent)
+        palette.copy(primary = accent, karaokeHighlight = photoSungColor(accent))
     }
     CompositionLocalProvider(
         LocalLyricsTheme provides lyricsTheme,

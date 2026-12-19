@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +60,7 @@ import com.nasmusic.tv.ui.LocalListBackHandler
 import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.ui.components.common.CoverImage
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
+import com.nasmusic.tv.ui.components.portraitTouchTarget
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.launch
 import com.nasmusic.tv.ui.theme.FlatIconSize
@@ -306,6 +308,8 @@ private fun HomeHeroSection(
     onQueue: () -> Unit,
     onWeatherRadio: () -> Unit,
 ) {
+    // 竖屏英雄区：播放 / 队列 只留图标（文字会折行，2026-12-19 真机反馈）；其它形态保持图标+文字
+    val isPhonePortrait = LocalUiMode.current == UiMode.PhonePortrait
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -346,6 +350,20 @@ private fun HomeHeroSection(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(FlatSpace.s2),
             ) {
+                if (isPhonePortrait) {
+                    HeroIconAction(
+                        icon = Icons.Filled.PlayArrow,
+                        contentDescription = stringResource(R.string.player_play),
+                        tint = NasMusicColors.Primary,
+                        onClick = onPlay,
+                    )
+                    HeroIconAction(
+                        icon = Icons.Filled.QueueMusic,
+                        contentDescription = stringResource(R.string.nav_queue),
+                        tint = NasMusicColors.TextSecondary,
+                        onClick = onQueue,
+                    )
+                } else {
                 FocusableSurface(onClick = onPlay, shape = FlatShape.sm, contentColor = NasMusicColors.Primary) {
                     Row(
                         modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
@@ -383,6 +401,7 @@ private fun HomeHeroSection(
                             fontSize = FontSize.body(),
                         )
                     }
+                }
                 }
             }
         }
@@ -425,6 +444,35 @@ private fun HomeHeroSection(
                     modifier = Modifier.padding(horizontal = FlatSpace.s2, vertical = FlatSpace.s1),
                 )
             }
+        }
+    }
+}
+
+/**
+ * 竖屏 Hero 的图标按钮（只留图标、无文字）：语义走 `contentDescription`，
+ * 触摸目标按 §2.7 走 [portraitTouchTarget]（竖屏 56 Compose dp ≈ 45.9 物理 dp）。
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun HeroIconAction(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit,
+) {
+    FocusableSurface(
+        onClick = onClick,
+        modifier = Modifier.size(portraitTouchTarget(40.dp)),
+        shape = FlatShape.sm,
+        contentColor = tint,
+    ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(FlatIconSize.medium),
+            )
         }
     }
 }
