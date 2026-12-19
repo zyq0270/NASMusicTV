@@ -60,6 +60,7 @@ internal fun WeatherRadioBranch(
                         onSwitchMood = { mood ->
                             viewModel.weatherRadioVM.switchWeatherMood(mood)
                         },
+                        onRefreshMood = { viewModel.weatherRadioVM.refreshWeatherMood() },
                         onBack = { viewModel.navVM.navigateTo(Screen.Home) },
                         downloadStates = songDownloadStates,
                         onDownloadSong = { song -> viewModel.downloadVM.downloadSong(song) },

@@ -120,6 +120,7 @@ import com.nasmusic.tv.util.ArtistSplitter
 import com.nasmusic.tv.util.BackupFileUtils
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -334,6 +335,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
     /** 持久缓存里按 id 存的头像，统一加前缀避免与名字键冲突。 */
     private companion object PortraitKeys {
         const val PORTRAIT_KEY_PREFIX = "id:"
+        /** 封面兜底链总预算（审查 H3）。 */
+        const val COVER_SEARCH_TOTAL_TIMEOUT_MS = 15_000L
     }
 
     /** 头像解析结果：URL + 来源等级（等级决定能否落盘 / 能否被兜底图覆盖）。 */
@@ -2010,6 +2013,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
     )
 
     private var lyricsLoadJob: Job? = null
+    /** 「切换歌词来源 / 重新搜索歌词与封面」的在途任务（审查 H2：连续点击/切歌时须取消旧任务） */
+    private var lyricsSwitchJob: Job? = null
+    /** 歌词切换代际：写 `_currentLyrics` / `_networkCoverUrl` 前比对，丢弃过期结果 */
+    private var lyricsSwitchGeneration = 0L
     /** 最近一次发起歌词加载的歌曲 id：同歌重复进入加载时用于复用已显示歌词 */
     private var lastLyricsLoadSongId: String? = null
     // 记录上一首歌的 ID，用于在切歌时统计播放记录
@@ -2144,6 +2151,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
                         updateMergedData()
                         // 刷新下载统计
                         downloadVM.refreshDownloadStats()
+                        // 审查 M12：下载完成时同步刷新「我的 → 下载」列表（原仅刷新统计）
+                        downloadVM.refreshDownloadedSongs()
                     }
                 }
         }
@@ -5100,6 +5109,9 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         }
         lastLyricsLoadSongId = song?.id
         lyricsLoadJob?.cancel()
+        // 审查 H2：切歌时同样取消在途的「切换歌词来源/重新搜索」任务，避免旧歌结果覆盖新歌
+        lyricsSwitchJob?.cancel()
+        lyricsSwitchGeneration++
         // 切歌时清空候选缓存和轮次状态
         lyricsManager.clearCachedCandidates()
         _currentLyrics.value = null
@@ -5440,15 +5452,27 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
             networkLyricsCandidateIndex = 0
         }
 
-        viewModelScope.launch {
+        // 审查 H2：保存并取消旧任务 + 代际校验，防止旧歌/旧来源的晚到结果覆盖当前状态
+        lyricsSwitchJob?.cancel()
+        val generation = ++lyricsSwitchGeneration
+        val songId = song.id
+        val candidateIndex = networkLyricsCandidateIndex
+        lyricsSwitchJob = viewModelScope.launch {
+            fun stillCurrent(): Boolean =
+                generation == lyricsSwitchGeneration && playerVM.playerState.value.currentSong?.id == songId
+
             try {
-                val lyrics = lyricsManager.getLyricsFromSource(song, source, networkLyricsCandidateIndex)
-                _currentLyrics.value = lyrics
-                AppLog.d("NASMusic", "switchLyricsSource: source=${lyrics?.source}, lines=${lyrics?.lines?.size}")
+                val lyrics = lyricsManager.getLyricsFromSource(song, source, candidateIndex)
+                if (stillCurrent()) {
+                    _currentLyrics.value = lyrics
+                    AppLog.d("NASMusic", "switchLyricsSource: source=${lyrics?.source}, lines=${lyrics?.lines?.size}")
+                }
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
                 AppLog.e("NASMusic", "switchLyricsSource failed", e)
-                showError(getApplication<Application>().getString(R.string.switch_lyrics_source_error, e.message?.take(50)))
+                if (stillCurrent()) {
+                    showError(getApplication<Application>().getString(R.string.switch_lyrics_source_error, e.message?.take(50)))
+                }
             }
 
             // 联动网络封面（2026-12-19 真机反馈「重新搜索歌词与封面」只搜到歌词）：
@@ -5456,10 +5480,12 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
             // （type=1 搜索源没 picUrl）。切回内嵌/本地时才清除网络封面。
             if (source == LyricsSource.NETWORK) {
                 searchNetworkCover(song)?.let { url ->
-                    _networkCoverUrl.value = url
-                    AppLog.d("NASMusic", "switchLyricsSource: 网络封面=${url.take(60)}")
+                    if (stillCurrent()) {
+                        _networkCoverUrl.value = url
+                        AppLog.d("NASMusic", "switchLyricsSource: 网络封面=${url.take(60)}")
+                    }
                 }
-            } else {
+            } else if (stillCurrent()) {
                 // 切回内嵌/本地文件来源，清除网络封面
                 _networkCoverUrl.value = null
             }
@@ -5485,34 +5511,40 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
 
         val meting = nasMusicApp.networkMusicManager
         val itunes = nasMusicApp.itunesCoverSearcher
-        for ((title, artist) in queries) {
-            try {
-                meting.searchCoverUrl(title, artist)?.takeIf { it.isNotBlank() }?.let { return it }
-            } catch (e: Exception) {
-                e.rethrowIfCancellation()
-                AppLog.w("NASMusic", "searchNetworkCover meting failed: ${e.message?.take(60)}")
+        // 审查 H3：整条兜底链封总超时（最坏 4 变体 × 端点链 + 4 次 iTunes + 1 次专辑查询），
+        // 避免一次点击长时间占住协程；超时/取消统一返回 null（外层还会做代际校验）。
+        return withTimeoutOrNull(COVER_SEARCH_TOTAL_TIMEOUT_MS) {
+            for ((title, artist) in queries) {
+                try {
+                    meting.searchCoverUrl(title, artist)?.takeIf { it.isNotBlank() }
+                        ?.let { return@withTimeoutOrNull it }
+                } catch (e: Exception) {
+                    e.rethrowIfCancellation()
+                    AppLog.w("NASMusic", "searchNetworkCover meting failed: ${e.message?.take(60)}")
+                }
             }
-        }
-        for ((title, artist) in queries) {
-            try {
-                itunes.searchTrack(title, artist)?.takeIf { it.isNotBlank() }?.let { return it }
-            } catch (e: Exception) {
-                e.rethrowIfCancellation()
-                AppLog.w("NASMusic", "searchNetworkCover itunes failed: ${e.message?.take(60)}")
+            for ((title, artist) in queries) {
+                try {
+                    itunes.searchTrack(title, artist)?.takeIf { it.isNotBlank() }
+                        ?.let { return@withTimeoutOrNull it }
+                } catch (e: Exception) {
+                    e.rethrowIfCancellation()
+                    AppLog.w("NASMusic", "searchNetworkCover itunes failed: ${e.message?.take(60)}")
+                }
             }
-        }
-        if (song.album.isNotBlank()) {
-            val leadArtist = ArtistSplitter.split(song.artist).firstOrNull()?.trim().orEmpty()
-            try {
-                itunes.searchAlbum(song.album.trim(), leadArtist.ifBlank { song.artist.trim() })
-                    ?.takeIf { it.isNotBlank() }
-                    ?.let { return it }
-            } catch (e: Exception) {
-                e.rethrowIfCancellation()
-                AppLog.w("NASMusic", "searchNetworkCover itunes album failed: ${e.message?.take(60)}")
+            if (song.album.isNotBlank()) {
+                val leadArtist = ArtistSplitter.split(song.artist).firstOrNull()?.trim().orEmpty()
+                try {
+                    itunes.searchAlbum(song.album.trim(), leadArtist.ifBlank { song.artist.trim() })
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { return@withTimeoutOrNull it }
+                } catch (e: Exception) {
+                    e.rethrowIfCancellation()
+                    AppLog.w("NASMusic", "searchNetworkCover itunes album failed: ${e.message?.take(60)}")
+                }
             }
+            null
         }
-        return null
     }
 
     /**

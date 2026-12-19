@@ -301,6 +301,8 @@ internal fun SettingsBranchContent(
                     val playlistSyncState by playlistSyncVM.state.collectAsState()
                     val localPlaylists by viewModel.playlistVM.localPlaylists.collectAsState(initial = emptyList())
                     var playlistSyncMode by remember { mutableStateOf<PlaylistSyncDialogMode?>(null) }
+                    // 审查 H7：设置→来源 歌单卡「推送到 NAS」入口（此前宿主固定传 null ⇒ 恒禁用）
+                    var showPlaylistPush by remember { mutableStateOf(false) }
                     var pendingPlaylistExport by remember {
                         mutableStateOf<Pair<com.nasmusic.tv.data.model.LocalPlaylist, PlaylistExportFormat>?>(null)
                     }
@@ -325,6 +327,8 @@ internal fun SettingsBranchContent(
                     )
                     val activeConnection = app.backendRegistry.getActiveConnection()
                     val canPullPlaylists = activeConnection?.first?.capabilities?.playlistRead == true
+                    val canPushPlaylists = activeConnection?.first?.capabilities
+                        ?.let { it.playlistCreate && it.playlistAdd } == true
                     val pullUnavailableReason = if (isConnected && !canPullPlaylists) {
                         stringResource(R.string.playlist_sync_pull_unsupported)
                     } else null
@@ -466,7 +470,13 @@ SettingsScreenParams(
                         onOpenEqualizer = { viewModel.navVM.navigateTo(Screen.Equalizer) },
                         onOpenNetdisk = { viewModel.navVM.navigateTo(Screen.Netdisk) },
                         onOpenServerPlaylists = { viewModel.navVM.navigateTo(Screen.PlaylistManagement) },
-                        onPushLocalPlaylists = null,
+                        // 审查 H7：与 MineBranch 同口径接线（后端支持 playlistCreate + playlistAdd 时可用）
+                        onPushLocalPlaylists = if (canPushPlaylists) ({
+                            if (!playlistSyncState.busy) {
+                                playlistSyncVM.prepare()
+                                showPlaylistPush = true
+                            }
+                        }) else null,
                         onOpenPlayStats = { viewModel.navVM.navigateTo(Screen.PlayStats) },
                         quickPickStats = viewModel.quickPickStats.collectAsState(initial = emptyList()).value,
                         quickPickCategories = viewModel.quickPickCategories,
@@ -666,6 +676,13 @@ SettingsScreenParams(
                     localPlaylists = localPlaylists,
                     playlistSyncMode = playlistSyncMode,
                     onModeChange = { playlistSyncMode = it },
+                    showPlaylistPush = showPlaylistPush,
+                    onDismissPlaylistPush = {
+                        if (!playlistSyncState.busy) {
+                            showPlaylistPush = false
+                            playlistSyncVM.consumeTerminalEvent()
+                        }
+                    },
                     showBackupTransferDialog = showBackupTransferDialog,
                     showPlaylistImportDialog = showPlaylistImportDialog,
                     showModelTransferDialog = showModelTransferDialog,
@@ -700,6 +717,8 @@ internal fun SettingsBranchDialogs(
     localPlaylists: List<com.nasmusic.tv.data.model.LocalPlaylist>,
     playlistSyncMode: PlaylistSyncDialogMode?,
     onModeChange: (PlaylistSyncDialogMode?) -> Unit,
+    showPlaylistPush: Boolean = false,
+    onDismissPlaylistPush: () -> Unit = {},
     showBackupTransferDialog: Boolean,
     showPlaylistImportDialog: Boolean,
     showModelTransferDialog: Boolean,
@@ -786,6 +805,22 @@ internal fun SettingsBranchDialogs(
     }
     if (playlistSyncMode == null && playlistSyncState.busy) {
         PlaylistSyncProgressDialog(playlistSyncState)
+    }
+    // 审查 H7：设置→来源 的「推送到 NAS」对话框（与 MineBranch 同款 PUSH 模式）
+    if (showPlaylistPush) {
+        PlaylistSyncDialog(
+            mode = PlaylistSyncDialogMode.PUSH,
+            state = playlistSyncState,
+            localPlaylists = localPlaylists,
+            onExport = { _, _ -> },
+            onPull = {},
+            onPush = playlistSyncVM::push,
+            onResume = playlistSyncVM::resumePush,
+            onPrepareForPush = playlistSyncVM::prepareForPush,
+            refForSong = playlistSyncVM::refForSong,
+            onRefreshRemote = {},
+            onDismiss = onDismissPlaylistPush,
+        )
     }
 }
 

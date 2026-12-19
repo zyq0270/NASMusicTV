@@ -403,6 +403,8 @@ internal fun SettingActionButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
+        // 审查 L4：selected 必须透传给 SettingsTile，否则选中态主色文字/底永不命中
+        selected = selected,
         danger = danger,
     ) {
         SettingsTileBody(label = label, description = description) {

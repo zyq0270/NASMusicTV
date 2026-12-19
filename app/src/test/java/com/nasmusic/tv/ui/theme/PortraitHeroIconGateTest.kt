@@ -1,5 +1,6 @@
 package com.nasmusic.tv.ui.theme
 
+import com.nasmusic.tv.testutil.SourceText
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,8 +27,9 @@ class PortraitHeroIconGateTest {
         else cwd.parentFile?.takeIf { File(it, "app").isDirectory } ?: cwd
     }
 
+    /** 剥注释后再扫描（审查 M14）。 */
     private val home: String =
-        File(repoRoot, "app/src/main/java/com/nasmusic/tv/ui/screens/HomeScreen.kt").readText(Charsets.UTF_8)
+        SourceText.stripComments(File(repoRoot, "app/src/main/java/com/nasmusic/tv/ui/screens/HomeScreen.kt").readText(Charsets.UTF_8))
 
     private fun flatten(text: String): String = text.replace(Regex("\\s+"), " ")
 

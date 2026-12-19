@@ -461,6 +461,7 @@
     <string name="lx_platform_doubtful">doubtful</string>
     <string name="lx_platform_dead">dead</string>
     <string name="lx_platform_untested">untested</string>
+    <string name="lx_platform_testing">testing</string>
     <string name="lx_reason_auth">This platform requires author authorization</string>
     <string name="lx_reason_not_found">Direct link expired; the script template may be outdated</string>
     <string name="lx_reason_rate">Too many requests, try again later</string>

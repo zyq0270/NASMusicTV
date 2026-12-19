@@ -308,8 +308,13 @@ object NasOverlayColors {
  */
 val PhotoAccent: Color = Color(0xFFE4684C)
 
-/** 写真档逐字「已唱」色：把当前行色向白提亮的比例 */
-private const val PHOTO_SUNG_LIGHTEN = 0.45f
+/**
+ * 写真档逐字「已唱」色：把当前行色向白提亮的比例。
+ *
+ * 审查 M13：0.45 时 #E4684C → #F0AC9C 对比度仅约 1.74:1（低于 3:1）；
+ * 提到 0.95 后约 3.1:1，电视远距离也能分辨逐字推进。
+ */
+private const val PHOTO_SUNG_LIGHTEN = 0.95f
 
 /**
  * 写真档逐字模式「已唱」字的高亮色（2026-12-19 真机反馈修复）。
@@ -317,7 +322,7 @@ private const val PHOTO_SUNG_LIGHTEN = 0.45f
  * 逐字模式下 `LyricsView` 的当前行底色 = 调色板 `primary`，已唱覆盖层 = `karaokeHighlight`。
  * `PhotoLyricsTheme` 此前把两者都换成 [PhotoAccent] ⇒ 两色相同，逐字推进完全看不见、
  * 看起来就是逐行高亮（真机反馈：「写真模式歌词总是逐行显示」）。
- * 现在已唱色取当前行色向白提亮 45%（#E4684C → 约 #F0AC9C），与未唱底色可区分。
+ * 现在已唱色取当前行色向白提亮 95%（#E4684C → 约 #FEF7F6），与未唱底色可区分且对比度 ≥ 3:1。
  *
  * @param accent 当前行色（默认 [PhotoAccent]；若将来跟写真主色取色，传入同一个 accent 即可）
  */
@@ -325,8 +330,25 @@ fun photoSungColor(accent: Color = PhotoAccent): Color = Color(
     red = accent.red + (1f - accent.red) * PHOTO_SUNG_LIGHTEN,
     green = accent.green + (1f - accent.green) * PHOTO_SUNG_LIGHTEN,
     blue = accent.blue + (1f - accent.blue) * PHOTO_SUNG_LIGHTEN,
-    alpha = 1f,
+    alpha = accent.alpha,
 )
+
+/** WCAG 2.x 相对亮度（sRGB 分量）。 */
+internal fun relativeLuminance(c: Color): Float {
+    fun lin(v: Float): Float =
+        if (v <= 0.03928f) v / 12.92f
+        else Math.pow(((v + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+    return 0.2126f * lin(c.red) + 0.7152f * lin(c.green) + 0.0722f * lin(c.blue)
+}
+
+/** WCAG 对比度（1..21）：前景/背景两色，审查 M13 的护栏判据。 */
+internal fun contrastRatio(a: Color, b: Color): Float {
+    val la = relativeLuminance(a)
+    val lb = relativeLuminance(b)
+    val hi = maxOf(la, lb)
+    val lo = minOf(la, lb)
+    return (hi + 0.05f) / (lo + 0.05f)
+}
 
 /** 在指定调色板下强制渲染子树（频谱舞台 / 照片墙专用） */
 @Composable

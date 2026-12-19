@@ -1,5 +1,6 @@
 package com.nasmusic.tv.ui.theme
 
+import com.nasmusic.tv.testutil.SourceText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,24 +10,28 @@ import java.io.File
 /**
  * token 裸字面量门禁（方案 §10 / E58；docs/ui-flat-redesign/FINAL-SPEC.md §8 第一行）。
  *
- * 扫 `app/src/main/java/com/nasmusic/tv/ui` 下全部 `.kt` 的**单行**命中：
- *  - `rounded`：`RoundedCornerShape(<n>.dp)`
+ * 扫 `app/src/main/java/com/nasmusic/tv/ui` 下全部 `.kt` 的**单行**命中
+ * （先剥注释——行注释与块注释都不参与匹配，字符串字面量保留）：
+ *  - `rounded`：`RoundedCornerShape(<n>.dp)`、具名角参数里的 `.dp` 字面量（`topStart = 16.dp`）、
+ *    以及变量入参（`RoundedCornerShape(cornerRadius)`）；
+ *    `RoundedCornerShape(percent = 50)` 与整数百分比重载 `RoundedCornerShape(50)` 跳过（圆形不是 token 漂移）。
  *  - `padding`：`.padding(<n>.dp`（括号内首个实参就是 dp 字面量）
- *  - `spacedBy`：`spacedBy(<n>.dp`，且 `<n>` 不属于栅格 4/8/12/16/24/32/48/64
+ *  - `spacedBy`：`spacedBy(<n>.dp`，**先捕获数值再判集合**，`<n>` 不属于栅格 4/8/12/16/24/32/48/64
+ *    （⛔ 不用负向前瞻按前缀判：`40.dp`/`120.dp` 会被前缀 4/12 放行 —— 审查 H9）
  *  - `focusedScale`：`focusedScale = <n>`
  *  - `focusedContainerColor` / `focusedContentColor`：`focusedContainerColor=` / `focusedContentColor=`
- *  - `RoundedCornerShape(percent = 50)` 所在行整行跳过（百分比圆角不是 token 漂移）
- * 口径与 `scripts/audit_ui_token_drift.py` 的 `PATTERNS` 同源 —— 改一处必须同改另一处。
+ * 口径与 `scripts/audit_ui_token_drift.py` 的 `GATE_PATTERNS` / `gate_hit` 同源 —— 改一处必须同改另一处。
  *
  * 白名单 [WHITELIST_REL]（每行一条，`#` 注释行 / 空行忽略）：
  *   `<仓库根相对路径（正斜杠）>|<key>|<该行 trim 后全文>`（固定 3 段，第 3 段可含 `|`）
  *   - 键**不含行号**（内容稳定型）⇒ Phase 1/2 减少 / 移动行不会让条目失效；
  *     代价：同一文件里两行文本完全相同时一条条目覆盖两行。
  *   - ⛔ 这是**待办清单**不是永久豁免：改掉一处就删一条。
+ *   - 过期条目（白名单里有、但当前扫描已无对应命中）同样判红，防止白名单无限膨胀（审查 L11）。
  *   - 重生成：`python scripts/audit_ui_token_drift.py --emit-whitelist app/src/test/resources`
  *     （⚠️ 覆盖写，先人工合并手写条目）。
  *
- * 已知局限（E58，与审计脚本同一口径）：纯单行正则，漏多行调用与具名角参数；补覆盖靠白名单兜住。
+ * 已知局限（E58，与审计脚本同一口径）：纯单行正则，漏多行调用（跨行参数列表）；补覆盖靠白名单兜住。
  */
 class FlatTokenLiteralGateTest {
 
@@ -54,23 +59,63 @@ class FlatTokenLiteralGateTest {
     // ────────────────── 判据（单行） ──────────────────
 
     private companion object {
-        const val PERCENT_50 = "RoundedCornerShape(percent = 50)"
+        /** 8dp 间距栅格（FINAL-SPEC §2）。 */
+        val GRID: Set<Int> = setOf(4, 8, 12, 16, 24, 32, 48, 64)
 
-        val RULES: List<Pair<String, Regex>> = listOf(
-            "rounded" to Regex("RoundedCornerShape\\(\\s*\\d+\\.dp"),
-            "padding" to Regex("\\.padding\\(\\s*\\d+\\.dp"),
-            "spacedBy" to Regex("spacedBy\\(\\s*(?!4|8|12|16|24|32|48|64)\\d+\\.dp"),
-            "focusedScale" to Regex("focusedScale\\s*=\\s*[\\d.]+f?"),
-            "focusedContainerColor" to Regex("focusedContainerColor\\s*="),
-            "focusedContentColor" to Regex("focusedContentColor\\s*="),
+        val DP_LITERAL = Regex("""\d+(?:\.\d+)?\.dp""")
+        val PURE_INT = Regex("""\d+""")
+        val BARE_IDENT = Regex("""[A-Za-z_][A-Za-z0-9_.]*""")
+
+        /** key 顺序即白名单 key 枚举顺序；正则只负责定位，数值/参数判定在 [matchesRule]。 */
+        val RULES: Map<String, Regex> = linkedMapOf(
+            "rounded" to Regex("""RoundedCornerShape\(([^)]*)\)"""),
+            "padding" to Regex("""\.padding\(\s*\d+\.dp"""),
+            "spacedBy" to Regex("""spacedBy\(\s*(\d+)\.dp"""),
+            "focusedScale" to Regex("""focusedScale\s*=\s*[\d.]+f?"""),
+            "focusedContainerColor" to Regex("""focusedContainerColor\s*="""),
+            "focusedContentColor" to Regex("""focusedContentColor\s*="""),
         )
+
+        val RULE_KEYS: List<String> = RULES.keys.toList()
+
+        /**
+         * `RoundedCornerShape(<arg>)` 的参数是否属于裸字面量 / 变量入参漂移。
+         *  - `percent = 50` / 整数 `50`（百分比重载）⇒ 圆形，不是漂移
+         *  - 含 `.dp` 字面量（位置参数或具名角参数 `topStart = 16.dp`）⇒ 漂移
+         *  - 纯标识符（变量入参 `RoundedCornerShape(cornerRadius)`）⇒ 漂移
+         *  - 具名参数但右侧是 token（`topStart = FlatSpace.s4`）⇒ 合规
+         */
+        fun isRoundedDriftArg(rawArg: String): Boolean {
+            val arg = rawArg.trim()
+            if (arg.isEmpty()) return false
+            if (arg.startsWith("percent")) return false
+            if (PURE_INT.matches(arg)) return false
+            if (DP_LITERAL.containsMatchIn(arg)) return true
+            return BARE_IDENT.matches(arg)
+        }
+
+        /**
+         * 单行判据（输入为**已剥注释**的代码行）。
+         * 正向扫描与注入回归的负向自检必须喂**同一份谓词**（审查 M8 / M14）。
+         */
+        fun matchesRule(key: String, code: String): Boolean {
+            val rx = RULES.getValue(key)
+            return when (key) {
+                "rounded" -> rx.findAll(code).any { m -> isRoundedDriftArg(m.groupValues[1]) }
+                "spacedBy" -> rx.findAll(code).any { m ->
+                    val n = m.groupValues[1].toIntOrNull()
+                    n != null && n !in GRID
+                }
+                else -> rx.containsMatchIn(code)
+            }
+        }
     }
 
     // ────────────────── 白名单 ──────────────────
 
     /** 白名单解析内核（纯函数）：返回（合法键集合, 格式错误行列表）。 */
     private fun parseWhitelist(text: String): Pair<Set<String>, List<String>> {
-        val known = RULES.map { it.first }.toSet()
+        val known = RULE_KEYS.toSet()
         val malformed = mutableListOf<String>()
         val out = mutableSetOf<String>()
         text.lines().forEachIndexed { i, raw ->
@@ -95,7 +140,7 @@ class FlatTokenLiteralGateTest {
         }
         val (out, malformed) = parseWhitelist(whitelistFile.readText(Charsets.UTF_8))
         assertTrue(
-            "白名单格式错误（应为 <相对路径>|<key>|<行 trim 全文>，key ∈ ${RULES.map { it.first }}）：\n" +
+            "白名单格式错误（应为 <相对路径>|<key>|<行 trim 全文>，key ∈ $RULE_KEYS）：\n" +
                 malformed.take(20).joinToString("\n") + "\n共 ${malformed.size} 条",
             malformed.isEmpty()
         )
@@ -104,14 +149,16 @@ class FlatTokenLiteralGateTest {
 
     // ────────────────── 扫描 ──────────────────
 
-    /** 纯函数内核：对一份源码行做判据 + 白名单过滤（注入回归自检直接喂它）。 */
+    /** 纯函数内核：对一份源码做「剥注释 → 判据 → 白名单过滤」（注入回归自检直接喂它）。 */
     private fun scanLines(file: String, lines: List<String>, whitelist: Set<String>): List<Hit> {
+        val raw = lines.toList()
+        val code = SourceText.stripComments(raw.joinToString("\n")).split("\n")
         val out = mutableListOf<Hit>()
-        lines.forEachIndexed { i, line ->
-            if (line.contains(PERCENT_50)) return@forEachIndexed
+        raw.forEachIndexed { i, line ->
+            val codeLine = code.getOrElse(i) { "" }
             val text = line.trim()
-            for ((key, rx) in RULES) {
-                if (!rx.containsMatchIn(line)) continue
+            for (key in RULE_KEYS) {
+                if (!matchesRule(key, codeLine)) continue
                 val hit = Hit(file, i + 1, key, text)
                 if (hit.id !in whitelist) out += hit
             }
@@ -119,9 +166,8 @@ class FlatTokenLiteralGateTest {
         return out
     }
 
-    private fun scan(): List<Hit> {
+    private fun scanWith(whitelist: Set<String>): List<Hit> {
         assertTrue("扫描根不存在：$uiRel", uiDir.isDirectory)
-        val whitelist = loadWhitelist()
         val hits = mutableListOf<Hit>()
         uiDir.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
@@ -134,12 +180,24 @@ class FlatTokenLiteralGateTest {
 
     @Test
     fun `ui 目录不得残留 token 裸字面量`() {
-        val hits = scan()
+        val hits = scanWith(loadWhitelist())
         assertTrue(
             "仍有 ${hits.size} 处裸字面量（详见 SITES.md；未入白名单的先登记再改，或直接换成 FlatToken）：\n" +
                 hits.take(20).joinToString("\n") { "${it.file}:${it.line} [${it.key}] ${it.text.take(120)}" } +
                 if (hits.size > 20) "\n… 其余 ${hits.size - 20} 处略（共 ${hits.size} 处）" else "",
             hits.isEmpty()
+        )
+    }
+
+    @Test
+    fun `白名单不得包含过期条目`() {
+        val whitelist = loadWhitelist()
+        val currentIds = scanWith(emptySet()).map { it.id }.toSet()
+        val stale = whitelist - currentIds
+        assertTrue(
+            "白名单有 ${stale.size} 条过期条目（当前扫描已无对应命中，应删除）：\n" +
+                stale.take(20).joinToString("\n") { it.take(160) },
+            stale.isEmpty()
         )
     }
 
@@ -153,22 +211,48 @@ class FlatTokenLiteralGateTest {
             setOf("padding", "rounded"),
             hits.map { it.key }.toSet()
         )
+        // 同一份谓词做负向自检（审查 M8 / M14：负向不得另写一套判据）
+        assertTrue("判据失效：focusedScale = 1.08f 未命中", matchesRule("focusedScale", "focusedScale = 1.08f"))
+        assertTrue("判据失效：focusedContainerColor = 未命中", matchesRule("focusedContainerColor", "focusedContainerColor = c,"))
+        assertTrue("判据失效：focusedContentColor = 未命中", matchesRule("focusedContentColor", "focusedContentColor = c,"))
+        // 栅格 spacedBy 不命中；非栅格必须命中（含前缀与栅格数字相同的 40/80/120/128/480 —— 审查 H9）
+        assertFalse("误报：spacedBy(16.dp) 是栅格值", matchesRule("spacedBy", "Arrangement.spacedBy(16.dp)"))
+        assertTrue("判据失效：spacedBy(20.dp) 非栅格值未命中", matchesRule("spacedBy", "Arrangement.spacedBy(20.dp)"))
+        for (v in listOf(40, 80, 120, 128, 240, 320, 480, 640)) {
+            assertTrue(
+                "判据失效：spacedBy($v.dp) 被前缀栅格值放行",
+                matchesRule("spacedBy", "Arrangement.spacedBy($v.dp)")
+            )
+        }
+        // 具名角参数 / 变量入参必须命中；token 具名参数与百分比重载不得误报（审查 L11）
         assertTrue(
-            "判据失效：focusedScale = 1.08f 未命中",
-            RULES.first { it.first == "focusedScale" }.second.containsMatchIn("focusedScale = 1.08f")
+            "判据失效：具名角参数字面量未命中",
+            matchesRule("rounded", ".clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))")
         )
         assertTrue(
-            "判据失效：focusedContainerColor = 未命中",
-            RULES.first { it.first == "focusedContainerColor" }.second.containsMatchIn("focusedContainerColor = c,")
+            "判据失效：变量入参未命中",
+            matchesRule("rounded", "val shape = RoundedCornerShape(cornerRadius)")
+        )
+        assertFalse(
+            "误报：具名角参数传 token 被命中",
+            matchesRule("rounded", "RoundedCornerShape(topStart = FlatSpace.s4, topEnd = FlatSpace.s4)")
+        )
+        assertFalse("误报：percent = 50 被命中", matchesRule("rounded", "RoundedCornerShape(percent = 50)"))
+        assertFalse("误报：整数百分比重载被命中", matchesRule("rounded", "shape = RoundedCornerShape(50),"))
+        // 剥注释（审查 M8）：行注释 / 块注释里的示例不得命中
+        assertTrue(
+            "误报：行注释里的示例被命中",
+            scanLines("x.kt", listOf("// Box(Modifier.padding(14.dp))"), emptySet()).isEmpty()
         )
         assertTrue(
-            "判据失效：focusedContentColor = 未命中",
-            RULES.first { it.first == "focusedContentColor" }.second.containsMatchIn("focusedContentColor = c,")
+            "误报：块注释里的示例被命中",
+            scanLines("x.kt", listOf("/*", "Box(Modifier.padding(14.dp))", "*/"), emptySet()).isEmpty()
         )
-        // 栅格 spacedBy 不命中；非栅格必须命中
-        val spaced = RULES.first { it.first == "spacedBy" }.second
-        assertFalse("误报：spacedBy(16.dp) 是栅格值", spaced.containsMatchIn("Arrangement.spacedBy(16.dp)"))
-        assertTrue("判据失效：spacedBy(20.dp) 非栅格值未命中", spaced.containsMatchIn("Arrangement.spacedBy(20.dp)"))
+        // 字符串里的 // 不是注释（URL 不被截断）
+        assertTrue(
+            "误报：字符串里的 URL 被当注释截断",
+            scanLines("x.kt", listOf("""val u = "http://x" + "♪" """.trim()), emptySet()).isEmpty()
+        )
         // 正向（负例）：token 引用不得命中
         val fixed = "Box(Modifier.padding(FlatSpace.s3).clip(FlatShape.xs))"
         assertTrue(

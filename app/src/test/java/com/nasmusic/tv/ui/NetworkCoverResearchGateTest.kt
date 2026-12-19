@@ -1,5 +1,6 @@
 package com.nasmusic.tv.ui
 
+import com.nasmusic.tv.testutil.SourceText
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,10 +31,14 @@ class NetworkCoverResearchGateTest {
         else cwd.parentFile?.takeIf { File(it, "app").isDirectory } ?: cwd
     }
 
+    /** 剥注释后再扫描（审查 M14）：注释里的旧片段不得造成假红/假绿。 */
     private fun src(rel: String): String =
-        File(repoRoot, "app/src/main/java/com/nasmusic/tv/$rel").readText(Charsets.UTF_8)
+        SourceText.stripComments(File(repoRoot, "app/src/main/java/com/nasmusic/tv/$rel").readText(Charsets.UTF_8))
 
     private fun flatten(text: String): String = text.replace(Regex("\\s+"), " ")
+
+    /** 判据：封面联动是否仍被「lyrics != null」门控（正/负自检共用，审查 M14）。 */
+    private fun hasLyricsResultGate(source: String): Boolean = source.contains("lyrics != null &&")
 
     private val vm: String by lazy { flatten(src("ui/viewmodel/MainViewModel.kt")) }
 
@@ -51,7 +56,7 @@ class NetworkCoverResearchGateTest {
         assertTrue("封面检索须调 searchNetworkCover(song)", region.contains("searchNetworkCover(song)"))
         assertFalse(
             "封面联动不得再依赖 lyrics != null（歌词没搜到也要搜封面）",
-            region.contains("lyrics != null &&"),
+            hasLyricsResultGate(region),
         )
         val catchIdx = region.indexOf("catch (e: Exception)")
         val coverIdx = region.indexOf("searchNetworkCover(song)")
@@ -61,7 +66,7 @@ class NetworkCoverResearchGateTest {
             "if (source == LyricsSource.NETWORK && lyrics != null && !song.isNetworkSong) { " +
                 "val networkCover = nasMusicApp.networkMusicManager.searchCoverUrl(song.title, song.artist) }"
         )
-        assertTrue("护栏空转：旧写法未命中", old.contains("lyrics != null &&"))
+        assertTrue("护栏空转：旧写法未命中", hasLyricsResultGate(old))
     }
 
     @Test
@@ -82,5 +87,8 @@ class NetworkCoverResearchGateTest {
             region.contains("firstOrNull { !it.coverUrl.isNullOrBlank() }"),
         )
         assertFalse("不得再看首条结果（第一条没 pic 就判无）", region.contains("items.firstOrNull()?.coverUrl"))
+        // 审查 H3：searchCoverUrl 必须逐端点找 pic（不能只试首个非空端点就返回）
+        assertTrue("searchCoverUrl 须逐端点遍历", region.contains("buildEndpointFallbackOrder(baseUrl)"))
+        assertTrue("searchCoverUrl 须逐端点调 searchWithEndpoint", region.contains("searchWithEndpoint(keyword, endpoint)"))
     }
 }

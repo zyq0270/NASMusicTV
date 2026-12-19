@@ -67,7 +67,6 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
     private val audio = ForestCabinAudioMap()
     private val bars = ForestCabinBars()
     private val ripples = ForestCabinRipples()
-    private var bakedTier: ForestCabinQuality.TexTier? = null
 
     private var time = 0f
     private var flowTime = 0f
@@ -87,6 +86,8 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
     private var cooldownMs = 0.0
     private var prevFence = 0L
     private var prevFenceNs = 0L
+    /** 审查 M5：着色器编译失败后的重试节流（ms）。 */
+    private var lastProgRetryMs = 0L
 
     // 上下文代次（GL 资源释放用）
     @Volatile
@@ -254,6 +255,14 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
     override fun onDrawFrame(gl: GL10?) {
         if (!glReady) return
         val now = System.nanoTime()
+        // 审查 M5：着色器编译失败（返回 0 → null）时按 1s 间隔重试，而不是永久黑屏
+        if (anyProgramMissing()) {
+            val nowMs = now / 1_000_000L
+            if (nowMs - lastProgRetryMs >= 1000L) {
+                lastProgRetryMs = nowMs
+                setupPrograms()
+            }
+        }
         val dt = if (lastNs == 0L) 0f else min(0.05f, max(0f, (now - lastNs) / 1e9f))
         lastNs = now
 
@@ -357,19 +366,43 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
     // ── 资源初始化 / 释放 ───────────────────────────────────────────────────
 
     private fun setupPrograms() {
+        // 审查 M5：重试前先释放旧 program，避免泄漏
+        for (p in listOfNotNull(skyProg, groundProg, woodProg, foliageProg, waterProg, foamProg,
+            glowProg, smokeProg, pollenProg, shadowProg, vignetteProg)) {
+            if (p.id != 0) GLES30.glDeleteProgram(p.id)
+        }
         val skyBody = ForestCabinGlsl.skyFs(level.skyFbm)
-        skyProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.skyVs(), skyBody))
-        groundProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.groundVs(), ForestCabinGlsl.groundFs()))
-        woodProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.woodVs(), ForestCabinGlsl.woodFs()))
-        foliageProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.foliageVs(), ForestCabinGlsl.foliageFs()))
-        waterProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.waterVs(), ForestCabinGlsl.waterFs(level.waterFbm)))
-        foamProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.foamVs(), ForestCabinGlsl.foamFs()))
-        glowProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.glowVs(), ForestCabinGlsl.glowFs()))
-        smokeProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.smokeVs(), ForestCabinGlsl.smokeFs()))
-        pollenProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.pollenVs(), ForestCabinGlsl.pollenFs()))
-        shadowProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.shadowVs(), ForestCabinGlsl.shadowFs()))
-        vignetteProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.vignetteVs(), ForestCabinGlsl.vignetteFs()))
+        skyProg = compileProg(ForestCabinGlsl.skyVs(), skyBody)
+        groundProg = compileProg(ForestCabinGlsl.groundVs(), ForestCabinGlsl.groundFs())
+        woodProg = compileProg(ForestCabinGlsl.woodVs(), ForestCabinGlsl.woodFs())
+        foliageProg = compileProg(ForestCabinGlsl.foliageVs(), ForestCabinGlsl.foliageFs())
+        waterProg = compileProg(ForestCabinGlsl.waterVs(), ForestCabinGlsl.waterFs(level.waterFbm))
+        foamProg = compileProg(ForestCabinGlsl.foamVs(), ForestCabinGlsl.foamFs())
+        glowProg = compileProg(ForestCabinGlsl.glowVs(), ForestCabinGlsl.glowFs())
+        smokeProg = compileProg(ForestCabinGlsl.smokeVs(), ForestCabinGlsl.smokeFs())
+        pollenProg = compileProg(ForestCabinGlsl.pollenVs(), ForestCabinGlsl.pollenFs())
+        shadowProg = compileProg(ForestCabinGlsl.shadowVs(), ForestCabinGlsl.shadowFs())
+        vignetteProg = compileProg(ForestCabinGlsl.vignetteVs(), ForestCabinGlsl.vignetteFs())
     }
+
+    /**
+     * 审查 M5：`compileProgram` 失败返回 0（不是 null）；旧实现仍包装成 `Prog(0)`，
+     * onDrawFrame 只判 null ⇒ 用 program 0 绘制、全 GL 错误且永久黑屏。
+     * 这里把 0 转成 null，让 onDrawFrame 的 null 分支走重试/跳过。
+     */
+    private fun compileProg(vs: String, fs: String): Prog? {
+        val id = ForestCabinMeshes.compileProgram(vs, fs)
+        if (id == 0) {
+            android.util.Log.e("ForestCabin", "shader program compile failed (vs=${vs.length}B fs=${fs.length}B)")
+            return null
+        }
+        return Prog(id)
+    }
+
+    private fun anyProgramMissing(): Boolean =
+        skyProg == null || groundProg == null || woodProg == null || foliageProg == null || waterProg == null ||
+            foamProg == null || glowProg == null || smokeProg == null || pollenProg == null ||
+            shadowProg == null || vignetteProg == null
 
     private fun setupTextures() {
         if (texWhite == 0) texWhite = ForestCabinMeshes.solidTexture(255, 255, 255, 255)
@@ -384,7 +417,6 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
             texGlow = texWhite
             texSmoke = texWhite
             texFoam = texWhite
-            bakedTier = tier
             return
         }
         fun up(name: String, repeat: Boolean): Int =
@@ -397,7 +429,6 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
         texSmoke = up("smoke", false)
         texFoam = up("foam", false)
         result.recycle()
-        bakedTier = tier
     }
 
     private fun setupStaticMeshes() {
@@ -549,15 +580,23 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
         if (ForestCabinQuality.shouldDowngrade(avg, cooldownMs) && levelIndex < ForestCabinQuality.LADDER.lastIndex) {
             applyLevel(levelIndex + 1)
             cooldownMs = ForestCabinQuality.COOLDOWN_MS
-            upFrames = 0
+            resetFrameWindow()
             return
         }
         if (avg < ForestCabinQuality.UP_FRAME_MS) upFrames++ else upFrames = 0
-        if (ForestCabinQuality.shouldUpgrade(avg, upFrames) && levelIndex > 0) {
+        // 审查 M6：升档同样受冷却约束，且换档后窗口清零（否则用旧窗口均值立刻再触发）
+        if (ForestCabinQuality.shouldUpgrade(avg, upFrames) && levelIndex > 0 && cooldownMs <= 0.0) {
             applyLevel(levelIndex - 1)
             cooldownMs = ForestCabinQuality.COOLDOWN_MS
-            upFrames = 0
+            resetFrameWindow()
         }
+    }
+
+    /** 审查 M6：换档后丢弃旧窗口样本，重新累积满 45 帧才做下一次判定。 */
+    private fun resetFrameWindow() {
+        frameMsCount = 0
+        frameMsCursor = 0
+        upFrames = 0
     }
 
     private fun applyLevel(newIndex: Int) {
@@ -565,13 +604,9 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
         levelIndex = newIndex
         barCount = level.barCount
         audio.setBarCount(barCount)
-        // 贴图档变化才重烘（运行期自适应不重烘，§9.1）
-        if (bakedTier != level.tex && glReady) {
-            for (t in listOf(texGround, texSky, texWoodLog, texWoodWalnut, texGlow, texSmoke, texFoam)) {
-                if (t != 0 && t != texWhite) ForestCabinMeshes.deleteTexture(t)
-            }
-            setupTextures()
-        }
+        // 审查 M6：运行期自适应**不重烘贴图**（§9.1）—— 贴图档在进入效果/建 surface 时决定，
+        // 换档只重建网格/阴影/着色器。旧实现在此按 level.tex 重烘 1536² 贴图，边界设备会
+        // 降档→升档循环触发 GL 线程重烘 ⇒ 周期性卡顿。
         if (glReady) rebuildLevelMeshes()
         if (level.shadowSize != shadowSize && glReady) {
             if (shadowFbo != 0) { GLES30.glDeleteFramebuffers(1, intArrayOf(shadowFbo), 0); shadowFbo = 0 }
@@ -582,8 +617,8 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
         if (glReady) {
             skyProg?.let { if (it.id != 0) GLES30.glDeleteProgram(it.id) }
             waterProg?.let { if (it.id != 0) GLES30.glDeleteProgram(it.id) }
-            skyProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.skyVs(), ForestCabinGlsl.skyFs(level.skyFbm)))
-            waterProg = Prog(ForestCabinMeshes.compileProgram(ForestCabinGlsl.waterVs(), ForestCabinGlsl.waterFs(level.waterFbm)))
+            skyProg = compileProg(ForestCabinGlsl.skyVs(), ForestCabinGlsl.skyFs(level.skyFbm))
+            waterProg = compileProg(ForestCabinGlsl.waterVs(), ForestCabinGlsl.waterFs(level.waterFbm))
         }
         requestRenderSize()
     }

@@ -638,7 +638,9 @@ enum class VisualizerTheme(
      * E59「林溪木屋」：胡桃木圆底座上的微缩溪畔木屋（三维微缩立体模型）。
      *
      * 视觉：溪流 / 池塘、水车、板岩屋顶、石烟囱、森林、睡莲、栈桥、划艇、炊烟、花粉。
-     * 全部贴图运行时程序化烘焙，零外部资产；原生 OpenGL ES 3.0 前向渲染（View 型）。
+     * 全部贴图运行时程序化烘焙，零外部资产；**WebView 承载原型 three.js 页面**（View 型，
+     * `ForestCabinRenderer`；`forest/` 下的 GLSurfaceView + OpenGL ES 3.0 栈是早期手写实现，
+     * 当前未接线、仅单测引用）。
      *
      * 频谱映射（12 条，全在 `forest/ForestCabinAudioMap` 的纯 Kotlin 里）：低频→波幅/窗光，
      * 中频→流速/树摆，高频→波光/花粉，节拍→窗光脉冲 + 涟漪环，`sectionEnergy`→炊烟/天光；
@@ -646,7 +648,8 @@ enum class VisualizerTheme(
      *
      * ## 归 [Tier.ADV] + `needsParticleBudget = false`
      * 花粉 150 / 炊烟 18 / 涟漪 4 环都是固定池，⛔ 不读 `ctx.quality.maxParticles`；
-     * 负担来自几何与填充率，由自建 5 档阶梯（`ForestCabinQuality`）降级 ⇒ 三档画质全部可选。
+     * 负担来自几何与填充率。WebView 路线按 `VisualQuality` 调 three.js 像素比（HIGH 默认 DPR /
+     * MEDIUM 封顶 1 / LOW 0.75）；`ForestCabinQuality` 的 5 档阶梯属于未接线的 GLES 栈 ⇒ 三档画质全部可选。
      *
      * 编号 `"59"`：E58「午夜窗雨」占 `"58"`。
      */

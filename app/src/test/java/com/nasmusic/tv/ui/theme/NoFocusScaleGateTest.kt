@@ -1,5 +1,7 @@
 package com.nasmusic.tv.ui.theme
 
+import com.nasmusic.tv.testutil.SourceText
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -12,6 +14,8 @@ import java.io.File
  *  - `.scale(`（Modifier.scale 焦点缩放）
  *  - `focusedScale = <非 1f>`
  *  - `focusedContainerColor =` / `focusedContentColor =`
+ *
+ * 预处理：先剥注释（行注释 + 块注释，保留字符串）再匹配（审查 M8）。
  */
 class NoFocusScaleGateTest {
 
@@ -24,20 +28,26 @@ class NoFocusScaleGateTest {
     private val uiRel = "app/src/main/java/com/nasmusic/tv/ui"
     private val declarationRel = "$uiRel/components/FocusableSurface.kt"
 
-    private val rules = listOf(
-        "modifierScale" to Regex("""\.scale\s*\("""),
-        "focusedScale" to Regex("""focusedScale\s*=\s*(?!1(?:\.0+)?f?(?:\s|,|\)|$))[\d.]+f?"""),
-        "focusedContainerColor" to Regex("""focusedContainerColor\s*="""),
-        "focusedContentColor" to Regex("""focusedContentColor\s*="""),
-    )
+    private companion object {
+        val RULES: Map<String, Regex> = linkedMapOf(
+            "modifierScale" to Regex("""\.scale\s*\("""),
+            "focusedScale" to Regex("""focusedScale\s*=\s*(?!1(?:\.0+)?f?(?:\s|,|\)|$))[\d.]+f?"""),
+            "focusedContainerColor" to Regex("""focusedContainerColor\s*="""),
+            "focusedContentColor" to Regex("""focusedContentColor\s*="""),
+        )
+
+        /** 单行判据（输入为已剥注释的代码行）；正/负自检与扫描共用。 */
+        fun matchesRule(name: String, code: String): Boolean = RULES.getValue(name).containsMatchIn(code)
+    }
 
     private fun scan(fileRel: String, lines: List<String>): List<String> {
         if (fileRel == declarationRel) return emptyList()
+        val code = SourceText.stripComments(lines.joinToString("\n")).split("\n")
         val out = mutableListOf<String>()
         lines.forEachIndexed { i, raw ->
-            val code = raw.substringBefore("//")
-            for ((name, rx) in rules) {
-                if (rx.containsMatchIn(code)) out += "$fileRel:${i + 1} [$name] ${raw.trim().take(120)}"
+            val codeLine = code.getOrElse(i) { "" }
+            for (name in RULES.keys) {
+                if (matchesRule(name, codeLine)) out += "$fileRel:${i + 1} [$name] ${raw.trim().take(120)}"
             }
         }
         return out
@@ -72,12 +82,21 @@ class NoFocusScaleGateTest {
         )
         assertTrue(
             "护栏空转：注入样例未被全部命中",
-            sample.all { line -> rules.any { it.second.containsMatchIn(line) } },
+            sample.all { line -> RULES.keys.any { name -> matchesRule(name, line) } },
         )
         // 默认值 1f 不算违规
-        assertTrue(
+        assertFalse(
             "误报：focusedScale = 1f 是允许的默认值",
-            rules.none { it.second.containsMatchIn("focusedScale = 1f,") },
+            RULES.keys.any { name -> matchesRule(name, "focusedScale = 1f,") },
+        )
+        // 剥注释（审查 M8）：行注释 / 块注释里的示例不得命中
+        assertTrue(
+            "误报：行注释里的 .scale( 被命中",
+            scan("x.kt", listOf("// Modifier.scale(animScale.value)")).isEmpty(),
+        )
+        assertTrue(
+            "误报：块注释里的 focusedScale 被命中",
+            scan("x.kt", listOf("/*", "focusedScale = 1.08f,", "*/")).isEmpty(),
         )
     }
 }

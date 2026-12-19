@@ -89,15 +89,38 @@ class ForestCabinThemeWiringTest {
     }
 
     @Test
-    fun `桥接层实现方案3-2极慢镜头环绕`() {
+    fun `桥接层实现方案3-2极慢镜头环绕且不额外触发渲染`() {
         val src = findFile("src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinWebView.kt").readText()
-        // 原型 autoRotate=false 不自动转，环绕必须由桥接经 setView 驱动（方案 §3.2 常量）。
-        assertTrue("须调 setView 驱动环绕", src.contains("D.setView(px, py, pz, tx, ty, tz)"))
+        // 审查 H6：⛔ 不再调 D.setView（原型 setView 内部自带 C1.render，叠页面 e0 与 setTime 会 3 次渲染）
+        assertFalse("不得调 D.setView 驱动环绕", src.contains("D.setView("))
+        assertTrue("须直接改相机位置", src.contains("cam.position.set(px, py, pz)"))
+        assertTrue("须直接改 controls 目标", src.contains("ctl.target.set(tx, ty, tz)"))
+        assertTrue("setTime 期间须屏蔽 render 保证整帧只渲染一次", src.contains("setTimeNoRender"))
         assertTrue("方位周期须为 90 s", src.contains("azT:90"))
         assertTrue("仰角周期须为 67 s", src.contains("elT:67"))
         assertTrue("方位振幅须为 0.10", src.contains("azAmp:0.10"))
         assertTrue("能量微推须为 0.02", src.contains("energyPush:0.02"))
         assertTrue("须逐帧调用 orbit", src.contains("orbit(S.t, a.energy)"))
+        // 审查 M2：竖屏/窄画幅三档预设（与 ForestCabinParams.PORTRAIT_PRESETS 逐值一致）
+        assertTrue("须有竖屏镜头预设",
+            src.contains("aspect < 0.75") && src.contains("aspect < 1.05") && src.contains("aspect < 1.32"))
+    }
+
+    @Test
+    fun `WebView 安全焦点生命周期与画质门禁`() {
+        val web = findFile("src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinWebView.kt").readText()
+        assertTrue("审查 M1：须关掉 file 访问", web.contains("allowFileAccess = false"))
+        assertTrue("审查 M1：须关掉 content 访问", web.contains("allowContentAccess = false"))
+        assertTrue("审查 M1：须拦截离开资产页的导航", web.contains("shouldOverrideUrlLoading"))
+        assertTrue("审查 H5：须禁焦三件套",
+            web.contains("isFocusable = false") && web.contains("descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS"))
+        assertTrue("审查 M3：须按画质档位调像素比", web.contains("setPixelRatio"))
+        assertTrue("审查 L1：rAF 链须 try-finally 兜底", web.contains("finally {") && web.contains("requestAnimationFrame(tick)"))
+        assertTrue("审查 L1：lastFps 须 volatile", web.contains("@Volatile"))
+        val renderer = findFile("src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinRenderer.kt").readText()
+        assertTrue("审查 H4：detach/exit 须延后 destroy WebView",
+            renderer.contains("destroyWebView(") && renderer.contains("handler.post"))
+        assertTrue("审查 M3：onEnter 须应用画质档位", renderer.contains("web?.setQuality(quality)"))
     }
 
     @Test

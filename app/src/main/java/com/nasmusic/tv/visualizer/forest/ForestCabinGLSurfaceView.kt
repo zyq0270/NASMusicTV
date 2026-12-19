@@ -72,7 +72,9 @@ class ForestCabinGLSurfaceView(context: Context) : GLSurfaceView(context) {
 
     override fun onResume() {
         super.onResume()
-        scene.onResume()
+        // 审查 M4：scene.onResume 里有 glDeleteSync 与帧统计字段重置 —— 主线程没有 EGL 上下文，
+        // 必须在 GL 线程执行（否则 GL 调用无效/报错，且与 onDrawFrame 读写竞态）。
+        queueEvent { scene.onResume() }
     }
 
     /** 触摸穿透给 Compose（手势归舞台管）。⛔ 必须返回 false。 */

@@ -28,7 +28,11 @@ class MineTabsGateTest {
         }
         assertTrue("收藏/下载 tab 必须要有播放全部", mine.contains("R.string.common_play_all"))
         assertTrue("歌单 tab 必须有管理歌单入口", mine.contains("onOpenPlaylistManagement"))
-        assertTrue("下载 tab 必须有下载数据源", mine.contains("downloadsTabContent") || mine.contains("DownloadsTabContent(") && mine.contains("downloadedSongs"))
+        assertTrue(
+            "下载 tab 必须有下载数据源",
+            mine.contains("downloadsTabContent") ||
+                (mine.contains("DownloadsTabContent(") && mine.contains("downloadedSongs"))
+        )
     }
 
     @Test

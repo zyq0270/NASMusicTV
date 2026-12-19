@@ -1,5 +1,6 @@
 package com.nasmusic.tv.ui
 
+import com.nasmusic.tv.testutil.SourceText
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,8 +24,9 @@ class TvNowPlayingFeedbackGateTest {
         else cwd.parentFile?.takeIf { File(it, "app").isDirectory } ?: cwd
     }
 
+    /** 剥注释后再扫描（审查 M14）。 */
     private fun src(rel: String): String =
-        File(repoRoot, "app/src/main/java/com/nasmusic/tv/$rel").readText(Charsets.UTF_8)
+        SourceText.stripComments(File(repoRoot, "app/src/main/java/com/nasmusic/tv/$rel").readText(Charsets.UTF_8))
             .replace(Regex("\\s+"), " ")
 
     private fun region(source: String, start: String, end: String): String {
@@ -43,8 +45,9 @@ class TvNowPlayingFeedbackGateTest {
             pill.contains("Modifier.fillMaxHeight().padding(horizontal = FlatSpace.s4)"))
         assertTrue("Row 须 verticalAlignment CenterVertically",
             pill.contains("verticalAlignment = Alignment.CenterVertically"))
-        assertFalse("负自检：去掉 fillMaxHeight 后不得仍判正",
-            pill.replace("fillMaxHeight()", "").contains("Modifier.fillMaxHeight().padding"))
+        val hasPillCenter = { src: String -> src.contains("Modifier.fillMaxHeight().padding(horizontal = FlatSpace.s4)") }
+        assertTrue("判据须命中当前源码", hasPillCenter(pill))
+        assertFalse("负自检：去掉 fillMaxHeight 后同一判据必须判负", hasPillCenter(pill.replace("fillMaxHeight()", "")))
     }
 
     @Test
@@ -57,18 +60,20 @@ class TvNowPlayingFeedbackGateTest {
             cover.contains("modifier = Modifier.size(300.dp),"))
         assertTrue("内层容器须 fillMaxSize 铺满外框（不再用 Center 居中造成偏移）",
             cover.contains("Box(modifier = Modifier.fillMaxSize())"))
+        val hasCover300 = { src: String -> src.contains("modifier = Modifier.size(300.dp),") }
         val mutatedCover = cover.replace("Modifier.size(300.dp)", "Modifier.size(300.dp + 40.dp)")
-        assertFalse("负自检：塞回 300+40 后不得仍判正",
-            mutatedCover.contains("modifier = Modifier.size(300.dp),"))
+        assertTrue("判据须命中当前源码", hasCover300(cover))
+        assertFalse("负自检：塞回 300+40 后同一判据必须判负", hasCover300(mutatedCover))
     }
 
     @Test
     fun `顶栏播放胶囊的歌曲名须做总长限制`() {
         val root = src("ui/components/AppRoot.kt")
+        val hasCapsuleTruncation = { src: String -> src.contains("shortTitleForCapsule(it)") }
         assertTrue("胶囊文本须走 shortTitleForCapsule 截断（超过 6 字取前 6 + 省略号）",
-            root.contains("shortTitleForCapsule(it)"))
-        assertFalse("负自检：去掉截断调用后不得仍判正",
-            root.replace("shortTitleForCapsule(it)", "").contains("shortTitleForCapsule(it)"))
+            hasCapsuleTruncation(root))
+        assertFalse("负自检：去掉截断调用后同一判据必须判负",
+            hasCapsuleTruncation(root.replace("shortTitleForCapsule(it)", "")))
     }
 
     @Test
@@ -77,9 +82,10 @@ class TvNowPlayingFeedbackGateTest {
         val backdrop = region(vinyl, "fun ImmersiveCoverBackdrop(", "private fun rememberCoverAccent(")
         assertTrue("须按 SDK 版本分支（API 31+ 才可用 Modifier.blur）",
             backdrop.contains("Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S"))
-        assertTrue("API < 31 须走软件模糊位图回退", backdrop.contains("rememberBlurredCoverBitmap("))
-        assertFalse("负自检：删掉回退调用后不得仍判正",
-            backdrop.replace("rememberBlurredCoverBitmap(", "").contains("rememberBlurredCoverBitmap("))
+        val hasSoftBlurFallback = { src: String -> src.contains("rememberBlurredCoverBitmap(") }
+        assertTrue("API < 31 须走软件模糊位图回退", hasSoftBlurFallback(backdrop))
+        assertFalse("负自检：删掉回退调用后同一判据必须判负",
+            hasSoftBlurFallback(backdrop.replace("rememberBlurredCoverBitmap(", "")))
         val blurFile = File(repoRoot, "app/src/main/java/com/nasmusic/tv/ui/components/CoverBackdropBlur.kt")
         assertTrue("软件模糊纯函数文件须存在", blurFile.isFile)
         assertTrue("须用 Coil 解码小图后做盒式模糊",

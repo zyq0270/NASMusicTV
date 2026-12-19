@@ -361,12 +361,13 @@ private fun platformLine(view: LxScriptView, stale: Boolean): String {
     val playableLabel = stringResource(R.string.lx_platform_playable)
     val doubtfulLabel = stringResource(R.string.lx_platform_doubtful)
     val deadLabel = stringResource(R.string.lx_platform_dead)
+    val testingLabel = stringResource(R.string.lx_platform_testing)
     return LxPlatformMap.lxSources
         .filter { source -> declared == null || source in declared }
         .joinToString(" · ") { source ->
             val status = view.platformOf(source)
             val token = when {
-                view.running && view.currentSource == source -> "⏳"
+                view.running && view.currentSource == source -> testingLabel
                 status == null -> "?"
                 status.verdict == LxPlatformVerdict.PLAYABLE ->
                     (status.container?.name ?: status.quality ?: playableLabel)
@@ -374,7 +375,7 @@ private fun platformLine(view: LxScriptView, stale: Boolean): String {
                 status.verdict == LxPlatformVerdict.DEAD -> deadLabel
                 else -> when (status.reason) {
                     LxFailReason.SKIPPED_BY_DEPTH -> "–"
-                    LxFailReason.BUDGET -> "⏳"
+                    LxFailReason.BUDGET -> testingLabel
                     else -> "?"
                 }
             }

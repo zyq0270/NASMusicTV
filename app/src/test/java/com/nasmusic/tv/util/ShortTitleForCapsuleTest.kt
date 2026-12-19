@@ -26,16 +26,36 @@ class ShortTitleForCapsuleTest {
     }
 
     @Test
-    fun `按 code point 截断 不把 emoji 截半`() {
-        // 2 汉字 + 1 个 emoji（占 2 个 char）= 3 个 code point，再接 4 字 ⇒ 共 7 个 code point
+    fun `按字素簇截断 不把 emoji 截半`() {
+        // 2 汉字 + 1 个 emoji（占 2 个 char）+ 4 字 ⇒ 共 7 个字素簇
         val mixed = "晴天" + "\uD83C\uDFB5" + "难舍难分"
         val out = shortTitleForCapsule(mixed)
-        assertEquals("晴天\uD83C\uDFB5难舍难…", out) // 前 6 个 code point: 晴 天 🎵 难 舍 难
-        assertEquals(7 + 1, out.length) // 6 个 code point（其中 emoji 占 2 char）+ 省略号
+        assertEquals("晴天\uD83C\uDFB5难舍难…", out) // 前 6 个字素簇: 晴 天 🎵 难 舍 难
+        assertEquals(7 + 1, out.length) // 6 个字素簇（其中 emoji 占 2 char）+ 省略号
+    }
+
+    @Test
+    fun `ZWJ 组合 emoji 与国旗按单个字素簇计数 不切裂`() {
+        val family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67\u200D\uD83D\uDC66" // 👨‍👩‍👧‍👦
+        assertEquals("$family…", shortTitleForCapsule("${family}abcdef", maxChars = 1))
+        val flag = "\uD83C\uDDE8\uD83C\uDDF3" // 🇨🇳
+        assertEquals("$flag$flag…", shortTitleForCapsule("$flag$flag$flag", maxChars = 2))
+    }
+
+    @Test
+    fun `组合音标不被拆开`() {
+        val eAcute = "e\u0301" // é（e + combining acute）
+        assertEquals("${eAcute}${eAcute}…", shortTitleForCapsule("${eAcute}${eAcute}xyz", maxChars = 2))
     }
 
     @Test
     fun `自定义 maxChars`() {
         assertEquals("难舍难…", shortTitleForCapsule("难舍难分分手", maxChars = 3))
+    }
+
+    @Test
+    fun `maxChars 非正数返回空串 不静默绕过上限`() {
+        assertEquals("", shortTitleForCapsule("难舍难分", maxChars = 0))
+        assertEquals("", shortTitleForCapsule("难舍难分", maxChars = -1))
     }
 }

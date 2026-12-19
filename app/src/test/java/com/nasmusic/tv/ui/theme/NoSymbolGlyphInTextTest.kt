@@ -1,5 +1,6 @@
 package com.nasmusic.tv.ui.theme
 
+import com.nasmusic.tv.testutil.SourceText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,8 +11,9 @@ import java.io.File
  * 图标位符号门禁（方案 §4.5 / E52；docs/ui-flat-redesign/FINAL-SPEC.md §8 最后一行）。
  *
  * 判据（与 `scripts/audit_ui_token_drift.py` 的 `SYMBOLS` 同源 —— 改一处必须同改另一处）：
- *  - `.kt`（`app/src/main/java/com/nasmusic/tv/ui` 下全部）：**只有字符串字面量内**出现图标位符号才算命中
- *    （注释 / KDoc 里的符号不是用户可见文案；该口径与审计脚本的 `symbols` 完全一致）。
+ *  - `.kt`（`app/src/main/java/com/nasmusic/tv/ui` 下全部）：**先剥注释**（行注释 / 块注释），
+ *    再只看双引号字符串字面量内的内容（注释 / KDoc 里的符号不是用户可见文案；
+ *    与审计脚本 `symbols` 口径一致）。ASCII 符号（`Aa`）按词边界匹配，`Aac` 不误报（审查 M8）。
  *  - `values/strings.xml` 与 `values-en/strings.xml`：**整行**扫描（XML 注释行同样算，先登记再改）。
  *
  * ⛔ 不追求"所有符号清零"——文案排版符 `→ ⇒ ① ② − ·` 留在 `LAYOUT_CHARS`，**不在**图标位集合里，
@@ -31,7 +33,7 @@ class NoSymbolGlyphInTextTest {
     /** 图标位符号（应换矢量图标）。逐条字符串字面量 —— 含非 BMP 字符，⛔ 不要用 "…".map { } 拆。 */
     private val iconGlyphs: List<String> = listOf(
         "♪", "♫", "▶", "⏮", "⏭", "⏸", "⏹", "♥", "♡", "☰", "⚠",
-        "✓", "✗", "✕", "✅", "❌", "⬇", "⇣",
+        "✓", "✗", "✕", "✅", "❌", "⬇", "⇣", "⏳",
         "🔒", "📭", "🧠", "⚡", "🎤", "🎬", "🖼", "🔊", "🔁", "↻", "●",
         "📂", "🔍", "🔃",
         "Aa",
@@ -100,19 +102,37 @@ class NoSymbolGlyphInTextTest {
 
     // ────────────────── 扫描内核（纯函数，注入自检直接喂它） ──────────────────
 
-    /** `.kt` 行：只看双引号字符串字面量内的内容（与审计脚本 `symbols` 口径一致）。 */
-    private fun scanKtLine(file: String, lineNo: Int, line: String, whitelist: Set<String>): List<Hit> {
-        val glyphsInLine = linkedSetOf<String>()
-        for (m in STRING_LITERAL.findAll(line)) {
-            val content = m.groupValues[1]
-            for (g in iconGlyphs) if (content.contains(g)) glyphsInLine += g
+    /**
+     * 单条符号在字符串内容里是否出现。
+     * ASCII 符号按词边界匹配（`Aa` 不得命中 `Aac`）；非 ASCII 符号直接包含匹配。
+     */
+    private fun glyphIn(content: String, glyph: String): Boolean =
+        if (glyph.all { it.code < 128 }) {
+            Regex("(?<![A-Za-z0-9])" + Regex.escape(glyph) + "(?![A-Za-z0-9])").containsMatchIn(content)
+        } else {
+            content.contains(glyph)
         }
-        return glyphsInLine.map { g -> Hit(file, lineNo, g, line.trim()) }.filter { it.id !in whitelist }
+
+    /** `.kt` 行：先剥注释，再看双引号字符串字面量内的内容（与审计脚本 `symbols` 口径一致）。 */
+    private fun scanKtLine(
+        file: String,
+        lineNo: Int,
+        line: String,
+        whitelist: Set<String>,
+        rawText: String = line,
+    ): List<Hit> {
+        val code = SourceText.stripComments(line)
+        val glyphsInLine = linkedSetOf<String>()
+        for (m in STRING_LITERAL.findAll(code)) {
+            val content = m.groupValues[1]
+            for (g in iconGlyphs) if (glyphIn(content, g)) glyphsInLine += g
+        }
+        return glyphsInLine.map { g -> Hit(file, lineNo, g, rawText.trim()) }.filter { it.id !in whitelist }
     }
 
     /** `strings.xml` 行：整行扫（XML 注释里的符号同样记一条，先登记再改）。 */
     private fun scanXmlLine(file: String, lineNo: Int, line: String, whitelist: Set<String>): List<Hit> =
-        iconGlyphs.filter { line.contains(it) }
+        iconGlyphs.filter { glyphIn(line, it) }
             .map { g -> Hit(file, lineNo, g, line.trim()) }
             .filter { it.id !in whitelist }
 
@@ -125,8 +145,10 @@ class NoSymbolGlyphInTextTest {
             .sortedBy { rel(it) }
             .forEach { f ->
                 val r = rel(f)
-                f.readLines(Charsets.UTF_8).forEachIndexed { i, line ->
-                    hits += scanKtLine(r, i + 1, line, whitelist)
+                val rawLines = f.readLines(Charsets.UTF_8)
+                val codeLines = SourceText.stripComments(rawLines.joinToString("\n")).split("\n")
+                rawLines.forEachIndexed { i, raw ->
+                    hits += scanKtLine(r, i + 1, codeLines.getOrElse(i) { "" }, whitelist, rawText = raw)
                 }
             }
         for (xr in xmlRel) {
@@ -175,10 +197,25 @@ class NoSymbolGlyphInTextTest {
             listOf("Aa"),
             scanKtLine("x.kt", 1, """label = "Aa 字号" """, none).map { it.glyph }
         )
+        // 审查 M9：⏳ 必须纳入判据
+        assertEquals(
+            listOf("⏳"),
+            scanKtLine("x.kt", 1, "val token = \"⏳\"", none).map { it.glyph }
+        )
+        // 审查 M8：ASCII 符号按词边界匹配，词内子串不误报
+        assertTrue(
+            "误报：Aac 被当成 Aa 图标位符号",
+            scanKtLine("x.kt", 1, """val s = "Aac 编码" """, none).isEmpty()
+        )
         // 负例：符号只在注释里（不是用户可见文案）不命中 —— 与审计脚本 symbols 口径一致
         assertTrue(
             "误报：注释里的符号不该命中",
             scanKtLine("x.kt", 1, "// ♪ 随机播放 · ▶ 播放", none).isEmpty()
+        )
+        // 审查 L7：注释里的带引号字符串同样不得命中
+        assertTrue(
+            "误报：行注释里的字符串字面量被命中",
+            scanKtLine("x.kt", 1, "// \"♪ 旧文案\"", none).isEmpty()
         )
         // 负例：纯文案不命中
         assertTrue(

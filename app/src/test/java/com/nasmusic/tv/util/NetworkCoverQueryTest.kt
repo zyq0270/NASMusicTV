@@ -52,4 +52,27 @@ class NetworkCoverQueryTest {
     fun `只有歌手时保留该查询`() {
         assertEquals(listOf("" to "张惠妹"), networkCoverQueryVariants("", "张惠妹"))
     }
+
+    @Test
+    fun `只剥尾部括号备注 标题中间的括号保留原样`() {
+        // 审查 L3：旧实现全局 replace 会把中间的括号也删掉
+        assertEquals("A (B) C", stripTrailingBracketNotes("A (B) C"))
+        assertEquals("听海", stripTrailingBracketNotes("听海 (Live)"))
+        // 多段连续尾部备注循环剥除
+        assertEquals("听海", stripTrailingBracketNotes("听海 (Live) (Remastered)"))
+        assertEquals("听海", stripTrailingBracketNotes("听海（现场版）（2024）"))
+    }
+
+    @Test
+    fun `不配对或嵌套括号不剥离`() {
+        assertEquals("听海 (Live", stripTrailingBracketNotes("听海 (Live"))
+        assertEquals("听海 (Live", stripTrailingBracketNotes("听海 (Live）"))
+        assertEquals("听海 (Live (2024))", stripTrailingBracketNotes("听海 (Live (2024))"))
+    }
+
+    @Test
+    fun `只有括号的标题不剥空`() {
+        // 剥空时回退原题，不产生空查询
+        assertEquals(listOf("(Live)" to "张惠妹"), networkCoverQueryVariants("(Live)", "张惠妹"))
+    }
 }

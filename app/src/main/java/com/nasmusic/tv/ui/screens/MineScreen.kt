@@ -122,9 +122,6 @@ fun MineScreen(
     onRemoveSongFromPlaylist: (String, String) -> Unit,
     onAddSongToPlaylist: (String, Song) -> Unit,
     // 功能入口（v1.12：队列/网盘/设置入口已收口到全局顶栏/底部导航/设置页）
-    onOpenQueue: () -> Unit = {},
-    onOpenNetdisk: () -> Unit = {},
-    onOpenSettings: () -> Unit = {},
     /** v1.12：歌单 tab 工具行「管理歌单」入口（跳 PlaylistManagement） */
     onOpenPlaylistManagement: () -> Unit = {},
     /** v1.12：下载 tab 数据源（DownloadRepository.getCompleted()） */
@@ -232,6 +229,8 @@ fun MineScreen(
                 onAddSongToPlaylist = { pickerSong = it },
                 onCreateClick = { showCreateDialog = true },
                 onOpenPlaylistManagement = onOpenPlaylistManagement,
+                onPushLocalPlaylists = onPushLocalPlaylists,
+                pushUnavailableReason = pushUnavailableReason,
                 downloadStates = downloadStates,
                 onDownloadSong = onDownloadSong,
                 onDeleteDownloadSong = onDeleteDownloadSong,
@@ -421,19 +420,6 @@ private fun FavoritesTabContent(
                         modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
                     )
                 }
-                Spacer(modifier = Modifier.width(FlatSpace.s2))
-                FocusableSurface(
-                    onClick = { onAddSongsToQueue(songs) },
-                    shape = FlatShape.sm,
-                    contentColor = NasMusicColors.TextPrimary,
-                ) {
-                    Text(
-                        text = stringResource(R.string.discover_add_queue),
-                        color = NasMusicColors.TextPrimary,
-                        fontSize = FontSize.button(),
-                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
-                    )
-                }
             }
         }
         if (songs.isEmpty()) {
@@ -564,6 +550,8 @@ private fun PlaylistsTabContent(
     onAddSongToPlaylist: (Song) -> Unit,
     onCreateClick: () -> Unit,
     onOpenPlaylistManagement: () -> Unit,
+    onPushLocalPlaylists: (() -> Unit)? = null,
+    pushUnavailableReason: String? = null,
     downloadStates: Map<String, DownloadState> = emptyMap(),
     onDownloadSong: (Song) -> Unit = {},
     onDeleteDownloadSong: ((Song) -> Unit)? = null,
@@ -583,6 +571,29 @@ private fun PlaylistsTabContent(
                 fontSize = FontSize.small(),
                 modifier = Modifier.weight(1f),
             )
+            // 审查 H7：恢复「推送到 NAS」入口（扁平化重写时丢失；设置页同一入口也恒禁用）。
+            if (onPushLocalPlaylists != null) {
+                FocusableSurface(
+                    onClick = onPushLocalPlaylists,
+                    shape = FlatShape.sm,
+                    contentColor = NasMusicColors.Primary,
+                ) {
+                    Text(
+                        text = stringResource(R.string.playlist_sync_push_to_nas),
+                        color = NasMusicColors.Primary,
+                        fontSize = FontSize.button(),
+                        modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
+                    )
+                }
+                Spacer(modifier = Modifier.width(FlatSpace.s2))
+            } else if (!pushUnavailableReason.isNullOrBlank()) {
+                Text(
+                    text = pushUnavailableReason,
+                    color = NasMusicColors.TextSecondary,
+                    fontSize = FontSize.small(),
+                    modifier = Modifier.padding(end = FlatSpace.s2),
+                )
+            }
             FocusableSurface(
                 onClick = onOpenPlaylistManagement,
                 shape = FlatShape.sm,

@@ -79,6 +79,7 @@ import com.nasmusic.tv.ui.components.focusRing
 import com.nasmusic.tv.ui.components.LocalFocusableContentColor
 import com.nasmusic.tv.ui.components.PHONE_TOUCH_TARGET
 import com.nasmusic.tv.ui.components.portraitTouchTarget
+import com.nasmusic.tv.ui.components.shouldShowFocusVisuals
 import com.nasmusic.tv.ui.theme.LocalUiMode
 import com.nasmusic.tv.ui.theme.pagePadding
 import com.nasmusic.tv.ui.theme.NasMusicBrushes
@@ -234,7 +235,8 @@ fun QueueScreen(
                     shape = CircleShape,
                     contentColor = NasMusicColors.Primary
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    // 审查 M10：FocusableSurface 内部 Box 无 contentAlignment，调用方必须 fillMaxSize()
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
@@ -341,6 +343,9 @@ private fun QueueListPane(
                     // 外层 Box(focusGroup) 承载背景/边框/缩放，onFocusChanged 用 hasFocus 追踪子树焦点
                     // 内部 Row 用兄弟级排列：左侧歌曲内容(clickable) + 右侧操作按钮
                     var isRowFocused by remember { mutableStateOf(false) }
+                    // 审查 M15：焦点视觉只在按键导航设备上生效（触摸点按后不残留焦点环/指示条）
+                    val showFocusVisuals = shouldShowFocusVisuals()
+                    val rowFocusVisual = isRowFocused && showFocusVisuals
 
                     Box(
                         modifier = Modifier
@@ -349,8 +354,8 @@ private fun QueueListPane(
                             .clip(FlatShape.xs)
                             .background(Color.Transparent)
                             .onFocusChanged { state -> isRowFocused = state.hasFocus }
-                            .flatFocusBar(visible = isRowFocused, color = NasMusicColors.FocusRing)
-                            .focusRing(shape = FlatShape.xs, color = NasMusicColors.FocusRing, visible = isRowFocused)
+                            .flatFocusBar(visible = rowFocusVisual, color = NasMusicColors.FocusRing)
+                            .focusRing(shape = FlatShape.xs, color = NasMusicColors.FocusRing, visible = rowFocusVisual)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().height(if (isPhonePortrait) 72.dp else 100.dp).padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
@@ -474,7 +479,7 @@ private fun QueueItemActionMenu(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                .clip(RoundedCornerShape(topStart = FlatSpace.s4, topEnd = FlatSpace.s4))
                 .background(NasMusicColors.Surface)
                 .padding(vertical = FlatSpace.s3),
         ) {
@@ -579,6 +584,8 @@ fun QueueActionButton(text: String, onClick: () -> Unit, icon: androidx.compose.
 private fun MoveButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit) {
     // 使用 Box + focusable + clickable 替代 FocusableSurface，确保在 focusGroup 内可独立聚焦
     var isFocused by remember { mutableStateOf(false) }
+    val showFocusVisuals = shouldShowFocusVisuals()
+    val focusVisual = isFocused && showFocusVisuals
 
     Box(
         modifier = Modifier
@@ -587,14 +594,14 @@ private fun MoveButton(icon: ImageVector, contentDescription: String, onClick: (
             .onFocusChanged { state -> isFocused = state.isFocused }
             .focusable()
             .clickable { onClick() }
-            .focusRing(shape = FlatShape.xs, color = NasMusicColors.FocusRing, visible = isFocused)
+            .focusRing(shape = FlatShape.xs, color = NasMusicColors.FocusRing, visible = focusVisual)
             .padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s2),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = if (isFocused) NasMusicColors.Primary else NasMusicColors.TextPrimary,
+            tint = if (focusVisual) NasMusicColors.Primary else NasMusicColors.TextPrimary,
             modifier = Modifier.size(FlatIconSize.medium)
         )
     }

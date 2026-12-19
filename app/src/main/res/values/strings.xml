@@ -466,6 +466,7 @@
     <string name="lx_platform_doubtful">可疑</string>
     <string name="lx_platform_dead">不可用</string>
     <string name="lx_platform_untested">未测</string>
+    <string name="lx_platform_testing">测试中</string>
     <string name="lx_reason_auth">该平台需作者授权</string>
     <string name="lx_reason_not_found">直链已失效，脚本模板可能过期</string>
     <string name="lx_reason_rate">请求过于频繁，稍后再试</string>

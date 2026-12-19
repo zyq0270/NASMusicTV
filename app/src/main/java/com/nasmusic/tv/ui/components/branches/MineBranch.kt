@@ -116,10 +116,6 @@ internal fun MineBranch(
                         onPlayPlaylist = { playlist -> viewModel.playLocalPlaylist(playlist) },
                         onRemoveSongFromPlaylist = { playlistId, songId -> viewModel.playlistVM.removeSongFromPlaylist(playlistId, songId) },
                         onAddSongToPlaylist = { playlistId, song -> viewModel.playlistVM.addSongToPlaylist(playlistId, song) },
-                        // 功能入口（手机端底部导航未覆盖：队列 / 网盘 / 设置）
-                        onOpenQueue = { viewModel.navVM.navigateTo(Screen.Queue) },
-                        onOpenNetdisk = { viewModel.navVM.navigateTo(Screen.Netdisk) },
-                        onOpenSettings = { viewModel.navVM.navigateTo(Screen.Settings) },
                         onPushLocalPlaylists = if (canPushPlaylists) ({
                             if (!playlistSyncState.busy) {
                                 playlistSyncVM.prepare()
@@ -131,8 +127,8 @@ internal fun MineBranch(
                         downloadStates = songDownloadStates,
                         onDownloadSong = { song -> viewModel.downloadVM.downloadSong(song) },
                         onDeleteDownloadSong = { song ->
+                            // 审查 M12：deleteDownload 内部落库后自行刷新列表，这里不再立即刷新（避免查询早于删除）
                             viewModel.downloadVM.deleteDownload(song)
-                            viewModel.downloadVM.refreshDownloadedSongs()
                         },
                         // 歌单导入（阶段5）
                         songReachability = songReachability,

@@ -727,6 +727,9 @@ private fun SongRowModeCompact(
     focusRequester: FocusRequester?
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    // 审查 M15：焦点视觉只在按键导航设备上生效（触摸点按后不残留焦点环/指示条）
+    val showFocusVisuals = shouldShowFocusVisuals()
+    val focusVisual = isFocused && showFocusVisuals
 
     Box(
         modifier = Modifier
@@ -734,11 +737,11 @@ private fun SongRowModeCompact(
             .clip(FlatShape.xs)
             .background(Color.Transparent)
             .onFocusChanged { state -> isFocused = state.hasFocus }
-            .flatFocusBar(visible = isFocused, color = NasMusicColors.FocusRing)
+            .flatFocusBar(visible = focusVisual, color = NasMusicColors.FocusRing)
             .focusRing(
                 shape = FlatShape.xs,
                 color = NasMusicColors.FocusRing,
-                visible = isFocused,
+                visible = focusVisual,
             )
             .then(
                 if (focusRequester != null) Modifier.focusRequester(focusRequester)

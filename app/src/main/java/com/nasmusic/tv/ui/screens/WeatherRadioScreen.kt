@@ -68,6 +68,8 @@ fun WeatherRadioScreen(
     onPlaySong: (Song, Int) -> Unit,
     onPlayAll: () -> Unit,
     onSwitchMood: (WeatherMood) -> Unit,
+    /** 审查 M11：「换一批」= 按当前 mood 重新生成（不能复用 onSwitchMood，同 mood 会早退）。 */
+    onRefreshMood: () -> Unit = {},
     onBack: () -> Unit,
     downloadStates: Map<String, DownloadState> = emptyMap(),
     onDownloadSong: (Song) -> Unit = {},
@@ -128,9 +130,9 @@ fun WeatherRadioScreen(
                     }
                 }
                 Spacer(modifier = Modifier.width(FlatSpace.s2))
-                // 「换一批」= 按当前 mood 重新生成队列
+                // 「换一批」= 按当前 mood 重新生成队列（审查 M11：独立回调，不再走同 mood 会早退的 onSwitchMood）
                 FocusableSurface(
-                    onClick = { onSwitchMood(currentMood) },
+                    onClick = { onRefreshMood() },
                     shape = FlatShape.sm,
                     animationDurationMs = FlatMotion.STANDARD,
                     contentColor = NasMusicColors.TextPrimary,

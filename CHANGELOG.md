@@ -10,14 +10,19 @@
 
 ### Fixed
 
-- 写真档（沉浸模式 PHOTO 样式）逐字模式歌词看不见逐字推进：`PhotoLyricsTheme` 把 `primary` 与 `karaokeHighlight` 都抹成同一个暖橙（当前行底色 = 已唱色）⇒ 看起来总是逐行；新增 `photoSungColor(accent)`（向白提亮 45%）作已唱色，未唱底色仍为暖橙。
+- 写真档（沉浸模式 PHOTO 样式）逐字模式歌词看不见逐字推进：`PhotoLyricsTheme` 把 `primary` 与 `karaokeHighlight` 都抹成同一个暖橙（当前行底色 = 已唱色）⇒ 看起来总是逐行；新增 `photoSungColor(accent)`（向白提亮 95%，与未唱色对比度 ≥ 3:1）作已唱色，未唱底色仍为暖橙。
 - 手机竖屏首页 Hero（当前播放块）的「播放」「队列」按钮改为只留图标（文案会折行），语义走 contentDescription、触摸目标走 portraitTouchTarget；TV / 手机横屏保持图标 + 文字不变。
 - 电视实测（同版本内修复）：T2 pill（频谱 / K歌 / MTV）焦点外框偏下 —— ModePill 内容 Row 未填满 44dp 高度、被 FocusableSurface 内层 Box 摆到顶边；改 `fillMaxHeight()` 后垂直居中。
 - 电视实测（同版本内修复）：封面焦点框右侧/下侧多一块 —— 旧外框 = 300+40dp（内层 Box 又贴左上）；改为外框与封面同 300dp，3dp 焦点环向内描边正好圈住封面。
 - 电视实测（同版本内修复）：沉浸页背景虚化在电视（API 22）无效（`Modifier.blur` 在 API < 31 是 no-op）→ 新增 `CoverBackdropBlur`（小图解码 + 软件盒式模糊 + 全屏拉伸）作为回退；API 31+ 仍用 `Modifier.blur`。
-- 电视实测（同版本内修复）：主界面右上角播放胶囊歌曲名总长限制 —— 超过 6 个字符只保留前 6 个 + `…`（按 code point 截断，不拆半 emoji；`util/ShortTitleForCapsule.kt`）。
+- 电视实测（同版本内修复）：主界面右上角播放胶囊歌曲名总长限制 —— 超过 6 个字符只保留前 6 个 + `…`（按字素簇截断，不拆裂 emoji / 国旗 / 组合音标；`util/ShortTitleForCapsule.kt`）。
 - 「重新搜索歌词与封面」只搜到歌词、封面搜不到：封面联动原本被 `lyrics != null` 门控（歌词未搜到 / 抛错就不搜封面，还会清掉已有网络封面），网络歌曲也被挡掉 → 改为与歌词**解耦**，切到在线时必定搜封面。
-- 封面检索改多级兜底：Meting 端点链 → 主艺人名 / 去括号标题变体 → iTunes Search `searchTrack` → iTunes 专辑 `searchAlbum`；Meting `searchCoverUrl` 改为取首个带 pic 的结果而不是首条结果。
+- 封面检索改多级兜底：Meting 端点链 → 主艺人名 / 去括号标题变体 → iTunes Search `searchTrack` → iTunes 专辑 `searchAlbum`；Meting `searchCoverUrl` 改为取首个带 pic 的结果而不是首条结果；逐端点兜底并在整条链加总超时。
+- 天气电台「换一批」点击无反应修复（按当前心情重新生成队列）；下载完成后「我的 → 下载」列表即时刷新，删除后不再残留旧条目。
+- 队列页播放/暂停图标居中；队列行在触摸设备点按后不再残留焦点环。
+- 设置 → 来源的「推送到 NAS」入口恢复（后端支持时可用）；我的 → 收藏移除重复的「加入队列」按钮。
+- 艺术家详情的兜底专辑卡片补封面与曲目数；歌词来源快速切换时旧结果不再覆盖当前歌词。
+- E59 林溪木屋：WebView 关掉本地文件/内容访问并拦截外链导航、让出遥控器焦点、竖屏/窄画幅镜头预设、按画质档位调整渲染像素比、去掉每帧多余的两次渲染。
 
 ## [v2.40.2] - 2026-12-19
 

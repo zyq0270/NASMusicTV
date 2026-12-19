@@ -10,6 +10,8 @@
 # - ⛔ 这是"待办清单"不是"永久豁免"：Phase 1/2 改掉一处就删一条。
 # - 由 `python scripts/audit_ui_token_drift.py --emit-whitelist <目录>` 生成，勿手改格式。
 
+# 动态形状参数：CoverImage 的 cornerRadius 是公开参数（调用方传 4/8/16/80.dp），保留动态形状
+app/src/main/java/com/nasmusic/tv/ui/components/common/CoverImage.kt|rounded|val shape = RoundedCornerShape(cornerRadius)
 app/src/main/java/com/nasmusic/tv/ui/theme/FlatTokens.kt|rounded|val lg   = RoundedCornerShape(20.dp)             // 大容器（设置侧栏、对话框）
 app/src/main/java/com/nasmusic/tv/ui/theme/FlatTokens.kt|rounded|val md   = RoundedCornerShape(14.dp)             // 卡片、弹层（半径档，不属 4dp 栅格）
 app/src/main/java/com/nasmusic/tv/ui/theme/FlatTokens.kt|rounded|val none = RoundedCornerShape(0.dp)              // 通栏条、分隔

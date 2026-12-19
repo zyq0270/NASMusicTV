@@ -57,7 +57,20 @@ internal fun ArtistDetailBranch(
                         if (matched.isNotEmpty()) matched
                         else artistSongs.mapNotNull { it.album?.takeIf { a -> a.isNotBlank() } }
                             .distinct()
-                            .map { com.nasmusic.tv.data.model.Album(id = "artist_album_$it", name = it, artist = name) }
+                            .map { albumName ->
+                                // 审查 L9：兜底合成专辑补封面与曲目数（取该专辑歌曲的首个封面），
+                                // 避免点进专辑详情时封面/曲目为空
+                                val songsOfAlbum = artistSongs.filter { it.album == albumName }
+                                com.nasmusic.tv.data.model.Album(
+                                    id = "artist_album_$albumName",
+                                    name = albumName,
+                                    artist = name,
+                                    coverUrl = songsOfAlbum.firstNotNullOfOrNull { s ->
+                                        s.coverUrl?.takeIf { it.isNotBlank() }
+                                    },
+                                    songCount = songsOfAlbum.size,
+                                )
+                            }
                     }
                     // 详情三态：按当前歌手名从 ViewModel 的按名状态中取值。
                     val detailLoading by viewModel.artistDetailLoading.collectAsState(initial = emptySet())

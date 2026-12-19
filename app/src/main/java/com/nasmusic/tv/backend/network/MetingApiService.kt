@@ -732,10 +732,31 @@ class MetingApiService(
         // ⚠️ 条件是**两个都空**才短路：title 空但 artist 非空时 keyword 仍非空，
         // 那是合法的「只有歌手名」补封面查询，⛔ 不得挡掉。
         if (title.isBlank() && artist.isBlank()) return null
-        val keyword = if (artist.isNotBlank()) "$title $artist" else title
-        val items = searchViaEndpoints(keyword)
-        // 首项没有 pic 时不要直接判无：Meting 部分源的搜索结果里只有部分条目带封面
-        return items.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl
+        // 审查 L3：过滤空段再拼接，避免「只有歌手」变体拼出前导空格（" 张惠妹"）降低命中
+        val keyword = listOf(title.trim(), artist.trim()).filter { it.isNotBlank() }.joinToString(" ")
+        // 审查 H3：端点级兜底 —— 首个非空端点里可能所有条目都没有 pic（Meting 部分源如此），
+        // 旧实现 searchViaEndpoints 拿到首个非空端点就返回 ⇒ searchCoverUrl 直接 null，
+        // 其余端点永远不被尝试。现在逐端点找「首个带封面的结果」，找到才返回；
+        // 端点返回了结果但无 pic 不记失败（合法响应），继续下一个端点。
+        return withContext(Dispatchers.IO) {
+            val endpoints = buildEndpointFallbackOrder(baseUrl)
+            for ((index, endpoint) in endpoints.withIndex()) {
+                val outcome = searchWithEndpoint(keyword, endpoint)
+                if (outcome.songs.isNotEmpty()) {
+                    endpointHealth.markSuccess(endpoint)
+                    val cover = outcome.songs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl
+                    if (cover != null) {
+                        AppLog.d(DIAG, "searchCoverUrl: endpoint[$index] hit")
+                        return@withContext cover
+                    }
+                    AppLog.d(DIAG, "searchCoverUrl: endpoint[$index] has results but no pic, trying next")
+                } else if (outcome.failed) {
+                    endpointHealth.markFailure(endpoint)
+                }
+            }
+            AppLog.wThrottled(DIAG, "searchCoverUrl: all endpoints failed or no pic")
+            null
+        }
     }
 
     /**

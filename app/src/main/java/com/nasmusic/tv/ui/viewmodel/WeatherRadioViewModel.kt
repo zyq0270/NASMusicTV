@@ -200,6 +200,34 @@ class WeatherRadioViewModel(
     }
 
     /**
+     * 「换一批」：按**当前 mood** 重新生成队列（审查 M11）。
+     *
+     * 与 [switchWeatherMood] 的区别：不因 mood 相同而早退，也不清空已见集合
+     * （保留跨构建去重，反复换一批仍只出新歌）；只递增世代号作废在途旧构建。
+     */
+    fun refreshWeatherMood() {
+        val mood = _currentWeatherMood.value
+        viewModelScope.launch {
+            _weatherLoading.value = true
+            try {
+                // 与 startNewMoodGeneration 同在主线程；这里只 +1 作废旧结果、不清空 seenKeys
+                val generation = ++moodGeneration
+                val mgr = weatherRadioManagerRefreshed()
+                val queue = buildWeatherRadioDeduped(mgr, mood, _weatherData.value)
+                if (generation == moodGeneration) _weatherRadioQueue.value = queue
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.e("WeatherRadioViewModel", "refreshWeatherMood failed", e)
+                _weatherError.value = getApplication<Application>().getString(
+                    R.string.weather_switch_mood_error, e.message?.take(50)
+                )
+            } finally {
+                _weatherLoading.value = false
+            }
+        }
+    }
+
+    /**
      * 构建天气电台并跨构建去重（「换一批」）。
      *
      * 每次候选都重新构建一次电台（NAS 匹配与网络搜索结果已打乱，故每次基础集合不同），

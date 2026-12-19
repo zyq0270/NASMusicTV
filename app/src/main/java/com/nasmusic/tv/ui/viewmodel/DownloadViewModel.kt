@@ -289,6 +289,7 @@ class DownloadViewModel(
                 app.localMusicRepository.deleteByStorageType(StorageType.DOWNLOAD.name)
                 onLocalSongsChanged?.invoke()
                 _downloadStats.value = DownloadStats()
+                refreshDownloadedSongs()
                 return@launch
             }
 
@@ -334,6 +335,7 @@ class DownloadViewModel(
 
             // 刷新下载统计
             _downloadStats.value = DownloadStats()
+            refreshDownloadedSongs()
         }
     }
 
@@ -398,6 +400,9 @@ class DownloadViewModel(
 
             // 刷新下载统计
             _downloadStats.value = app.downloadRepository.getDownloadStats()
+
+            // 审查 M12：删除落库后再刷新「我的 → 下载」列表（原调用方删完立刻刷新有竞态）
+            refreshDownloadedSongs()
         }
     }
 

@@ -590,7 +590,8 @@ fun NowPlayingScreen(
                                 ModePill(
                                     icon = Icons.Filled.Movie,
                                     label = "MTV",
-                                    onClick = { if (mvAvailable) onEnterMv() },
+                                    // 审查 L10：不可用时为 null ⇒ 不参与 D-Pad 焦点遍历（原为可聚焦但点了无反应）
+                                    onClick = if (mvAvailable) onEnterMv else null,
                                     dimmed = !mvAvailable,
                                 )
                             }
@@ -1451,18 +1452,11 @@ private fun SourceTag(
 private fun ModePill(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
-    onClick: () -> Unit,
+    // 审查 L10：null = 不可用（不渲染为可聚焦节点，同 SourceTag 的 onClick == null 分叉）
+    onClick: (() -> Unit)?,
     dimmed: Boolean = false,
 ) {
-    FocusableSurface(
-        onClick = onClick,
-        modifier = Modifier
-            .height(portraitTouchTarget(44.dp))
-            .alpha(if (dimmed) 0.4f else 1f),
-        shape = FlatShape.pill,
-        animationDurationMs = FlatMotion.QUICK,
-        contentColor = NasMusicColors.TextPrimary,
-    ) {
+    val content: @Composable () -> Unit = {
         Row(
             // 2026-12-19 电视实测反馈：焦点外框偏下 —— FocusableSurface 的内层 Box 默认
             // 左上对齐（TopStart），未填满高度的 Row 会贴在顶边 ⇒ 文字/图标不居中。
@@ -1484,6 +1478,28 @@ private fun ModePill(
                 maxLines = 1,
             )
         }
+    }
+    if (onClick == null) {
+        Box(
+            modifier = Modifier
+                .height(portraitTouchTarget(44.dp))
+                .alpha(if (dimmed) 0.4f else 1f),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
+        return
+    }
+    FocusableSurface(
+        onClick = onClick,
+        modifier = Modifier
+            .height(portraitTouchTarget(44.dp))
+            .alpha(if (dimmed) 0.4f else 1f),
+        shape = FlatShape.pill,
+        animationDurationMs = FlatMotion.QUICK,
+        contentColor = NasMusicColors.TextPrimary,
+    ) {
+        content()
     }
 }
 
@@ -2649,7 +2665,7 @@ private fun PortraitInfoOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 420.dp)
-                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                .clip(RoundedCornerShape(topStart = FlatSpace.s4, topEnd = FlatSpace.s4))
                 .background(NasMusicColors.Surface)
                 .verticalScroll(rememberScrollState())
                 .padding(FlatSpace.s4),
@@ -2691,7 +2707,7 @@ private fun PortraitMoreMenu(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                .clip(RoundedCornerShape(topStart = FlatSpace.s4, topEnd = FlatSpace.s4))
                 .background(NasMusicColors.Surface)
                 .padding(vertical = FlatSpace.s3),
         ) {
