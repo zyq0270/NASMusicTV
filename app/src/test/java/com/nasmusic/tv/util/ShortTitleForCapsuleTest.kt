@@ -58,4 +58,28 @@ class ShortTitleForCapsuleTest {
         assertEquals("", shortTitleForCapsule("难舍难分", maxChars = 0))
         assertEquals("", shortTitleForCapsule("难舍难分", maxChars = -1))
     }
+
+    /** M5（2026-12-20 审查）：Hangul 初声 + 中声按单个字素簇计数（GB6/GB7）。 */
+    @Test
+    fun `Hangul 初声与中声按单个字素簇计数`() {
+        val ga = "\u1100\u1161" // ᄀ + ᅡ
+        val na = "\u1102\u1161" // ᄂ + ᅡ
+        assertEquals("$ga$na…", shortTitleForCapsule("$ga${na}abc", maxChars = 2))
+    }
+
+    /** M5：ZWJ 后恰为国旗时整面并入，截断不得把国旗拆成两半。 */
+    @Test
+    fun `ZWJ 后的国旗整面并入不被截断拆裂`() {
+        val man = "\uD83D\uDC68"
+        val cn = "\uD83C\uDDE8\uD83C\uDDF3"
+        val us = "\uD83C\uDDFA\uD83C\uDDF8"
+        assertEquals("$man\u200D$cn$us…", shortTitleForCapsule("$man\u200D$cn${us}xyz", maxChars = 2))
+    }
+
+    /** M5：肤色修饰 + ZWJ + 第二段 emoji（👩🏽‍💻）整体是一个字素簇。 */
+    @Test
+    fun `肤色修饰与 ZWJ 组合的 emoji 按单个簇计数`() {
+        val womanTechnologist = "\uD83D\uDC69\uD83C\uDFFD\u200D\uD83D\uDCBB"
+        assertEquals("$womanTechnologist…", shortTitleForCapsule("${womanTechnologist}xyz", maxChars = 1))
+    }
 }

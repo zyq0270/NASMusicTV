@@ -70,7 +70,8 @@ fun CoverImage(
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                onLoading = { _ -> loadFailed = false },
+                // L4（2026-12-20 审查）：⛔ 不在 onLoading 里复位 —— crossfade / 重组期间
+                // onLoading 会让已显示的 ♪ 先撤掉再重画（灰块闪一下）。只在成功时清失败态。
                 onSuccess = { _ -> loadFailed = false },
                 onError = { _ -> loadFailed = true },
             )

@@ -126,7 +126,9 @@ class DownloadViewModel(
             val completed = withContext(Dispatchers.IO) { repo.getCompleted() }
             _downloadedSongs.value = completed.map { e ->
                 Song(
-                    id = e.songId.ifBlank { e.songKey },
+                    // M4（2026-12-20 审查）：songKey 回退值可能带档位后缀（ntwk_meting_x:q320），
+                    // 直接当 Song.id 会让收藏心形永远对不上，还会把非法 id 写进收藏。
+                    id = e.songId.ifBlank { e.songKey.replace(Regex(":q\\d+$"), "") },
                     title = e.title,
                     artist = e.artist,
                     album = e.album,
@@ -330,23 +332,32 @@ class DownloadViewModel(
                 playerManager.pause()
             }
 
+            var allFilesDeleted = true
             targets.forEach { entity ->
                 // 2. H2（第二轮）：走 manager.delete() 统一做「删文件 + 删库 + 清内存 Map
                 //    + 回收空目录」。原实现只删库/删文件，downloadStates 仍留 Completed ⇒
                 //    幽灵 ✓、同档位无法重下、下载 tab 与曲库列表状态不一致。
-                app.songDownloadManager.delete(entity.songKey)
+                // L6（2026-12-20 审查）：返回 false 表示文件没删掉 —— 不能谎报「已删除」，
+                // 也不该把 local_songs 记录删掉（否则残留文件下次扫描又成孤儿）。
+                val deleted = app.songDownloadManager.delete(entity.songKey)
+                if (!deleted) allFilesDeleted = false
                 // 3. 从 local_songs 移除（path 存的是 "file://..." URI，需加前缀匹配；
                 //    manager.delete 不负责 local_songs）
-                entity.audioPath?.let { path ->
-                    app.localMusicRepository.removeByPaths(listOf("file://$path"))
+                if (deleted) {
+                    entity.audioPath?.let { path ->
+                        app.localMusicRepository.removeByPaths(listOf("file://$path"))
+                    }
                 }
             }
 
             // 5. 刷新内存
             onLocalSongsChanged?.invoke()
 
-            // 6. 提示
-            val msg = getApplication<Application>().getString(R.string.download_deleted, song.title)
+            // 6. 提示（有任何文件没删掉时明确告知，而不是一律「已删除」）
+            val msg = getApplication<Application>().getString(
+                if (allFilesDeleted) R.string.download_deleted else R.string.download_delete_partial,
+                song.title,
+            )
             showMessage(msg)
 
             // 刷新下载统计

@@ -339,6 +339,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         const val COVER_SEARCH_TOTAL_TIMEOUT_MS = 15_000L
         /** H4（第二轮）：单个变体的 Meting 阶段封顶。5 端点 × 3s 会吃满总预算，iTunes 永远拿不到机会。 */
         const val METING_STAGE_TIMEOUT_MS = 6_000L
+
+        /** H1（2026-12-20 审查）：单次 iTunes 查询封顶 —— iTunes 自身超时是 10s 级，不封顶会挤掉后续变体。 */
+        const val ITUNES_STAGE_TIMEOUT_MS = 3_000L
+
     }
 
     /** 头像解析结果：URL + 来源等级（等级决定能否落盘 / 能否被兜底图覆盖）。 */
@@ -5540,9 +5544,22 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         // 避免一次点击长时间占住协程；超时/取消统一返回 null（外层还会做代际校验）。
         // H4（第二轮）：改为「按变体交叉」并给 Meting 阶段单独封顶。原实现先跑完所有变体的
         // Meting（单变体 5 端点 × 3s ≈ 15s）才轮到 iTunes，端点超时场景下兜底恒失效。
+        // M3（2026-12-20 复审）：先从总预算里扣掉**固定的专辑级预留**，剩余才在变体间分配。
+        // 旧算法预留 = queriesLeft×1500，而 iTunes 单次预算 = remaining/queriesLeft，两个口径不一致；
+        // N≥2 且各阶段跑满时 15s 会被变体吃光，末级专辑查询虽拿到 400ms 下限也必被外层取消。
+        val startNanos = System.nanoTime()
+        val albumReserveMs = if (song.album.isBlank()) 0L else ITUNES_STAGE_TIMEOUT_MS
+        val remainingForVariants = { (coverSearchRemainingMs(startNanos) - albumReserveMs).coerceAtLeast(0L) }
         return withTimeoutOrNull(COVER_SEARCH_TOTAL_TIMEOUT_MS) {
-            for ((title, artist) in queries) {
-                val metingCover = withTimeoutOrNull(METING_STAGE_TIMEOUT_MS) {
+            queries.forEachIndexed { index, query ->
+                val title = query.first
+                val artist = query.second
+                val queriesLeft = (queries.size - index).coerceAtLeast(1)
+                // 每个变体只拿「变体池 / 剩余变体数」，再对半分给 Meting 与 iTunes。
+                // 剩余不足时直接跳过该级，不再放行一个必被外层超时取消的调用。
+                val variantBudget = remainingForVariants() / queriesLeft
+                val metingBudget = (variantBudget / 2).coerceAtMost(METING_STAGE_TIMEOUT_MS)
+                val metingCover = if (metingBudget <= 0L) null else withTimeoutOrNull(metingBudget) {
                     try {
                         meting.searchCoverUrl(title, artist)?.takeIf { it.isNotBlank() }
                     } catch (e: Exception) {
@@ -5552,28 +5569,44 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
                     }
                 }
                 if (metingCover != null) return@withTimeoutOrNull metingCover
-                try {
-                    itunes.searchTrack(title, artist)?.takeIf { it.isNotBlank() }
-                        ?.let { return@withTimeoutOrNull it }
-                } catch (e: Exception) {
-                    e.rethrowIfCancellation()
-                    AppLog.w("NASMusic", "searchNetworkCover itunes failed: ${e.message?.take(60)}")
+                // iTunes 级：基于当前剩余池重新均分，专辑预留始终不参与分配
+                val itunesBudget = (remainingForVariants() / queriesLeft)
+                    .coerceAtMost(ITUNES_STAGE_TIMEOUT_MS)
+                val itunesHit = if (itunesBudget <= 0L) null else withTimeoutOrNull(itunesBudget) {
+                    try {
+                        itunes.searchTrack(title, artist)?.takeIf { it.isNotBlank() }
+                    } catch (e: Exception) {
+                        e.rethrowIfCancellation()
+                        AppLog.w("NASMusic", "searchNetworkCover itunes failed: ${e.message?.take(60)}")
+                        null
+                    }
                 }
+                if (itunesHit != null) return@withTimeoutOrNull itunesHit
             }
             if (song.album.isNotBlank()) {
                 val leadArtist = ArtistSplitter.split(song.artist).firstOrNull()?.trim().orEmpty()
-                try {
-                    itunes.searchAlbum(song.album.trim(), leadArtist.ifBlank { song.artist.trim() })
-                        ?.takeIf { it.isNotBlank() }
-                        ?.let { return@withTimeoutOrNull it }
-                } catch (e: Exception) {
-                    e.rethrowIfCancellation()
-                    AppLog.w("NASMusic", "searchNetworkCover itunes album failed: ${e.message?.take(60)}")
+                // 末级专辑查询独占预留窗口；变体段永远不消耗这部分预算。
+                val albumBudget = coverSearchRemainingMs(startNanos)
+                    .coerceAtMost(ITUNES_STAGE_TIMEOUT_MS)
+                val albumHit = if (albumBudget <= 0L) null else withTimeoutOrNull(albumBudget) {
+                    try {
+                        itunes.searchAlbum(song.album.trim(), leadArtist.ifBlank { song.artist.trim() })
+                            ?.takeIf { it.isNotBlank() }
+                    } catch (e: Exception) {
+                        e.rethrowIfCancellation()
+                        AppLog.w("NASMusic", "searchNetworkCover itunes album failed: ${e.message?.take(60)}")
+                        null
+                    }
                 }
+                if (albumHit != null) return@withTimeoutOrNull albumHit
             }
             null
         }
     }
+
+    /** 封面兜底链距总预算截止的剩余毫秒（H1：预算必须按实际耗时动态分配）。 */
+    private fun coverSearchRemainingMs(startNanos: Long): Long =
+        COVER_SEARCH_TOTAL_TIMEOUT_MS - (System.nanoTime() - startNanos) / 1_000_000L
 
     /**
      * 重新搜索歌词与封面（真机反馈 2026-12-19）。

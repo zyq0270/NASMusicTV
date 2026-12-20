@@ -10,7 +10,9 @@ import com.nasmusic.tv.util.NetAddressGuard
 import com.nasmusic.tv.util.readBodyLimited
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -336,9 +338,17 @@ class MetingApiService(
      */
     private val endpointHealth = MetingEndpointHealth()
 
-    /** 设置页健康徽标取快照（方案 §4B）：url 先归一化，与统计键一致。 */
-    internal fun endpointStatus(url: String): com.nasmusic.tv.backend.network.MetingEndpointHealth.Status =
-        endpointHealth.statusOf(url.trim().trimEnd('/'))
+    /**
+     * 设置页健康徽标取快照（方案 §4B）：url 先归一化，与统计键一致。
+     *
+     * M2（2026-12-20 审查）：`coverPurpose = true` 查封面链独立桶 —— 封面链已冷却而通用桶
+     * 仍 HEALTHY 时，只查通用桶会让用户在设置页看到「正常」却一直搜不到封面。
+     */
+    internal fun endpointStatus(
+        url: String,
+        coverPurpose: Boolean = false,
+    ): com.nasmusic.tv.backend.network.MetingEndpointHealth.Status =
+        endpointHealth.statusOf(url.trim().trimEnd('/'), coverPurpose)
 
     private fun buildEndpointFallbackOrder(
         currentBase: String,
@@ -365,7 +375,12 @@ class MetingApiService(
      *
      * 供 search() 在多端点 fallback 流程中调用。
      */
-    private fun searchWithEndpoint(keyword: String, endpoint: String): EndpointSearchOutcome {
+    private fun searchWithEndpoint(
+        keyword: String,
+        endpoint: String,
+        /** M4：把本次阻塞 Call 绑定到调用方协程，取消时由 invokeOnCompletion 主动 cancel。 */
+        onCallCreated: (okhttp3.Call) -> Unit = {}
+    ): EndpointSearchOutcome {
         val server = serverProvider()
         return try {
             val url = "$endpoint?server=${enc(server)}&type=search&id=${URLEncoder.encode(keyword, "UTF-8")}"
@@ -378,6 +393,7 @@ class MetingApiService(
             // 3s 预算包不住它。给这次 call 设 3s 超时，让底层阻塞调用真正可中断，
             // 5 端点串行最长从 75s 降到 ~15s。
             val call = client.newCall(request)
+            onCallCreated(call)
             call.timeout().timeout(SEARCH_CALL_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
             call.execute().use { response ->
                 // I4-02：搜索响应可能是整页 HTML 错误页/超大正文，body?.string() 无上限读入会 OOM。
@@ -746,8 +762,17 @@ class MetingApiService(
         // 通用桶不受影响，歌词/播放链口径保持不变。
         return withContext(Dispatchers.IO) {
             val endpoints = buildEndpointFallbackOrder(baseUrl, coverPurpose = true)
+            // M4：withTimeoutOrNull 只取消协程等待，call.execute() 是阻塞调用不会自行中断。
+            // 每端点前 ensureActive 阻止取消后继续发请求；Call 绑定 job 取消后立刻断 socket；
+            // 结果回来后再 ensureActive，避免过期响应继续写健康桶。
+            val job = currentCoroutineContext()[kotlinx.coroutines.Job]
+                ?: throw IllegalStateException("Meting cover search requires an active coroutine job")
             for ((index, endpoint) in endpoints.withIndex()) {
-                val outcome = searchWithEndpoint(keyword, endpoint)
+                job.ensureActive()
+                val outcome = searchWithEndpoint(keyword, endpoint) { call ->
+                    job.invokeOnCompletion { call.cancel() }
+                }
+                job.ensureActive()
                 if (outcome.songs.isNotEmpty()) {
                     val cover = outcome.songs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl
                     if (cover != null) {

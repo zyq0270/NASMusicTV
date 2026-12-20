@@ -1774,8 +1774,12 @@ private fun NowPlayingPortrait(
     var showSourceMenu by remember { mutableStateOf(false) }
     // M6（第二轮）：该下拉是页内 Column 而非 Dialog，此前没有 BACK 守卫 ⇒ 返回键穿透到
     // MainActivity 分层，弹「退出播放」确认或直接切页。与 showInfoPanel/showMoreMenu 同款处理。
-    if (showSourceMenu) {
+    // M8（复审）：沉浸模式下菜单不可见，不能再吃掉 BACK（首次返回应退出沉浸）。
+    if (showSourceMenu && !isImmersiveMode) {
         RegisterDialogBackHandler { showSourceMenu = false }
+    }
+    LaunchedEffect(isImmersiveMode) {
+        if (isImmersiveMode) showSourceMenu = false
     }
 
     val isRadio = currentSong?.networkSource?.isRadioSong() == true

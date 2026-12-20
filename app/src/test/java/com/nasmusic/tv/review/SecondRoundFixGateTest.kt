@@ -1,4 +1,4 @@
-package com.nasmusic.tv.ui.theme
+package com.nasmusic.tv.review
 
 import com.nasmusic.tv.testutil.SourceText
 import org.junit.Assert.assertFalse
@@ -105,25 +105,61 @@ class SecondRoundFixGateTest {
 
     private fun coverBudgetInterleaved(src: String): Boolean {
         val r = region(SourceText.stripComments(src), "private suspend fun searchNetworkCover", "fun researchLyricsAndCover")
+        // 2026-12-20（第三轮 H1 修复）：循环从 `for ((title, artist) in queries)` 改为
+        // `queries.forEachIndexed` 并按剩余预算动态分配 —— 判据随之升级，但保持原意图：
+        // Meting 阶段有独立封顶，且 iTunes 与 Meting 在**同一个变体循环体内**交叉执行。
+        val block = braceBlockRange(r, "queries.forEachIndexed") ?: return false
         val meting = r.indexOf("meting.searchCoverUrl")
         val itunes = r.indexOf("itunes.searchTrack")
-        val loop = r.indexOf("for ((title, artist) in queries)")
-        return r.contains("withTimeoutOrNull(METING_STAGE_TIMEOUT_MS)") &&
-            loop >= 0 && meting > loop && itunes > meting &&
-            count(r, "for ((title, artist) in queries)") == 1
+        return r.contains("withTimeoutOrNull(metingBudget)") &&
+            meting > 0 && itunes > meting &&
+            meting in block && itunes in block &&
+            count(r, "for ((title, artist) in queries)") == 0 &&
+            count(r, "ITUNES_STAGE_TIMEOUT_MS") >= 2
+    }
+
+    /** 从 [startMarker] 后第一个 `{` 起做括号配平，返回块体（含花括号）在字符串中的范围。 */
+    private fun braceBlockRange(code: String, startMarker: String): IntRange? {
+        val start = code.indexOf(startMarker)
+        if (start < 0) return null
+        val begin = code.indexOf('{', start)
+        if (begin < 0) return null
+        var depth = 0
+        var i = begin
+        while (i < code.length) {
+            when (code[i]) {
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return begin..i
+                }
+            }
+            i++
+        }
+        return null
     }
 
     @Test
     fun `H4 封面兜底必须按变体交叉且 Meting 阶段单独封顶`() {
         assertTrue("Meting 全变体循环仍在 iTunes 之前 / 缺阶段封顶，兜底恒失效",
             coverBudgetInterleaved(src("app/src/main/java/com/nasmusic/tv/ui/viewmodel/MainViewModel.kt")))
-        val broken = "for (v in queries) { meting.searchCoverUrl(...) }\n" +
-            "for (v in queries) { itunes.searchTrack(...) }"
+        val broken = """
+            private suspend fun searchNetworkCover(song: Song): String? {
+                for ((title, artist) in queries) { meting.searchCoverUrl(title, artist) }
+                for ((title, artist) in queries) { itunes.searchTrack(title, artist) }
+            }
+            fun researchLyricsAndCover() {}
+        """.trimIndent()
         assertFalse("负向自证失败：两段式循环样本被误判为已修复", coverBudgetInterleaved(broken))
     }
 
     private fun lyricsGenerationGuard(src: String): Boolean {
-        val r = region(SourceText.stripComments(src), "private fun loadLyricsForCurrentSong()", "private fun getCoverCandidates")
+        val code = SourceText.stripComments(src)
+        val start = "private fun loadLyricsForCurrentSong()"
+        val end = "fun getCoverCandidates"
+        // L2：两个锚都必须真实存在；region 原先终止锚写成 private fun，静默延到文件尾。
+        if (!code.contains(start) || !code.contains(end)) return false
+        val r = region(code, start, end)
         return r.contains("val loadGeneration = lyricsSwitchGeneration") &&
             r.contains("playerVM.playerState.value.currentSong?.id == loadSongId") &&
             count(r, "loadStillCurrent()") >= 6

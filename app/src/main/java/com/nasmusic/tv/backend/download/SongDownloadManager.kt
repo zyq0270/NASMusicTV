@@ -64,6 +64,11 @@ class SongDownloadManager(
     /** 下载完成即时入库回调（§7.5.5）：NasMusicApp 接管 → localMusicRepository.upsertDownloaded + 刷新 */
     private val onCompleted: (suspend (entity: DownloadSongEntity) -> Unit)? = null,
     /**
+     * M1 修复（2026-12-20 复审）：取消落在 onCompleted 之后时，回滚 local_songs 中刚写入的条目。
+     * 默认空实现，保证既有调用方和测试构造不变。
+     */
+    private val onReverted: (suspend (entity: DownloadSongEntity) -> Unit)? = null,
+    /**
      * P0-1 修复（2026-09-16）：下载链路与播放链路共用同一套后端认证头注入。
      * 飞牛（fnOS）的 track/stream 端点要求 `Authorization: <userToken>` 请求头，
      * 播放链路经 BaiduHttpDataSourceFactory 拦截器注入，而下载此前用独立裸 client → 401。
@@ -106,7 +111,9 @@ class SongDownloadManager(
     private data class DownloadRequest(
         val song: Song,
         val auto: Boolean,
-        val quality: Int
+        val quality: Int,
+        /** M2：入队瞬间领号；cancelAll 只递增世代号，消费者据此丢弃旧世代任务。 */
+        val enqueueGeneration: Long
     )
 
     private val manualQueue = Channel<DownloadRequest>(Channel.UNLIMITED)
@@ -175,7 +182,9 @@ class SongDownloadManager(
      *        落库时用的是**实际命中**档位（见 [singleAttempt]）。
      */
     fun enqueue(song: Song, auto: Boolean, quality: Int = QualityTiers.AUTO) {
-        val req = DownloadRequest(song, auto, quality)
+        // M2：generation 必须在**调用线程**领取，不能等异步 send 协程执行时再取。
+        // cancelAll 递增 cancelGeneration 后，旧世代请求即使晚投递也会被消费者丢弃。
+        val req = DownloadRequest(song, auto, quality, cancelGeneration)
         scope.launch(Dispatchers.IO) {
             (if (auto) autoQueue else manualQueue).send(req)
         }
@@ -209,8 +218,15 @@ class SongDownloadManager(
         val auto = req.auto
         // 占位 key：解析完成前用"请求档位"标记状态，解析后若降级会迁移到实际档位 key
         var key = song.downloadKeyOf(req.quality)
-        // C08：领号（取代原先「复位 cancelRequested」的动作 —— 复位本身就是竞态来源）
-        activeTaskGeneration = cancelGeneration
+        // M2：异步投递的请求必须校验入队世代。cancelAll 排空的是当时的队列快照，
+        // 尚未 send 的任务可能绕过排空；这里丢弃旧世代，避免它领到取消后的新世代继续下载。
+        if (req.enqueueGeneration != cancelGeneration) {
+            AppLog.w(TAG, "drop stale queued task: ${song.title}, enqueueGen=${req.enqueueGeneration}, currentGen=$cancelGeneration")
+            return DownloadResult.Failure("已取消")
+        }
+        // C08：领的是**入队世代**，不是执行瞬间的最新世代；
+        // 若 cancelAll 落在校验之后，isCancelRequested() 会立即失配并按取消处理。
+        activeTaskGeneration = req.enqueueGeneration
 
         // 幂等检查：已在下载队列中或已完成 → 不重复下载
         val current = repo.get(key)
@@ -444,6 +460,31 @@ class SongDownloadManager(
         var coverPath: String? = null
         var lyricPath: String? = null
         var embedded = false
+
+        /**
+         * M1（2026-12-20 复审）：落库段的统一回滚。
+         * 取消校验必须覆盖 repo.upsert(COMPLETED) 之后与 onCompleted 之后两个挂起点；
+         * 只靠 rename 后的单次校验无法阻止「清空下载后歌曲复活」。
+         */
+        suspend fun dropCancelledCompletion(
+            stage: String,
+            record: DownloadSongEntity,
+            undoLocalSongs: Boolean
+        ) {
+            AppLog.w(TAG, "cancel requested $stage, dropping completion: ${p.finalFile.absolutePath}")
+            runCatching { p.finalFile.delete() }
+            runCatching { File(p.albumDir, "${p.baseName}.lrc").delete() }
+            runCatching { File(p.albumDir, "${p.baseName}.jpg").delete() }
+            coverPath?.let { path -> runCatching { File(path).delete() } }
+            lyricPath?.let { path -> runCatching { File(path).delete() } }
+            runCatching { repo.delete(key) }
+            if (undoLocalSongs) {
+                runCatching { onReverted?.invoke(record) }
+                    .onFailure { AppLog.w(TAG, "onReverted hook failed: ${it.message}", it) }
+            }
+            _downloadStates.update { it - key }
+        }
+
         try {
             // M4 修复：embed 前终检（这是 upsert(COMPLETED) 前的最后取消机会）
             checkCancelled()
@@ -481,7 +522,19 @@ class SongDownloadManager(
                 fileSize = p.finalFile.length(),
                 completedAt = System.currentTimeMillis()
             )
+            // H2/M1：rename 之后、下载库落库之前的取消校验。
+            // `cancelAll()` 只能中断下载流（currentCall）与重试判定；取消若发生在
+            // 落库段之后，clearAll() 只做一次 getCompleted() 快照，无法覆盖后续写入。
+            if (isCancelRequested()) {
+                dropCancelledCompletion("after rename", record, undoLocalSongs = false)
+                return DownloadResult.Failure("已取消")
+            }
             repo.upsert(record)
+            // M1：repo.upsert 走 Dispatchers.IO，是与 cancelAll 的物理并行窗口。
+            if (isCancelRequested()) {
+                dropCancelledCompletion("after download db upsert", record, undoLocalSongs = false)
+                return DownloadResult.Failure("已取消")
+            }
             completed = record
         } catch (e: Exception) {
             // 孤儿清理：删除已 rename 的最终音频 + 可能已写出的旁路文件，
@@ -502,6 +555,13 @@ class SongDownloadManager(
         // 表现为「点专辑时好时坏」。把写库提到前面，保证 reload 时库已含新歌。
         runCatching { onCompleted?.invoke(done) }
             .onFailure { AppLog.w(TAG, "onCompleted hook failed: ${it.message}", it) }
+
+        // M1：onCompleted 本身是 suspend，取消可能在写 local_songs 期间插入。
+        // 此时不仅要删文件/下载库/内存状态，还要回滚刚写入的 local_songs 条目。
+        if (isCancelRequested()) {
+            dropCancelledCompletion("after local_songs upsert", done, undoLocalSongs = true)
+            return DownloadResult.Failure("已取消")
+        }
 
         _downloadStates.update {
             it + (key to DownloadState.Completed(
@@ -681,7 +741,9 @@ class SongDownloadManager(
     suspend fun delete(key: String): Boolean = withContext(Dispatchers.IO) {
         val entity = repo.get(key) ?: return@withContext false
         val audio = entity.audioPath?.let { File(it) }
-        val ok = audio?.delete() == true || audio?.exists() == false
+        // L6（2026-12-20 审查）：audioPath 为空（只剩元数据的记录）不算「删除失败」，
+        // 否则调用方会把「已经删干净」误报成部分失败。
+        val ok = audio == null || audio.delete() || !audio.exists()
         entity.coverPath?.let { File(it).delete() }
         entity.lyricPath?.let { File(it).delete() }
         repo.delete(key)

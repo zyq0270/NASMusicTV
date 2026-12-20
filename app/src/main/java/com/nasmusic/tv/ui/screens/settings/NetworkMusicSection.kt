@@ -156,14 +156,21 @@ internal fun NetworkMusicSection(
                 val visiblePresets = if (endpointsExpanded) allPresets else listOfNotNull(currentPreset)
                 visiblePresets.forEach { (nameRes, url) ->
                     val selected = currentNormalized == url.trimEnd('/')
-                    val health = when (metingService?.endpointStatus(url)) {
-                        com.nasmusic.tv.backend.network.MetingEndpointHealth.Status.HEALTHY ->
-                            stringResource(R.string.meting_health_normal) to false
-                        com.nasmusic.tv.backend.network.MetingEndpointHealth.Status.DEGRADED ->
-                            stringResource(R.string.meting_health_degraded) to true
-                        com.nasmusic.tv.backend.network.MetingEndpointHealth.Status.COOLDOWN ->
+                    // M2（2026-12-20 审查）：徽标同时反映通用桶与封面链桶 —— 封面链已把端点
+                    // 冷却时通用桶仍可能是 HEALTHY，旧实现会让用户在设置页看到「正常」却一直搜不到封面。
+                    val generic = metingService?.endpointStatus(url)
+                    val cover = if (metingService == null) null else {
+                        metingService.endpointStatus(url, coverPurpose = true)
+                    }
+                    val health = when {
+                        generic == null -> null to false
+                        generic == com.nasmusic.tv.backend.network.MetingEndpointHealth.Status.COOLDOWN ||
+                            cover == com.nasmusic.tv.backend.network.MetingEndpointHealth.Status.COOLDOWN ->
                             stringResource(R.string.meting_health_cooldown) to true
-                        null -> null to false
+                        generic == com.nasmusic.tv.backend.network.MetingEndpointHealth.Status.DEGRADED ||
+                            cover == com.nasmusic.tv.backend.network.MetingEndpointHealth.Status.DEGRADED ->
+                            stringResource(R.string.meting_health_degraded) to true
+                        else -> stringResource(R.string.meting_health_normal) to false
                     }
                     PresetEndpointRow(
                         name = stringResource(nameRes),

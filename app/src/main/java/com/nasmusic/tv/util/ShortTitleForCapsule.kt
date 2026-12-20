@@ -43,14 +43,35 @@ private fun isGraphemeExtend(cp: Int): Boolean {
         cp in 0x1F3FB..0x1F3FF              // emoji 肤色修饰
 }
 
+/** Hangul 组合类型：0 非韩文，1 L（初声），2 V（中声），3 T（终声）。 */
+private fun hangulKind(cp: Int): Int = when {
+    cp in 0x1100..0x115F || cp in 0xA960..0xA97C -> 1
+    cp in 0x1160..0x11A7 || cp in 0xD7B0..0xD7C6 -> 2
+    cp in 0x11A8..0x11FF || cp in 0xD7CB..0xD7FB -> 3
+    else -> 0
+}
+
+/** GB6/GB7/GB8 简化：L×V、L×T、V×T、T×T（终声叠写也不拆开）。 */
+private fun canJoinHangul(prev: Int, cur: Int): Boolean = when (prev) {
+    1 -> cur in 1..3
+    2 -> cur == 2 || cur == 3
+    3 -> cur == 3
+    else -> false
+}
+
 /**
  * UAX #29 简化的字素簇**结束边界**列表（每个元素 = 一个簇的 exclusive end，UTF-16 index）。
  *
- * 规则（够覆盖胶囊标题实际会遇到的字符，且不依赖 JVM ICU 版本）：
+ * 规则（覆盖胶囊标题实际会遇到的字符，且不依赖 JVM ICU 版本）：
  * 1. 一个 code point（含 surrogate pair）起一个簇；
  * 2. 组合音标 / 变体选择符 / keycap / 肤色修饰并入当前簇；
  * 3. ZWJ（U+200D）连同其后一个 code point 并入当前簇 ⇒ 家庭 emoji 整串不被切开；
- * 4. regional indicator 两两配对成一个国旗簇（簇内已有一个 RI 时才并下一个）。
+ *    ZWJ 后恰为国旗时把**整面**国旗并入（M5：否则第二个 RI 自成新簇，截断会拆裂国旗）；
+ * 4. regional indicator 两两配对成一个国旗簇（簇内已有一个 RI 时才并下一个）；
+ * 5. Hangul 初声/中声/终声按 GB6–GB8 合并（M5：`가` 复合字母序列不拆成两簇）。
+ *
+ * ⚠️ 仍不是完整 UAX #29：Hangul 音节块（U+AC00..U+D7A3）与印度文 virama 链不纳入；
+ *    胶囊标题场景无需这些规则，需要时按实测补充并加参数化单测。
  */
 internal fun graphemeClusterEnds(text: String): IntArray {
     val out = mutableListOf<Int>()
@@ -59,20 +80,35 @@ internal fun graphemeClusterEnds(text: String): IntArray {
         val first = text.codePointAt(i)
         var j = i + Character.charCount(first)
         var riCount = if (isRegionalIndicator(first)) 1 else 0
+        var hangul = hangulKind(first)
         while (j < text.length) {
             val cp = text.codePointAt(j)
+            val cc = Character.charCount(cp)
+            val hk = hangulKind(cp)
             when {
-                isGraphemeExtend(cp) -> j += Character.charCount(cp)
+                isGraphemeExtend(cp) -> j += cc
                 cp == 0x200D -> {
                     j += 1 // 吃掉 ZWJ
                     if (j < text.length) {
                         val zwjTarget = text.codePointAt(j)
                         j += Character.charCount(zwjTarget)
-                        if (isRegionalIndicator(zwjTarget)) riCount++
+                        // M5：ZWJ 后恰为国旗（RI）时把整面国旗并入当前簇——
+                        // 否则第二个 RI 会自成新簇，截断时把国旗拆成两半。
+                        if (isRegionalIndicator(zwjTarget) && j < text.length) {
+                            val partner = text.codePointAt(j)
+                            if (isRegionalIndicator(partner)) j += Character.charCount(partner)
+                        }
+                        // ZWJ 序列内的 RI 不参与后续国旗配对，避免吞掉下一面国旗的首个 RI。
+                        riCount = 0
+                        hangul = 0
                     }
                 }
+                hk != 0 && canJoinHangul(hangul, hk) -> {
+                    j += cc
+                    hangul = hk
+                }
                 isRegionalIndicator(cp) && riCount % 2 == 1 -> {
-                    j += Character.charCount(cp)
+                    j += cc
                     riCount++
                 }
                 else -> break

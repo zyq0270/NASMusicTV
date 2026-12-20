@@ -1,5 +1,6 @@
 package com.nasmusic.tv.visualizer.lighthouse
 
+import com.nasmusic.tv.testutil.SourceText
 import com.nasmusic.tv.visualizer.AudioFrame
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -196,7 +197,9 @@ class LighthouseTimeline180Test {
             }
             dir = dir?.parentFile
         }
-        val mod = modSrc ?: error("LighthouseAudioModulation.kt not found")
+        // L1（2026-12-20 审查）：先剥注释再断言 —— 否则以后在注释里写「已移除 lampDelta」
+        // 就会让门禁误红（判据是「代码不得再含」，不是「文本不得出现」）。
+        val mod = SourceText.stripComments(modSrc ?: error("LighthouseAudioModulation.kt not found"))
         for (banned in listOf("lampDelta", "mistDelta", "sunElevDrop", "MAX_LAMP_GAIN", "MAX_MIST_GAIN", "MAX_SUN_ELEV")) {
             assertTrue("音频调制层不得再含光相关标识 $banned", !mod.contains(banned))
         }

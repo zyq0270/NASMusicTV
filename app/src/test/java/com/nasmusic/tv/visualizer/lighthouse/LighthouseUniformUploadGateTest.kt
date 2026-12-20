@@ -202,17 +202,56 @@ class LighthouseUniformUploadGateTest {
      */
     @Test
     fun `direct buffers must declare native byte order`() {
-        val src = sceneSource()
-        val re = Regex("allocateDirect\\([^)]*\\)([\\s\\S]{0,160}?)\\.as(?:Float|Int|Short|Double|Long)Buffer\\(\\)")
-        val hits = re.findAll(src).toList()
-        assertTrue("LighthouseGlScene.kt 应至少有直接缓冲区（门槛可能已过期）", hits.isNotEmpty())
-        val bad = hits.filterNot { it.groupValues[1].contains("nativeOrder()") }
-            .map { it.value.replace(Regex("\\s+"), " ").take(120) }
+        // L7（2026-12-20 审查）：同类事故对任何 GLES 场景都成立（这次只是灯塔先撞上），
+        // 门禁从「只扫灯塔一个文件」扩到 `visualizer/**` 全部 Kotlin 源。
+        val dirs = repoVisualizerDirs()
+        assertTrue("找不到 visualizer 源码目录（user.dir=${File("").absolutePath}）", dirs.isNotEmpty())
+        val files = dirs.flatMap { dir ->
+            dir.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.toList()
+        }
+        assertTrue("visualizer/** 下应有 Kotlin 源（门槛可能已过期）", files.isNotEmpty())
+        var allocateDirectHits = 0
+        val bad = files.flatMap { f ->
+            val src = f.readText()
+            var idx = src.indexOf("allocateDirect(")
+            val hits = mutableListOf<String>()
+            while (idx >= 0) {
+                allocateDirectHits++
+                val window = src.substring(idx, (idx + 200).coerceAtMost(src.length))
+                if (!window.contains("nativeOrder()")) {
+                    val line = window.lineSequence().firstOrNull()?.trim().orEmpty()
+                    hits += "${f.name}: $line"
+                }
+                idx = src.indexOf("allocateDirect(", idx + 1)
+            }
+            hits
+        }
         assertTrue(
-            "直接缓冲区缺少 .order(ByteOrder.nativeOrder())（glUniform* 的 JNI 按原始字节读 ⇒ 数值字节颠倒）：\n" +
+            "visualizer/** 下未发现 allocateDirect(...)：扫描门槛可能已过期或被改名绕过",
+            allocateDirectHits > 0,
+        )
+        assertTrue(
+            "直接缓冲区缺少 .order(ByteOrder.nativeOrder())（glUniform*/glBufferData 的 JNI 按原始字节读 ⇒ 数值字节颠倒）：\n" +
                 bad.joinToString("\n"),
             bad.isEmpty(),
         )
+        val negative = "val b = ByteBuffer.allocateDirect(16).asFloatBuffer()"
+        val negativeBad = negative.contains("allocateDirect(") &&
+            !negative.substring(negative.indexOf("allocateDirect(")).contains("nativeOrder()")
+        assertTrue("负向自证失败：缺 nativeOrder 的样本未被识别", negativeBad)
+    }
+
+    private fun repoVisualizerDirs(): List<File> {
+        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
+        while (true) {
+            val d = dir ?: break
+            val a = File(d, "app/src/main/java/com/nasmusic/tv/visualizer")
+            if (a.isDirectory) return listOf(a)
+            val b = File(d, "src/main/java/com/nasmusic/tv/visualizer")
+            if (b.isDirectory) return listOf(b)
+            dir = d.parentFile
+        }
+        return emptyList()
     }
 
     @Test

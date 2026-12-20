@@ -841,6 +841,7 @@
     <!-- Download management (§8.7.3) -->
     <string name="download_cleared">已清空全部下载（%1$s）</string>
     <string name="download_deleted">已删除：%1$s</string>
+    <string name="download_delete_partial">部分文件未能删除：%1$s（已清理下载记录）</string>
     <string name="download_delete_not_found">未找到该歌曲的下载记录</string>
     <string name="download_delete_title">删除下载</string>
     <string name="download_delete_message">确认删除「%1$s」的已下载文件？</string>

@@ -627,6 +627,8 @@ val backendRegistry = remember { (appContext.applicationContext as NasMusicApp).
                         InputField.ACCESS_CODE -> accessCode = TextFieldValue(newText)
                         else -> {}
                     }
+                    // L6（复审）：任何凭据字段变更都使旧的「连接成功/失败」失效。
+                    testStatus = ""
                     activeInputField = null
                 },
                 onDismiss = { activeInputField = null }

@@ -873,6 +873,20 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
                 }.onFailure {
                     com.nasmusic.tv.util.AppLog.w("NasMusicApp", "onCompleted upsert failed: ${it.message}", it)
                 }
+            },
+            onReverted = { entity ->
+                // M1：取消落在 onCompleted 之后时，撤掉刚写入的 local_songs 条目，
+                // 避免「清空下载」后本地曲库残留指向已删文件的幽灵歌曲。
+                val audioPath = entity.audioPath
+                if (!audioPath.isNullOrBlank()) {
+                    runCatching {
+                        localMusicRepository.removeByPaths(
+                            listOf(android.net.Uri.fromFile(java.io.File(audioPath)).toString())
+                        )
+                    }.onFailure {
+                        com.nasmusic.tv.util.AppLog.w("NasMusicApp", "onReverted remove failed: ${it.message}", it)
+                    }
+                }
             }
         )
 autoDownloadController = com.nasmusic.tv.backend.download.AutoDownloadController(

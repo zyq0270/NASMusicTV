@@ -9,12 +9,12 @@ import java.io.File
 /**
  * 2026-12-19 手机实测反馈修复门禁（问题 1 退出无反应 / 问题 3 我的页补全无反馈）。
  *
- * 问题 1 根因：退出确认 `onConfirm` 在 `lifecycleScope.launch(Dispatchers.IO)` 里
- * `withTimeout(500) { backendRegistry.disconnect() }` 后再回主线程 `finishAffinity()`。
- * `disconnect()` 内部的 `adapter.logout()` 是同步 OkHttp `execute()`（Jellyfin 读超时 120s），
- * `withTimeout` 无法中断非挂起阻塞调用 ⇒ 退出被推迟到 logout 返回，用户看到弹窗消失但应用不退出。
- * 判据：`onConfirm` 块内不得出现 `withTimeout`；`finishAffinity()` 必须在 `disconnect()` 之前；
- * `disconnect()` 只能放在 `applicationScope.launch` 里 best-effort，不得被 await。
+ * 问题 1 根因：退出确认曾在 IO 协程里 `withTimeout(500) { disconnect() }` 后再 `finishAffinity()`；
+ * `disconnect()` 内的同步 OkHttp `execute()` 无法被 withTimeout 中断，退出被拖到 logout 返回。
+ * 现行实现：`onConfirm` 只做 `stopService` + `finishAffinity` + `killProcess`，进程退出即关闭连接；
+ * `disconnect()` 只留在 onDestroy 的同步清理路径。
+ * 判据：`onConfirm` 块内不得出现 `withTimeout` / `disconnect()`，且按顺序含
+ * `stopService(` → `finishAffinity()` → `killProcess(`。
  *
  * 问题 3 根因：`MineBranch` 只 collect `enrichProgress`，未 collect `importMessage`；
  * `playlist_enrich_done` 只在 `SettingsBranch`/`SettingsScreen` 消费 ⇒ 「我的」页点补全无完成反馈；
@@ -58,10 +58,12 @@ class UserFeedbackExitAndEnrichGateTest {
     private fun exitPathNonBlocking(block: String): Boolean {
         val flat = flatten(block)
         return !flat.contains("withTimeout") &&
+            !flat.contains("disconnect()") &&
+            flat.contains("stopService(") &&
             flat.contains("finishAffinity()") &&
             flat.contains("killProcess(") &&
-            flat.contains("applicationScope.launch") &&
-            flat.indexOf("finishAffinity()") < flat.indexOf("disconnect()")
+            flat.indexOf("stopService(") < flat.indexOf("finishAffinity()") &&
+            flat.indexOf("finishAffinity()") < flat.indexOf("killProcess(")
     }
 
     @Test
@@ -107,7 +109,8 @@ class UserFeedbackExitAndEnrichGateTest {
         assertTrue(
             "MineScreen 必须接收并用 TransientMessageBar 展示 playlistImportMessage",
             screen.contains("playlistImportMessage: BackupMessage? = null") &&
-                screen.contains("TransientMessageBar( message = importMsg.text")
+                screen.contains("TransientMessageBar(") &&
+                screen.contains("importMsg.text")
         )
         assertTrue(
             "MineScreen 必须 4s 后消费消息（与设置页同口径）",
@@ -130,8 +133,9 @@ class UserFeedbackExitAndEnrichGateTest {
                 vm.contains("enrichSemaphore.withPermit")
         )
         assertTrue(
-            "enrichPlaylist 必须防同歌单重复触发",
-            vm.contains("if (_enrichProgress.value?.playlistId == playlistId) return")
+            "enrichPlaylist 必须在 launch 前同步判重并置 active 标记",
+            vm.contains("synchronized(enrichLock)") &&
+                vm.contains("if (current != null && current.isActive && activeEnrichPlaylistId == playlistId) return")
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.nasmusic.tv.visualizer
 
+import com.nasmusic.tv.testutil.PythonCommandProbe
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -47,17 +48,7 @@ class PrivateOverlayDriftGateTest {
      * test worker 的 PATH 里 `python` 常命中 WindowsApps 商店占位符而返回非 0；
      * CI 无 `py`，回落到 `python` / `python3`。
      */
-    private fun pythonCommand(): String? {
-        for (cmd in listOf("py", "python", "python3")) {
-            try {
-                val p = ProcessBuilder(cmd, "--version").redirectErrorStream(true).start()
-                if (p.waitFor(20, TimeUnit.SECONDS) && p.exitValue() == 0) return cmd
-            } catch (_: Exception) {
-                // 试下一个
-            }
-        }
-        return null
-    }
+    private fun pythonCommand(): String? = PythonCommandProbe.findPython3Command()
 
     @Test
     fun 覆盖层比较器必须识别缺失源与残留文件() {

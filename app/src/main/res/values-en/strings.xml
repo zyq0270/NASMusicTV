@@ -793,6 +793,7 @@
     <!-- Download management (§8.7.3) -->
     <string name="download_cleared">All downloads cleared (%1$s)</string>
     <string name="download_deleted">Deleted: %1$s</string>
+    <string name="download_delete_partial">Some files could not be deleted: %1$s (download record cleared)</string>
     <string name="download_delete_not_found">No download record found for this song</string>
     <string name="download_delete_title">Delete Download</string>
     <string name="download_delete_message">Delete the downloaded file for "%1$s"?</string>

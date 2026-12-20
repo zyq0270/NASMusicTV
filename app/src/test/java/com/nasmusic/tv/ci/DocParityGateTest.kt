@@ -1,5 +1,6 @@
 package com.nasmusic.tv.ci
 
+import com.nasmusic.tv.testutil.PythonCommandProbe
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -44,17 +45,7 @@ class DocParityGateTest {
     }
 
     /** 能用的 python 解释器（Windows 是 `python`，CI 是 `python3`） */
-    private fun pythonCommand(): String? {
-        for (cmd in listOf("python", "python3")) {
-            try {
-                val p = ProcessBuilder(cmd, "--version").redirectErrorStream(true).start()
-                if (p.waitFor(20, TimeUnit.SECONDS) && p.exitValue() == 0) return cmd
-            } catch (_: Exception) {
-                // 试下一个
-            }
-        }
-        return null
-    }
+    private fun pythonCommand(): String? = PythonCommandProbe.findPython3Command()
 
     @Test
     fun 两分支文档必须逐字节一致() {

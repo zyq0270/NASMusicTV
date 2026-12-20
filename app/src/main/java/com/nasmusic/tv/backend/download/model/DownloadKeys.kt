@@ -62,7 +62,14 @@ fun Song.downloadKeyOf(quality: Int): String {
  *
  * @param states SongDownloadManager 维护的状态表（key 为 songKey）
  */
-fun Map<String, DownloadState>.stateOfSong(song: Song): DownloadState {
+fun Map<String, DownloadState>.stateOfSong(
+    song: Song,
+    /**
+     * M3（2026-12-20 审查）：预先按落盘路径建好的 Completed 索引（[completedPathIndex]）。
+     * 列表每次组合会为每行调用本函数，传索引后路径兜底是 O(1) 而不是 O(完成数)。
+     */
+    pathIndex: Map<String, DownloadState.Completed>? = null,
+): DownloadState {
     // 1. AUTO / 存量格式精确命中（最常见）
     this[song.downloadKey]?.let { return it }
     // H3（第二轮）：「我的 → 下载」列表由 DownloadEntity 重建的 Song 必然 isLocalSong=true，
@@ -70,9 +77,13 @@ fun Map<String, DownloadState>.stateOfSong(song: Song): DownloadState {
     // 按落盘路径兜底命中 Completed，否则该 tab 的 ✓/删除按钮永远不渲染。
     if (song.isLocalSong && !song.path.isNullOrBlank()) {
         val localPath = song.path
-        this.values.firstOrNull { st ->
-            st is DownloadState.Completed && st.path == localPath
-        }?.let { return it }
+        if (pathIndex != null) {
+            pathIndex[localPath]?.let { return it }
+        } else {
+            this.values.firstOrNull { st ->
+                st is DownloadState.Completed && st.path == localPath
+            }?.let { return it }
+        }
     }
     if (!song.isNetworkSong || song.networkSource != NetworkSongId.METING_SOURCE) return DownloadState.None
     // 2. 前缀匹配该曲的所有档位（`ntwk_meting_<id>:q*`）
@@ -84,6 +95,21 @@ fun Map<String, DownloadState>.stateOfSong(song: Song): DownloadState {
         ?: candidates.firstOrNull { it is DownloadState.Queued }
         ?: candidates.firstOrNull { it is DownloadState.Completed }
         ?: candidates.first()
+}
+
+/**
+ * M3（2026-12-20 审查）：由状态表一次性构建「落盘路径 → Completed」索引。
+ *
+ * 列表界面（我的 → 下载 / 收藏 / 歌单）对每行都要做路径兜底，直接全表扫描是
+ * 行数 × 完成数；在 composable 里 `remember(states)` 建一次索引即可把行内开销降到 O(1)。
+ * 同路径多档并存时后写覆盖（UI 只需要「已完成」这一事实）。
+ */
+fun Map<String, DownloadState>.completedPathIndex(): Map<String, DownloadState.Completed> {
+    val out = HashMap<String, DownloadState.Completed>()
+    for (state in values) {
+        if (state is DownloadState.Completed && state.path.isNotBlank()) out[state.path] = state
+    }
+    return out
 }
 
 /**

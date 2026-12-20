@@ -1,5 +1,6 @@
 package com.nasmusic.tv.ci
 
+import com.nasmusic.tv.testutil.PythonCommandProbe
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -224,17 +225,7 @@ class GiteePrimaryGateTest {
      * 命中 WindowsApps 商店占位符（返回非 0），故把 `py` 放在首位兜底。
      * CI runner 一般只有 `python3`。
      */
-    private fun pythonCommand(): String? {
-        for (command in listOf("py", "python", "python3")) {
-            try {
-                val process = ProcessBuilder(command, "--version").redirectErrorStream(true).start()
-                if (process.waitFor(20, TimeUnit.SECONDS) && process.exitValue() == 0) return command
-            } catch (_: Exception) {
-                // 试下一个解释器
-            }
-        }
-        return null
-    }
+    private fun pythonCommand(): String? = PythonCommandProbe.findPython3Command()
 
     private fun mirrorScript(): String {
         val f = File("../scripts/sync_gitee_mirror.ps1").takeIf { it.isFile }

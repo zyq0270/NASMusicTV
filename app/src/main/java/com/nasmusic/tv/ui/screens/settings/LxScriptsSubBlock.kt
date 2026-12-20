@@ -17,10 +17,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -542,7 +544,11 @@ private fun LxSmallButton(label: String, enabled: Boolean, onClick: () -> Unit) 
         onClick = { if (enabled) onClick() },
         modifier = Modifier
             .height(portraitTouchTarget(36.dp))
-            .semantics { contentDescription = label },
+            .focusProperties { canFocus = enabled }
+            .semantics {
+                contentDescription = label
+                if (!enabled) disabled()
+            },
         shape = SettingsTokens.chipShape,
     ) {
         Box(
@@ -567,7 +573,12 @@ private fun LxSmallSwitch(label: String, checked: Boolean, enabled: Boolean, onC
     val stateText = stringResource(if (checked) R.string.settings_state_on else R.string.settings_state_off)
     FocusableSurface(
         onClick = { if (enabled) onClick() },
-        modifier = Modifier.semantics { contentDescription = "$label，$stateText" },
+        modifier = Modifier
+            .focusProperties { canFocus = enabled }
+            .semantics {
+                contentDescription = "$label，$stateText"
+                if (!enabled) disabled()
+            },
         shape = SettingsTokens.chipShape,
     ) {
         Box(modifier = Modifier.padding(FlatSpace.s1)) {

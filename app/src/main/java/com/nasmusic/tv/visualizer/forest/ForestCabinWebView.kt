@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.graphics.Bitmap
 import android.util.Log
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
@@ -44,8 +45,11 @@ internal class ForestCabinWebView(
     private val handler = Handler(Looper.getMainLooper())
     private var started = false
     private var injected = false
-    /** L4：READY 探测不再依赖 evaluateJavascript 回调推进，独立计数封顶。 */
-    private var readyAttempts = 0
+    /**
+     * M10/M11：页面世代号。stop / 主框架重载都会递增，过期的 evaluateJavascript 回调
+     * 不得再写 injected，也不得用旧页面的 READY 结果触发淡入。
+     */
+    private var pageGeneration = 0
     /** L5：fadeIn 未 attach 时限次重试，避免只靠 5s 兜底。 */
     private var fadeInTries = 0
     @Volatile
@@ -89,6 +93,15 @@ internal class ForestCabinWebView(
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean =
                 !isAllowedAssetUrl(request?.url?.toString())
+
+            /**
+             * M11：运行期页面被回收/重载后，旧的 injected / 淡入状态全部失效。
+             * 这里递增世代、清空 alpha，并在仍在播放时重启探测与推帧。
+             */
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                if (url == ASSET_PAGE_URL) resetForPageLoad()
+            }
         }
         addJavascriptInterface(audioBridge, "NasForestCabinNative")
         // 原型 body 背景是 #88b4c5 浅蓝（⛔ 6 位 0xRRGGBB 会当成 alpha=0 全透明 ⇒ 首帧前露黑底）。
@@ -102,9 +115,7 @@ internal class ForestCabinWebView(
     /** 审查 M3：WebView 路线也响应画质档位（HIGH=0 / MEDIUM=1 / LOW=2）。 */
     fun setQuality(q: VisualQuality) {
         quality = q
-        if (injected) {
-            evaluateJavascript("NasForestCabin.setQuality(${qualityOrdinal()})", null)
-        }
+        applyQualityToPage()
     }
 
     private fun qualityOrdinal(): Int = when (quality) {
@@ -113,10 +124,36 @@ internal class ForestCabinWebView(
         VisualQuality.LOW -> 2
     }
 
+    /** 页面重载：作废旧世代与旧回调，重新排探测/推帧（stop 状态下只清状态、不重启）。 */
+    private fun resetForPageLoad() {
+        pageGeneration++
+        injected = false
+        fadeInTries = 0
+        handler.removeCallbacks(readyPoll)
+        handler.removeCallbacks(fadeInRetry)
+        handler.removeCallbacks(audioPump)
+        handler.removeCallbacks(fadeInFallback)
+        alpha = 0f
+        if (started) {
+            handler.post(readyPoll)
+            handler.postDelayed(audioPump, AUDIO_TICK_MS)
+            handler.postDelayed(fadeInFallback, READY_FALLBACK_MS)
+        }
+    }
+
+    private fun isCurrentPage(generation: Int): Boolean = started && generation == pageGeneration
+
+    /** M10：推帧/设档都不再依赖 injected 布尔；JS 端自判桥是否存在，缺失时调用天然 no-op。 */
+    private fun applyQualityToPage() {
+        evaluateJavascript(
+            "(function(){if(window.NasForestCabin){window.NasForestCabin.setQuality(${qualityOrdinal()});}})()",
+            null
+        )
+    }
+
     fun start() {
         if (started) return
         started = true
-        readyAttempts = 0
         fadeInTries = 0
         handler.post(readyPoll)
         handler.postDelayed(audioPump, AUDIO_TICK_MS)
@@ -126,6 +163,13 @@ internal class ForestCabinWebView(
 
     fun stop() {
         started = false
+        // M11：stop 后所有在途回调都视为过期，避免下次 start 被旧页面结果污染。
+        pageGeneration++
+        // L8（2026-12-20 审查）：bridge 的生命周期跟随「页面是否已注入」，与 start/stop 无关。
+        // 页面在 stop 期间被系统回收/重载后，若 injected 仍为 true，下次 start 不会再注入、
+        // 轮询也已停 ⇒ 画面在动但不跟音乐（静默失效）。重置后由 readyPoll 重新注入；
+        // BRIDGE_JS 首行自判 window.NasForestCabin ⇒ 重复注入幂等。
+        injected = false
         handler.removeCallbacks(readyPoll)
         handler.removeCallbacks(fadeInRetry)
         handler.removeCallbacks(audioPump)
@@ -151,20 +195,30 @@ internal class ForestCabinWebView(
      */
     private val readyPoll = object : Runnable {
         override fun run() {
-            if (!started || injected) return
-            if (readyAttempts >= READY_MAX_ATTEMPTS) return
-            readyAttempts++
-            val probe = "(function(){try{return !!(window.__DIORAMA__ && window.__READY__)}catch(e){return false}})()"
+            if (!started) return
+            val generation = pageGeneration
+            // M12：不再有 6s 硬上限。未注入探 READY；已注入则持续回读桥对象，
+            // 页面重载 / 回调丢失时自动复位并重注入。
+            val probe = if (injected) {
+                "(function(){try{return !!(window.__DIORAMA__ && window.__READY__ && window.NasForestCabin)}catch(e){return false}})()"
+            } else {
+                "(function(){try{return !!(window.__DIORAMA__ && window.__READY__)}catch(e){return false}})()"
+            }
             evaluateJavascript(probe) { value ->
+                if (!isCurrentPage(generation)) return@evaluateJavascript
                 if ("true" == value) {
-                    // L3（第二轮）：injected 必须在 BRIDGE_JS 执行完之后才置位，
-                    // 否则 100ms 的 audioPump 会调用尚未定义的 NasForestCabin.setAudio。
-                    evaluateJavascript(BRIDGE_JS) {
-                        Log.i(TAG, "bridge injected: $it")
+                    if (!injected) {
+                        evaluateJavascript(BRIDGE_JS) { result ->
+                            if (isCurrentPage(generation)) Log.i(TAG, "bridge injected: $result")
+                        }
+                        // M10：不依赖回调置位；audioPump 的 JS 自带桥存在性守卫。
                         injected = true
-                        evaluateJavascript("NasForestCabin.setQuality(${qualityOrdinal()})", null)
+                        applyQualityToPage()
                     }
                     fadeIn()
+                } else if (injected) {
+                    // 页面重载后桥消失 —— 让下一轮重新注入，不再永久停在「不推帧」状态。
+                    injected = false
                 }
             }
             handler.postDelayed(this, READY_POLL_MS)
@@ -197,11 +251,17 @@ internal class ForestCabinWebView(
     private val audioPump = object : Runnable {
         override fun run() {
             if (!started) return
+            val generation = pageGeneration
             val frame = lastFrame ?: runCatching {
                 (appContext as NasMusicApp).playerManager.spectrumRepository.frame
             }.getOrNull()
-            if (frame != null && injected) {
-                evaluateJavascript("NasForestCabin.setAudio(${frame.toJson()})", null)
+            // M10：即使 injected 回调丢失，只要页面桥已存在就能继续推帧；
+            // JS 守卫保证桥尚未注入时这次调用是 no-op，不会误引爆异常。
+            if (frame != null && isCurrentPage(generation)) {
+                evaluateJavascript(
+                    "(function(){if(window.NasForestCabin){window.NasForestCabin.setAudio(${frame.toJson()});}})()",
+                    null
+                )
             }
             handler.postDelayed(this, AUDIO_TICK_MS)
         }
@@ -233,8 +293,6 @@ internal class ForestCabinWebView(
     companion object {
         private const val TAG = "ForestCabinWeb"
         private const val READY_POLL_MS = 100L
-        /** L4：最多探测 60 次（6s），超过后停止轮询，仍保留 5s 淡入兜底。 */
-        private const val READY_MAX_ATTEMPTS = 60
         /** L5：未 attach 时最多重试 10 次 × 100ms。 */
         private const val FADE_RETRY_MAX = 10
         private const val FADE_RETRY_MS = 100L

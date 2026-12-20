@@ -120,10 +120,22 @@ class TextPlaylistParser : PlaylistParser, PlaylistNameProvider {
         // 连续 ≥2 空白（半角空格 / 全角空格）：自编 txt「歌名  歌手」格式。
         // 放在符号分隔符之后、逗号之前：既让 `Hello, World  Artist` 正确按空白切，
         // 又保留 `海阔天空 - Beyond` 的符号优先；单个空格不切分（`Stand By Me` 不拆）。
+        // M6（2026-12-20 审查）：两侧都是纯 ASCII 时不再无条件切 —— 英文排版习惯里 `Say  Hello`
+        // 的双空格属于标题内部空格。判定改成「更像歌名  歌手」的两条路径：
+        //   a) 任一侧含 CJK（`Hello, World  Artist` / `Stand By Me  梅艳芳`）；
+        //   b) 纯 ASCII 但右侧是单个词、左侧是多词或含逗号（`Hello, World  Artist`）——
+        //      `Say  Hello`（左侧单词）与 `Let  It  Be`（首个候选左侧单词）都不切。
         val multiSpace = Regex("[ \\u3000]{2,}").find(s)
         if (multiSpace != null) {
-            val titleLen = s.substring(0, multiSpace.range.first).trim().length
-            if (titleLen > 0) return multiSpace.range.first to multiSpace.value.length
+            val left = s.substring(0, multiSpace.range.first).trim()
+            val right = s.substring(multiSpace.range.last + 1).trim()
+            if (left.isNotEmpty() && right.isNotEmpty()) {
+                val cjk = containsCjk(left) || containsCjk(right)
+                val asciiPair = !right.contains(' ') && (left.contains(' ') || left.contains(','))
+                if (cjk || asciiPair) {
+                    return multiSpace.range.first to multiSpace.value.length
+                }
+            }
         }
 
         // 逗号（优先级 8）：半角/全角均可，不带空格要求；仅当 title 段 > 8 字符时启用（§4.1.7 (1)）
@@ -132,5 +144,16 @@ class TextPlaylistParser : PlaylistParser, PlaylistNameProvider {
             return commaIdx to 1
         }
         return null
+    }
+
+    /** M6：是否含 CJK / 日文假名 / 韩文 —— 用于判断「歌名  歌手」空白分隔是否成立。 */
+    private fun containsCjk(s: String): Boolean = s.any { ch ->
+        val c = ch.code
+        c in 0x3040..0x30FF ||      // 平假名 / 片假名
+            c in 0x3400..0x4DBF ||  // CJK 扩展 A
+            c in 0x4E00..0x9FFF ||  // CJK 基本区
+            c in 0xF900..0xFAFF ||  // CJK 兼容表意
+            c in 0xAC00..0xD7A3 ||  // 韩文音节
+            c in 0xFF66..0xFF9F     // 半角片假名
     }
 }

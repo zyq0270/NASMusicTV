@@ -80,6 +80,7 @@ import com.nasmusic.tv.ui.theme.UiMode
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.viewmodel.EnrichProgress
 import kotlinx.coroutines.launch
+import com.nasmusic.tv.backend.download.model.completedPathIndex
 import com.nasmusic.tv.backend.download.model.stateOfSong
 import com.nasmusic.tv.ui.theme.FlatIconSize
 import com.nasmusic.tv.ui.theme.FlatShape
@@ -213,8 +214,8 @@ fun MineScreen(
                 onConsumePlaylistImportMessage?.invoke()
             }
             TransientMessageBar(
-                message = importMsg.text,
-                containerColor = if (importMsg.isError) NasMusicColors.Danger.copy(alpha = 0.9f) else NasMusicColors.Surface,
+                importMsg.text,
+                if (importMsg.isError) NasMusicColors.Danger.copy(alpha = 0.9f) else NasMusicColors.Surface,
             )
             Spacer(modifier = Modifier.height(FlatSpace.s2))
         }
@@ -404,6 +405,8 @@ private fun FavoritesTabContent(
     onDeleteDownloadSong: ((Song) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    // M3（2026-12-20 审查）：路径兜底索引只建一次，行内查询 O(1)
+    val downloadPathIndex = remember(downloadStates) { downloadStates.completedPathIndex() }
     Column(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = FlatSpace.s2),
@@ -466,7 +469,7 @@ private fun FavoritesTabContent(
                         isInQueue = song.id in queueSongIds,
                         onToggleQueue = { onToggleQueue(song) },
                         onAddToPlaylist = { onAddToPlaylist(song) },
-                        downloadState = downloadStates.stateOfSong(song),
+                        downloadState = downloadStates.stateOfSong(song, downloadPathIndex),
                         onDownload = { onDownloadSong(song) },
                         onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } },
                         actionRowBelowTitle = true,
@@ -495,6 +498,8 @@ private fun DownloadsTabContent(
     onDeleteDownloadSong: ((Song) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    // M3（2026-12-20 审查）：路径兜底索引只建一次，行内查询 O(1)
+    val downloadPathIndex = remember(downloadStates) { downloadStates.completedPathIndex() }
     Column(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = FlatSpace.s2),
@@ -544,7 +549,7 @@ private fun DownloadsTabContent(
                         isInQueue = song.id in queueSongIds,
                         onToggleQueue = { onToggleQueue(song) },
                         onAddToPlaylist = { onAddToPlaylist(song) },
-                        downloadState = downloadStates.stateOfSong(song),
+                        downloadState = downloadStates.stateOfSong(song, downloadPathIndex),
                         onDownload = { onDownloadSong(song) },
                         onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } },
                         actionRowBelowTitle = true,
@@ -582,6 +587,8 @@ private fun PlaylistsTabContent(
     onEnrichPlaylist: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // M3（2026-12-20 审查）：路径兜底索引只建一次，行内查询 O(1)
+    val downloadPathIndex = remember(downloadStates) { downloadStates.completedPathIndex() }
     Column(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = FlatSpace.s2),
@@ -697,7 +704,7 @@ private fun PlaylistsTabContent(
                                     onToggleQueue = { onToggleQueue(song) },
                                     onAddToPlaylist = { onAddSongToPlaylist(song) },
                                     onDelete = { onRemoveSong(playlist.id, song) },
-                                    downloadState = downloadStates.stateOfSong(song),
+                                    downloadState = downloadStates.stateOfSong(song, downloadPathIndex),
                                     onDownload = { onDownloadSong(song) },
                                     onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } },
                                     actionRowBelowTitle = true,
@@ -747,6 +754,8 @@ private fun FavoritesPane(
     onDeleteDownloadSong: ((Song) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    // M3（2026-12-20 审查）：路径兜底索引只建一次，行内查询 O(1)
+    val downloadPathIndex = remember(downloadStates) { downloadStates.completedPathIndex() }
     Column(modifier = modifier) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -787,7 +796,7 @@ private fun FavoritesPane(
                         isInQueue = song.id in queueSongIds,
                         onToggleQueue = { onToggleQueue(song) },
                         onAddToPlaylist = { onAddToPlaylist(song) },
-                        downloadState = downloadStates.stateOfSong(song),
+                        downloadState = downloadStates.stateOfSong(song, downloadPathIndex),
                         onDownload = { onDownloadSong(song) },
                         onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } },
                         actionRowBelowTitle = true
@@ -826,6 +835,8 @@ private fun PlaylistsPane(
     onEnrichPlaylist: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    // M3（2026-12-20 审查）：路径兜底索引只建一次，行内查询 O(1)
+    val downloadPathIndex = remember(downloadStates) { downloadStates.completedPathIndex() }
     Column(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -926,7 +937,7 @@ private fun PlaylistsPane(
                                     onAddToPlaylist = { onAddSongToPlaylist(song) },
                                     // 删除歌曲（行内操作按钮，与其他按钮同行）
                                     onDelete = { onRemoveSong(playlist.id, song) },
-                                    downloadState = downloadStates.stateOfSong(song),
+                                    downloadState = downloadStates.stateOfSong(song, downloadPathIndex),
                                     onDownload = { onDownloadSong(song) },
                                     onDeleteDownload = onDeleteDownloadSong?.let { cb -> { cb(song) } },
                                     actionRowBelowTitle = true

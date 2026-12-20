@@ -18,6 +18,7 @@ import com.nasmusic.tv.util.rethrowIfCancellation
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -62,6 +63,29 @@ class PlaylistImportViewModel(
     /** 手动补全进度（playlistId 匹配的歌单卡片显示进度条；null = 无进行中的补全） */
     private val _enrichProgress = MutableStateFlow<EnrichProgress?>(null)
     val enrichProgress: StateFlow<EnrichProgress?> = _enrichProgress.asStateFlow()
+
+    // M5/M6：补全任务的唯一 active job + token。同步占位后再 launch，切歌单先取消旧 job，
+    // 旧 job 的 finally 凭 token 失配不再清理新歌单的进度。
+    private val enrichLock = Any()
+    private var enrichJob: Job? = null
+    private var activeEnrichPlaylistId: String? = null
+    private var enrichToken: Long = 0L
+
+    private fun isCurrentEnrich(token: Long, playlistId: String): Boolean = synchronized(enrichLock) {
+        enrichToken == token && activeEnrichPlaylistId == playlistId
+    }
+
+    private fun clearEnrich(token: Long, message: BackupMessage?) {
+        val current = synchronized(enrichLock) {
+            if (enrichToken != token) false else {
+                enrichJob = null
+                activeEnrichPlaylistId = null
+                _enrichProgress.value = null
+                true
+            }
+        }
+        if (current && message != null) _importMessage.value = message
+    }
 
     /**
      * URL 失效标记（songId → 判定，§4.7.4）。订阅持久化 songReachability，
@@ -296,62 +320,102 @@ class PlaylistImportViewModel(
      * 并发 4 + 同 id 去重（播放触发与手动补全共用同一 inFlight 守卫防重入）。
      */
     fun enrichPlaylist(playlistId: String) {
-        // 同一歌单正在补全时忽略重复点击（否则起第二个协程、进度互相覆盖）
-        if (_enrichProgress.value?.playlistId == playlistId) return
-        viewModelScope.launch(Dispatchers.IO) {
-            val playlist = prefs.getLocalPlaylists().firstOrNull { it.id == playlistId }
-                ?: return@launch
-            val stubs = playlist.songs
-                .filter { it.id.startsWith(PlaylistParsers.IMPORTED_ID_PREFIX) }
-            if (stubs.isEmpty()) return@launch
+        // M5：占位与判重必须在调用线程同步完成；旧实现的判重点与置位点之间隔着磁盘读取，
+        // 连点会起两个协程。这里用 live job + token 做唯一守卫。
+        val token: Long
+        synchronized(enrichLock) {
+            val current = enrichJob
+            if (current != null && current.isActive && activeEnrichPlaylistId == playlistId) return
+            // M6：切到另一个歌单时先取消旧任务，旧任务写进度前会因 token 失配而跳过。
+            current?.cancel()
+            enrichToken += 1
+            token = enrichToken
+            activeEnrichPlaylistId = playlistId
+            _enrichProgress.value = EnrichProgress(playlistId, 0, 0, 0)
+            enrichJob = viewModelScope.launch(Dispatchers.IO) {
+                val playlist = prefs.getLocalPlaylists().firstOrNull { it.id == playlistId }
+                if (playlist == null) {
+                    clearEnrich(token, null)
+                    return@launch
+                }
+                val stubs = playlist.songs
+                    .filter { it.id.startsWith(PlaylistParsers.IMPORTED_ID_PREFIX) }
+                if (stubs.isEmpty()) {
+                    clearEnrich(token, null)
+                    return@launch
+                }
 
-            // 并发 4（Semaphore 限流）+ 原子计数：原实现用 forEach 串行 await，
-            // 信号量形同虚设，首条网络请求超时就会长时间停在 0/N。
-            val processed = java.util.concurrent.atomic.AtomicInteger(0)
-            val enriched = java.util.concurrent.atomic.AtomicInteger(0)
-            _enrichProgress.value = EnrichProgress(playlistId, 0, stubs.size, 0)
-            try {
-                kotlinx.coroutines.coroutineScope {
-                    stubs.forEach { stub ->
-                        if (!enrichInFlight.add(stub.id)) {
-                            // 播放链路正在补全，跳过（仍计入 processed，避免进度永远到不了 total）
-                            val p = processed.incrementAndGet()
-                            _enrichProgress.value = EnrichProgress(playlistId, p, stubs.size, enriched.get())
-                            return@forEach
-                        }
-                        launch {
-                            try {
-                                enrichSemaphore.withPermit {
-                                    runCatching { enricher.enrichAndPersist(playlistId, stub) }
-                                        .onSuccess { ok ->
-                                            if (ok) {
-                                                enriched.incrementAndGet()
-                                                // 升级成功 → 失效标记作废（streamUrl 已指向可用资源）
-                                                runCatching { prefs.clearSongUnreachable(stub.id) }
-                                            }
-                                        }
-                                        .onFailure { e ->
-                                            e.rethrowIfCancellation()
-                                            AppLog.w("PlaylistImportViewModel", "enrich '${stub.title}' failed: ${e.message}")
-                                        }
-                                }
-                            } finally {
-                                enrichInFlight.remove(stub.id)
+                // 并发 4（Semaphore 限流）+ 原子计数：原实现用 forEach 串行 await，
+                // 信号量形同虚设，首条网络请求超时就会长时间停在 0/N。
+                val processed = java.util.concurrent.atomic.AtomicInteger(0)
+                val enriched = java.util.concurrent.atomic.AtomicInteger(0)
+                // M8（2026-12-20 审查）/L5（复审）：100ms 节流 + 单调递增，
+                // 避免并发写入顺序导致 100% → 小值回退；CAS 保证节流时间戳本身无竞争。
+                val lastEmitMs = java.util.concurrent.atomic.AtomicLong(0L)
+                val lastEmittedDone = java.util.concurrent.atomic.AtomicInteger(-1)
+                fun emitProgress(done: Int, doneCount: Int, force: Boolean = false) {
+                    if (!isCurrentEnrich(token, playlistId)) return
+                    val previousDone = lastEmittedDone.get()
+                    if (done < previousDone) return
+                    val now = System.currentTimeMillis()
+                    if (!force) {
+                        val last = lastEmitMs.get()
+                        if (now - last < 100L) return
+                        if (!lastEmitMs.compareAndSet(last, now)) return
+                    } else {
+                        lastEmitMs.set(now)
+                    }
+                    if (!lastEmittedDone.compareAndSet(previousDone, done) &&
+                        done < lastEmittedDone.get()
+                    ) return
+                    if (!isCurrentEnrich(token, playlistId)) return
+                    _enrichProgress.value = EnrichProgress(playlistId, done, stubs.size, doneCount)
+                }
+                emitProgress(0, 0, force = true)
+                try {
+                    kotlinx.coroutines.coroutineScope {
+                        stubs.forEach { stub ->
+                            if (!enrichInFlight.add(stub.id)) {
+                                // 播放链路正在补全，跳过（仍计入 processed，避免进度永远到不了 total）
                                 val p = processed.incrementAndGet()
-                                _enrichProgress.value = EnrichProgress(playlistId, p, stubs.size, enriched.get())
+                                emitProgress(p, enriched.get(), force = true)
+                                return@forEach
+                            }
+                            launch {
+                                try {
+                                    enrichSemaphore.withPermit {
+                                        runCatching { enricher.enrichAndPersist(playlistId, stub) }
+                                            .onSuccess { ok ->
+                                                if (ok) {
+                                                    enriched.incrementAndGet()
+                                                    // 升级成功 → 失效标记作废（streamUrl 已指向可用资源）
+                                                    runCatching { prefs.clearSongUnreachable(stub.id) }
+                                                }
+                                            }
+                                            .onFailure { e ->
+                                                e.rethrowIfCancellation()
+                                                AppLog.w("PlaylistImportViewModel", "enrich '${stub.title}' failed: ${e.message}")
+                                            }
+                                    }
+                                } finally {
+                                    enrichInFlight.remove(stub.id)
+                                    val p = processed.incrementAndGet()
+                                    // 最后一首强制写，避免节流把 100% 吞掉
+                                    emitProgress(p, enriched.get(), force = p >= stubs.size)
+                                }
                             }
                         }
                     }
-                }
-            } finally {
-                val appCtx = getApplication<Application>()
-                _importMessage.value = BackupMessage(
-                    appCtx.getString(
-                        R.string.playlist_enrich_done,
-                        enriched.get(), stubs.size - enriched.get()
+                } finally {
+                    val appCtx = getApplication<Application>()
+                    val message = BackupMessage(
+                        appCtx.getString(
+                            R.string.playlist_enrich_done,
+                            enriched.get(), stubs.size - enriched.get()
+                        )
                     )
-                )
-                _enrichProgress.value = null
+                    clearEnrich(token, message)
+                }
             }
         }
     }

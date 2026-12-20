@@ -247,6 +247,10 @@ class PlaylistParserTest {
         val entries = p.parse("1. 光辉岁月  Beyond\n2. 海阔天空  黄家驹", "a.txt")
         assertEquals(listOf("光辉岁月", "海阔天空"), entries.map { it.title })
         assertEquals(listOf("Beyond", "黄家驹"), entries.map { it.artist })
+        // M6（2026-12-20 审查）：两侧都是纯 ASCII 时不按空白切 —— 英文排版的双空格
+        // 属于标题内部空格，误拆会把 `Say  Hello` 变成「歌名 Say / 歌手 Hello」。
+        assertEquals("Say  Hello" to "", p.splitLine("Say  Hello"))
+        assertEquals("Let  It  Be" to "", p.splitLine("Let  It  Be"))
     }
 
     @Test

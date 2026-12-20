@@ -34,9 +34,14 @@ fun RequestFocusOnLaunchWithRetry(
     LaunchedEffect(focusRequester, enabled) {
         if (!enabled || focused()) return@LaunchedEffect
         var attempt = 0
+        var requestDelivered = false
         while (attempt < maxAttempts && !focused()) {
+            // M7：一次成功递送后若下一帧焦点仍不在本节点，说明用户/系统已把焦点移到别处，
+            // 继续 requestFocus 会抢回焦点；只在「尚未 attach 抛异常」时保留逐帧重试。
+            if (requestDelivered) break
             try {
                 focusRequester.requestFocus()
+                requestDelivered = true
             } catch (_: Exception) {
                 // 尚未 attach / 布局：留在下一帧重试
             }
