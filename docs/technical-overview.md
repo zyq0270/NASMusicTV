@@ -30685,3 +30685,13 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - **同步改动**：`ForestCabinParams` 删除 `DRIFT_AZIMUTH_AMP` / `DRIFT_DISTANCE_ENERGY`、`DRIFT_AZIMUTH_PERIOD` 改 `180f`（语义 = 连续旋转一周周期）；dormant GLES 路径 `ForestCabinScene.updateCamera()` 同款改法（去掉距离能量缩放，`updateCamera(gains)` → `updateCamera()`）；`ForestCabinAudioMap` 删除 `camPush`（A10 相机微推取消，`energy` 通道不再被本效果消费，`isSilent` 判据同步去掉该字段）；`ForestCabinAudioMapTest` 删除 2 条 `camPush` 断言；`ForestCabinThemeWiringTest` 断言改为 `azT:180` / `elAmp:0.015` / 无 `energyPush` / 无 `CAM.azAmp` / 方位连续旋转公式 / `var dist = pre.dist;` / `orbit(S.t)`。
   - **文档**：`docs/森林溪畔小木屋-频谱效果开发方案.md` §3.2 表、§4.1 通道表、§4.2 A10 行（标为已取消）、§1 问题 5 同步。
 - **验证状态**：`python scripts/kotlin_comment_balance.py` 0 未配对；离线 GLSL 校验 `node tools/lighthouse/check_glsl.mjs` 11/11 通过（排除着色器编译/链接）；定向单测 `*ForestCabin*`（9 类 48 例）+ `*Lighthouse*`（9 类 57 例）共 105 例全绿（`testDebugUnitTest --no-daemon -Pkotlin.compiler.execution.strategy=in-process`）；⛔ 未操作设备、未 push/tag/release。
+
+### 10.470 E57 灯塔去掉光相关音频调制（v2.40.3 同版本九次补丁，2026-12-20，版本号不升）
+
+- **基准**：所有者评估灯塔 8 条音频调制后裁定「将对于光的相关内容都去掉，不随音乐变化」⇒ 移除 **A3 灯塔亮度**（`pulse` → `uLampPower`）、**A4 光束雾**（`energy` → `uMist`）、**A8 太阳仰角**（`sectionEnergy` → `sunElevDrop`）；保留 A1 浪高、A2 白浪、A5 云量、A6 雨强、A7 相机微震 5 条。
+- **改动**：
+  - `LighthouseAudioModulation.kt`：`LighthouseAudioGains` 删 `lampDelta` / `mistDelta` / `sunElevDrop` 三字段（`isSilent` 同步收窄为 5 字段）；`compute()` 删 `energy` / `pulse` / `sectionEnergy` 三路输入；companion object 删 `MAX_LAMP_GAIN` / `MAX_MIST_GAIN` / `MAX_SUN_ELEV`，`LIMITS` 由 8 项收窄为 5 项。
+  - `LighthouseGlScene.kt`：`uploadLamp` 的 `uLampPower` 直接上传 `p.lamp`、`uMist` 直接上传 `p.mist`（mesh program 的 `uMist` 同样改回 `p.mist`）；`uploadSun` 的太阳仰角直接取 `paramsElev(timeline.params())`，不再减去 `audio.current.sunElevDrop`。A7 相机微震（`uCamPos` / `cameraView().ey` / `uBeamFacing` 同源 `camYOffset`）保留。
+  - 门禁（`LighthouseTimeline180Test`）：A-0 静音断言改为 5 条、上限测试改为 5 条、消费门禁改为 5 字段；新增 `光相关不随音乐变化`（调制层不得再含 `lampDelta` / `mistDelta` / `sunElevDrop` / `MAX_LAMP_GAIN` / `MAX_MIST_GAIN` / `MAX_SUN_ELEV`，且 `uLampPower` / `uMist` / 太阳仰角必须直接取时间轴参数）。
+  - 文档：`docs/archive/灯塔频谱效果开发方案.md` §8.2 映射表（A3/A4/A8 标删除线并注明 2026-12-20 移除，现役 5 条）、§4 架构图、目录清单、§8.3 A-0/A-2、§13 P-5 / P6 同步。
+- **验证状态**：`python scripts/kotlin_comment_balance.py` 0 未配对；定向单测 `*Lighthouse*`（9 类）全绿（`testDebugUnitTest --no-daemon -Pkotlin.compiler.execution.strategy=in-process`）；`python scripts/check_doc_parity.py` 0 差异；⛔ 未操作设备、未 push/tag/release。

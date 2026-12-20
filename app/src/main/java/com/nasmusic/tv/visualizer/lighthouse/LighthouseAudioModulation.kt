@@ -5,35 +5,31 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * 8 条音频调制的**输出增量**（方案 §8.2）。
+ * 音频调制的**输出增量**（方案 §8.2）。
  *
  * ⛔ 全部设计成"增量 / 下限"而不是"倍率"，就是为了让 **A-0 门禁**可以直接
- * `assertEquals(0f, …)`：静音帧 ⇒ 8 个字段**逐位等于 0** ⇒ 画面 = 180 s 基线。
+ * `assertEquals(0f, …)`：静音帧 ⇒ 全部字段**逐位等于 0** ⇒ 画面 = 180 s 基线。
  * 若写成倍率（`1 + 0.35·bass`），静音时是 1.0，断言只能退化成"接近基线"。
+ *
+ * ⚠️ 2026-12-20 所有者裁定：**光相关（灯塔亮度 A3 / 光束雾 A4 / 太阳仰角 A8）不随音乐变化**，
+ * 已整条移除 ⇒ 现仅剩 5 条（浪高、白浪、云量、雨强、相机微震）。
  */
 internal class LighthouseAudioGains(
     /** A1：`waveAmp *= 1 + waveAmpDelta`，上限 0.35。 */
     val waveAmpDelta: Float = 0f,
     /** A2：`whitecap = max(whitecap, whitecapFloor)`，上限 0.55。 */
     val whitecapFloor: Float = 0f,
-    /** A3：`lamp *= 1 + lampDelta`，上限 0.22。 */
-    val lampDelta: Float = 0f,
-    /** A4：`mist *= 1 + mistDelta`，上限 0.30。 */
-    val mistDelta: Float = 0f,
     /** A5：`coverage += coverageDelta`，上限 0.06。 */
     val coverageDelta: Float = 0f,
     /** A6：`rain = max(rain, rainFloor)`，上限 0.35。 */
     val rainFloor: Float = 0f,
     /** A7：相机 Y 微震（世界单位），上限 0.12。 */
     val camYOffset: Float = 0f,
-    /** A8：太阳仰角下压（度），上限 0.6。 */
-    val sunElevDrop: Float = 0f,
 ) {
-    /** 静音判据：8 条**全部**为 0（A-0）。 */
+    /** 静音判据：5 条**全部**为 0（A-0）。 */
     val isSilent: Boolean
-        get() = waveAmpDelta == 0f && whitecapFloor == 0f && lampDelta == 0f &&
-            mistDelta == 0f && coverageDelta == 0f && rainFloor == 0f &&
-            camYOffset == 0f && sunElevDrop == 0f
+        get() = waveAmpDelta == 0f && whitecapFloor == 0f && coverageDelta == 0f &&
+            rainFloor == 0f && camYOffset == 0f
 }
 
 /**
@@ -87,20 +83,14 @@ internal class LighthouseAudioModulation {
         val bassRaw = finite(frame.bassRaw)
         val mid = finite(frame.mid)
         val treble = finite(frame.treble)
-        val energy = finite(frame.energy)
-        val pulse = finite(frame.pulse)
-        val section = finite(frame.sectionEnergy)
 
         return LighthouseAudioGains(
             waveAmpDelta = (MAX_WAVE_GAIN * bass).coerceIn(0f, MAX_WAVE_GAIN),
             whitecapFloor = (MAX_WHITECAP * bassRaw).coerceIn(0f, MAX_WHITECAP),
-            lampDelta = (MAX_LAMP_GAIN * pulse).coerceIn(0f, MAX_LAMP_GAIN),
-            mistDelta = (MAX_MIST_GAIN * energy).coerceIn(0f, MAX_MIST_GAIN),
             coverageDelta = (MAX_COVERAGE * mid).coerceIn(0f, MAX_COVERAGE),
             rainFloor = (MAX_RAIN * treble).coerceIn(0f, MAX_RAIN),
             camYOffset = (MAX_CAM_Y * bassRaw * sin(2.0 * PI * 7.0 * t180)).toFloat()
                 .coerceIn(-MAX_CAM_Y, MAX_CAM_Y),
-            sunElevDrop = (MAX_SUN_ELEV * section).coerceIn(0f, MAX_SUN_ELEV),
         )
     }
 
@@ -108,19 +98,13 @@ internal class LighthouseAudioModulation {
     private fun finite(v: Float): Float = if (v.isFinite()) v.coerceIn(0f, 1f) else 0f
 
     companion object {
-        // ── 8 条硬上限（A-2 源码扫描：这些字面量必须出现在本 object 里） ──
+        // ── 5 条硬上限（A-2 源码扫描：这些字面量必须出现在本 object 里） ──
 
         /** A1 浪高总增益上限 +35%（超过会让海面漫过灯塔基座）。 */
         const val MAX_WAVE_GAIN = 0.35f
 
         /** A2 白浪下限上限 0.55。 */
         const val MAX_WHITECAP = 0.55f
-
-        /** A3 灯塔亮度脉冲 +22%（超过会过曝）。 */
-        const val MAX_LAMP_GAIN = 0.22f
-
-        /** A4 光束雾浓度 +30%。 */
-        const val MAX_MIST_GAIN = 0.30f
 
         /** A5 云量呼吸 0.06（云量 0–1，6% 是肉眼可辨又不变天的量）。 */
         const val MAX_COVERAGE = 0.06f
@@ -131,16 +115,12 @@ internal class LighthouseAudioModulation {
         /** A7 相机微震 0.12 世界单位（相机高 30 ⇒ 0.4%）。 */
         const val MAX_CAM_Y = 0.12f
 
-        /** A8 太阳仰角微调 0.6°（会让黄昏提前/延后一点点）。 */
-        const val MAX_SUN_ELEV = 0.6f
-
         /** A7 的震动频率（Hz）。 */
         const val CAM_SHAKE_HZ = 7.0
 
         /** A-2 的上限表（P-14 用它做 `maxLimit` 断言）。 */
         val LIMITS: FloatArray = floatArrayOf(
-            MAX_WAVE_GAIN, MAX_WHITECAP, MAX_LAMP_GAIN, MAX_MIST_GAIN,
-            MAX_COVERAGE, MAX_RAIN, MAX_CAM_Y, MAX_SUN_ELEV,
+            MAX_WAVE_GAIN, MAX_WHITECAP, MAX_COVERAGE, MAX_RAIN, MAX_CAM_Y,
         )
     }
 }

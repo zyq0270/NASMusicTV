@@ -131,36 +131,85 @@ class LighthouseTimeline180Test {
     }
 
     @Test
-    fun `A-0 静音帧的 8 条调制全部为零`() {
+    fun `A-0 静音帧的 5 条调制全部为零`() {
         val mod = LighthouseAudioModulation()
         val silent = AudioFrame(64, 128).apply { seq = 1L }
         val gains = mod.accept(silent, 12.0)
-        assertTrue("静音时 8 条调制必须逐位为 0", gains.isSilent)
+        assertTrue("静音时 5 条调制必须逐位为 0", gains.isSilent)
         assertEquals(0f, gains.waveAmpDelta, 0f)
-        assertEquals(0f, gains.sunElevDrop, 0f)
+        assertEquals(0f, gains.whitecapFloor, 0f)
+        assertEquals(0f, gains.coverageDelta, 0f)
+        assertEquals(0f, gains.rainFloor, 0f)
+        assertEquals(0f, gains.camYOffset, 0f)
     }
 
     @Test
-    fun `A1 与 A3 的硬上限`() {
+    fun `5 条调制的硬上限`() {
         val mod = LighthouseAudioModulation()
         val loud = AudioFrame(64, 128).apply {
             seq = 2L
             bass = 1f
-            pulse = 1f
+            mid = 1f
             bassRaw = 1f
             treble = 1f
         }
         val g = mod.accept(loud, 0.0)
         assertEquals(LighthouseAudioModulation.MAX_WAVE_GAIN, g.waveAmpDelta, 0f)
-        assertEquals(LighthouseAudioModulation.MAX_LAMP_GAIN, g.lampDelta, 0f)
         assertEquals(LighthouseAudioModulation.MAX_WHITECAP, g.whitecapFloor, 0f)
+        assertEquals(LighthouseAudioModulation.MAX_COVERAGE, g.coverageDelta, 0f)
         assertEquals(LighthouseAudioModulation.MAX_RAIN, g.rainFloor, 0f)
     }
 
     @Test
-    fun `8 条调制字段全部在 GL 场景被消费`() {
-        // 代码审阅 2026-12-06 B1：8 条算完即丢 6 条。此门禁断言每条字段都在
+    fun `5 条调制字段全部在 GL 场景被消费`() {
+        // 代码审阅 2026-12-06 B1：算完即丢。此门禁断言每条字段都在
         // LighthouseGlScene 的 uniform 上传处被读取，防止「算了不接」回退。
+        val scene = readSceneSource()
+        val consumed = listOf(
+            "waveAmpDelta", "whitecapFloor", "coverageDelta", "rainFloor", "camYOffset",
+        )
+        for (f in consumed) {
+            val audioUse = Regex("audio\\.current\\.$f\\b").containsMatchIn(scene)
+            val gUse = Regex("\\bg\\.$f\\b").containsMatchIn(scene)
+            assertTrue("调制字段 $f 必须在 LighthouseGlScene 的 uniform 上传处被读取", audioUse || gUse)
+        }
+    }
+
+    /**
+     * 2026-12-20 所有者裁定：光相关（灯塔亮度 / 光束雾 / 太阳仰角）不随音乐变化。
+     * 门禁：增益模型不得再出现光相关字段/常量；GL 场景的 `uLampPower` / `uMist` / `uploadSun`
+     * 必须直接用时间轴参数（不得混入 audio.current / g.<field>）。
+     */
+    @Test
+    fun `光相关不随音乐变化`() {
+        val scene = readSceneSource()
+        val modRel = "src/main/java/com/nasmusic/tv/visualizer/lighthouse/LighthouseAudioModulation.kt"
+        var dir: java.io.File? = java.io.File(System.getProperty("user.dir")).absoluteFile
+        var modSrc: String? = null
+        repeat(6) {
+            if (modSrc != null) return@repeat
+            val a = java.io.File(dir, modRel)
+            val b = java.io.File(dir, "app/$modRel")
+            when {
+                a.isFile -> modSrc = a.readText()
+                b.isFile -> modSrc = b.readText()
+            }
+            dir = dir?.parentFile
+        }
+        val mod = modSrc ?: error("LighthouseAudioModulation.kt not found")
+        for (banned in listOf("lampDelta", "mistDelta", "sunElevDrop", "MAX_LAMP_GAIN", "MAX_MIST_GAIN", "MAX_SUN_ELEV")) {
+            assertTrue("音频调制层不得再含光相关标识 $banned", !mod.contains(banned))
+        }
+        assertTrue("uLampPower 必须直接用 p.lamp", scene.contains("prog.loc(\"uLampPower\"), p.lamp)"))
+        assertTrue("uMist 必须直接用 p.mist", scene.contains("prog.loc(\"uMist\"), p.mist)"))
+        assertTrue("uMist（mesh）必须直接用 p.mist", scene.contains("mprog.loc(\"uMist\"), p.mist)"))
+        assertTrue(
+            "太阳仰角必须直接用时间轴参数",
+            scene.contains("Math.toRadians(paramsElev(timeline.params()).toDouble())"),
+        )
+    }
+
+    private fun readSceneSource(): String {
         val rel = "src/main/java/com/nasmusic/tv/visualizer/lighthouse/LighthouseGlScene.kt"
         var dir: java.io.File? = java.io.File(System.getProperty("user.dir")).absoluteFile
         var src: String? = null
@@ -174,20 +223,7 @@ class LighthouseTimeline180Test {
             }
             dir = dir?.parentFile
         }
-        val scene = src ?: error("LighthouseGlScene.kt not found")
-        // 8 字段的消费形态：直接 glUniform 表达式 / audio.current.<f> / g.<f>
-        val consumed = listOf(
-            "waveAmpDelta", "whitecapFloor", "lampDelta", "mistDelta",
-            "coverageDelta", "rainFloor", "camYOffset", "sunElevDrop",
-        )
-        // A2/A5/A6/A7/A8 用 audio.current.<f>；A1 也用 audio.current.waveAmpDelta；
-        // A3/A4 用 g.<f>（uploadLamp 参数）。断言的是「字段名出现在消费表达式里」，
-        // ⛔ 不做全文否定（注释里出现过就通过）—— 只看 audio.current./g. 前缀后紧跟字段。
-        for (f in consumed) {
-            val audioUse = Regex("audio\\.current\\.$f\\b").containsMatchIn(scene)
-            val gUse = Regex("\\bg\\.$f\\b").containsMatchIn(scene)
-            assertTrue("调制字段 $f 必须在 LighthouseGlScene 的 uniform 上传处被读取", audioUse || gUse)
-        }
+        return src ?: error("LighthouseGlScene.kt not found")
     }
 
     @Test

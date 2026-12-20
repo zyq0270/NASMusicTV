@@ -621,7 +621,7 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
             uploadLamp(mprog, p, gains)
             uploadWaves(mprog, p)
             GLES30.glUniform1f(mprog.loc("uRain"), maxOf(p.rain, audio.current.rainFloor))
-            GLES30.glUniform1f(mprog.loc("uMist"), p.mist * (1f + gains.mistDelta))
+            GLES30.glUniform1f(mprog.loc("uMist"), p.mist)
             GLES30.glUniform1f(mprog.loc("uBeamK"), BEAM_K)
             GLES30.glUniform1f(mprog.loc("uBeamR0"), BEAM_R0)
             GLES30.glUniform1f(mprog.loc("uBeamOuter"), BEAM_OUTER)
@@ -751,8 +751,8 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         // 原型 te()：G = Math.atan(-.46 * F.tanX)（随画幅变）；uSunDir = (sinG·cosEl, sinEl, -cosG·cosEl)
         val tanX = TAN_Y * (renderW.toFloat() / renderH)
         val g = Math.atan(-0.46 * tanX)
-        // A8（方案 §8.2）：太阳仰角下压 sunElevDrop（上限 0.6°）；静音时 0 ⇒ 原值。
-        val el = Math.toRadians((paramsElev(timeline.params()) - audio.current.sunElevDrop).toDouble())
+        // 2026-12-20 所有者裁定：光相关（太阳仰角 / 灯塔亮度 / 光束雾）不随音乐变化。
+        val el = Math.toRadians(paramsElev(timeline.params()).toDouble())
         val sinG = Math.sin(g)
         val cosG = Math.cos(g)
         val cosEl = Math.cos(el)
@@ -851,8 +851,9 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         // uLampPos = (Ue, _a + fh, Ie)（原型 _a=5.5、fh=22.25 ⇒ 27.75）
         GLES30.glUniform3f(prog.loc("uLampPos"), ue.toFloat(), LAMP_BASE_Y + LAMP_HEIGHT, ie.toFloat())
         GLES30.glUniform3f(prog.loc("uLampColor"), 1f, 0.9f, 0.72f)
-        GLES30.glUniform1f(prog.loc("uLampPower"), p.lamp * (1f + g.lampDelta))
-        GLES30.glUniform1f(prog.loc("uMist"), p.mist * (1f + g.mistDelta))
+        // 2026-12-20 所有者裁定：灯塔亮度与光束雾不随音乐变化（仅保留 A7 相机微震）。
+        GLES30.glUniform1f(prog.loc("uLampPower"), p.lamp)
+        GLES30.glUniform1f(prog.loc("uMist"), p.mist)
         // uRock[0] = (Ue, Ie, 22, 0)；uRock[i+1] = (Ue+Qe.x, Ie+Qe.z, Qe.r, 1)（原型 _h 表）
         GLES30.glUniform4f(prog.loc("uRock[0]"), ue.toFloat(), ie.toFloat(), 22f, 0f)
         GLES30.glUniform4f(prog.loc("uRock[1]"), (ue - 38f).toFloat(), (ie + 13f).toFloat(), 6f, 1f)
