@@ -80,6 +80,7 @@ import com.nasmusic.tv.data.model.MvSearchResult
 import com.nasmusic.tv.data.model.RadioStation
 import com.nasmusic.tv.data.model.isRadioSong
 import com.nasmusic.tv.ui.screens.LibraryTab
+import com.nasmusic.tv.ui.screens.VISIBLE_LIBRARY_TABS
 import com.nasmusic.tv.data.model.Screen
 import com.nasmusic.tv.data.model.SongsPagingState
 import com.nasmusic.tv.data.model.UiState
@@ -1083,11 +1084,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
             _globalSearchOpen.value = false
             return
         }
+        // 改版前曲库搜索弹窗确认时会把查询词写入当前 tab 的快选桶（Quick Dial）；
+        // 全局搜索收敛后该写入点丢失 ⇒ 快选拨盘冷启动后恒为空。这里按提交前的 tab 补回
+        // （结果落 SONGS：SONGS 的快选另合并 search_history，见 LibraryScreen.buildQuickPickCandidates）。
+        val fromTab = _libraryActiveTab.value
         _librarySearchKeyword.value = query
         selectLibraryTab(LibraryTab.SONGS)
         _globalSearchOpen.value = false
         navVM.navigateTo(Screen.Library)
-        viewModelScope.launch { prefs.history.recordSearch(query) }
+        viewModelScope.launch {
+            prefs.history.recordSearch(query)
+            val category = if (fromTab in VISIBLE_LIBRARY_TABS) fromTab.name else LibraryTab.SONGS.name
+            prefs.history.recordQuickPick(category, query)
+        }
         searchSongsOnServer(query)
     }
 

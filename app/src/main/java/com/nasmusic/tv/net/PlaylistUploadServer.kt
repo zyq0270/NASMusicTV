@@ -6,7 +6,6 @@ import com.nasmusic.tv.R
 import com.nasmusic.tv.backend.playlist.PlaylistParsers
 import com.nasmusic.tv.util.AppLog
 import fi.iki.elonen.NanoHTTPD
-import java.io.IOException
 
 /**
  * 歌单扫码上传服务器
@@ -29,11 +28,21 @@ class PlaylistUploadServer(
 ) {
 
     companion object {
+        /** 主端口（见 [LocalServerPorts] 端口总表；各服务主端口与备用段互不重叠） */
+        const val DEFAULT_PORT = LocalServerPorts.PLAYLIST_UPLOAD
+
         /**
-         * 端口段约定：18080 LocalInputServer / 18081 BackupTransferServer /
-         * 18082 RemoteControlServer / 18083 ModelTransferServer / 18084 PlaylistUploadServer
+         * 专属备用端口（主端口 bind 失败时依次尝试），与其它服务端口不重叠。
+         *
+         * 电视上 18084 可能被系统服务或其它应用占用：旧实现只试主端口，失败即静默落到
+         * 「服务器启动失败（端口被占）」，弹窗里只剩一行提示、没有二维码。
          */
-        const val DEFAULT_PORT = 18084
+        internal val FALLBACK_PORTS: List<Int> = LocalServerPorts.PLAYLIST_UPLOAD_FALLBACK
+
+        /** 主端口在前、备用端口在后（去重）；纯函数便于单测 */
+        internal fun candidatePorts(primary: Int = DEFAULT_PORT): List<Int> =
+            LocalServerPorts.candidatePorts(primary, FALLBACK_PORTS)
+
         private const val TAG = "PlaylistUploadServer"
 
         /**
@@ -45,24 +54,32 @@ class PlaylistUploadServer(
 
     private var server: Impl? = null
 
+    /** 实际监听端口（主端口被占时可能是备用端口） */
+    private var boundPort: Int = port
+
     /** P1-1：一次性鉴权 token，随二维码 URL 下发（server 重启即更换） */
     private val authToken = LocalServerAuth.newToken()
 
-    /** P1-1：带 token 的二维码 URL（手机浏览器打开后种 Cookie） */
-    fun buildUrl(ip: String): String = "http://$ip:$port/?t=$authToken"
+    /** P1-1：带 token 的二维码 URL（手机浏览器打开后种 Cookie）。必须在 [start] 成功后调用 */
+    fun buildUrl(ip: String): String = "http://$ip:$boundPort/?t=$authToken"
 
     fun start(): Boolean {
         if (server != null) return true
-        val impl = Impl(context, onFileReceived, port, authToken)
-        return try {
-            impl.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
-            server = impl
-            AppLog.i(TAG, "started on port $port")
-            true
-        } catch (e: IOException) {
-            AppLog.e(TAG, "start failed on port $port", e)
-            false
+        for (candidate in candidatePorts(port)) {
+            val impl = Impl(context, onFileReceived, candidate, authToken)
+            try {
+                impl.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
+                server = impl
+                boundPort = candidate
+                AppLog.i(TAG, "started on port $candidate")
+                return true
+            } catch (e: Exception) {
+                // 端口被占（BindException）或其它启动异常：记录后尝试下一个端口，不直接放弃
+                AppLog.w(TAG, "start failed on port $candidate (${e.javaClass.simpleName}), trying next", e)
+                runCatching { impl.stop() }
+            }
         }
+        return false
     }
 
     fun stop() {

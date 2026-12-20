@@ -623,6 +623,8 @@ fun AppRoot(
         onSubmit = { query -> viewModel.submitGlobalSearch(query) },
         onClearHistory = { viewModel.clearSearchHistory() },
         onDismiss = { viewModel.closeGlobalSearch() },
+        // TV：输入行打开扫码/键盘输入弹窗（恢复 v2.40 改版丢失的扫码输入）
+        isTV = isTV,
     )
 
     // v2.35.0 多码率：单曲下载的码率选择面板（探测到多档可用时由 DownloadViewModel 弹出）

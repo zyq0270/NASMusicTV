@@ -1,0 +1,175 @@
+/* Keep the centre of the trail open. Dimensions use the game's axes, including
+   when a portrait WebView is displaying the landscape layout. */
+.trail-walk-actions, #trail-orientation, #trail-quality {
+  --jade:linear-gradient(155deg,rgba(48,78,65,.94),rgba(15,37,32,.93));
+  --gold:#f3dba8;
+  --hairline:rgba(234,224,187,.52);
+  --lift:0 4px 15px #071b1640,inset 0 1px 0 #ffffff14;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-touch-callout:none;
+  user-select:none;
+}
+#tools { align-items:center; justify-content:flex-end; flex-wrap:wrap; }
+#trail-quality {
+  position:relative; display:flex; align-items:center; border-radius:24px;
+  font-size:14px; white-space:nowrap;
+}
+#trail-quality span {
+  position:absolute; left:13px; color:var(--gold); pointer-events:none;
+}
+#trail-quality::after {
+  content:''; position:absolute; right:14px; top:15px; width:6px; height:6px;
+  border:solid var(--gold); border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+  pointer-events:none;
+}
+#quality {
+  -webkit-appearance:none; appearance:none; min-height:40px; padding:0 29px 0 50px;
+  color:inherit; background:transparent; border:0; border-radius:inherit; touch-action:manipulation;
+}
+#quality option { color:#faf7e9; background:#203a30; }
+#trail-orientation {
+  display:flex; align-items:center; justify-content:center; gap:6px;
+  min-height:42px; padding:0 15px 0 11px; border-radius:24px;
+  font-size:14px; letter-spacing:.06em; touch-action:manipulation;
+}
+#trail-orientation svg { color:var(--gold); }
+#trail-orientation[data-target=landscape] svg { transform:rotate(90deg); }
+.trail-walk-actions {
+  --tile:clamp(78px,calc(var(--usable-width) * .107),94px);
+  --gap:10px;
+  position:absolute; right:calc(var(--toy-safe-right) + 22px);
+  bottom:calc(var(--toy-safe-bottom) + 24px);
+  display:grid; grid-template-columns:repeat(2,var(--tile)); gap:var(--gap);
+  font-size:14px; font-weight:500; letter-spacing:.045em;
+}
+.trail-walk-actions button {
+  position:relative; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:5px; padding:0;
+  letter-spacing:inherit; touch-action:manipulation; pointer-events:auto;
+  white-space:nowrap; color:#faf7e9; border:0; background:transparent;
+}
+.trail-walk-actions>button, #trail-orientation, #trail-quality, #weather-options {
+  background:var(--jade); border:1px solid var(--hairline);
+  color:#faf7e9; box-shadow:var(--lift);
+  -webkit-backdrop-filter:blur(9px); backdrop-filter:blur(9px);
+}
+.trail-walk-actions>button {
+  min-height:76px; border-radius:19px;
+  text-shadow:0 1px 3px #051e16a6;
+  transition:transform .18s ease, border-color .18s ease;
+}
+.trail-walk-actions svg { color:var(--gold); flex:none; }
+.trail-walk-actions>button>svg { width:31px; height:31px; }
+.trail-walk-actions button:active,#trail-orientation:active { transform:scale(.96); }
+#trail-weather { grid-column:1; grid-row:1; }
+#trail-tour { grid-column:2; grid-row:1; }
+.trail-walk-actions button:is([aria-pressed=true],[aria-expanded=true]) {
+  background:linear-gradient(135deg,#f1eed6,#ccdfc2);
+  color:#193e32; border-color:#f7f2d8; text-shadow:none;
+}
+.trail-walk-actions button:is([aria-pressed=true],[aria-expanded=true]) svg { color:#245541; }
+.trail-walk-actions button[aria-busy=true] svg { visibility:hidden; }
+.trail-walk-actions button[aria-busy=true]::before {
+  content:''; position:absolute; top:16%; width:21px; height:21px;
+  border:2px solid var(--gold); border-right-color:transparent;
+  border-radius:50%; animation:trail-wait .85s linear infinite;
+}
+@keyframes trail-wait { to { transform:rotate(360deg); } }
+#weather-options {
+  position:absolute; right:0; bottom:calc(100% + 12px);
+  display:grid; grid-template-columns:repeat(4,1fr); gap:3px;
+  width:min(296px,calc(var(--usable-width) - 40px));
+  padding:6px; border-radius:19px;
+  pointer-events:auto; animation:weather-open .18s ease-out;
+}
+#weather-options button { border-radius:13px; min-height:67px; font-size:13px; }
+@keyframes weather-open { from { opacity:0; transform:translateY(5px); } }
+@media (hover:hover) {
+  #trail-quality:hover { border-color:var(--gold); }
+  .trail-walk-actions>button:hover,#trail-orientation:hover { border-color:var(--gold); transform:translateY(-2px); }
+  #weather-options button[aria-pressed=false]:hover { background:#e4f1d71c; }
+}
+/* Make room for the joystick and the top inset on smaller phones. */
+html.trail-mobile #stage .first-person-help { display:none; }
+html.trail-compact .trail-walk-actions {
+  --tile:71px; --gap:7px; font-size:13px;
+  right:calc(var(--toy-safe-right) + 13px); bottom:calc(var(--toy-safe-bottom) + 13px);
+}
+html.trail-compact .trail-walk-actions>button { min-height:62px; border-radius:15px; gap:3px; }
+html.trail-compact .trail-walk-actions>button>svg { width:24px; height:24px; }
+html.trail-compact #weather-options { bottom:calc(100% + 7px); padding:4px; }
+html.trail-compact #weather-options button { min-height:55px; }
+html.trail-compact #tools { gap:5px; }
+html.trail-compact #tools :is(#settings-toggle,#trail-orientation,#performance summary,#trail-performance>summary) { padding-inline:10px; }
+html.trail-short #weather-options {
+  right:calc(100% + 10px); bottom:0; grid-template-columns:repeat(2,1fr); width:132px;
+}
+html.trail-mobile #view, #stage .first-person-pad {
+  -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; touch-action:none;
+}
+html.trail-mobile .first-person-overlay {
+  --hand-edge:clamp(36px,calc(var(--usable-width) * .073),90px);
+  --stick-size:clamp(82px,calc(var(--usable-height) * .30),112px);
+  --stick-bottom:clamp(42px,calc(var(--usable-height) * .13),57px);
+}
+html.trail-mobile #stage .first-person-pad {
+  width:var(--stick-size); height:var(--stick-size);
+  left:calc(var(--toy-safe-left) + var(--hand-edge));
+  bottom:calc(var(--toy-safe-bottom) + var(--stick-bottom));
+  background:radial-gradient(circle,#24453680,#112d2699);
+  border-color:#ecdeafab; box-shadow:0 3px 14px #061c1644,inset 0 0 18px #061f1c4d;
+}
+#stage .first-person-pad .trail-directions {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+  fill:none; stroke:#f3e6c4; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
+}
+#stage .first-person-pad span {
+  z-index:1; background:radial-gradient(circle at 42% 25%,#f6f0dacf,#c6d5b595);
+  border-color:#fdf2ceca; box-shadow:0 2px 7px #06191255;
+}
+#stage .first-person-pad.trail-walking { border-color:#ffedbb; }
+#stage .first-person-pad.trail-walking span { background:#f7dda6; }
+#trail-walk-hint {
+  position:absolute; left:calc(var(--toy-safe-left) + 16px); bottom:calc(var(--toy-safe-bottom) + 16px);
+  min-width:15em; text-align:center; font-size:12px; line-height:26px; letter-spacing:.04em;
+  color:#f6f2df; text-shadow:0 1px 2px #0b1b12; background:#102920a8;
+  overflow:hidden; white-space:nowrap; padding:0 10px; border-radius:14px; pointer-events:none;
+}
+html.trail-mobile #trail-walk-hint {
+  left:calc(var(--toy-safe-left) + var(--hand-edge) + var(--stick-size) * .5);
+  bottom:calc(var(--toy-safe-bottom) + var(--stick-bottom) - 33px);
+  transform:translateX(-50%); min-width:11em; line-height:24px;
+}
+html.trail-mobile.trail-portrait #trail-walk-hint {
+  left:calc(var(--toy-safe-left) + var(--usable-width) * .5);
+}
+#trail-walk-hint i {
+  position:absolute; inset:auto 0 0; height:3px; background:#f6dfac;
+  transform-origin:left; transform:scaleX(0);
+}
+.touring #trail-walk-hint { display:none; }
+html.trail-mobile .trail-walk-actions {
+  pointer-events:none; right:calc(var(--toy-safe-right) + var(--hand-edge));
+  bottom:calc(var(--toy-safe-bottom) + var(--stick-bottom) + var(--stick-size) * .5);
+  transform:translateY(50%);
+}
+html.trail-mobile.trail-portrait .first-person-overlay {
+  --stick-size:clamp(76px,calc(var(--usable-width) * .28),114px);
+  --stick-bottom:clamp(48px,calc(var(--usable-height) * .09),80px);
+  --hand-edge:clamp(8px,calc(var(--usable-width) * .044),28px);
+}
+html.trail-mobile.trail-portrait #stage .first-person-pad {
+  left:calc(var(--toy-safe-left) + var(--usable-width) * .5); transform:translateX(-50%);
+}
+html.trail-mobile.trail-portrait .trail-walk-actions {
+  left:calc(var(--toy-safe-left) + var(--hand-edge)); justify-content:space-between;
+  --tile:clamp(66px,calc(var(--usable-width) * .205),84px);
+}
+html.trail-mobile.trail-portrait #weather-options {
+  right:50%; transform:translateX(50%); animation:none;
+  bottom:calc(50% + var(--stick-size) * .5 + 13px);
+}
+@media (prefers-reduced-motion:reduce) {
+  #weather-options { animation:none; }
+  .trail-walk-actions>button { transition:none; }
+}

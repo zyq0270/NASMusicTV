@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NASMusicTV 代码审查报告 · 2026-12-19（v2.39.54 → v2.40.3）</title>
+<style>
+:root{
+  --bg:#0f1216;--card:#171c23;--card2:#1d242d;--ink:#e6ebf2;--sub:#93a0b0;--line:#2a3440;
+  --crit:#ff6b6b;--high:#ff8a5c;--med:#f0b429;--low:#5fd08a;--accent:#6ea8ff;
+  --code-bg:#11161c;--code-line:#28323e;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:28px;margin:0 0 8px;letter-spacing:-.3px}
+h2{font-size:20px;margin:44px 0 16px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:0}
+.sub{color:var(--sub);font-size:13px;margin-bottom:24px}
+.cards{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0 28px}
+.card{flex:1;min-width:130px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card .n{font-size:30px;font-weight:700;line-height:1.1}
+.card .l{color:var(--sub);font-size:12px;margin-top:4px}
+.c-Critical .n{color:var(--crit)}.c-High .n{color:var(--high)}.c-Medium .n{color:var(--med)}.c-Low .n{color:var(--low)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 26px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5}
+button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 16px;cursor:pointer;font-size:13px}
+button.on,button:hover{background:var(--accent);border-color:var(--accent);color:#0b1016;font-weight:600}
+.item{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:14px}
+.item.Critical{border-left-color:var(--crit)}.item.High{border-left-color:var(--high)}
+.item.Medium{border-left-color:var(--med)}.item.Low{border-left-color:var(--low)}
+.item.hidden{display:none}
+.item .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.tag{font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;background:#232c37;color:var(--sub)}
+.tag.High{background:#3a221b;color:var(--high)}.tag.Medium{background:#3a3018;color:var(--med)}
+.tag.Low{background:#18301f;color:var(--low)}.tag.Critical{background:#3a1b1b;color:var(--crit)}
+.tag.new{background:#1b2a3f;color:var(--accent)}.tag.reg{background:#3a1b2e;color:#ff8fd0}
+.gid{font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:15px;color:var(--accent)}
+.grp{color:var(--sub);font-size:12px}
+.loc{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#b8c6d8;background:var(--card2);border-radius:5px;padding:3px 7px;display:inline-block;margin:4px 0 10px}
+.row{margin:8px 0}.row b{color:var(--sub);font-weight:600;font-size:12px;display:block;margin-bottom:2px}
+pre{background:var(--code-bg);border:1px solid var(--code-line);border-radius:6px;padding:10px 12px;overflow:auto;font:12px/1.55 ui-monospace,Consolas,monospace;margin:6px 0 10px;color:#c9d6e6}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:12px 0}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:13px}
+th{background:var(--card2);font-weight:600;color:var(--sub)}
+tr:last-child td{border-bottom:0}
+.ok{color:var(--low);font-weight:600}.part{color:var(--med);font-weight:600}.no{color:var(--high);font-weight:600}
+ol,ul{padding-left:22px;margin:8px 0}.note{background:#2a2414;border:1px solid #5a4a1e;border-radius:8px;padding:12px 16px;font-size:13px;color:#f1dfae}
+.foot{margin-top:48px;color:var(--sub);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:var(--card2);padding:1px 5px;border-radius:4px;color:#c9d6e6}
+h2 .cnt{font-size:13px;color:var(--sub);font-weight:400;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>NASMusicTV 代码审查报告</h1>
+<div class="sub">审查日期 2026-12-19 · 范围：v2.39.54 → v2.40.3（<code>5b31a82^..9ef333a</code>，5 个提交）· 主分支 <code>main</code> · HEAD <code>9ef333a</code></div>
+
+<h2>1. 执行摘要</h2>
+<p>本轮审查聚焦「近期提交的几个版本」的<b>增量代码</b>，不重复上轮（2026-12-12，40 项）已修内容：</p>
+<table>
+<tr><th>提交</th><th>版本</th><th>内容</th><th>源码规模</th></tr>
+<tr><td><code>5b31a82</code></td><td>v2.39.54</td><td>E59 林溪木屋原型 WebView 完整移植</td><td>13 个 Kotlin 文件 + 4460 行 index.html（约 9.2k 行）</td></tr>
+<tr><td><code>082e2be</code></td><td>v2.40.0 → v2.40.2</td><td>扁平化 UI 全量落地</td><td>182 文件（app/src/main 约 120 个，+9.4k / −5.7k）</td></tr>
+<tr><td><code>379f342</code></td><td>v2.40.3</td><td>写真逐字歌词高亮 + 竖屏 Hero 图标</td><td>3 个源码文件 + 2 个门禁测试</td></tr>
+<tr><td><code>4cf8c1e</code></td><td>v2.40.3</td><td>重新搜索歌词与封面：解耦 + 多级兜底</td><td>MainViewModel +82 行、MetingApiService、NetworkCoverQuery</td></tr>
+<tr><td><code>eb401fb</code></td><td>v2.40.3</td><td>电视实测四项修复（焦点/模糊/截断）</td><td>CoverBackdropBlur×2、VinylCover、NowPlayingScreen、ShortTitleForCapsule</td></tr>
+</table>
+<p><b>结论：</b>本轮共 35 项发现，其中 <b>0 Critical / 9 High / 15 Medium / 11 Low</b>。最需要先处理的是三类：</p>
+<ul>
+<li><b>v2.40.3 新加的封面兜底链有硬伤</b>：iTunes 兜底（第 4/5 级）在主线程做阻塞网络请求，异常被自己吞掉 ⇒ 真机上恒失效；同时 <code>switchLyricsSource</code> 没有 Job 取消/代际校验，旧歌结果会覆盖新歌（H1–H3）。</li>
+<li><b>E59 WebView 路线是回归</b>：相对仓库里 WorldGlobe/EcoGlobe 已确立的基线，缺少禁焦三件套、从不 destroy/pause（泄漏）、每帧渲染 3 次（H4–H6）；4000+ 行 GLES 栈完全未接线（M3–M6）。</li>
+<li><b>扁平化 UI 重构掉了两个入口/按钮</b>：「推送到 NAS」在「我的」页与设置页都不可达（H7）；收藏页出现两个一模一样的「加入队列」按钮（H8）；栅格门禁正则负向前瞻写错，40/80/120/128 等非栅格间距被放行（H9）。</li>
+</ul>
+
+<div class="cards">
+  <div class="card c-Critical"><div class="n">0</div><div class="l">Critical</div></div>
+  <div class="card c-High"><div class="n">9</div><div class="l">High</div></div>
+  <div class="card c-Medium"><div class="n">15</div><div class="l">Medium</div></div>
+  <div class="card c-Low"><div class="n">11</div><div class="l">Low</div></div>
+  <div class="card"><div class="n">35</div><div class="l">合计</div></div>
+</div>
+
+<h2>2. 严重度筛选</h2>
+<div class="bar">
+  <button class="on" data-f="all">全部 35</button>
+  <button data-f="High">High 9</button>
+  <button data-f="Medium">Medium 15</button>
+  <button data-f="Low">Low 11</button>
+  <button data-f="reg">回归 4</button>
+  <button data-f="new">本轮新增 3</button>
+</div>
+
+<h2>3. 发现明细 <span class="cnt">按严重度分组</span></h2>
+
+<h2 id="high">High · 9 条</h2>
+
+<div class="item High" data-sev="High new">
+  <div class="head"><span class="gid">H1</span><span class="tag High">High</span><span class="tag new">本轮新增</span><h3>iTunes 封面兜底在主线程做阻塞网络：真机上恒失败，且吞掉取消</h3></div>
+  <div class="loc">MainViewModel.kt:5498, 5507 · ItunesCoverSearcher.kt:50-71 · 对照 CoverFileWriter.kt:53</div>
+  <div class="row"><b>证据</b>
+  <pre>// MainViewModel.kt:5443 / 5111 —— viewModelScope.launch 默认 Dispatchers.Main.immediate
+viewModelScope.launch {
+    ...
+    for ((title, artist) in queries) {
+        try { itunes.searchTrack(title, artist)?.takeIf { it.isNotBlank() }?.let { return it } }   // :5498
+        catch (e: Exception) { e.rethrowIfCancellation(); ... }
+    }
+    ...
+    itunes.searchAlbum(song.album.trim(), ...)                                                     // :5507
+}
+
+// ItunesCoverSearcher.kt:50-71 —— suspend 但没有任何 withContext(IO)
+private fun search(query: String, entity: String): String? {
+    return try {
+        client.newCall(request).execute().use { resp -> ... }   // :58 阻塞在调用线程
+    } catch (e: Exception) {                                     // :68 把 NetworkOnMainThreadException 吞成 null
+        AppLog.w(TAG, "itunes search failed ..."); null
+    }
+}</pre></div>
+  <div class="row"><b>后果链</b>OkHttp 在主线程 <code>execute()</code> 抛 <code>NetworkOnMainThreadException</code> → 被 <code>catch (Exception)</code> 吞掉返回 null ⇒ 新加的<b>第 4、5 级兜底在真机上永远不会返回结果</b>（Meting 全挂时「重新搜索封面」仍搜不到）。同一 catch 还吞掉 <code>CancellationException</code>，与 KDoc「取消除外」的承诺不符；若未来某设备不抛该异常，则会阻塞主线程直到 OkHttp 超时（连续 4+1 次 ⇒ ANR）。既有下载路径 <code>CoverFileWriter.kt:53</code> 包了 <code>withContext(Dispatchers.IO)</code>，所以老用法没问题，问题只在新调用点。</div>
+  <div class="row"><b>修复建议</b><code>search()</code> 内改为 <code>withContext(Dispatchers.IO)</code>；catch 里 <code>e.rethrowIfCancellation()</code>；给 call 设 <code>callTimeout</code> 并限制响应体长度。</div>
+</div>
+
+<div class="item High" data-sev="High new">
+  <div class="head"><span class="gid">H2</span><span class="tag High">High</span><span class="tag new">本轮新增</span><h3>switchLyricsSource 并发竞态：旧歌的歌词/封面会覆盖新歌</h3></div>
+  <div class="loc">MainViewModel.kt:5443-5466, 5517-5530 · 5102（只取消 lyricsLoadJob）</div>
+  <div class="row"><b>证据</b>
+  <pre>fun switchLyricsSource(source: LyricsSource) {
+    val song = playerVM.playerState.value.currentSong ?: return
+    ...
+    viewModelScope.launch {                      // :5443 每次都新开协程，不保存也不取消旧 Job
+        val lyrics = lyricsManager.getLyricsFromSource(song, source, networkLyricsCandidateIndex)
+        _currentLyrics.value = lyrics            // :5447 不校验当前歌是否仍是 song
+        ...
+        if (source == LyricsSource.NETWORK) {
+            searchNetworkCover(song)?.let { url -> _networkCoverUrl.value = url }   // :5518 同样不校验
+        }
+    }
+}</pre></div>
+  <div class="row"><b>后果链</b>连续点「重新搜索」/切换来源、或在搜索途中切歌：<code>loadLyricsForCurrentSong</code> 只取消 <code>lyricsLoadJob</code>（:5102），不会取消 <code>switchLyricsSource</code> 起的协程。旧歌较晚返回时会把旧歌词写进 <code>_currentLyrics</code>、把旧歌封面写进 <code>_networkCoverUrl</code>（甚至覆盖用户已切回 EMBEDDED 写入的 null）；候选索引 <code>networkLyricsCandidateIndex++</code> 也与异步结果乱序。</div>
+  <div class="row"><b>修复建议</b>保存 <code>switchLyricsJob</code> 并在进入函数时 <code>cancel()</code>；记录 <code>song.id + generation</code>，每次写 State 前比对；切歌路径同时取消该 Job。</div>
+</div>
+
+<div class="item High" data-sev="High new">
+  <div class="head"><span class="gid">H3</span><span class="tag High">High</span><span class="tag new">本轮新增</span><h3>封面兜底链请求风暴；Meting 首端点无 pic 就整链放弃</h3></div>
+  <div class="loc">MainViewModel.kt:5482-5515 · NetworkCoverQuery.kt:14-29 · MetingApiService.kt:291-320, 735-738</div>
+  <div class="row"><b>证据</b>
+  <pre>// MainViewModel.kt:5482
+for ((title, artist) in queries) {                       // queries 最多 4 个变体
+    try { meting.searchCoverUrl(title, artist)?.takeIf { it.isNotBlank() }?.let { return it } } catch ...
+}
+for ((title, artist) in queries) {                       // 再 ×4 次 iTunes（见 H1）
+    itunes.searchTrack(title, artist) ...
+}
+
+// MetingApiService.kt:291-320 searchViaEndpoints：首个非空端点直接 return
+if (outcome.songs.isNotEmpty()) { ...; return@withContext outcome.songs }
+// MetingApiService.kt:735-738 searchCoverUrl：首个非空端点里没有 pic ⇒ 直接 null，不再试其它端点
+val items = searchViaEndpoints(keyword)
+return items.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl</pre></div>
+  <div class="row"><b>后果链</b>最坏情况串行发 4 变体 ×（最多 4 端点 × 单次超时）+ 4 次 iTunes + 1 次专辑查询 ≈ 21 次请求，<b>无总超时、无去重</b>，重复点击还会叠加。更关键的是：若当前端点的结果全都没有 <code>pic</code>，<code>searchCoverUrl</code> 直接 null，后续变体仍按同一端点顺序先打这个端点 ⇒ 请求翻倍却依然搜不到，其余端点被浪费。</div>
+  <div class="row"><b>修复建议</b>让端点链返回「找到 pic 为止」或暴露端点级结果；整条 <code>searchNetworkCover</code> 包 <code>withTimeout</code>；已有封面候选时跳过全量重搜；限制变体数。</div>
+</div>
+
+<div class="item High" data-sev="High reg">
+  <div class="head"><span class="gid">H4</span><span class="tag High">High</span><span class="tag reg">回归 / 基线偏离</span><h3>E59 WebView 在 detach/exit 后既不 destroy 也不 pause，反复切换主题会泄漏</h3></div>
+  <div class="loc">ForestCabinRenderer.kt:43-51 · ForestCabinWebView.kt:75-80 · VisualizerStage.kt:612-625</div>
+  <div class="row"><b>证据</b>
+  <pre>// ForestCabinRenderer.kt:43-51
+override fun onViewDetached() { web?.stop(); web = null }
+override fun onExit()         { web?.stop(); web = null }
+// ForestCabinWebView.kt:75-80 —— stop() 只移除 3 个 Handler 回调，没有 destroy()/pauseTimers()/onPause()
+fun stop() { started = false; handler.removeCallbacks(waitReady); handler.removeCallbacks(audioPump); handler.removeCallbacks(fadeInFallback) }</pre></div>
+  <div class="row"><b>后果链</b>对照同仓库既有基线 <code>WorldGlobeRenderer.kt:348-380</code>、<code>EcoGlobeRenderer.kt:272-301</code>：明确注释「不能同步 destroy……由主线程 Handler 延后 <code>destroyWebView</code>，否则 WebView native 侧永久泄漏」。E59 用 <code>createView(context)</code> 传入 Activity context，且页面加载了 881 KB three.js 场景；切效果/退出舞台后 WebView 既未销毁也未暂停，反复切换内存与 GPU 资源累积。</div>
+  <div class="row"><b>修复建议</b>照搬 <code>destroyWebView</code>（先摘父容器再 <code>destroy()</code>，主线程 Handler post，幂等），并在 <code>onViewDetached</code> 同时 <code>onPause()</code>。</div>
+</div>
+
+<div class="item High" data-sev="High reg">
+  <div class="head"><span class="gid">H5</span><span class="tag High">High</span><span class="tag reg">回归 / 基线偏离</span><h3>E59 WebView 缺「禁焦三件套」：电视遥控器焦点可能被 WebView 截获</h3></div>
+  <div class="loc">ForestCabinWebView.kt:48-64 · 对照 WorldGlobeRenderer.kt:189-191、EcoGlobeRenderer.kt:117-119</div>
+  <div class="row"><b>证据</b>
+  <pre>// ForestCabinWebView.kt:48-57 —— 只有 JS/文件开关，无焦点相关设置
+settings.javaScriptEnabled = true
+settings.domStorageEnabled = true
+settings.allowFileAccess = true
+settings.allowContentAccess = true
+webViewClient = WebViewClient()</pre></div>
+  <div class="row"><b>后果链</b>既有两个 WebView 渲染器都设置了 <code>isFocusable=false</code>、<code>isFocusableInTouchMode=false</code>、<code>descendantFocusability=FOCUS_BLOCK_DESCENDANTS</code>（WorldGlobe 另有 <code>isClickable/isLongClickable=false</code>）。E59 缺这些 ⇒ 方向键被 WebView 路由，Compose 焦点系统（切效果/返回）失效；WebView 也会消费舞台的点击/横滑手势。</div>
+  <div class="row"><b>修复建议</b>补齐五条属性（<code>isFocusable=false</code>、<code>isFocusableInTouchMode=false</code>、<code>descendantFocusability=FOCUS_BLOCK_DESCENDANTS</code>、<code>isClickable=false</code>、<code>isLongClickable=false</code>）。</div>
+</div>
+
+<div class="item High" data-sev="High">
+  <div class="head"><span class="gid">H6</span><span class="tag High">High</span><h3>E59 每个 rAF 帧渲染 3 次（页面自身 1 次 + 桥接 setTime/setView 各 1 次）</h3></div>
+  <div class="loc">ForestCabinWebView.kt:195-222 · assets/forest_cabin/index.html:880413（e0）、4451-4455（__DIORAMA__）</div>
+  <div class="row"><b>证据</b>
+  <pre>// 注入的 tick()（ForestCabinWebView.kt:202-203）
+D.setTime(S.t);          // index.html: setTime(e){ ...; C1.render(w1,T1); ... }   → 渲染 #1
+orbit(S.t, a.energy);    // orbit 末尾 D.setView(...) → setView(...){ ...; C1.render(w1,T1) } → 渲染 #2
+
+// 页面自己的循环（index.html e0，仍在运行；pause() 只置 G1=true 冻结时间，不停止渲染）
+function e0(){ requestAnimationFrame(e0); ...; C1.render(w1,T1); ... }              → 渲染 #3</pre></div>
+  <div class="row"><b>后果链</b>350k 三角面 + 阴影 pass 的场景每帧被完整渲染 3 次，其中 2 次是中间帧被丢弃；电视上直接表现为帧率约掉到 1/3、发热明显。</div>
+  <div class="row"><b>修复建议</b><code>orbit</code> 改为直接改 <code>D.camera.position</code> / <code>D.controls.target</code>（不再调 <code>setView</code>），由页面 <code>e0</code> 负责唯一一次 render；<code>setTime</code> 同理改为不触发 render 的时间注入。</div>
+</div>
+
+<div class="item High" data-sev="High reg">
+  <div class="head"><span class="gid">H7</span><span class="tag High">High</span><span class="tag reg">回归</span><h3>「推送到 NAS」入口完全消失（我的页不再渲染，设置页恒传 null）</h3></div>
+  <div class="loc">MineScreen.kt:133（参数声明后无任何使用）· SettingsBranch.kt:469 · SourcesSettingsSection.kt:621 · 旧版 MineScreen.kt:159-160</div>
+  <div class="row"><b>证据</b>
+  <pre>// 旧版（082e2be^）MineScreen.kt:159-160
+if (onPushLocalPlaylists != null) { MineQuickLink(stringResource(R.string.playlist_sync_push_to_nas), onPushLocalPlaylists) }
+// 新版 MineScreen.kt:133 只保留参数声明，全文 grep 仅此一处出现
+// SettingsBranch.kt:469
+onPushLocalPlaylists = null,     // ⇒ SourcesSettingsSection.kt:621 enabled = actions.onPushLocalPlaylists != null ⇒ 恒 false</pre></div>
+  <div class="row"><b>后果链</b>全仓仅两处入口：Mine 头部（新版删了）与设置→来源→歌单卡（宿主写死 null）。<code>MineBranch.kt:123</code> 仍在传回调但被 MineScreen 忽略 ⇒ 用户再也无法从 UI 触发本地歌单推送。</div>
+  <div class="row"><b>修复建议</b>恢复 Mine 页入口，或让 <code>SettingsBranch</code> 复用 <code>MineBranch</code> 的 <code>canPushPlaylists</code> 判定与 <code>playlistSyncVM.prepare()</code> 回调。</div>
+</div>
+
+<div class="item High" data-sev="High">
+  <div class="head"><span class="gid">H8</span><span class="tag High">High</span><h3>收藏页出现两个完全相同的「加入队列」按钮</h3></div>
+  <div class="loc">MineScreen.kt:411-437</div>
+  <div class="row"><b>证据</b>
+  <pre>if (songs.isNotEmpty()) {
+    FocusableSurface(onClick = { onPlayAll(songs) }, ...) { Text(common_play_all) }
+    FocusableSurface(onClick = { onAddSongsToQueue(songs) }, ...) { Text(discover_add_queue) }   // :418
+    FocusableSurface(onClick = { onAddSongsToQueue(songs) }, ...) { Text(discover_add_queue) }   // :431 逐行相同</pre></div>
+  <div class="row"><b>后果链</b>复制粘贴残留：多出一个重复操作按钮，挤占工具行宽度，也可能顶掉原设计的其它动作（如随机播放/收藏全部）。</div>
+  <div class="row"><b>修复建议</b>删除其一，或按原型改为缺失的动作。</div>
+</div>
+
+<div class="item High" data-sev="High">
+  <div class="head"><span class="gid">H9</span><span class="tag High">High</span><h3>间距栅格门禁正则负向前瞻按前缀匹配：40/80/120/128.dp 等非栅格值被放行</h3></div>
+  <div class="loc">FlatTokenLiteralGateTest.kt:62 · scripts/audit_ui_token_drift.py:120</div>
+  <div class="row"><b>证据</b>
+  <pre>// 两处同源（门禁 + 审计脚本）
+"spacedBy" to Regex("spacedBy\\(\\s*(?!4|8|12|16|24|32|48|64)\\d+\\.dp")
+
+# 主审用 python 独立实测（对完整前缀）：
+spacedBy(40.dp)  flagged=False    spacedBy(80.dp)  flagged=False
+spacedBy(120.dp) flagged=False    spacedBy(128.dp) flagged=False
+spacedBy(10.dp)  flagged=True     spacedBy(36.dp)  flagged=True</pre></div>
+  <div class="row"><b>后果链</b>负向前瞻只比较数字前缀：<code>40.dp</code> 命中 <code>4</code>、<code>120.dp</code> 命中 <code>12</code> ⇒ 前瞻失败 ⇒ 整个正则不匹配 ⇒ 视为合规。40/80/120/128/240/320/480/640 等非 8dp 栅格间距全部漏检，门禁与审计脚本共用同一缺陷。</div>
+  <div class="row"><b>修复建议</b>先捕获数值再判断 <code>n.toInt() !in GRID</code>（<code>spacedBy\(\s*(\d+)\.dp</code> + 代码判集合），或给前瞻加数字边界 <code>(?!(\d+))</code> 后比较捕获值。</div>
+</div>
+
+<h2 id="medium">Medium · 15 条</h2>
+
+<div class="item Medium" data-sev="Medium reg">
+  <div class="head"><span class="gid">M1</span><span class="tag Medium">Medium</span><span class="tag reg">回归 / 基线偏离</span><h3>E59 WebView 安全基线回退：放开 file/content 访问且不拦外链导航</h3></div>
+  <div class="loc">ForestCabinWebView.kt:49-57 · 对照 WorldGlobeRenderer.kt:183, 247、EcoGlobeRenderer.kt:112, 169</div>
+  <div class="row"><b>证据</b><code>allowFileAccess=true</code>、<code>allowContentAccess=true</code>、<code>domStorageEnabled=true</code>；<code>webViewClient = WebViewClient()</code> 未覆写 <code>shouldOverrideUrlLoading</code>；同时挂了 <code>addJavascriptInterface</code>。</div>
+  <div class="row"><b>后果链</b>既有基线明确「不需要 file:// 能力…开着等于给页面留一条读本地文件通道，直接关掉」。<code>file:///android_asset/</code> 不受 <code>allowFileAccess</code> 影响，单文件内联脚本页面关掉不会黑屏；一旦未来引入任何外部输入/外链，即可读应用私有文件或跳转任意 URL。</div>
+  <div class="row"><b>修复建议</b>三项置 false；覆写 <code>shouldOverrideUrlLoading</code> 仅允许本资产 URL。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M2</span><span class="tag Medium">Medium</span><h3>E59 镜头环绕写死横屏常量，竖屏/窄画幅构图被覆盖错位</h3></div>
+  <div class="loc">ForestCabinWebView.kt:171-193 · index.html 原型 j1() 三档预设</div>
+  <div class="row"><b>证据</b>桥接 <code>CAM = { ty:1.49, dist:31.15, ... }</code> 固定；原型 <code>j1()</code> 按 aspect 选三档（&lt;0.75: fov54/dist51/targetY1.52；&lt;1.05: fov44/38.7/1.55；&lt;1.32: fov39/34.4/1.52）。<code>orbit()</code> 每帧 <code>setView</code> 覆盖相机位置与 target，只保留 <code>j1()</code> 设的 fov。</div>
+  <div class="row"><b>后果链</b>竖屏/窄屏下距离缩短约 40%–60%、目标下移，木屋与底座被裁切/比例失真（TV 16:9 不受影响）。</div>
+  <div class="row"><b>修复建议</b>在 <code>orbit</code> 里按 <code>window.innerWidth/innerHeight</code> 复用原型三档预设，或从 <code>D.getState().fov</code> 反推档位。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M3</span><span class="tag Medium">Medium</span><h3>E59 WebView 路线完全忽略画质档位；4000+ 行 GLES 栈是未接线死代码（注释与实现不符）</h3></div>
+  <div class="loc">ForestCabinRenderer.kt:29-31 · VisualizerRendererFactory.kt:151-154 · AppSettings.kt:640-653 · forest/ 下 GLSurfaceView/Scene/AudioMap/Quality/Bakes/Geometry/Glsl</div>
+  <div class="row"><b>证据</b>工厂返回 <code>ForestCabinRenderer</code>（WebView 路线），<code>onEnter</code> 为空；GLES 相关文件全仓库运行时零引用（仅单测引用）。而工厂注释 / AppSettings KDoc 仍写「GLSurfaceView + OpenGL ES 3.0」「5 档阶梯降级」。</div>
+  <div class="row"><b>后果链</b>低画质设备选 LOW 仍按 WebView 默认 DPR 全量渲染 three.js，无法降载；后续维护者极易误改死代码。</div>
+  <div class="row"><b>修复建议</b>要么 WebView 路径按 quality 调整渲染尺寸/DPR，要么明确隔离/删除死 GLES 栈并修正注释。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M4</span><span class="tag Medium">Medium</span><h3>[GL 死代码] onResume 在 UI 线程调 glDeleteSync 并并发改 GL 线程状态</h3></div>
+  <div class="loc">ForestCabinGLSurfaceView.kt:73-76 · ForestCabinScene.kt:210-222</div>
+  <div class="row"><b>证据</b><code>GLSurfaceView.onResume()</code> 在主线程执行，<code>scene.onResume()</code> 直接调 <code>GLES30.glDeleteSync(prevFence)</code>，同时重置 <code>lastNs/frameMsCount/frameMsCursor/upFrames</code> 等字段，与 GL 线程 <code>onDrawFrame</code> 读写竞态。</div>
+  <div class="row"><b>后果链</b>主线程无 EGL 上下文 ⇒ GL 调用无效/报错、fence 泄漏；字段竞态可能导致帧时统计错乱（当前该栈未接线，接线后生效）。</div>
+  <div class="row"><b>修复建议</b><code>queueEvent { scene.onResume() }</code> 在 GL 线程执行；或在 <code>onSurfaceCreated</code> 清 <code>prevFence=0</code>。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M5</span><span class="tag Medium">Medium</span><h3>[GL 死代码] 着色器编译失败返回 program 0，但空检查只判 null ⇒ 永久黑屏</h3></div>
+  <div class="loc">ForestCabinScene.kt:290-292 · ForestCabinMeshes.kt:27-48</div>
+  <div class="row"><b>证据</b><code>compileProgram</code> 失败返回 0，<code>setupPrograms</code> 仍包装成 <code>Prog(0)</code>（非 null）；<code>onDrawFrame</code> 只判 <code>prog == null</code>，随后 <code>glUseProgram(0)</code> + <code>glUniform*(location=-1)</code> + <code>glDrawElements</code>，且 <code>glReady</code> 仍为 true。</div>
+  <div class="row"><b>后果链</b>全部 GL 错误、无任何画面且无重试/降级。</div>
+  <div class="row"><b>修复建议</b>检查 <code>id == 0</code> 走错误分支（记录、重试一次或降级到简化 shader/纯色背景）。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M6</span><span class="tag Medium">Medium</span><h3>[GL 死代码] 自适应升档无冷却且用旧窗口均值，边界设备会周期性降/升档并重烘 1536² 贴图</h3></div>
+  <div class="loc">ForestCabinScene.kt:542-589</div>
+  <div class="row"><b>证据</b><code>shouldUpgrade</code> 不检查 <code>cooldownMs</code>；<code>frameMsWindow</code>（45 帧）在 <code>applyLevel</code> 后不清空；<code>applyLevel</code> 在 GL 线程同步重烘贴图、重建地形/草/水面网格、重编 shader。</div>
+  <div class="row"><b>后果链</b>某档帧时在 21~30ms 临界 ⇒ 降档后约 3s（冷却已过）升回 ⇒ 再次超 30ms 降档，循环触发 GL 线程重烘/重建 ⇒ 每隔数秒一次明显卡顿。</div>
+  <div class="row"><b>修复建议</b>升档同样受冷却与「换档后重新累积满 45 帧窗口」约束，运行期不重烘贴图。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M7</span><span class="tag Medium">Medium</span><h3>审计脚本依赖 CWD 且永不 sys.exit(1)：在错误目录运行得到假绿</h3></div>
+  <div class="loc">scripts/audit_ui_token_drift.py:38, 179</div>
+  <div class="row"><b>证据</b><code>ROOT</code> 为相对路径 <code>app/src/main/java/...</code>，而 <code>REPO_ROOT</code> 才基于 <code>__file__</code>；从 <code>app/</code> 或任意目录运行时 <code>os.walk</code> 空转、打印 <code>files total=0</code> 且退出码 0；脚本末尾未根据命中数设置非零退出码。</div>
+  <div class="row"><b>后果链</b>CI/人工在错误目录得到假绿，漂移不会让流水线失败。</div>
+  <div class="row"><b>修复建议</b><code>ROOT</code> 基于 <code>REPO_ROOT</code> 拼绝对路径；有命中或参数错误时 <code>sys.exit(1)</code>，并接入 CI。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M8</span><span class="tag Medium">Medium</span><h3>计数门禁未剥注释、符号匹配无词边界</h3></div>
+  <div class="loc">FlatTokenLiteralGateTest.kt:108 · NoFocusScaleGateTest.kt:38 · scripts/audit_ui_token_drift.py:93, 104</div>
+  <div class="row"><b>证据</b><code>scanLines</code> 对原始行直接正则；<code>NoFocusScaleGateTest</code> 只 <code>substringBefore("//")</code> 不剥 <code>/* */</code>；审计脚本 <code>re.finditer(r'"([^"]*)"', line)</code> 同样扫注释；符号用 <code>content.contains(g)</code> 子串匹配（<code>"Aa"</code> 可命中 <code>Aac</code>）。</div>
+  <div class="row"><b>后果链</b>注释示例会假红，词内子串会误报，违背「剥注释 + 词边界」的既有约定。</div>
+  <div class="row"><b>修复建议</b>统一预处理剥块/行注释（保留字符串内容），符号按独立字形/边界匹配，测试与脚本共用实现。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M9</span><span class="tag Medium">Medium</span><h3>图标位符号集合遗漏「⏳」，设置→来源仍有用户可见 emoji</h3></div>
+  <div class="loc">LxScriptsSubBlock.kt:369, 377 · NoSymbolGlyphInTextTest.kt:32-40</div>
+  <div class="row"><b>证据</b><code>platformLine</code> 仍拼接 <code>"⏳"</code> 作为平台状态 token，而 <code>iconGlyphs</code> 列表不含 <code>⏳</code> ⇒ 门禁与审计均报 <code>symbols=0</code>。</div>
+  <div class="row"><b>后果链</b>门禁宣称「图标位清零」，实际设置→来源仍显示 emoji 图标。</div>
+  <div class="row"><b>修复建议</b>把 <code>⏳</code>（及同类 emoji 范围）加入判据并改为矢量 <code>Icon</code>/纯文案。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M10</span><span class="tag Medium">Medium</span><h3>队列页播放/暂停键图标不居中</h3></div>
+  <div class="loc">QueueScreen.kt:234-246</div>
+  <div class="row"><b>证据</b><code>FocusableSurface(modifier = Modifier.size(56.dp), shape = CircleShape) { Box(contentAlignment = Alignment.Center) { Icon(Modifier.size(28.dp)) } }</code> —— 内部 <code>Box</code> 未 <code>fillMaxSize()</code>，而 <code>FocusableSurface</code> 内部 Box 无 contentAlignment。</div>
+  <div class="row"><b>后果链</b>Box 收缩为 28dp 图标大小并贴在 56dp 圆框左上，图标偏出圆形中心（违反项目「调用方 fillMaxSize()」约束）。</div>
+  <div class="row"><b>修复建议</b><code>Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center)</code>。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M11</span><span class="tag Medium">Medium</span><h3>天气电台「换一批」点击无任何反应</h3></div>
+  <div class="loc">WeatherRadioScreen.kt:132-133 · WeatherRadioViewModel.kt:179</div>
+  <div class="row"><b>证据</b><code>onClick = { onSwitchMood(currentMood) }</code>，而 <code>switchWeatherMood(mood)</code> 首行 <code>if (_currentWeatherMood.value == mood) return</code> 直接早退。</div>
+  <div class="row"><b>后果链</b>点击后不重新生成队列，用户看到无反馈。</div>
+  <div class="row"><b>修复建议</b>改为显式重新生成方法（如 <code>loadRadioForDefaultMood()</code> 或新增 <code>refreshWeatherRadio()</code>）。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M12</span><span class="tag Medium">Medium</span><h3>下载完成后「我的 → 下载」列表不更新；删除后立即刷新有竞态</h3></div>
+  <div class="loc">MineBranch.kt:68, 133-136 · DownloadViewModel.kt:124-142, 343</div>
+  <div class="row"><b>证据</b><code>refreshDownloadedSongs()</code> 仅在 Mine 分支 <code>LaunchedEffect(Unit)</code>（进入页面）与删除回调里调用；下载完成监听只调 <code>refreshDownloadStats()</code>。<code>deleteDownload</code> 在 <code>viewModelScope.launch</code> 内异步执行，<code>MineBranch</code> 调用后立即 <code>refreshDownloadedSongs()</code>，查询可能早于删除落库。</div>
+  <div class="row"><b>后果链</b>停留在 Mine 页时下载完成，下载 tab 计数与列表仍是旧数据，需切出再进入才刷新；删除后条目可能残留。</div>
+  <div class="row"><b>修复建议</b>改为 <code>observeCompleted()</code> Flow 驱动，或让 <code>deleteDownload</code> 完成后回调/挂起返回再刷新。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M13</span><span class="tag Medium">Medium</span><h3>写真逐字歌词「已唱 / 未唱」对比度仅 1.74:1，测试无对比度门槛</h3></div>
+  <div class="loc">Theme.kt:312-330 · PhotoPortraitStage.kt:224 · PhotoLyricsWordGateTest.kt:46-50</div>
+  <div class="row"><b>证据</b><code>#E4684C</code>（未唱底色）与提亮 45% 后的 <code>#F0AC9C</code>（已唱）相对亮度约 0.269 / 0.530，主审用 WCAG 公式独立计算对比度 = <b>1.74:1</b>；测试只断言各通道 <code>&gt;=</code> 且 <code>!=</code>（两色相等也能通过 <code>&gt;=</code>），无对比度断言；<code>alpha = 1f</code> 丢弃 accent 透明度。</div>
+  <div class="row"><b>后果链</b>电视远距离或亮写真底上逐字推进仍难辨认（低于 3:1 的非文本区分建议）。深浅主题方向本身无反向问题（写真歌词恒压暗底）。</div>
+  <div class="row"><b>修复建议</b>目标 ≥3:1（压暗未唱色或进一步提亮已唱色），测试补对比度公式并保留 accent alpha。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M14</span><span class="tag Medium">Medium</span><h3>v2.40.3 新增 GateTest 护栏偏弱，负自检空转</h3></div>
+  <div class="loc">TvNowPlayingFeedbackGateTest.kt:60-62, 70-71 · NetworkCoverResearchGateTest.kt:40-58 · PortraitHeroIconGateTest.kt:35-41 · PhotoLyricsWordGateTest.kt:55, 78</div>
+  <div class="row"><b>证据</b>对 <code>flatten</code> 后的源码做 <code>contains/regex</code>，未剥注释与字符串；<code>substringBefore</code> 找不到分隔符时返回余下全文（函数改名/重排后区域边界失效仍可能通过）；<code>replace(x,"").contains(x)</code> 恒 false，负自检没有对同一判据调用；<code>highlightMode = highlightMode</code> 全文件计数 ≥2 不能保证横/竖两个接线点都透传。</div>
+  <div class="row"><b>后果链</b>门禁看似覆盖，实际可能被重命名/重排/注释绕过，起不到防回归作用。</div>
+  <div class="row"><b>修复建议</b>先剥注释再按函数体精确匹配；负自检改为对变异源码调用同一谓词；补带假依赖的行为测试覆盖解耦、取消与竞态。</div>
+</div>
+
+<div class="item Medium" data-sev="Medium">
+  <div class="head"><span class="gid">M15</span><span class="tag Medium">Medium</span><h3>队列行焦点视觉未按 TV 门控，触摸设备点按后残留焦点环</h3></div>
+  <div class="loc">QueueScreen.kt:351-353 · FocusIndicator.kt:320</div>
+  <div class="row"><b>证据</b><code>onFocusChanged { state -&gt; isRowFocused = state.hasFocus }</code> 直接驱动 <code>flatFocusBar</code>/<code>focusRing</code>，未 <code>&amp;&amp; shouldShowFocusVisuals()</code>；<code>UnifiedSongRow</code> compact 与 <code>ServerConnectScreen</code> 同型。</div>
+  <div class="row"><b>后果链</b>手机触摸点按后 <code>combinedClickable</code> 获得焦点 ⇒ 焦点环/指示条残留，违反「视觉态一律 isFocused &amp;&amp; isTVDevice()」约定。</div>
+  <div class="row"><b>修复建议</b>统一改为 <code>isRowFocused &amp;&amp; shouldShowFocusVisuals()</code>。</div>
+</div>
+
+<h2 id="low">Low · 11 条</h2>
+
+<div class="item Low" data-sev="Low">
+  <div class="head"><span class="gid">L1</span><span class="tag Low">Low</span><h3>E59 tick() 无异常兜底；reportFps 跨线程写非 volatile</h3></div>
+  <div class="loc">ForestCabinWebView.kt:38, 195-222</div>
+  <div class="row"><b>证据</b><code>window.NasForestCabinNative.reportFps(...)</code> 位于 <code>requestAnimationFrame(tick)</code> 之前且无 try/catch；<code>lastFps</code> 在 JavaBridge 线程写、主线程 <code>currentFps()</code> 读，无 <code>@Volatile</code>。</div>
+  <div class="row"><b>后果链</b>桥方法一旦异常/被移除，rAF 链立即中断，后续音频调制与环绕永久停止（页面自身循环继续但画面不再跟音乐）；FPS 可见性无保证。</div>
+  <div class="row"><b>修复建议</b><code>tick</code> 用 try/finally 排下一帧；<code>lastFps</code> 标 <code>@Volatile</code>。</div>
+</div>
+
+<div class="item Low" data-sev="Low">
+  <div class="head"><span class="gid">L2</span><span class="tag Low">Low</span><h3>ShortTitleForCapsule 按 code point 截断会切裂字素簇</h3></div>
+  <div class="loc">ShortTitleForCapsule.kt:12-17</div>
+  <div class="row"><b>证据</b>按 code point 截断：ZWJ 家庭 emoji、国旗（两个区域指示符）、组合音标会在中间被截断产生残字；<code>maxChars &lt;= 0</code> 静默返回全文不设上限。</div>
+  <div class="row"><b>修复建议</b>用 <code>BreakIterator</code>/字素簇计数，或至少避免拆分 ZWJ 与区域指示符；<code>maxChars &lt;= 0</code> 做保护并补测试。</div>
+</div>
+
+<div class="item Low" data-sev="Low">
+  <div class="head"><span class="gid">L3</span><span class="tag Low">Low</span><h3>NetworkCoverQuery 空标题变体带前导空格；括号正则边界有限</h3></div>
+  <div class="loc">NetworkCoverQuery.kt:14-27 · MetingApiService.kt:735</div>
+  <div class="row"><b>证据</b>仅有歌手时产生 <code>"" to artist</code>，Meting 拼成 <code>" 张惠妹"</code>（前导空格）降低命中；<code>[（(][^）)]*[）)]</code> 不处理嵌套/不配对括号，多段括号全删。</div>
+  <div class="row"><b>修复建议</b>keyword 拼接时过滤空段；括号剥离只处理尾部有界备注（可参考 <code>ArtistSplitter.bracketedTag</code>），补边界测试。</div>
+</div>
+
+<div class="item Low" data-sev="Low">
+  <div class="head"><span class="gid">L4</span><span class="tag Low">Low</span><h3>SettingActionButton 新增 selected 未透传给 SettingsTile</h3></div>
+  <div class="loc">SettingsComponents.kt:400-406 · SettingsTile 签名 :148-156</div>
+  <div class="row"><b>证据</b>函数签名有 <code>selected</code> 并据此画 ✓，但 <code>SettingsTile(...)</code> 调用未传 <code>selected = selected</code> ⇒ <code>SettingsTile</code> 的 <code>selected</code> 选中态（主色文字/底）永不命中。</div>
+  <div class="row"><b>修复建议</b>调用处补 <code>selected = selected</code>。</div>
+</div>
+
+<div class="item Low" data-sev="Low">
+  <div class="head"><span class="gid">L5</span><span class="tag Low">Low</span><h3>StringsKeyParityTest 不校验占位符且不剥注释</h3></div>
+  <div class="loc">StringsKeyParityTest.kt:22-38</div>
+  <div class="row"><b>证据</b>仅用 <code>&lt;string\s+name="([^"]+)"</code> 比较 key 集合，未解析内容比较 <code>%1$s/%2$d</code> 数量与类型；正则未剥 <code>&lt;!-- --&gt;</code>。主审脚本已人工核对当前 1786/1786 键与占位符一致，无现网风险。</div>
+  <div class="row"><b>修复建议</b>剥注释后解析 value，按位置参数比较数量/类型。</div>
+</div>
+
+<div class="item Low" data-sev="Low">
+  <div class="head"><span class="gid">L6</span><span class="tag Low">Low</span><h3>MineTabsGateTest 运算符优先级导致弱断言</h3></div>
+  <div class="loc">MineTabsGateTest.kt:31</div>
+  <div class="row"><b>证据</b><code>mine.contains("downloadsTabContent") || mine.contains("DownloadsTabContent(") &amp;&amp; mine.contains("downloadedSongs")</code> 解析为 <code>A || (B &amp;&amp; C)</code>。</div>
+  <div class="row"><b>修复建议</b>加括号或拆成独立 <code>assertTrue</code>。</div>
+</div>
+
+<div class="item Low" data-sev="Low">
+  <div class="head"><span class="gid">L7</span><span class="tag Low">Low</span><h3>NoSymbolGlyphInTextTest 会把注释内字符串当命中</h3></div>
+  <div class="loc">NoSymbolGlyphInTextTest.kt:104-106</div>
+  <div class="row"><b>证据</b><code>scanKtLine</code> 对整行（含 <code>//</code> 后内容）做 <code>"([^"]*)"</code> 提取，<code>// "♪ 旧文案"</code> 会命中，与文件注释「注释里的符号不命中」自述矛盾。</div>
+  <div class="row"><b>修复建议</b>先剥注释再抽字符串字面量。</div>
+</div>
+
+<div class="item Low" data-sev="Low">
+  <div class="head"><span class="gid">L8</span><span class="tag Low">Low</span><h3>扁平化重构后残留死代码</h3></div>
+  <div class="loc">HomeScreen.kt · MineScreen.kt:133 · ServerConnectScreen.kt:755-770</div>
+  <div class="row"><b>证据</b><code>HomeScreen</code> 未使用的 <code>WelcomeSection/NowPlayingCard/QuickActionRow/HomeWeatherCard</code>；<code>MineScreen</code> 不再消费的 <code>onOpenQueue/onOpenNetdisk/onOpenSettings/onPushLocalPlaylists</code>（<code>MineBranch</code> 仍在传值）；<code>TestConnectionButton</code> 的 <code>isFocused/animScale/scope</code> 从未更新（自绘 border 恒 0dp，实际不会与 FocusableSurface 叠加）。</div>
+  <div class="row"><b>修复建议</b>清理或恢复使用（<code>onPushLocalPlaylists</code> 见 H7）。</div>
+</div>
+
+<div class="item Low" data-sev="Low">
+  <div class="head"><span class="gid">L9</span><span class="tag Low">Low</span><h3>艺术家详情兜底专辑缺封面与真实 id</h3></div>
+  <div class="loc">ArtistDetailBranch.kt:60</div>
+  <div class="row"><b>证据</b>兜底构造 <code>Album(id = "artist_album_$it", name = it, artist = name)</code>，无 <code>coverUrl</code>，点击进入专辑详情可能无法加载封面或曲目。</div>
+  <div class="row"><b>修复建议</b>详情页对合成 id 回退按专辑名查询，或对合成项禁用进入。</div>
+</div>
+
+<div class="item Low" data-sev="Low">
+  <div class="head"><span class="gid">L10</span><span class="tag Low">Low</span><h3>NowPlaying ModePill 不可用时仍可聚焦，点了无反应</h3></div>
+  <div class="loc">NowPlayingScreen.kt:593-594, 1451-1466</div>
+  <div class="row"><b>证据</b><code>onClick = { if (mvAvailable) onEnterMv() }</code>、<code>dimmed = !mvAvailable</code>，但 <code>ModePill</code> 始终把 <code>onClick</code> 交给 <code>FocusableSurface</code>；同文件 <code>SourceTag</code> 已在 <code>onClick == null</code> 时分叉为不可聚焦。</div>
+  <div class="row"><b>修复建议</b>不可用时去掉可点击/可聚焦。</div>
+</div>
+
+<div class="item Low" data-sev="Low">
+  <div class="head"><span class="gid">L11</span><span class="tag Low">Low</span><h3>FlatTokenLiteralGateTest 漏具名角参数/变量入参，单行只记一次</h3></div>
+  <div class="loc">FlatTokenLiteralGateTest.kt:62 · scripts/audit_ui_token_drift.py:93-103 · CoverImage.kt:44</div>
+  <div class="row"><b>证据</b><code>RoundedCornerShape</code> 仅匹配首个位置参数 <code>\d+\.dp</code>，<code>RoundedCornerShape(cornerRadius)</code> 与具名参数 <code>RoundedCornerShape(topStart = 16.dp, ...)</code> 均不命中；审计脚本每 key 每行仅 <code>search</code> 一次，漏计同行多处。</div>
+  <div class="row"><b>修复建议</b>解析参数列表/变量常量，脚本改 <code>finditer</code> 全量计数；白名单增加过期条目检查。</div>
+</div>
+
+<h2>4. 与上轮基线（2026-12-12，40 项）的关系</h2>
+<p>本轮为<b>增量审查</b>，不重报上轮已修问题。经抽查，上轮修复的「ConfirmDialog 必须套 Dialog」7 处调用点全部保持正确；上轮「统计/天气页死焦点」「快选统计清空确认框」等无回归。本轮标「回归」的 4 项（H4、H5、H7、M1）均不是上轮 40 项的复发，而是相对仓库<b>既有同类实现基线</b>（WorldGlobe/EcoGlobe 的 WebView 做法、旧版 MineScreen 入口）的偏离。</p>
+
+<h2>5. 建议的修复顺序</h2>
+<h3>P1 · 立刻修（用户可感知 × 成本最低）</h3>
+<ol>
+<li><b>H1</b>：<code>ItunesCoverSearcher.search</code> 加 <code>withContext(Dispatchers.IO)</code> + <code>rethrowIfCancellation()</code>（约 5 行，直接让 v2.40.3 的第 4/5 级兜底真正生效）。</li>
+<li><b>H8</b>：删掉 MineScreen 重复的「加入队列」按钮（1 行）。</li>
+<li><b>H7</b>：恢复「推送到 NAS」入口（Mine 或 SettingsBranch 接回调）。</li>
+<li><b>H9</b>：修正栅格正则（门禁与审计脚本同步），否则后续所有间距治理都在漏检。</li>
+</ol>
+<h3>P2 · 本周修（稳定性 / 体验）</h3>
+<ol>
+<li><b>H2 / H3</b>：<code>switchLyricsSource</code> 加 Job 取消 + 代际校验；封面链加总超时与端点级 pic 兜底。</li>
+<li><b>H4 / H5</b>：E59 WebView 照搬 destroyWebView + 禁焦三件套（直接消除泄漏与遥控器失效）。</li>
+<li><b>H6</b>：去掉每帧多余的两次 render（电视帧率约恢复 3 倍）。</li>
+<li><b>M10 / M11 / M12</b>：队列图标居中、天气「换一批」、下载列表刷新。</li>
+</ol>
+<h3>P3 · 排期修（治理 / 测试护栏）</h3>
+<ol>
+<li><b>M7 / M8 / M9 / M14 / L5–L7 / L11</b>：审计脚本与门禁的健壮性（剥注释、词边界、exit code、对比度/占位符判据）。</li>
+<li><b>M1–M6</b>：E59 WebView 安全开关、竖屏镜头、画质档位；GLES 死代码要么接线要么删除并修正注释。</li>
+<li><b>M13 / M15 / L1–L4 / L8–L10</b>：对比度、焦点门控、边界与死代码清理。</li>
+</ol>
+
+<h2>6. 复核方法与可信度说明</h2>
+<ul>
+<li><b>分派方式</b>：按子系统 4 路并行（E59 ForestCabin / 扁平化 UI / v2.40.3 三个修复提交 / 数据层·资源·脚本），每路只读、输出 file:line + 后果链。</li>
+<li><b>主审独立复核</b>：全部 9 条 High 与 15 条 Medium 逐条重读源码并对照调用方。其中 H9 用独立 Python 脚本实测正则（未复用子审查脚本）；M13 用 WCAG 公式独立算出 1.74:1；H1 核对了 <code>viewModelScope</code> 线程模型与 <code>CoverFileWriter</code> 的既有 <code>withContext(IO)</code> 对照；H4/H5/M1 对照了 <code>WorldGlobeRenderer.kt</code> 与 <code>EcoGlobeRenderer.kt</code> 的实际行号；H7 用 <code>git show 082e2be^</code> 确认旧版确有入口；H6 从 minified <code>index.html</code> 中定位了 <code>e0</code> 循环与 <code>setTime/setView</code> 内部的 <code>C1.render</code>。</li>
+<li><b>降级/修正</b>：子审查报的「TestConnectionButton 双重焦点环」经复核为 <code>isFocused</code> 从未更新 ⇒ 降级为死代码（L8/L11 相关）；其余 High 全部维持。</li>
+<li><b>未计入统计的疑似项</b>：<code>DownloadViewModel</code> 同 <code>songId</code> 多档位在「我的→下载」重复显示（展示与删除口径不一致，需产品确认）；<code>VoiceSearchGateTest</code> 断言 <code>val showVoiceEntry = false</code> 固化不可达分支（需确认语音入口是否废弃）。</li>
+<li><b>局限</b>：未运行 Gradle 编译/单测（按项目约定由所有者执行）；E59 真机帧率/内存结论基于代码路径推断，未上机测量；GLES 死代码相关 3 条在接线前不产生用户可见后果，严重度已按「潜在」标注。</li>
+</ul>
+
+<h2>7. 覆盖自证</h2>
+<table>
+<tr><th>范围</th><th>覆盖方式</th><th>结果</th></tr>
+<tr><td>E59 forest/ 全部 13 个 Kotlin + glsl + index.html 桥接段</td><td>逐文件通读 + 对照既有 WebView 基线</td><td>6 项（H4–H6、M1–M6）</td></tr>
+<tr><td>扁平化 UI（app/src/main 约 120 个文件）</td><td>大改动文件 diff 精读 + 调用点 grep + 7 处 ConfirmDialog 全查</td><td>H7–H8、M10–M12、M15、L8–L10</td></tr>
+<tr><td>v2.40.3 三个提交（约 20 个源码文件 + 6 个测试）</td><td>diff + HEAD 完整文件 + 调用方上下文</td><td>H1–H3、M13–M14、L2–L3</td></tr>
+<tr><td>strings.xml / values-en / FlatTokens / 白名单 / 新脚本</td><td>脚本对比 1786/1786 键与占位符、白名单逐条抽查</td><td>H9、M7–M9、L4–L7、L11</td></tr>
+<tr><td>已核查无问题</td><td>—</td><td>音频数据通路线程安全（SpectrumRepository 双缓冲 + toJson 钳制，无注入）；WebView JS 桥仅写 FPS、无越权面；forest 源码无 <code>**/</code> 注释陷阱、无 FxFrame 误 import；CoverBackdropBlurImage 解码 72px 小图、在 IO 线程、按 url 重启、无每帧重解码；NowPlaying 焦点框改动只落单调用点；AppSettings 删除字段对旧备份宽容忽略（BackupGsonTest 覆盖）；ConfirmDialog 7 处均套 Dialog</td></tr>
+</table>
+
+<div class="note"><b>一句话给开发者：</b>先修 H1（一行 <code>withContext(IO)</code> 救活 v2.40.3 的兜底链）、H8（删重复按钮）、H7（恢复推送入口）、H9（正则），再处理 E59 的 WebView 泄漏与三次渲染；其余按 P2/P3 排期。</div>
+
+<div class="foot">报告生成：2026-12-19 · 审查基线：<code>5b31a82^..9ef333a</code> · 既有基线报告：<code>docs/archive/NASMusicTV-代码审查报告-2026-12-12.html</code>（40 项已修）</div>
+</div>
+<script>
+(function(){
+  var btns=document.querySelectorAll('.bar button');
+  var items=document.querySelectorAll('.item');
+  btns.forEach(function(b){
+    b.addEventListener('click',function(){
+      btns.forEach(function(x){x.classList.remove('on')});
+      b.classList.add('on');
+      var f=b.getAttribute('data-f');
+      items.forEach(function(it){
+        var sev=it.getAttribute('data-sev')||'';
+        if(f==='all'){it.classList.remove('hidden');return;}
+        if(sev.split(/\s+/).indexOf(f)>=0){it.classList.remove('hidden');}
+        else{it.classList.add('hidden');}
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

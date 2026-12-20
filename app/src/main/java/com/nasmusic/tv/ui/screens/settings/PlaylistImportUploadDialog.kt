@@ -85,8 +85,8 @@ fun PlaylistImportUploadDialog(
     DisposableEffect(Unit) {
         val ip = NetworkUtils.getLocalIpAddress()
         if (ip != null) {
-            val url = server.buildUrl(ip)
-            AppLog.i("PlaylistImportUploadDialog", "starting server at $url")
+            // 先 start 再 buildUrl：主端口被占时 server 会依次尝试备用端口，
+            // URL 必须用实际监听端口（旧实现先 buildUrl 且只试主端口 ⇒ 被占时弹窗无二维码）
             val started = server.start()
             status = if (started) {
                 context.getString(R.string.playlist_upload_waiting)
@@ -97,11 +97,16 @@ fun PlaylistImportUploadDialog(
             // ⇒ 启动失败时界面照样渲染二维码和可点 URL（用户扫一个连不上的地址），
             // 而 `qrBitmap?.let` 包着的那块又把失败文案挡住看不见。现在只有 started 才赋值。
             if (started) {
+                val url = server.buildUrl(ip)
+                // 日志不记 token，只记地址与端口
+                AppLog.i("PlaylistImportUploadDialog", "server started at ${url.substringBefore("?")}")
                 serverUrl = url
                 qrScope.launch(Dispatchers.Default) {
                     val bmp = QrCodeGenerator.generateQrBitmap(url, 360)
                     withContext(Dispatchers.Main) { qrBitmap = bmp }
                 }
+            } else {
+                AppLog.e("PlaylistImportUploadDialog", "server start failed on all candidate ports")
             }
         } else {
             AppLog.w("PlaylistImportUploadDialog", "no IP address")

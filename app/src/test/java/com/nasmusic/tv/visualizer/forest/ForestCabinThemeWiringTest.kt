@@ -70,7 +70,7 @@ class ForestCabinThemeWiringTest {
 
     @Test
     fun `原型 HTML 原样内置且渲染器走 WebView`() {
-        val doc = findFile("docs/森林溪畔小木屋-threejs.html")
+        val doc = findFile("docs/archive/森林溪畔小木屋-threejs.html")
         val asset = findFile("src/main/assets/forest_cabin/index.html")
         assertTrue("assets 缺少原型页面", asset.isFile)
         assertTrue("原型页面与 assets 必须逐字节一致", doc.readBytes().contentEquals(asset.readBytes()))

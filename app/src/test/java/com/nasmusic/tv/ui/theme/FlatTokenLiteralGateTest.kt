@@ -8,7 +8,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * token 裸字面量门禁（方案 §10 / E58；docs/ui-flat-redesign/FINAL-SPEC.md §8 第一行）。
+ * token 裸字面量门禁（方案 §10 / E58；docs/archive/ui-flat-redesign/FINAL-SPEC.md §8 第一行）。
  *
  * 扫 `app/src/main/java/com/nasmusic/tv/ui` 下全部 `.kt` 的**单行**命中
  * （先剥注释——行注释与块注释都不参与匹配，字符串字面量保留）：

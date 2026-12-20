@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NASMusicTV 代码审查报告 · 2026-12-20 全量复审</title>
+<style>
+  :root{
+    --bg:#0d1117; --bg2:#161b22; --bg3:#1c2128; --card:#161b22;
+    --border:#30363d; --border2:#21262d;
+    --fg:#e6edf3; --fg2:#c9d1d9; --muted:#8b949e; --dim:#6e7681;
+    --crit:#f85149; --high:#ff7b72; --med:#d29922; --low:#3fb950;
+    --accent:#58a6ff; --accent2:#79c0ff;
+    --code-bg:#0d1117; --code-fg:#c9d1d9;
+    --chip-bg:#21262d;
+    --shadow:0 8px 24px rgba(0,0,0,.4);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.65;font-size:15px;}
+  .wrap{max-width:1120px;margin:0 auto;padding:32px 24px 80px;}
+  header.hero{background:linear-gradient(135deg,#161b22,#0d1117 70%);
+    border:1px solid var(--border);border-radius:14px;padding:28px 30px;margin-bottom:24px;box-shadow:var(--shadow);}
+  h1{margin:0 0 10px;font-size:27px;letter-spacing:.3px;}
+  .sub{color:var(--muted);font-size:14px;line-height:1.9;}
+  .sub code{background:var(--chip-bg);padding:1px 6px;border-radius:5px;color:var(--accent2);font-size:13px;}
+  .tag{display:inline-block;background:rgba(88,166,255,.12);color:var(--accent2);
+    border:1px solid rgba(88,166,255,.3);border-radius:20px;padding:2px 11px;font-size:12px;margin:0 6px 6px 0;}
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:22px 0;}
+  .stat{background:var(--card);border:1px solid var(--border);border-radius:11px;padding:16px 12px;text-align:center;}
+  .stat .n{font-size:30px;font-weight:700;line-height:1;}
+  .stat .l{font-size:12px;color:var(--muted);margin-top:8px;letter-spacing:.5px;}
+  .stat.total .n{color:var(--fg)} .stat.crit .n{color:var(--crit)}
+  .stat.high .n{color:var(--high)} .stat.med .n{color:var(--med)} .stat.low .n{color:var(--low)}
+  .lead{background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--accent);
+    border-radius:10px;padding:18px 22px;margin-bottom:22px;}
+  .lead h2{margin:0 0 10px;font-size:17px;color:var(--accent2);}
+  .lead p{margin:8px 0;color:var(--fg2);}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px;position:sticky;top:0;
+    background:var(--bg);padding:10px 0;z-index:5;border-bottom:1px solid var(--border2);}
+  .toolbar button{background:var(--chip-bg);color:var(--fg2);border:1px solid var(--border);
+    border-radius:7px;padding:7px 14px;font-size:13px;cursor:pointer;transition:.15s;}
+  .toolbar button:hover{border-color:var(--accent);color:var(--accent2)}
+  .toolbar button.active{background:rgba(88,166,255,.16);border-color:var(--accent);color:var(--accent2);font-weight:600;}
+  section.block{margin-bottom:34px;}
+  section.block>h2{font-size:21px;border-bottom:1px solid var(--border);padding-bottom:10px;margin-bottom:4px;}
+  .sev-label{font-size:13px;color:var(--muted);margin:20px 0 12px;font-weight:600;letter-spacing:.5px;}
+  .item{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px 22px;margin-bottom:16px;box-shadow:0 2px 8px rgba(0,0,0,.2);}
+  .item.hidden{display:none}
+  .item h3{margin:0 0 12px;font-size:17px;display:flex;align-items:flex-start;gap:10px;line-height:1.45;}
+  .badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;white-space:nowrap;flex-shrink:0;letter-spacing:.5px;}
+  .b-high{background:rgba(255,123,114,.14);color:var(--high);border:1px solid rgba(255,123,114,.35);}
+  .b-med{background:rgba(210,153,34,.14);color:var(--med);border:1px solid rgba(210,153,34,.35);}
+  .b-low{background:rgba(63,185,80,.14);color:var(--low);border:1px solid rgba(63,185,80,.35);}
+  .idtag{color:var(--muted);font-weight:600;font-size:14px;}
+  .field{margin:10px 0;}
+  .field .k{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--dim);font-weight:700;margin-bottom:5px;}
+  .field .v{color:var(--fg2);font-size:14px;}
+  pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:13px 15px;
+    overflow-x:auto;font-size:12.5px;line-height:1.55;color:var(--code-fg);
+    font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;margin:6px 0 0;}
+  pre .cm{color:#6e7681} pre .kw{color:#ff7b72} pre .fn{color:#d2a8ff} pre .st{color:#a5d6ff} pre .num{color:#79c0ff}
+  .loc{color:var(--accent2);font-family:monospace;font-size:13px;background:var(--chip-bg);padding:2px 7px;border-radius:5px;}
+  .verify{display:inline-block;font-size:11px;padding:2px 8px;border-radius:5px;margin-left:6px;}
+  .v-conf{background:rgba(63,185,80,.13);color:var(--low);border:1px solid rgba(63,185,80,.3);}
+  .v-rev{background:rgba(210,153,34,.13);color:var(--med);border:1px solid rgba(210,153,34,.3);}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;}
+  th,td{border:1px solid var(--border);padding:10px 12px;text-align:left;vertical-align:top;}
+  th{background:var(--bg2);color:var(--fg2);font-weight:600;}
+  td{color:var(--fg2);} td.ok{color:var(--low)} td.part{color:var(--med)}
+  .order li{margin:9px 0;color:var(--fg2);}
+  .order b{color:var(--accent2);}
+  .foot{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:18px 22px;margin-top:30px;font-size:13px;color:var(--muted);}
+  .foot b{color:var(--fg2);}
+  .foot ul{margin:8px 0;padding-left:20px;} .foot li{margin:5px 0;}
+  .suspect{background:rgba(210,153,34,.06);border:1px dashed var(--med);border-radius:10px;padding:14px 18px;margin:12px 0;font-size:13.5px;color:var(--fg2);}
+  .suspect b{color:var(--med);}
+  .good{color:var(--low)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>NASMusicTV 代码审查报告 · 全量复审</h1>
+  <div class="sub">
+    审阅日期 <code>2026-12-20</code> · 分支 <code>main</code> · 基线 HEAD <code>f44f76f</code> → 当前 HEAD <code>d866744</code> · 版本 <code>2.40.3</code>（versionCode 243）<br>
+    范围：<code>d866744</code>（12-20 第三轮报告之后的「复审 21 项全量修复」）+ 工作区全部未提交改动（<code>git status</code> 中 20+ 源码文件）。<br>
+    方法：5 路子系统并行深审 → 全部发现逐条主审独立复核（grep 全仓调用点 + 逐行读源码 + 构造触发路径）→ 严重度对账。<span class="good">未执行 Gradle 编译 / 单测 / 真机运行</span>。
+  </div>
+  <div style="margin-top:14px;">
+    <span class="tag">已知基线：12-12（40项）· 12-19×2（35+19项）· 12-20 第三轮（18项）</span>
+    <span class="tag">本轮只报新发现，不重复已修内容</span>
+  </div>
+</header>
+
+<div class="stats">
+  <div class="stat total"><div class="n">9</div><div class="l">成立发现</div></div>
+  <div class="stat crit"><div class="n">0</div><div class="l">Critical 阻断</div></div>
+  <div class="stat high"><div class="n">1</div><div class="l">High 应修</div></div>
+  <div class="stat med"><div class="n">5</div><div class="l">Medium 建议</div></div>
+  <div class="stat low"><div class="n">3</div><div class="l">Low 清理</div></div>
+</div>
+
+<div class="lead">
+  <h2>总体判断</h2>
+  <p>本轮窗口（<code>d866744</code> 21 项修复 + 未提交改动）没有发现会导致崩溃或数据永久损坏的 Critical 缺陷。改动整体质量高、方向正确：下载复活世代号、封面兜底预算、补全进度节流、端口 fallback 都是以"修对而非绕过"的方式落地，且多数门禁负向自证扎实。</p>
+  <p>唯一 <b>High（P1）</b>是切音质时 <code>currentSong</code> 与 <code>queue[currentIndex]</code> 的 T3 状态源分裂——用户切音质后，任意切歌/下一曲会把音质徽标与播放 URL 覆盖回旧档位，属 12-12 P01 修复的残留缺口，可稳定复现，建议优先修。</p>
+  <p>其余 5 条 Medium 集中在两类<b>覆盖缺口</b>：一是既有修复只覆盖了主链、未覆盖同族分支（普通搜索链取消保护、洛雪验证链出站守卫、原子快照的残余分派函数）；二是门禁/鉴权口径的局部遗漏（nativeOrder 门禁假通过、5 个扫码服务强依赖 Cookie）。这些不是机制性缺陷，而是"样板复制 N 份只改了 1 份"的典型形态。</p>
+</div>
+
+<div class="toolbar">
+  <button class="active" data-f="all">全部 9</button>
+  <button data-f="high">High 1</button>
+  <button data-f="med">Medium 5</button>
+  <button data-f="low">Low 3</button>
+</div>
+
+<!-- ============ 上轮修复状态复核 ============ -->
+<section class="block">
+  <h2>上轮修复状态复核</h2>
+  <p class="sub">对最近三轮基线的修复落地情况逐项复核。这是本报告价值最高的部分：局部修复常与新契约冲突，或被复制到同族分支时漏改。</p>
+  <table>
+    <thead><tr><th style="width:20%">上轮报告 / 项</th><th style="width:14%">状态</th><th>复核结论</th></tr></thead>
+    <tbody>
+      <tr><td>12-20 第三轮 H2<br>清空下载复活窗口</td><td class="ok">已修</td><td><code>DownloadKeys</code> 的 <code>cancelGeneration</code>/<code>enqueueGeneration</code> 世代号覆盖入队、下载、落库、<code>onCompleted</code> 各窗口，<code>onReverted</code>（<code>NasMusicApp.kt:877-890</code>）已接线且与 <code>onCompleted</code> 的 Uri 格式一致；旧格式 <code>:q</code> 后缀兼容正确。未发现回归。</td></tr>
+      <tr><td>12-20 第三轮 H1<br>封面兜底链预算</td><td class="ok">已修</td><td><code>emitProgress</code> 的 100ms 节流 + 单调 CAS、<code>clearEnrich</code> 的 token 失配清理逐行核对完备。</td></tr>
+      <tr><td>12-20 第三轮 M4<br>封面链取消保护</td><td class="part">部分修 → 新发现 N1</td><td>封面链已加 <code>onCallCreated</code>+<code>invokeOnCompletion</code>+<code>ensureActive</code>，实测可达；但<b>普通搜索链未同步</b>，取消后仍打后续端点并误记健康失败（见 N1）。</td></tr>
+      <tr><td>12-20 第三轮 L7<br>nativeOrder 门禁扩展</td><td class="part">部分修 → 新发现 B1</td><td>门禁从灯塔单文件扩到 <code>visualizer/**</code>，方向对；但未剥注释、200 字符窗口、负向自证喂不同谓词 ⇒ 可假通过（见 B1）。</td></tr>
+      <tr><td>12-20 写侧 L4<br>EndpointHealth 互斥</td><td class="part">部分修 → 新发现 N3</td><td><code>markSuccess</code>/<code>markFailure</code> 已纳入 <code>stateLock</code>，CAS 改 <code>putIfAbsent/replace</code>（规避 API24 BiFunction）正确；但 <code>statusOf/isHealthy</code> 的到期清桶仍在锁外（见 N3）。</td></tr>
+      <tr><td>12-19 两轮（35+19 项）<br>下载三态 / 我的页状态源</td><td class="ok">已修</td><td>本轮窗口未发现这 54 项的直接回归；端口 fallback 未削弱 <code>LocalServerAuth</code>，候选集合门禁能真判红。</td></tr>
+      <tr><td>12-12 P01<br>切音质按 id 匹配</td><td class="part">部分修 → 新发现 P1</td><td>改为按 id 匹配命中 <code>existingIndex≥0</code> 后只 <code>replaceMediaItem</code>，<b>未回写 <code>queue[existingIndex]</code></b> ⇒ T3 状态源分裂（见 P1）。</td></tr>
+      <tr><td>12-10 A1<br>原子快照 getActiveConnection</td><td class="part">部分修 → 新发现 P2</td><td>多数分派函数已改原子快照，但 <code>loadSongsNextPage</code>（:2693）仍用 <code>getAdapter()</code> + 捕获旧 state（见 P2）。</td></tr>
+    </tbody>
+  </table>
+  <p class="sub" style="color:var(--med)">规律：本轮 8 条发现里有 5 条是"上轮修复的覆盖不全"——主链修对、同族分支漏改。建议后续修复时以"契约 + 全部分派点清单"为判据，而非单点改完即收。</p>
+</section>
+
+<!-- ============ HIGH ============ -->
+<section class="block">
+  <h2>成立发现 · 按严重度分组</h2>
+  <div class="sev-label">■ HIGH（1）— 用户可稳定复现，优先修</div>
+
+  <div class="item" data-sev="high">
+    <h3><span class="badge b-high">HIGH</span><span class="idtag">P1</span> 切音质时 T3 状态源分裂：<code>currentSong</code> 更新但 <code>queue[currentIndex]</code> 保持旧档位</h3>
+    <div class="field"><div class="k">证据位置</div><div class="v"><span class="loc">PlayerManager.kt:1119-1123</span> · <span class="loc">PlayerManager.kt:2007-2017</span> · <span class="loc">MainViewModel.kt:5779</span> <span class="verify v-conf">主审 CONFIRMED</span></div></div>
+    <div class="field"><div class="k">关键代码</div>
+<pre><span class="cm">// PlayerManager.kt:1120-1123 —— 命中同 id 队列项</span>
+<span class="kw">val</span> existingIndex = _playerState.value.queue.indexOfFirst { it.id == song.id }
+<span class="kw">if</span> (existingIndex >= <span class="num">0</span>) {
+    <span class="cm">// T3：只更新了 currentSong，未把 song 写回 queue[existingIndex]</span>
+    _playerState.update { it.copy(currentIndex = existingIndex, <span class="fn">currentSong</span> = song) }
+    p.<span class="fn">replaceMediaItem</span>(existingIndex, buildMediaItem(song, streamUrl)) <span class="cm">// 只改 ExoPlayer 侧</span>
+}
+<span class="cm">// PlayerManager.kt:2013-2016 —— 任意 transition 用 queue[currentIndex] 覆盖回来</span>
+<span class="kw">val</span> song = <span class="kw">if</span> (currentIndex <span class="kw">in</span> st.queue.indices) st.queue[currentIndex] <span class="kw">else</span> st.currentSong
+_playerState.update { it.copy(currentIndex = currentIndex, <span class="fn">currentSong</span> = song) }
+<span class="cm">// MainViewModel.kt:5779 触发入口（异步码率重解析完成后）</span>
+playerVM.<span class="fn">playSong</span>(current.copy(streamUrl = result.url, resolvedQuality = result.actualQuality))</pre>
+    </div>
+    <div class="field"><div class="k">可触发路径</div><div class="v">播放网络歌曲 → 异步码率重解析完成 → <code>replayCurrentWithQuality</code> 调 <code>playSong(current.copy(newUrl,newQuality))</code> → 命中 <code>existingIndex≥0</code> → <code>currentSong</code> 设为新档位但 <code>queue[existingIndex]</code> 仍为旧档位 → 后续任意 <code>onMediaItemTransition</code>（<code>:690-692</code> 调用 <code>updateCurrentSongFromPlayer</code>）用 <code>queue[currentIndex]</code> 把 <code>currentSong</code> 覆盖回旧档位。</div></div>
+    <div class="field"><div class="k">后果链</div><div class="v">UI 音质徽标/技术信息回退旧档位；<code>next()</code>/<code>onPlaybackEnded</code>/<code>removeItem</code> 等所有读 <code>queue[currentIndex]</code> 的路径基于陈旧 <code>streamUrl/resolvedQuality</code>；<code>currentSong != queue[currentIndex]</code> 持续成立，T3 契约被破坏。</div></div>
+    <div class="field"><div class="k">修复建议</div><div class="v"><code>existingIndex≥0</code> 分支改为一次 <code>update</code> 同帧发布：<code>queue = it.queue.toMutableList().also { q -&gt; q[existingIndex] = song }</code> + <code>currentIndex</code> + <code>currentSong</code>；或复用已有的 <code>setStreamUrlForIndex</code>/<code>replaceSongInQueue</code> 单入口。</div></div>
+  </div>
+
+  <!-- ============ MEDIUM ============ -->
+  <div class="sev-label">■ MEDIUM（5）— 覆盖缺口与口径遗漏，建议同批修</div>
+
+  <div class="item" data-sev="med">
+    <h3><span class="badge b-med">MEDIUM</span><span class="idtag">N1</span> 普通搜索端点链取消后仍继续发请求并误记健康失败</h3>
+    <div class="field"><div class="k">证据位置</div><div class="v"><span class="loc">MetingApiService.kt:299-316</span> · <span class="loc">MetingApiService.kt:378-428</span> · <span class="loc">SearchViewModel.kt:506-511</span> <span class="verify v-conf">主审 CONFIRMED</span></div></div>
+    <div class="field"><div class="k">关键代码</div>
+<pre><span class="cm">// searchViaEndpoints 循环体无 ensureActive / isActive / Call.cancel（对比 M4 只加到封面链 :763-776）</span>
+<span class="kw">for</span> ((index, endpoint) <span class="kw">in</span> endpoints.withIndex()) {
+    <span class="kw">val</span> outcome = <span class="fn">searchWithEndpoint</span>(keyword, endpoint)   <span class="cm">// :301 阻塞 execute()</span>
+    <span class="kw">if</span> (outcome.failed) endpointHealth.<span class="fn">markFailure</span>(endpoint)  <span class="cm">// :310 取消后仍写</span>
+}
+<span class="cm">// :425 catch 里的 CancellationException 重抛对阻塞 execute() 等于空转</span>
+<span class="kw">if</span> (e <span class="kw">is</span> CancellationException) <span class="kw">throw</span> e  <span class="cm">// 阻塞调用不会抛此异常</span></pre>
+    </div>
+    <div class="field"><div class="k">可触发路径</div><div class="v">用户快速连续输入搜索词 → <code>SearchViewModel.doNetworkSearch</code>（:506）<code>networkSearchJob?.cancel()</code> → 直连 <code>searchNetworkSongsBlocking</code>（不经 <code>withHardTimeout</code>，取消直达 IO）→ <code>searchViaEndpoints</code>；取消发生在阻塞 <code>call.execute()</code> 期间时，返回后循环无 <code>ensureActive</code> 继续打后续端点并 <code>markFailure</code>。（<code>SearchAggregator</code> 路径用孤立作用域刻意不取消孤儿任务，属设计取舍，不在此列。）</div></div>
+    <div class="field"><div class="k">后果链</div><div class="v">取消后最多 5×3s 残留请求继续占共享 dispatcher → 过期 <code>markFailure</code> 写健康桶 → 连续 3 次误判使已恢复端点冷却 5 分钟。</div></div>
+    <div class="field"><div class="k">修复建议</div><div class="v">比照 M4，在 <code>searchViaEndpoints</code> 每端点前后加 <code>currentCoroutineContext().ensureActive()</code>，并通过 <code>onCallCreated</code> 把 <code>Call</code> 绑定调用方 Job，取消时 <code>call.cancel()</code>。</div></div>
+  </div>
+
+  <div class="item" data-sev="med">
+    <h3><span class="badge b-med">MEDIUM</span><span class="idtag">N2</span> 洛雪「验证」链未做出站地址守卫，inspector 跟随重定向不复核终址（SSRF）</h3>
+    <div class="field"><div class="k">证据位置</div><div class="v"><span class="loc">LxProbeRunner.kt:244-258</span> · <span class="loc">LxUrlInspector.kt:22-47</span> · 对照 <span class="loc">LxPlayUrlEnhancer.kt:89</span> <span class="verify v-conf">主审 CONFIRMED</span></div></div>
+    <div class="field"><div class="k">关键代码</div>
+<pre><span class="cm">// runL2 只做 http(s) 前缀判断，不过 NetAddressGuard</span>
+<span class="kw">if</span> (!url.startsWith(<span class="st">"http://"</span>) && !url.startsWith(<span class="st">"https://"</span>) || ...) <span class="kw">return</span> LxL2.Error(BAD_URL, ...)
+<span class="kw">return</span> LxL2.Url(url)   <span class="cm">// :253 直进 L3</span>
+<span class="cm">// LxUrlInspector：followRedirects(true) 且不复核终址，读响应前 8 字节</span>
+client.newCall(request).execute().use { response -&gt;
+    response.body?.source()?.<span class="fn">read</span>(bytes, <span class="num">0</span>, <span class="num">8</span>)  <span class="cm">// :27-29</span>
+}
+.<span class="fn">followRedirects</span>(<span class="kw">true</span>)  <span class="cm">// :46 终址未过守卫</span>
+<span class="cm">// 对比：播放链 LxPlayUrlEnhancer.kt:89 明确调用 rejectReasonForPlayback(url)</span></pre>
+    </div>
+    <div class="field"><div class="k">可触发路径</div><div class="v">用户安装含恶意 URL 的洛雪脚本（脚本来自网络 <code>LxScriptRepo</code>）并点「验证」；或脚本返回公网直链，该直链 302 至 <code>169.254.169.254</code>/<code>127.0.0.1</code>/内网 NAS → inspect 自动跟随后向终址发 <code>Range</code> 请求并读前 8 字节。</div></div>
+    <div class="field"><div class="k">后果链</div><div class="v">以 App 网络身份向内网/云元数据发请求并读字节 → 内网端口探测、部分泄露元数据响应形态 → 出站守卫被重定向绕过。危害受限于只读 8 字节且需恶意脚本 + 用户主动验证，故定 Medium。</div></div>
+    <div class="field"><div class="k">修复建议</div><div class="v">runL2 拿到 URL 后先过 <code>NetAddressGuard.rejectReasonForPlayback</code>；inspector 改 <code>followRedirects(false)</code> 逐跳解析 <code>Location</code> 并对每跳（含终址）守卫后再读字节。同族 <code>PlayabilityProbe.probe</code> 的 <code>followRedirects(true)</code> 终址不守卫作为一并处理项。</div></div>
+  </div>
+
+  <div class="item" data-sev="med">
+    <h3><span class="badge b-med">MEDIUM</span><span class="idtag">P2</span> <code>loadSongsNextPage</code> 未用 <code>getActiveConnection()</code> 原子快照，换服后旧请求整体覆盖新服务器分页态</h3>
+    <div class="field"><div class="k">证据位置</div><div class="v"><span class="loc">MainViewModel.kt:2690-2723</span> · 对照 <span class="loc">MainViewModel.kt:2393/2559/2781</span>（同族已用原子快照） <span class="verify v-conf">主审 CONFIRMED</span></div></div>
+    <div class="field"><div class="k">关键代码</div>
+<pre><span class="cm">// :2693 非原子快照</span>
+<span class="kw">val</span> adapter = backendRegistry.<span class="fn">getAdapter</span>() ?: <span class="kw">return</span>@launch
+_songsPaging.value = state.copy(isLoading = <span class="kw">true</span>)  <span class="cm">// 用协程外捕获的 state</span>
+...
+<span class="kw">val</span> newState = SongsPagingState(songs = state.songs + batch, ...)  <span class="cm">// :2715 用旧 state 累加</span>
+_songsPaging.value = newState
+<span class="cm">// BackendRegistry.kt:253 getActiveConnection() 才是 synchronized(lock) 内同时取 adapter+config</span></pre>
+    </div>
+    <div class="field"><div class="k">可触发路径</div><div class="v">SONGS tab 滚到底触发分页 → 请求在途期间切服务器 → <code>onDisconnected</code>（:6473）重置 <code>_songsPaging</code>、<code>onConnected</code>（:6460）载入新服缓存 → 旧请求返回，若新服仍开 NAS 则 :2699 守卫通过 → :2723 用旧 <code>state.songs</code> + 旧 adapter batch 整体覆盖新服分页态。附带：<code>isLoading</code> 在协程内置位，两次快速触底可双发同 offset 请求。</div></div>
+    <div class="field"><div class="k">后果链</div><div class="v">曲库显示旧服歌曲或与新服混杂的列表，totalCount/currentPage 也为旧服口径，直到手动刷新/重启自愈。</div></div>
+    <div class="field"><div class="k">修复建议</div><div class="v">改用 <code>getActiveConnection()</code> 一次取 (adapter, config)；写回前以同一连接代际校验，并基于 <code>_songsPaging.value</code> 实时值做增量合并；<code>isLoading</code> 置位改到 launch 前同步完成。属基线 A1 修复未覆盖的残余分派点，建议连同全部分派点一起排查。</div></div>
+  </div>
+
+  <div class="item" data-sev="med">
+    <h3><span class="badge b-med">MEDIUM</span><span class="idtag">D1</span> 5 个扫码服务页面 JS 未回传鉴权 token，仅依赖 Cookie，多服务并存/部分浏览器下全部 API 被 403 拒绝</h3>
+    <div class="field"><div class="k">证据位置</div><div class="v"><span class="loc">LocalServerAuth.kt:35-44</span> · <span class="loc">BackupTransferServer.kt:230-235</span>（唯一已规避） · <span class="loc">PlaylistUploadServer.kt:195</span> · <span class="loc">LocalInputServer.kt:192</span> · <span class="loc">ModelTransferServer.kt:419/469</span> · <span class="loc">ServerConfigTransferServer.kt:200</span> · <span class="loc">RemoteControlHtml.kt:136/189+ </span> <span class="verify v-rev">需主审复核（既有代码）</span></div></div>
+    <div class="field"><div class="k">关键代码</div>
+<pre><span class="cm">// 鉴权只认 query t= 或 Cookie auth=</span>
+<span class="kw">if</span> (session.parameters[<span class="st">"t"</span>]?.firstOrNull() == expected) <span class="kw">return</span> <span class="kw">true</span>
+<span class="kw">val</span> cookie = session.headers[<span class="st">"cookie"</span>] ?: <span class="kw">return</span> <span class="kw">false</span>
+<span class="cm">// BackupTransferServer :230 项目注释自证根因：</span>
+<span class="cm">// "部分手机浏览器（含小米自带）不给「IP 站点」存 Cookie，Cookie 鉴权会全线 403"</span>
+<span class="kw">function</span> <span class="fn">apiUrl</span>(p){ <span class="cm">/* 从 URL 取 t= 并附加到每个请求 */</span> }  <span class="cm">// 仅此服务有</span>
+<span class="cm">// 其余 5 个服务裸请求，零 token 回传：</span>
+<span class="fn">fetch</span>(<span class="st">'/api/upload?name='</span>+...)                       <span class="cm">// PlaylistUploadServer:195</span>
+<span class="fn">fetch</span>(<span class="st">'/submit'</span>,{method:<span class="st">'POST'</span>,body:t})                  <span class="cm">// LocalInputServer:192</span>
+xhr.<span class="fn">open</span>(<span class="st">'POST'</span>,<span class="st">'/api/upload'</span>,<span class="kw">true</span>);                    <span class="cm">// ModelTransferServer:419</span>
+<span class="fn">fetch</span>(<span class="st">'/api/config'</span>,{method:<span class="st">'POST'</span>,...})             <span class="cm">// ServerConfigTransferServer:200</span></pre>
+    </div>
+    <div class="field"><div class="k">可触发路径</div><div class="v">① 浏览器不给 IP 站点存 Cookie（BackupTransferServer 注释自证）：扫码打开页面（<code>?t=token</code> 鉴权通过），提交时无 Cookie → 403；备份服务因 <code>apiUrl()</code> 规避，其余 5 个中招。② 多服务 Cookie 覆盖：Cookie 名统一 <code>auth</code>、按 domain 不区分端口，先后扫码两服务后后者 token 覆盖前者 → 前者 403。本轮端口扩展（新增 18086–18109 备用段、并存概率上升）放大此路径。</div></div>
+    <div class="field"><div class="k">后果链</div><div class="v">扫码页可见、提交必失败，手机端只显示通用失败文案、TV 端记 403 日志 → 文本注入/歌单上传/模型上传/服务器配置/手机遥控五项功能在受影响设备上整体不可用。</div></div>
+    <div class="field"><div class="k">修复建议</div><div class="v">把 <code>apiUrl()</code> 提取为 <code>net/</code> 下公共 JS 片段注入 5 个页面的全部 <code>fetch</code>/<code>xhr.open</code>，彻底不依赖 Cookie；补门禁扫描 <code>net/**</code> 中所有请求 URL 必须经 <code>apiUrl(</code> 或带 <code>t=</code>，正负自证同一谓词。</div></div>
+  </div>
+
+  <div class="item" data-sev="med">
+    <h3><span class="badge b-med">MEDIUM</span><span class="idtag">B1</span> nativeOrder 字节序门禁未剥注释、200 字符窗口、负向自证喂不同谓词，可假通过</h3>
+    <div class="field"><div class="k">证据位置</div><div class="v"><span class="loc">LighthouseUniformUploadGateTest.kt:215/220-221/238-241</span> · 对照 <span class="loc">testutil/SourceText.kt:14</span>（已有 stripComments 未用） <span class="verify v-conf">主审 CONFIRMED</span></div></div>
+    <div class="field"><div class="k">关键代码</div>
+<pre><span class="kw">val</span> src = f.readText()                         <span class="cm">// :215 未 stripComments</span>
+<span class="kw">val</span> window = src.substring(idx, (idx + <span class="num">200</span>).coerceAtMost(src.length))  <span class="cm">// :220</span>
+<span class="kw">if</span> (!window.<span class="fn">contains</span>(<span class="st">"nativeOrder()"</span>)) { ... }  <span class="cm">// :221 纯 contains，注释也算</span>
+<span class="cm">// 负向样本用「从 allocateDirect 到串尾」；正向用「200 字符窗口」—— 谓词不同</span>
+<span class="kw">val</span> negativeBad = negative.contains(<span class="st">"allocateDirect("</span>) &&
+    !negative.substring(negative.indexOf(<span class="st">"allocateDirect("</span>)).<span class="fn">contains</span>(<span class="st">"nativeOrder()"</span>)  <span class="cm">// :239-241</span></pre>
+    </div>
+    <div class="field"><div class="k">可触发路径</div><div class="v">在 <code>visualizer/**</code> 任一 .kt 写 <code>ByteBuffer.allocateDirect(64).asFloatBuffer() // 记得 order(nativeOrder())</code> —— 注释中的 <code>nativeOrder()</code> 落在 200 字符窗口内 ⇒ 门禁判过。提醒式注释极常见（该门禁自身文档注释 :200 就含 <code>nativeOrder()</code>，只因扫 <code>visualizer/**</code> 才没自伤）。当前源码未触发，属可构造的假通过。</div></div>
+    <div class="field"><div class="k">后果链</div><div class="v">缺 <code>.order(ByteOrder.nativeOrder())</code> 的直接缓冲区默认 BIG_ENDIAN → <code>glUniformMatrix4fv/glBufferData</code> 的 JNI 按原始字节读 → 小端 ARM 矩阵数值字节颠倒 → 顶点退化。这正是 d866744 第 6 项修复的真实事故（E57 海面/灯塔不可见），门禁却留着同类回归逃逸口。</div></div>
+    <div class="field"><div class="k">修复建议</div><div class="v">统一走 <code>SourceText.stripComments(f.readText())</code>；把判定抽成单一 helper（如 <code>missingByteOrder(src)</code>），正负向都喂它；负向样本必须含「注释含 nativeOrder 但代码缺 order」一条。</div></div>
+  </div>
+
+  <!-- ============ LOW ============ -->
+  <div class="sev-label">■ LOW（3）— 边界时序 / 既有策略口径，随手清理</div>
+
+  <div class="item" data-sev="low">
+    <h3><span class="badge b-low">LOW</span><span class="idtag">N3</span> <code>MetingEndpointHealth</code> 读侧清桶未纳入 <code>stateLock</code>，窄竞态窗口可丢刚写入的冷却</h3>
+    <div class="field"><div class="k">证据位置</div><div class="v"><span class="loc">MetingEndpointHealth.kt:55-76</span>（statusOf/isHealthy 清桶在锁外） · <span class="loc">:78-118</span>（markFailure/markSuccess 持锁） <span class="verify v-conf">主审 CONFIRMED（窗口窄）</span></div></div>
+    <div class="field"><div class="k">关键代码</div>
+<pre><span class="cm">// 读侧（无锁）：到期即 remove</span>
+<span class="kw">fun</span> <span class="fn">isHealthy</span>(...) { <span class="kw">val</span> until = c[endpoint] ?: <span class="kw">return</span> <span class="kw">true</span>
+    <span class="kw">if</span> (clock() &lt; until) <span class="kw">return</span> <span class="kw">false</span>
+    c.<span class="fn">remove</span>(endpoint); s.<span class="fn">remove</span>(endpoint); <span class="kw">return</span> <span class="kw">true</span> }
+<span class="cm">// 写侧持 stateLock：CAS 递增，跨阈值 c[e] = now+COOLDOWN_MS</span>
+<span class="kw">fun</span> <span class="fn">markFailure</span>(...) = synchronized(stateLock) { ... c[endpoint] = clock() + COOLDOWN_MS }</pre>
+    </div>
+    <div class="field"><div class="k">后果链 / 建议</div><div class="v">冷却刚到期时，读侧 <code>remove</code> 与写侧 CAS 并发可删掉刚写入的冷却与 streak ⇒ 本应冷却 5 分钟的端点继续被重试。窗口极窄、需并发时序精确命中，故降 Low。建议把 <code>statusOf/isHealthy</code> 的到期清桶也纳入 <code>stateLock</code>，或比照 <code>HttpApiThrottle.BackendHealth</code> 用单一 <code>AtomicReference</code> 快照 CAS 消除跨字段半更新。</div></div>
+  </div>
+
+  <div class="item" data-sev="low">
+    <h3><span class="badge b-low">LOW</span><span class="idtag">U1</span> 扫码输入服务启动失败被静默吞掉，无 UI 错误提示</h3>
+    <div class="field"><div class="k">证据位置</div><div class="v"><span class="loc">TextInputDialog.kt:196-206</span> · 对照 <span class="loc">BackupTransferDialog.kt:96-104</span>（同批已设失败文案） <span class="verify v-rev">需主审复核（可达性弱）</span></div></div>
+    <div class="field"><div class="k">关键代码</div>
+<pre><span class="kw">val</span> started = server.<span class="fn">start</span> { received -&gt; mainHandler.post { qrText = received } }
+<span class="kw">if</span> (started) { ... serverUrl = url; <span class="cm">/* 生成二维码 */</span> }
+<span class="kw">else</span> { AppLog.<span class="fn">e</span>(<span class="st">"TextInputDialog"</span>, <span class="st">"local input server start failed on all candidate ports"</span>) }
+<span class="cm">// 对照 BackupTransferDialog:101 —— 有用户可见文案</span>
+status = <span class="kw">if</span> (started) getString(waiting) <span class="kw">else</span> getString(start_failed)</pre>
+    </div>
+    <div class="field"><div class="k">后果链 / 建议</div><div class="v">5 个候选端口全被占时仅写日志，<code>serverUrl/qrBitmap</code> 保持 null → 二维码面板消失但无任何"扫码不可用"说明，TV 用户无从判断。可达性偏弱（专属端口段正常不被占），且改动前会显示"连不上但存在"的无效二维码、改动后不显示无效码本身是改善，缺的只是提示，故降 Low。建议 <code>else</code> 分支写入用户可见状态，与其余 4 个 TransferDialog 口径一致。</div></div>
+  </div>
+
+  <div class="item" data-sev="low">
+    <h3><span class="badge b-low">LOW</span><span class="idtag">B2</span> 两处门禁在 Python 探测失败时静默判过，与同类门禁判红策略不一致</h3>
+    <div class="field"><div class="k">证据位置</div><div class="v"><span class="loc">DocParityGateTest.kt:52-53</span> · <span class="loc">PrivateOverlayDriftGateTest.kt:83-84</span> · 对照 <span class="loc">GiteePrimaryGateTest.kt:182-183</span>（判红） <span class="verify v-rev">需主审复核（既有策略）</span></div></div>
+    <div class="field"><div class="k">关键代码</div>
+<pre><span class="cm">// 静默判过</span>
+<span class="kw">val</span> root = <span class="fn">repoRoot</span>() ?: <span class="kw">return</span>
+<span class="kw">val</span> py = <span class="fn">pythonCommand</span>() ?: <span class="kw">return</span>
+<span class="cm">// 对照 GiteePrimaryGateTest（同一 PythonCommandProbe，判红）</span>
+<span class="kw">val</span> root = <span class="fn">checkNotNull</span>(repoRoot()) { <span class="st">"找不到仓库根，发布安全行为测试不能静默跳过"</span> }
+<span class="kw">val</span> python = <span class="fn">checkNotNull</span>(pythonCommand()) { <span class="st">"找不到 Python，发布安全行为测试不能静默跳过"</span> }</pre>
+    </div>
+    <div class="field"><div class="k">后果链 / 建议</div><div class="v">本地 PATH 让 python <code>--version</code> 不含 "Python 3" 时（如 WindowsApps 占位符），两门禁静默跳过 → 文档漂移、覆盖层落后隐藏分支不被发现而 CI 全绿。d866744 只是统一了探测函数、未统一失败策略，属既有策略延续，故降 Low。建议有私有分支 ref 的环境改 <code>checkNotNull</code> 判红，仅 CI 无 ref 时保留 exit 2 跳过，与 Gitee 对齐。</div></div>
+  </div>
+</section>
+
+<div class="suspect">
+  <b>疑似待确认（不计入统计）</b><br>
+  · <b>GlobalSearchDialog TV 焦点时序</b>（<code>GlobalSearchDialog.kt:88-95</code>）：<code>LaunchedEffect(open, showTvInput)</code> 请求 <code>tvInputFocusRequester</code>，但该 requester 挂在 Dialog 独立窗口内的 <code>FocusableSurface</code>（:169-174），执行时机可能早于附加，<code>runCatching</code> 吞失败 ⇒ 焦点未落输入行。项目已有 <code>FocusRetry</code> 组件但未用。属运行时序，静态无法判红，手机端旧逻辑同源。<br>
+  · <b>MetingApiService.getPlaylist 取消保护</b>（:837-839）的 <code>catch(Exception)</code> 未重抛 CancellationException，但该方法用阻塞 <code>execute()</code> 不抛此异常，属条件写非必然。<br>
+  · <b>tools/forest/check_glsl.mjs</b>（d866744 新增，实现有效）全仓无引用、不在 CI 门禁链内（注释路径误写 <code>tools/lighthouse/</code>）——若要求「GLSL 编译错误必须 CI 拦截」则是集成缺口，否则仅人工本地工具。
+</div>
+
+<!-- ============ 修复顺序 ============ -->
+<section class="block">
+  <h2>建议的修复顺序</h2>
+  <p class="sub">按「用户可感知 × 修复成本」排序；均为既有功能修复，按项目口径不升版本号，并入当前版本 CHANGELOG / technical-overview。</p>
+  <ol class="order">
+    <li><b>P1（High）</b> — 切音质 T3 同帧回写 queue。改动局限在 <code>playSong</code> 的 <code>existingIndex≥0</code> 分支，一处改动、用户可稳定复现，第一个动。</li>
+    <li><b>N1 + N2（Medium，同族"覆盖缺口"）</b> — 普通搜索链补取消保护；洛雪验证链补出站守卫 + 重定向逐跳复核。两者都是"主链有、同族分支漏"，可与 P1 同批，共用取消/守卫 helper。</li>
+    <li><b>D1（Medium）</b> — 5 个扫码服务统一 <code>apiUrl()</code> 回传 token + 门禁。用户可见路径（5 项功能在受影响设备整体不可用），改动局限在 JS 片段注入。</li>
+    <li><b>P2（Medium）</b> — <code>loadSongsNextPage</code> 改原子快照 + 局部 buffer。建议连同全部分派点一起排查（基线 A1 的残余点清单），需换服/清缓存/后台分页交叉回归。</li>
+    <li><b>B1（Medium）</b> — nativeOrder 门禁剥注释 + 单一谓词负向自证。改动小，修掉真实事故的同类逃逸口。</li>
+    <li><b>N3 / U1 / B2（Low）</b> — 锁范围补齐、扫码失败文案、门禁判红策略对齐；随手清理，可并入后续版本。</li>
+  </ol>
+</section>
+
+<div class="foot">
+  <b>复核方法与可信度说明</b>
+  <ul>
+    <li><b>主审独立验证的</b>：全部 9 条发现均由主审重读源码、grep 全仓调用点并构造触发路径后确认；P1 验证了 <code>playSong → onMediaItemTransition → updateCurrentSongFromPlayer</code> 完整链；N2 验证了同族 <code>LxPlayUrlEnhancer/LxScriptHost/LxScriptRepo</code> 均调用 <code>NetAddressGuard</code> 而验证链遗漏；P2 比对了 <code>:2393/:2559/:2781</code> 三处原子快照同族函数；B1/B2 逐行核对了门禁正向与负向谓词。</li>
+    <li><b>依赖条件/真机的</b>：N2 需恶意或被投毒脚本 + 用户主动点验证，危害限于读 8 字节；N3 需并发时序精确命中；D1 属既有代码（非本轮 diff 引入）且依赖特定浏览器 Cookie 行为（项目注释自证）；U1 需端口被占。这几条已按可达性降级或标注"需主审复核"。</li>
+    <li><b>未验证的</b>：本轮为纯静态审阅，未执行 Gradle 编译、单元测试或真机运行；结论基于当前工作树源码（含未提交改动）。「全绿」不代表编译通过——免 Gradle 通道编不动 Compose/RendererFx，新改动仍需 <code>:app:assembleRelease</code> + <code>testDebugUnitTest</code> 兜底。</li>
+    <li><b>刻意排查的误报类型</b>：死代码、被上层 catch 抑制、条件写非必然、机制说反、修复已存在但未接入。本轮将 1 条"GlobalSearchDialog 焦点时序"、1 条"getPlaylist 取消"、1 条"GLSL 门禁集成缺口"按证据不足列入疑似待确认，未计入统计。</li>
+  </ul>
+  <p style="margin-top:14px;color:var(--dim)">NASMusicTV 代码审查 · 2026-12-20 全量复审 · 范围 d866744 + 工作区未提交改动 · 5 路并行深审 + 全部发现主审独立复核 · 终稿 High 1 / Medium 5 / Low 3 · 只读审阅，未编译、未运行、未改码。</p>
+</div>
+
+</div>
+<script>
+  document.querySelectorAll('.toolbar button').forEach(function(b){
+    b.addEventListener('click',function(){
+      document.querySelectorAll('.toolbar button').forEach(function(x){x.classList.remove('active')});
+      b.classList.add('active');
+      var f=b.getAttribute('data-f');
+      document.querySelectorAll('.item').forEach(function(it){
+        it.classList.toggle('hidden', f!=='all' && it.getAttribute('data-sev')!==f);
+      });
+    });
+  });
+</script>
+</body>
+</html>

@@ -493,8 +493,13 @@ When archiving:
   owner-decision items**).
 - Rollback is a single `git checkout -- docs`.
 
-See `docs/archive/README.md` for all three 2026-09-20 passes (60 files moved out of `docs/` root,
-177 references synced).
+- **One-shot reports in the repo root** (code-review HTML reports, review-task specs, reference
+  images for a completed prototype) are archivable too — they belong in `docs/archive/`, not the
+  repo root. The 2026-12-20 pass moved 4 review reports + 1 review-task spec + 3 prototype images
+  out of the root. Untracked files use plain `mv` (no history to preserve); tracked files use `git mv`.
+
+See `docs/archive/README.md` for all passes (the three 2026-09-20 passes moved 60 files out of
+`docs/` root with 177 references synced; the 2026-12-20 pass is the 41st).
 
 ### Repo-root hygiene — temp / log files (user-mandated, 2026-09-20)
 

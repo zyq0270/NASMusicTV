@@ -86,11 +86,13 @@ fun ModelTransferDialog(
     DisposableEffect(Unit) {
         val ip = NetworkUtils.getLocalIpAddress()
         if (ip != null) {
-            val url = server.buildUrl(ip)
+            // 先 start 再 buildUrl：主端口被占时 server 会改用专属备用端口，
+            // URL 必须用实际监听端口
             val started = server.startServer()
+            val url = if (started) server.buildUrl(ip) else null
             status = if (started) context.getString(R.string.model_transfer_waiting) else context.getString(R.string.model_transfer_start_failed)
             // C39 同款：仅服务真的起来时才展示二维码/地址
-            if (started) {
+            if (started && url != null) {
                 serverUrl = url
                 qrScope.launch(Dispatchers.Default) {
                     val bmp = QrCodeGenerator.generateQrBitmap(url, 360)

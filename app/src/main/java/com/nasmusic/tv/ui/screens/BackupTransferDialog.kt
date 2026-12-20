@@ -91,15 +91,17 @@ fun BackupTransferDialog(
     DisposableEffect(Unit) {
         val ip = NetworkUtils.getLocalIpAddress()
         if (ip != null) {
-            val url = server.buildUrl(ip)
+            // 先 start 再 buildUrl：主端口被占时 server 会依次尝试专属备用端口，
+            // URL 必须用实际监听端口
             val started = server.start()
             // 落盘日志（AppLog.w）：release 下手机报 "Failed to fetch" 时，
             // 靠这行判断当时服务到底在不在听（日志不记 token，只记地址）
-            AppLog.w("BackupTransferDialog", "扫码传输服务 ${if (started) "已启动" else "启动失败"}: ${url.substringBefore("?")}")
+            val url = if (started) server.buildUrl(ip) else null
+            AppLog.w("BackupTransferDialog", "扫码传输服务 ${if (started) "已启动" else "启动失败"}: ${url?.substringBefore("?") ?: "-"}")
             status = if (started) context.getString(R.string.backup_transfer_waiting) else context.getString(R.string.backup_transfer_start_failed)
             // C39 同款：只有**真的在监听**时才展示二维码与地址 —— 否则用户扫一个
             // 连不上的 URL，而失败文案还被 QR 的 `?.let` 分支挡住看不见。
-            if (started) {
+            if (started && url != null) {
                 serverUrl = url
                 qrScope.launch(Dispatchers.Default) {
                     val bmp = QrCodeGenerator.generateQrBitmap(url, 360)

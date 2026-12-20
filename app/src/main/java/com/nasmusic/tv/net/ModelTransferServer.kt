@@ -14,7 +14,8 @@ import java.io.IOException
  * 模型文件传输服务器
  *
  * 提供 HTTP 接口，允许手机扫码后通过浏览器上传模型文件到 TV。
- * 架构与 [BackupTransferServer] 一致：NanoHTTPD 单线程，端口 18083（18082 被遥控服务器占用）。
+ * 架构与 [BackupTransferServer] 一致：NanoHTTPD 单线程，主端口 18083
+ * （见 [LocalServerPorts]，各服务端口互不重叠；主端口被占时构造期改用专属备用端口）。
  *
  * 端点：
  * - GET  /         → 上传页面 HTML
@@ -24,13 +25,17 @@ import java.io.IOException
 class ModelTransferServer(
     private val context: Context,
     private val modelFile: File,
-    private val onModelUploaded: () -> Unit
-) : NanoHTTPD(MODEL_TRANSFER_PORT) {
+    private val onModelUploaded: () -> Unit,
+    port: Int = LocalServerPorts.firstBindablePort(
+        LocalServerPorts.MODEL_TRANSFER,
+        LocalServerPorts.MODEL_TRANSFER_FALLBACK
+    )
+) : NanoHTTPD(port) {
 
     companion object {
         private const val TAG = "ModelTransferServer"
-        /** 修复（H-4）：18082 已被手机遥控服务器占用，后启动者 bind 失败静默失效；改用独立端口 */
-        const val MODEL_TRANSFER_PORT = 18083
+        /** 主端口（见 [LocalServerPorts] 端口总表；各服务主端口与备用段互不重叠） */
+        const val MODEL_TRANSFER_PORT = LocalServerPorts.MODEL_TRANSFER
         private const val MIN_SIZE_BYTES = 50L * 1024 * 1024 // 50MB 最低阈值
         private const val MODEL_FILENAME = "htdemucs_ft_vocals.onnx"
 
@@ -62,19 +67,22 @@ class ModelTransferServer(
         }
     }
 
+    /** 实际监听端口（构造期已按候选端口探测，可能不是主端口） */
+    private val boundPort: Int = port
+
     /** P1-1：一次性鉴权 token，随二维码 URL 下发（server 重启即更换） */
     private val authToken = LocalServerAuth.newToken()
 
     /** P1-1：带 token 的二维码 URL（手机浏览器打开后种 Cookie） */
-    fun buildUrl(ip: String): String = "http://$ip:$MODEL_TRANSFER_PORT/?t=$authToken"
+    fun buildUrl(ip: String): String = "http://$ip:$boundPort/?t=$authToken"
 
     fun startServer(): Boolean {
         return try {
             start(SOCKET_READ_TIMEOUT, false)
-            AppLog.i(TAG, "Started on port $MODEL_TRANSFER_PORT")
+            AppLog.i(TAG, "Started on port $boundPort")
             true
         } catch (e: IOException) {
-            AppLog.e(TAG, "Failed to start on port $MODEL_TRANSFER_PORT", e)
+            AppLog.e(TAG, "Failed to start on port $boundPort", e)
             false
         }
     }

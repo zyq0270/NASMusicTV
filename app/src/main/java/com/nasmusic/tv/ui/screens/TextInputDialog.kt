@@ -67,6 +67,7 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.LocalUiMode
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.theme.UiMode
+import com.nasmusic.tv.util.AppLog
 import com.nasmusic.tv.util.NetworkUtils
 import com.nasmusic.tv.util.QrCodeGenerator
 import kotlinx.coroutines.Dispatchers
@@ -183,19 +184,25 @@ fun TextInputDialog(
         if (effectiveShowQrCode) {
             val ip = NetworkUtils.getLocalIpAddress()
             if (ip != null) {
-                val url = server.buildUrl(ip)
-                serverUrl = url
-                // P3：QR 位图改到后台线程生成——ZXing 编码 + 位图分配在组合期同步跑会掉帧
-                qrScope.launch(Dispatchers.Default) {
-                    val bmp = QrCodeGenerator.generateQrBitmap(url, 360)
-                    withContext(Dispatchers.Main) { qrBitmap = bmp }
-                }
-                server.start { received ->
+                // 先 start 再 buildUrl：主端口被占时 server 会依次尝试专属备用端口，
+                // URL 必须用实际监听端口
+                val started = server.start { received ->
                     // NanoHTTPD 后台线程回调写 Compose 状态。L11 修复（2026-10-06，
                     // 代码审查报告 §5）：mutableStateOf 跨线程写按 Compose 设计即线程安全，
                     // 但紧邻 175-178 的 QR 生成已规范地切到 Main；此处统一对齐，
                     // 消除「同文件两处回调两种写法」的不一致（快照写一致性更可预期）。
                     mainHandler.post { qrText = received }
+                }
+                if (started) {
+                    val url = server.buildUrl(ip)
+                    serverUrl = url
+                    // P3：QR 位图改到后台线程生成——ZXing 编码 + 位图分配在组合期同步跑会掉帧
+                    qrScope.launch(Dispatchers.Default) {
+                        val bmp = QrCodeGenerator.generateQrBitmap(url, 360)
+                        withContext(Dispatchers.Main) { qrBitmap = bmp }
+                    }
+                } else {
+                    AppLog.e("TextInputDialog", "local input server start failed on all candidate ports")
                 }
             }
         }

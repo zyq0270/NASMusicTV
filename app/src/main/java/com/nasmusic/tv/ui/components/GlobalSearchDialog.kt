@@ -45,6 +45,7 @@ import androidx.tv.material3.Text
 import com.nasmusic.tv.R
 import com.nasmusic.tv.data.model.MusicSourceType
 import com.nasmusic.tv.data.model.SearchHistoryItem
+import com.nasmusic.tv.ui.screens.TextInputDialog
 import com.nasmusic.tv.ui.theme.FlatIconSize
 import com.nasmusic.tv.ui.theme.FlatShape
 import com.nasmusic.tv.ui.theme.FlatSpace
@@ -56,6 +57,11 @@ import com.nasmusic.tv.ui.theme.NasMusicColors
  *
  * ⛔ 弹层只做输入 / 来源过滤 / 最近搜索 / 关闭 —— **不显示结果、不带批量动作**。
  * 提交后由调用方切曲库 SONGS tab 并按 query 过滤（[MainViewModel.submitGlobalSearch]）。
+ *
+ * TV 端（[isTV]）：输入行改为可点击按钮，按 OK 打开 [TextInputDialog] ——
+ * 复用其右侧二维码扫码输入（[com.nasmusic.tv.net.LocalInputServer]）、自制 D-pad 键盘与
+ * 搜索历史建议（改版前曲库搜索弹窗即该组件；v2.40 扁平化改版改用 BasicTextField 后
+ * 扫码输入入口丢失，此处恢复）。
  */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -69,18 +75,53 @@ fun GlobalSearchDialog(
     onSubmit: (query: String) -> Unit,
     onClearHistory: () -> Unit,
     onDismiss: () -> Unit,
+    isTV: Boolean = false,
 ) {
     if (!open) return
     var query by remember(open, initialQuery) { mutableStateOf(initialQuery) }
     val focusRequester = remember { FocusRequester() }
+    val tvInputFocusRequester = remember { FocusRequester() }
+    // TV 端：按 OK 打开 TextInputDialog（二维码扫码 / 自制键盘 / 历史）；与 GlobalSearchDialog 互斥渲染，
+    // 避免双 Dialog 叠加的焦点回归问题（LocalInputServer 同一时刻也只会有一个实例）。
+    var showTvInput by remember(open) { mutableStateOf(false) }
 
-    LaunchedEffect(open) {
-        if (open) runCatching { focusRequester.requestFocus() }
+    LaunchedEffect(open, showTvInput) {
+        if (open && !showTvInput) {
+            runCatching {
+                if (isTV) tvInputFocusRequester.requestFocus()
+                else focusRequester.requestFocus()
+            }
+        }
     }
 
     val submit = {
         val q = query.trim()
         if (q.isNotEmpty()) onSubmit(q)
+    }
+
+    if (isTV && showTvInput) {
+        TextInputDialog(
+            title = stringResource(R.string.common_search),
+            hint = stringResource(R.string.library_search_placeholder),
+            initialValue = query,
+            onConfirm = { q ->
+                showTvInput = false
+                val trimmed = q.trim()
+                if (trimmed.isNotEmpty()) {
+                    query = trimmed
+                    onSubmit(trimmed)
+                }
+            },
+            onDismiss = { showTvInput = false },
+            showQrCode = true,
+            showHistory = true,
+            historyItems = history,
+            onHistorySelect = { q ->
+                showTvInput = false
+                onSubmit(q)
+            },
+        )
+        return
     }
 
     Dialog(
@@ -123,44 +164,90 @@ fun GlobalSearchDialog(
                 }
 
                 // 输入框：surface1 + 1px hairline；自动聚焦、Enter 提交
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(NasMusicColors.Surface, FlatShape.sm)
-                        .border(1.dp, NasMusicColors.Hairline, FlatShape.sm)
-                        .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = NasMusicColors.TextSecondary,
-                        modifier = Modifier.size(FlatIconSize.medium),
-                    )
-                    Spacer(modifier = Modifier.width(FlatSpace.s2))
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = stringResource(R.string.library_search_placeholder),
-                                color = NasMusicColors.TextSecondary,
-                                fontSize = FontSize.body(),
-                            )
-                        }
-                        BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            textStyle = TextStyle(
-                                color = NasMusicColors.TextPrimary,
-                                fontSize = FontSize.body(),
-                            ),
-                            cursorBrush = SolidColor(NasMusicColors.Primary),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(onSearch = { submit() }),
+                if (isTV) {
+                    // TV：整行是可点击输入行（按 OK 打开扫码 / 自制键盘输入弹窗）
+                    FocusableSurface(
+                        onClick = { showTvInput = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = FlatShape.sm,
+                        contentColor = NasMusicColors.TextPrimary,
+                        focusRequester = tvInputFocusRequester,
+                    ) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .focusRequester(focusRequester),
+                                .background(NasMusicColors.Surface, FlatShape.sm)
+                                .border(1.dp, NasMusicColors.Hairline, FlatShape.sm)
+                                .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Search,
+                                contentDescription = null,
+                                tint = NasMusicColors.TextSecondary,
+                                modifier = Modifier.size(FlatIconSize.medium),
+                            )
+                            Spacer(modifier = Modifier.width(FlatSpace.s2))
+                            Text(
+                                text = if (query.isEmpty()) {
+                                    stringResource(R.string.library_search_placeholder)
+                                } else {
+                                    query
+                                },
+                                color = if (query.isEmpty()) NasMusicColors.TextSecondary else NasMusicColors.TextPrimary,
+                                fontSize = FontSize.body(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(modifier = Modifier.width(FlatSpace.s2))
+                            Text(
+                                text = stringResource(R.string.text_input_scan_code),
+                                color = NasMusicColors.Primary,
+                                fontSize = FontSize.small(),
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(NasMusicColors.Surface, FlatShape.sm)
+                            .border(1.dp, NasMusicColors.Hairline, FlatShape.sm)
+                            .padding(horizontal = FlatSpace.s4, vertical = FlatSpace.s3),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = NasMusicColors.TextSecondary,
+                            modifier = Modifier.size(FlatIconSize.medium),
                         )
+                        Spacer(modifier = Modifier.width(FlatSpace.s2))
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.library_search_placeholder),
+                                    color = NasMusicColors.TextSecondary,
+                                    fontSize = FontSize.body(),
+                                )
+                            }
+                            BasicTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    color = NasMusicColors.TextPrimary,
+                                    fontSize = FontSize.body(),
+                                ),
+                                cursorBrush = SolidColor(NasMusicColors.Primary),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(onSearch = { submit() }),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(focusRequester),
+                            )
+                        }
                     }
                 }
 

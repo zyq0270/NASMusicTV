@@ -8898,7 +8898,8 @@ SO_TIMEOUT（10s）抛 `SocketTimeoutException` —— logcat 定位：`j42.serv
 - `PlaylistImportViewModel.importRemoteFileBlocking` catch 同款兜底
 
 **端口段约定（新增硬约束）**：18080 LocalInput / 18081 Backup / 18082 RemoteControl /
-18083 ModelTransfer / **18084 PlaylistUpload**。新增 HTTP 服务不得占用上述端口。
+18083 ModelTransfer / 18084 PlaylistUpload / 18085 ServerConfigTransfer。
+新增 HTTP 服务不得占用上述端口，且按 §10.473 的端口总表登记专属备用段。
 
 **新增组件**：`net/PlaylistUploadServer.kt`（NanoHTTPD，`/` HTML 上传页 + `/api/upload`
 RAW body + `name` query；`onFileReceived(fileName, bytes)` 回调，5MB 上限）、
@@ -30536,7 +30537,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 ### 10.460 E59「林溪木屋」频谱效果（v2.39.53 / versionCode 238，2026-12-18）
 
-**方案**：`docs/森林溪畔小木屋-频谱效果开发方案.md`（v1.6）；**原型**：`docs/森林溪畔小木屋-threejs.html`（three.js r187 单文件）。
+**方案**：`docs/archive/森林溪畔小木屋-频谱效果开发方案.md`（v1.6）；**原型**：`docs/archive/森林溪畔小木屋-threejs.html`（three.js r187 单文件）。
 
 **落点**：新包 `app/src/main/java/com/nasmusic/tv/visualizer/forest/`（12 个源文件 + `glsl/ForestCabinGlsl.kt`）：
 
@@ -30580,7 +30581,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 ### 10.461 E59 同版本二次裁决：改为原型 WebView 完整移植（v2.39.54，2026-12-18）
 
 - **背景**：§10.460 的原生 GLES 重写版出包后，所有者对照真机截图指出画面与原型差距过大，裁决「别重写了，先完全移植，不考虑电视」。
-- **落地**：`app/src/main/assets/forest_cabin/index.html` 与 `docs/森林溪畔小木屋-threejs.html` **逐字节相同**（881,930 B）；`ForestCabinRenderer` 改为 View 型 WebView 宿主，three.js 场景 / 材质 / 程序化贴图 / 阴影 / 水面 shader 全部是原型原件，零重画。
+- **落地**：`app/src/main/assets/forest_cabin/index.html` 与 `docs/archive/森林溪畔小木屋-threejs.html` **逐字节相同**（881,930 B）；`ForestCabinRenderer` 改为 View 型 WebView 宿主，three.js 场景 / 材质 / 程序化贴图 / 阴影 / 水面 shader 全部是原型原件，零重画。
 - **音频桥**：`ForestCabinWebView.kt` 每 100 ms 把 `AudioFrame`（bassRaw / mid / treble / energy / sectionEnergy / beat / 64 柱 spectrum）以 JSON 推给页面；页面内一段注入脚本只调 `__DIORAMA__.setTime(t)` 的时间流速、太阳强度与灯光脉冲，⛔ 不改场景图、不替换任何材质。
 - **取舍**：按所有者裁决不再考虑电视 WebView 首帧黑屏（E41 的历史结论）与降级阶梯；原 GLES 源码保留在包内但**不再被工厂使用**，相关单测仅守护那段 dormant 代码。
 - **回归**：`ForestCabin*` 测试全绿（含新增「原型 HTML 与 assets 逐字节一致」断言）；`versionCode=239` / `versionName=2.39.54`。
@@ -30683,7 +30684,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - **现状根因**：`ForestCabinWebView.BRIDGE_JS` 的 `orbit(t, energy)` 里 `dist = pre.dist * (1 - CAM.energyPush * (energy || 0))`（`energyPush:0.02`，即音频能量驱动的距离缩放 = 「呼吸放大缩小」）；方位 `az = CAM.az0 + CAM.azAmp * Math.sin(2πt/azT)` 是 ±0.10 rad 的正弦来回摆，不是旋转。
   - **修复**：`CAM` 去掉 `azAmp` / `energyPush`，`azT` 改 `180`；`orbit(t)`（去掉 `energy` 参数）改为 `az = CAM.az0 + 2*Math.PI*t/CAM.azT`（连续缓慢旋转，180 s 一周）、`dist = pre.dist`（固定，不随能量缩放），仰角 `el = CAM.el0 + CAM.elAmp * Math.sin(2πt/CAM.elT)`（±0.015 rad 轻摆）保留；`tick()` 调用 `orbit(S.t)`。
   - **同步改动**：`ForestCabinParams` 删除 `DRIFT_AZIMUTH_AMP` / `DRIFT_DISTANCE_ENERGY`、`DRIFT_AZIMUTH_PERIOD` 改 `180f`（语义 = 连续旋转一周周期）；dormant GLES 路径 `ForestCabinScene.updateCamera()` 同款改法（去掉距离能量缩放，`updateCamera(gains)` → `updateCamera()`）；`ForestCabinAudioMap` 删除 `camPush`（A10 相机微推取消，`energy` 通道不再被本效果消费，`isSilent` 判据同步去掉该字段）；`ForestCabinAudioMapTest` 删除 2 条 `camPush` 断言；`ForestCabinThemeWiringTest` 断言改为 `azT:180` / `elAmp:0.015` / 无 `energyPush` / 无 `CAM.azAmp` / 方位连续旋转公式 / `var dist = pre.dist;` / `orbit(S.t)`。
-  - **文档**：`docs/森林溪畔小木屋-频谱效果开发方案.md` §3.2 表、§4.1 通道表、§4.2 A10 行（标为已取消）、§1 问题 5 同步。
+  - **文档**：`docs/archive/森林溪畔小木屋-频谱效果开发方案.md` §3.2 表、§4.1 通道表、§4.2 A10 行（标为已取消）、§1 问题 5 同步。
 - **验证状态**：`python scripts/kotlin_comment_balance.py` 0 未配对；离线 GLSL 校验 `node tools/lighthouse/check_glsl.mjs` 11/11 通过（排除着色器编译/链接）；定向单测 `*ForestCabin*`（9 类 48 例）+ `*Lighthouse*`（9 类 57 例）共 105 例全绿（`testDebugUnitTest --no-daemon -Pkotlin.compiler.execution.strategy=in-process`）；⛔ 未操作设备、未 push/tag/release。
 
 ### 10.470 E57 灯塔去掉光相关音频调制（v2.40.3 同版本九次补丁，2026-12-20，版本号不升）
@@ -30695,3 +30696,40 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - 门禁（`LighthouseTimeline180Test`）：A-0 静音断言改为 5 条、上限测试改为 5 条、消费门禁改为 5 字段；新增 `光相关不随音乐变化`（调制层不得再含 `lampDelta` / `mistDelta` / `sunElevDrop` / `MAX_LAMP_GAIN` / `MAX_MIST_GAIN` / `MAX_SUN_ELEV`，且 `uLampPower` / `uMist` / 太阳仰角必须直接取时间轴参数）。
   - 文档：`docs/archive/灯塔频谱效果开发方案.md` §8.2 映射表（A3/A4/A8 标删除线并注明 2026-12-20 移除，现役 5 条）、§4 架构图、目录清单、§8.3 A-0/A-2、§13 P-5 / P6 同步。
 - **验证状态**：`python scripts/kotlin_comment_balance.py` 0 未配对；定向单测 `*Lighthouse*`（9 类）全绿（`testDebugUnitTest --no-daemon -Pkotlin.compiler.execution.strategy=in-process`）；`python scripts/check_doc_parity.py` 0 差异；⛔ 未操作设备、未 push/tag/release。
+
+### 10.471 恢复 v2.40 扁平化改版丢失的扫码功能（v2.40.3 同版本十次补丁，2026-12-20，版本号不升）
+
+- **背景**：v2.40.0→v2.40.2 扁平化改版（`082e2be`）把曲库搜索弹窗 `TextInputDialog(showQrCode = true, showHistory = true, ...)` 换成新增的 `GlobalSearchDialog`（只有 `BasicTextField` + 来源 chip + 最近搜索 + 提交/关闭，**无二维码面板**），`SearchFlowGateTest` 同时禁止曲库页再调用 `TextInputDialog(`。结果 TV 上所有搜索入口（顶栏 ⌕、曲库快选空态、播放页点歌名/歌手名）都落到无扫码的全局弹层，只能靠遥控器/系统 IME 输入；且原曲库搜索弹窗 `onConfirm` 里的 `onRecordQuickPick(activeTab.quickPickCategory(), query)` 随弹窗一起删除，`submitGlobalSearch` 只写 `search_history` 不写 `quick_pick_stats`，而 `buildQuickPickCandidates` 只在（已不可见的）`SEARCH` tab 合并 `search_history` ⇒ 快选拨盘冷启动后恒为空（"没接线"）。
+- **改动**：
+  - `GlobalSearchDialog.kt`：新增 `isTV: Boolean = false`；TV 端输入行改为 `FocusableSurface`（显示当前 query / 占位符 + 右侧「扫码输入」`text_input_scan_code`），按 OK 置 `showTvInput = true` 并**互斥渲染** `TextInputDialog(title = common_search, hint = library_search_placeholder, showQrCode = true, showHistory = true, historyItems = history, onHistorySelect = ...)`（复用既有 QR + 自制 D-pad 键盘 + 历史，不复制 `LocalInputServer` 逻辑，避免双 Dialog 叠加焦点问题）；确认/选历史即 `onSubmit` 提交；`LaunchedEffect(open, showTvInput)` 在返回后把焦点还给输入行。手机端 `isTV = false` 保持原 `BasicTextField` 分支不变。
+  - `AppRoot.kt`：`GlobalSearchDialog(..., isTV = isTV)`（双特性检测值）。
+  - `MainViewModel.submitGlobalSearch`：提交前记录 `val fromTab = _libraryActiveTab.value`，协程内 `recordSearch(query)` 之外补 `recordQuickPick(fromTab.name 若为可见 tab 否则 SONGS.name, query)`（恢复改版前搜索弹窗写入当前 tab 快选桶的接线）。
+  - `LibraryScreen.buildQuickPickCandidates`：`if (tab == LibraryTab.SEARCH)` 扩为 `tab == LibraryTab.SEARCH || tab == LibraryTab.SONGS`（SONGS 是全局搜索落点，候选合并 `search_history` + `quick_pick_stats[SONGS]`，按归一化 key 取 max 去重，兼容旧历史词）。
+  - `KaraokePlaybackScreen.kt` / `MvPlaybackScreen.kt`：**未改动**。所有者 2026-12-20 明确「二维码 5 秒无操作后隐藏、操作遥控器显示」是要求实现的行为（常驻会遮挡画面、影响观感）⇒ 保留 `.alpha(if (controlsVisible) 1f else 0f)`。其余扫码功能（备份/模型/歌单扫码上传、百度扫码登录、连接页扫码填配置、其余 `TextInputDialog` 默认 `showQrCode = true`）经核对代码与接线均未受改版影响，本次只做回归核对。
+  - 门禁：`SearchFlowGateTest` 新增 3 例（TV 搜索弹层扫码输入 / 提交全局搜索写快选桶 / SONGS 快选合并搜索历史），均带负向自证；`RemoteControlQrVisibilityGateTest` 2 例守住 K歌/MTV 二维码 alpha 绑定 `controlsVisible`（不得常驻，带负向自证）。
+  - 文档：`CHANGELOG.md` v2.40.3 Fixed 补 3 条用户可感知描述。
+- **验证状态**：`python scripts/kotlin_comment_balance.py` 0 未配对；`python scripts/audit_ui_token_drift.py` 无新增命中；⛔ 编译/单测由所有者执行（`testDebugUnitTest` / `lintDebug` / `assembleRelease`），未操作设备、未 push/tag/release。
+
+### 10.472 歌单扫码上传弹窗无二维码修复——主端口被占时自动换备用端口（v2.40.3 同版本十一次补丁，2026-12-20，版本号不升）
+
+- **上报**：所有者反馈电视上「导入歌单 → 扫码上传歌单」弹出窗口里没有二维码（该问题在 v2.40 扁平化改版之前就存在，不是改版引入）。
+- **定位**：`PlaylistImportUploadDialog` 只在 `qrBitmap != null` 时渲染二维码与 URL，否则只显示 `status` 文案；`qrBitmap` 仅当 `server.start()` 返回 true 才会生成。`PlaylistUploadServer.start()` 旧实现只尝试主端口 18084，`catch (IOException)` 后直接返回 false；电视上 18084 若被系统服务/其它应用占用（同 TV 上 18080/18082 均正常，`NetworkUtils.getLocalIpAddress()` 与 ZXing 生成链路经 K歌/搜索扫码验证可用）⇒ 弹窗只显示「服务器启动失败（端口被占）」、无二维码。另有顺序问题：弹窗旧代码先 `server.buildUrl(ip)` 再 `server.start()`，若换端口，URL 会指向未监听的端口。
+- **改动**：
+  - `net/PlaylistUploadServer.kt`：新增 `FALLBACK_PORTS = 18086..18095`（避开 18080~18085 保留段，18085 为 ServerConfigTransferServer）与纯函数 `candidatePorts(primary)`（主端口在前、去重）；`start()` 依次尝试候选端口，任意异常（含 `BindException`）记录 `W` 日志后试下一个，失败时 `impl.stop()` 清理；新增 `boundPort`，`buildUrl(ip)` 改用实际监听端口（必须在 `start()` 成功后调用）；去掉不再使用的 `IOException` 导入。⚠️ 该共享备用段已在 §10.473 收编为端口总表中的**专属段 18102~18105**，避免其它服务回退时撞端口。
+  - `ui/screens/settings/PlaylistImportUploadDialog.kt`：改为先 `server.start()`，成功后 `server.buildUrl(ip)` 并生成二维码；日志只记 `url.substringBefore("?")`（不落 token）；全部端口失败时记 `E` 日志并显示既有失败文案。
+  - 门禁：新增 `PlaylistUploadPortFallbackTest` 3 例（候选端口主端口在前且避开保留段——带「含保留端口 / 主端口不在首位 / 重复」三条负向自证；主端口落在备用段时不重复；弹窗源码中 `server.start()` 必须先于 `server.buildUrl(`）。
+  - 文档：`CHANGELOG.md` v2.40.3 Fixed 补 1 条（共 3 条）。
+- **验证状态**：`python scripts/kotlin_comment_balance.py` 0 未配对；⛔ 编译/单测由所有者执行（`testDebugUnitTest` / `lintDebug` / `assembleRelease`），未操作设备、未 push/tag/release；⚠️ 未在电视上复现确认「18084 被占」这一现场（需装新包后打开弹窗验证，若仍无二维码则看弹窗文案或设置→日志中 `PlaylistUploadServer` / `PlaylistImportUploadDialog` 行）。
+
+### 10.473 内嵌扫码服务端口集中分配——每个服务独占主端口与专属备用段（v2.40.3 同版本十二次补丁，2026-12-20，版本号不升）
+
+- **上报**：所有者指出端口分配有重复，要求「在代码中就指定不同的端口」。
+- **定位**：6 个主端口本身并不重复（18080~18085），但端口常量分散在各 server 的 companion 中，且 §10.472 给歌单上传新增的备用段 `18086..18095` 是**共享池**——若其它服务照抄同一回退逻辑就会互相抢占；文档/注释里还留着「5 个 server 18080~18084」「18080~18084 已占用」等过期口径（漏掉 18085）。
+- **改动**：
+  - 新增 `net/LocalServerPorts.kt` 作为**唯一真源**：6 个主端口 `LOCAL_INPUT=18080 / BACKUP_TRANSFER=18081 / REMOTE_CONTROL=18082 / MODEL_TRANSFER=18083 / PLAYLIST_UPLOAD=18084 / SERVER_CONFIG_TRANSFER=18085`；每服务一段**专属备用段**（18086~18089 / 18090~18093 / 18094~18097 / 18098~18101 / 18102~18105 / 18106~18109），两两不相交且不含任何主端口；提供纯函数 `candidatePorts(primary, fallback)` 与 `firstBindablePort(primary, fallback)`（供直接继承 NanoHTTPD、构造期就要定端口的服务探测用）。
+  - 6 个 server 的 `DEFAULT_PORT` / `MODEL_TRANSFER_PORT` 全部改为引用端口总表；`LocalInputServer` / `BackupTransferServer` / `RemoteControlServer` / `PlaylistUploadServer` 的 `start()` 改为依次尝试「主端口 + 专属备用段」，用实际绑定端口构建 URL（`boundPort`）；`ModelTransferServer` / `ServerConfigTransferServer` 在构造期用 `firstBindablePort` 探测，URL/日志用实际端口。歌单上传的 `FALLBACK_PORTS` 改为 `LocalServerPorts.PLAYLIST_UPLOAD_FALLBACK`（18102~18105），`candidatePorts` 委托总表纯函数。
+  - 4 个扫码弹窗（`TextInputDialog` / `BackupTransferDialog` / `ModelTransferDialog` / `ServerConnectScreen`）统一改为**先 start 再 buildUrl**，并把二维码/URL 的生成限制在启动成功分支——否则备用端口不会反映到二维码上（与 §10.472 的歌单上传同型问题）。
+  - `LocalServerAuth` 注释口径从「5 个 server（18080~18084）」改为「6 个（18080~18085，见 LocalServerPorts）」。
+  - 门禁：新增 `LocalServerPortsGateTest` 3 例（6 个主端口集中登记且与各 server 常量一致；各服务候选端口两两不相交——带「跨服务重复 / 服务内重复 / 非法端口」三条负向自证；5 个扫码弹窗源码必须先 start 再 buildUrl——带「URL 在前 / 缺 start」两条负向自证）；`PlaylistUploadPortFallbackTest` 的保留段谓词改取 `LocalServerPorts.allPrimaryPorts`，并断言候选端口来自总表专属段。
+  - `CHANGELOG.md` v2.40.3 Fixed 补 1 条用户可感知描述。
+- **验证状态**：`python scripts/kotlin_comment_balance.py` 0 未配对；所有改动文件 LF（CRLF=0）；⛔ 编译/单测由所有者执行（`testDebugUnitTest` / `lintDebug` / `assembleRelease`），未操作设备、未 push/tag/release。

@@ -19,7 +19,8 @@ import kotlinx.coroutines.runBlocking
  * 在 TV 上启动轻量 HTTP server，手机扫码后浏览器打开控制页，
  * 可查看/调整播放队列、搜索歌曲加入队列。
  *
- * 端口 [DEFAULT_PORT]，URL 固定。
+ * 主端口 [DEFAULT_PORT]（见 [LocalServerPorts]），被占时自动换用专属备用端口段；
+ * [getUrl] 返回实际监听端口的 URL。
  * 生命周期：按需启动（进入 K 歌/MTV 模式时由 MainViewModel 调用），App 退出时停止。
  * 不再 App 启动常驻，避免 TV 资源受限设备上的无谓常驻开销。
  */
@@ -29,7 +30,7 @@ class RemoteControlServer(
 ) {
 
     companion object {
-        const val DEFAULT_PORT = 18082
+        const val DEFAULT_PORT = LocalServerPorts.REMOTE_CONTROL
         private const val TAG = "RemoteControlServer"
 
         /**
@@ -46,28 +47,36 @@ class RemoteControlServer(
     private var server: Impl? = null
     private var serverUrl: String? = null
 
+    /** 实际监听端口（主端口被占时可能是专属备用端口） */
+    private var boundPort: Int = port
+
     /** P1-1：一次性鉴权 token，随二维码 URL 下发（server 重启即更换） */
     private val authToken = LocalServerAuth.newToken()
 
     /**
-     * 启动服务器
+     * 启动服务器（主端口被占时依次尝试专属备用端口）
      * @param callbacks 操作回调（由 MainViewModel 实现）
      * @return 服务器 URL，用于生成二维码；null 启动失败
      */
     fun start(callbacks: RemoteCallbacks): String? {
         if (server != null) return serverUrl
-        val impl = Impl(port, callbacks, context, authToken)
-        return try {
-            impl.start(30000, false) // 30 秒超时（默认 5 秒在 WiFi 环境下偏短）
-            server = impl
-            val ip = NetworkUtils.getLocalIpAddress()
-            serverUrl = if (ip != null) "http://$ip:$port/?t=$authToken" else null
-            AppLog.i(TAG, "Started on port $port (authenticated)")
-            serverUrl
-        } catch (e: Exception) {
-            AppLog.e(TAG, "Failed to start on port $port", e)
-            null
+        val candidates = LocalServerPorts.candidatePorts(port, LocalServerPorts.REMOTE_CONTROL_FALLBACK)
+        for (candidate in candidates) {
+            val impl = Impl(candidate, callbacks, context, authToken)
+            try {
+                impl.start(30000, false) // 30 秒超时（默认 5 秒在 WiFi 环境下偏短）
+                server = impl
+                boundPort = candidate
+                val ip = NetworkUtils.getLocalIpAddress()
+                serverUrl = if (ip != null) "http://$ip:$boundPort/?t=$authToken" else null
+                AppLog.i(TAG, "Started on port $candidate (authenticated)")
+                return serverUrl
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Failed to start on port $candidate (${e.javaClass.simpleName}), trying next", e)
+                runCatching { impl.stop() }
+            }
         }
+        return null
     }
 
     fun stop() {

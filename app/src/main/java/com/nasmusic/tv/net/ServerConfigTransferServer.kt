@@ -17,7 +17,7 @@ import java.io.IOException
  * 确认后才发起连接（本服务只负责传输，不代替用户做连接决策）。
  *
  * 模式与 [PlaylistUploadServer] / [LocalInputServer] 一致：
- * - 端口段约定 18085（18080~18084 已占用）
+ * - 主端口 18085（见 [LocalServerPorts]，各服务端口互不重叠；被占时构造期改用专属备用端口）
  * - [LocalServerAuth] 一次性 token 鉴权（二维码 URL 携带 ?t=，页面种 Cookie）
  * - POST 定长分块读取 + 64KB 上限（防同网段谎报 Content-Length OOM）
  *
@@ -27,14 +27,17 @@ import java.io.IOException
 class ServerConfigTransferServer(
     private val context: Context,
     private val onConfigReceived: (backendType: String, baseUrl: String, username: String, password: String, displayName: String) -> Unit,
-    private val port: Int = DEFAULT_PORT
+    private val port: Int = LocalServerPorts.firstBindablePort(
+        LocalServerPorts.SERVER_CONFIG_TRANSFER,
+        LocalServerPorts.SERVER_CONFIG_TRANSFER_FALLBACK
+    )
 ) : NanoHTTPD(port) {
 
     companion object {
         private const val TAG = "ServerCfgTransfer"
 
-        /** 端口段约定：18080 LocalInput / 18081 Backup / 18082 Remote / 18083 Model / 18084 Playlist */
-        const val DEFAULT_PORT = 18085
+        /** 主端口（见 [LocalServerPorts] 端口总表；各服务主端口与备用段互不重叠） */
+        const val DEFAULT_PORT = LocalServerPorts.SERVER_CONFIG_TRANSFER
 
         /** 与 ServerConfig.TYPE_* 同步（private 常量不可跨用，此处本地白名单） */
         private val ALLOWED_TYPES = setOf("jellyfin", "navidrome", "subsonic", "daoliyu", "feiniu")

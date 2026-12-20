@@ -4,7 +4,6 @@ import android.content.Context
 import com.nasmusic.tv.R
 import com.nasmusic.tv.util.AppLog
 import fi.iki.elonen.NanoHTTPD
-import java.io.IOException
 
 /**
  * 本地输入服务器
@@ -13,7 +12,8 @@ import java.io.IOException
  * 输入文字提交后通过 [onText] 回调推送到当前打开的输入框。
  *
  * 生命周期：由 TextInputDialog 在打开时 [start]，关闭时 [stop]。
- * 端口固定 [DEFAULT_PORT]，URL 不变，手机可保持页面打开连续输入。
+ * 主端口 [DEFAULT_PORT]（见 [LocalServerPorts]），被占时自动换用专属备用端口段；
+ * [buildUrl] 返回实际监听端口，手机可保持页面打开连续输入。
  *
  * @param context 用于读取扫码页面文案（本地化）
  * @param onText 回调在 NanoHTTPD 内部线程上调用，调用方需自行切线程更新 UI
@@ -24,40 +24,48 @@ class LocalInputServer(
 ) {
 
     companion object {
-        const val DEFAULT_PORT = 18080
+        const val DEFAULT_PORT = LocalServerPorts.LOCAL_INPUT
         private const val TAG = "LocalInputServer"
     }
 
     private var server: Impl? = null
 
+    /** 实际监听端口（主端口被占时可能是备用端口） */
+    private var boundPort: Int = port
+
     /** P1-1：一次性鉴权 token，随二维码 URL 下发（server 重启即更换） */
     private val authToken = LocalServerAuth.newToken()
 
-    /** P1-1：带 token 的二维码 URL（手机浏览器打开后种 Cookie） */
-    fun buildUrl(ip: String): String = "http://$ip:$port/?t=$authToken"
+    /** P1-1：带 token 的二维码 URL（手机浏览器打开后种 Cookie）。必须在 [start] 成功后调用 */
+    fun buildUrl(ip: String): String = "http://$ip:$boundPort/?t=$authToken"
 
     /**
-     * 启动服务器
-     * @return true 启动成功；false 端口被占或其他错误
+     * 启动服务器（主端口被占时依次尝试专属备用端口）
+     * @return true 启动成功；false 所有候选端口均不可用或其他错误
      */
     fun start(onText: (String) -> Unit): Boolean {
         if (server != null) return true
-        val impl = Impl(port, authToken, context) { text ->
-            // 去掉换行符，输入框是单行
-            val cleaned = text.replace("\r", "").replace("\n", "").trim()
-            if (cleaned.isNotEmpty()) {
-                onText.invoke(cleaned)
+        val candidates = LocalServerPorts.candidatePorts(port, LocalServerPorts.LOCAL_INPUT_FALLBACK)
+        for (candidate in candidates) {
+            val impl = Impl(candidate, authToken, context) { text ->
+                // 去掉换行符，输入框是单行
+                val cleaned = text.replace("\r", "").replace("\n", "").trim()
+                if (cleaned.isNotEmpty()) {
+                    onText.invoke(cleaned)
+                }
+            }
+            try {
+                impl.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
+                server = impl
+                boundPort = candidate
+                AppLog.i(TAG, "Started on port $candidate")
+                return true
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Failed to start on port $candidate (${e.javaClass.simpleName}), trying next", e)
+                runCatching { impl.stop() }
             }
         }
-        return try {
-            impl.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
-            server = impl
-            AppLog.i(TAG, "Started on port $port")
-            true
-        } catch (e: IOException) {
-            AppLog.e(TAG, "Failed to start on port $port", e)
-            false
-        }
+        return false
     }
 
     /**

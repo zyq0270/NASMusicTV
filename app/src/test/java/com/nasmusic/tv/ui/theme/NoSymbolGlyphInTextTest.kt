@@ -8,7 +8,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * 图标位符号门禁（方案 §4.5 / E52；docs/ui-flat-redesign/FINAL-SPEC.md §8 最后一行）。
+ * 图标位符号门禁（方案 §4.5 / E52；docs/archive/ui-flat-redesign/FINAL-SPEC.md §8 最后一行）。
  *
  * 判据（与 `scripts/audit_ui_token_drift.py` 的 `SYMBOLS` 同源 —— 改一处必须同改另一处）：
  *  - `.kt`（`app/src/main/java/com/nasmusic/tv/ui` 下全部）：**先剥注释**（行注释 / 块注释），

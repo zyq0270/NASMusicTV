@@ -135,7 +135,9 @@ private fun LibraryTab.quickPickCategory(): String = this.name
  *
  * 所有者 2026-11-23 定稿：各 tab 快选一律只列「历史查询数据」，且**全部标 HISTORY**（绿色），
  * 不再把页面上的专辑/艺术家/歌曲列表塞进候选，也不再追加搜索结果里的歌曲名。
- * - SEARCH tab：历史 = 搜索历史词（`search_history`），并合并 `quick_pick_stats[SEARCH]`；
+ * - SEARCH / SONGS tab：历史 = 搜索历史词（`search_history`），并合并该 category 的
+ *   `quick_pick_stats`（SONGS 是全局搜索结果的落点，v2.40 改版后搜索弹窗收敛为全局弹层，
+ *   用户搜过的词必须出现在 SONGS 的快选拨盘里）；
  * - 其它 tab：历史 = 该 category 的 `quick_pick_stats` 记录。
  *
  * 历史为空 ⇒ 候选为空 ⇒ 上层直接不弹窗（不显示一个空拨盘）。
@@ -148,8 +150,8 @@ private fun buildQuickPickCandidates(
     val category = tab.quickPickCategory()
     val categoryStats = stats.filter { it.category == category }
     // 全部候选都来自「历史」：base 传空 ⇒ 每项 source = HISTORY（显示绿色）
-    val historyStats: List<QuickPickStat> = if (tab == LibraryTab.SEARCH) {
-        // SEARCH tab 的「历史查询」= 用户搜过的词；与拨盘选择记录按归一化 key 合并，
+    val historyStats: List<QuickPickStat> = if (tab == LibraryTab.SEARCH || tab == LibraryTab.SONGS) {
+        // 搜索历史词与拨盘选择记录按归一化 key 合并，
         // count 取两者较大值（同一次搜索会同时写两处，相加会翻倍）
         val fromHistory = historyItems.map {
             QuickPickStat(

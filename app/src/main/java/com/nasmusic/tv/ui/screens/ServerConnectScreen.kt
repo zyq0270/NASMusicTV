@@ -177,11 +177,13 @@ val context = LocalContext.current
     DisposableEffect(Unit) {
         val ip = NetworkUtils.getLocalIpAddress()
         if (ip != null) {
-            val url0 = configTransferServer.buildUrl(ip)
-            qrUrl = url0
-            // C27 / N09：二维码改后台线程生成（ZXing 编码 + 位图分配不能在组合期同步跑）
+            // 先 start 再 buildUrl：主端口被占时 server 会改用专属备用端口，
+            // URL 必须用实际监听端口
             val started = configTransferServer.startServer()
             if (started) {
+                val url0 = configTransferServer.buildUrl(ip)
+                qrUrl = url0
+                // C27 / N09：二维码改后台线程生成（ZXing 编码 + 位图分配不能在组合期同步跑）
                 qrScope.launch(Dispatchers.Default) {
                     val bmp = QrCodeGenerator.generateQrBitmap(url0, 150)
                     withContext(Dispatchers.Main) { qrBitmap = bmp }

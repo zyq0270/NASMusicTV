@@ -1144,6 +1144,68 @@
 
 📌 `docs/` 根入库 Markdown 计数：本轮 −2，剩 6 份（`conventions-adaptive-ui.md`、`courtyard-scene-任务.md`、`e54-run-and-gun-survey.md`、`gitee-mirror-setup.md`、`technical-overview.md`、`visualizer-effects-list.md`）。
 
+## 第四十一轮（2026-12-20，13 份 + 1 目录）—— 审查报告、已落地开发方案/原型、庭院素材、UI 重设计集中归档
+
+> 所有者 2026-12-20 指示「将审查报告和已开发完成的开发文、原型进行归档」。本轮按**归档两条件**（非活文档 + 结局已定）逐份定性，不依赖文档自述状态标记。三项边界经所有者当场裁决：E60 留根、UI 重设计目录归档、庭院图片随文档归档。
+
+### 审查报告（仓库根，4 份 HTML + 1 份审阅任务文档）
+
+| 文档 | 判定依据 |
+|------|----------|
+| `NASMusicTV-代码审查报告-2026-12-19.html` | 增量审查报告（v2.39.54→v2.40.3，35 项）；对应修复已登记于 CHANGELOG v2.40.3，报告不再承担在办职责 |
+| `NASMusicTV-代码审查报告-2026-12-19-第二轮.html` | 第二轮独立审阅（19 项，下载域三态一致性等）；P0 修复已落地（见 v2.40.3 下载/封面/歌词诸条） |
+| `NASMusicTV-代码审查报告-2026-12-20.html` | 第三轮增量审查（18 项）；报告内自述「18 项发现已按全部修复逐项落地」，修复提交已入 main |
+| `NASMusicTV-独立复审报告-2026-12-20.html` | 抛开既有报告的独立复审（21 项）；对应提交 `d866744`「复审 21 项全量修复」 |
+| `NASMusicTV-代码审阅-2026-12-20.md` | 审阅任务文档（r1–r3 / 环境理解 / 报告索引），随 12-20 报告一并归档；非活文档 |
+
+### 已落地的开发方案 / 原型（docs 根，4 份）
+
+| 文档 | 判定依据 |
+|------|----------|
+| `森林溪畔小木屋-频谱效果开发方案.md` | E59「林溪木屋」已落地：CHANGELOG 7 处命中（`v2.40.3` + v2.40.x 系列）、`visualizer/forest/` 12 源文件 + GLSL 齐备、`assets/forest_cabin/index.html` 内置、效果清单已收录 E59。⚠️ 文档自述「方案稿 / 未实施」是**过期状态标记**，实际早已实施 ⇒ 典型反转案例 |
+| `森林溪畔小木屋-threejs.html` | E59 原型（881,930 B / three.js r187）；与 `assets/forest_cabin/index.html` 逐字节相同，已随 v2.40.x 内置出货。测试 `ForestCabinThemeWiringTest` 路径已同步改写 |
+| `courtyard-scene-任务.md` | 中式庭院 three.js 复刻任务文档；任务文档写明「已交付」（r13 人形巡游 + 院门开合 + 六院形制图谱），一次性产物 |
+| `courtyard-scene.html` | 庭院复刻成品原型，随任务文档一并归档 |
+
+### 庭院素材图（原 docs 根，3 张，未入库）
+
+| 文档 | 判定依据 |
+|------|----------|
+| `jiangnan-courtyard.html` | 江南庭院原型，任务文档已评估「手法有局部参考价值、成品基准不如当前版本、不替换」，一次性参考件 |
+| `download.jpg` / `2fcf56edba7b2f2e0b6ff8bc3854dbd2.jpg` / `d83925ed9d8b5ace7b65e19711d3c3bd.jpg` | 庭院复刻参照图 / 场景素材（零引用）；所有者裁决随庭院文档归档。原为未入库文件，移动后仍不入库 |
+
+### UI 重设计目录（docs 根 → docs/archive/ui-flat-redesign/，1 目录 / 7 文件）
+
+| 文档 | 判定依据 |
+|------|----------|
+| `ui-flat-redesign/{README,FINAL-SPEC,IMPLEMENTATION,PROGRESS,SITES}.md` + `prototype.html` + `.proto-qa.js` | 扁平化 UI v2.40.0 已落地：Phase 0–6 主体完成、2026-12-19 电视真机复验通过；`PROGRESS.md` 记全量 4037 例 0 失败。所有者裁决归档 |
+
+### ⚠️ 归档时仍未闭环的事项（随 UI 重设计目录沉底，显式记录）
+
+- **48 张视觉基线待所有者拍摄**（`ui-flat-redesign/PROGRESS.md` Phase 0）：门禁/审计脚本已就绪，仅缺人工拍摄的视觉基线截图。归档后不再维护，如需补拍须另开任务。
+
+### 未归档清单（留根，附理由）
+
+| 文档 | 留根理由 |
+|------|----------|
+| `technical-overview.md` | 活文档，§10.N 持续追加 |
+| `conventions-adaptive-ui.md` | 活文档，约定持续维护 |
+| `visualizer-effects-list.md` | 活文档，随 `AppSettings.kt` 枚举持续更新 |
+| `gitee-mirror-setup.md` | 活文档，发布指引（`GiteePrimaryGateTest` 引用） |
+| `e54-run-and-gun-survey.md` | 在办方案，Phase 2~6 暂缓但仍是选型唯一来源（文档自述 + 源码 `UPSTREAM.md` 引用），所有者裁决留根 |
+| `e60-qingcheng-trail-plan.md` + `docs/mountain-climb/` | 在办方案（未实施、无源码、CHANGELOG 零命中），所有者 2026-12-20 裁决留根 |
+| `张宇晴歌单.txt` / `经典歌曲.txt` | 私人歌单数据，非文档；不归档、不提交 |
+| `docs/snapshot/`（16 张截图） | README 引用的功能快照，非文档，不计入 |
+| `docs/assets/`（glb/tex） | 可视化素材，被 e41 地球原型引用，非文档 |
+
+**引用同步**：`doc_archive.py apply` 改写 11 文件 / 23 处（带 `docs/` 前缀）；`sweep_archive_refs.py` 改写 UI 目录 8 文件 / 14 处；庭院任务文档的 `docs/download.jpg` 手工改为 `docs/archive/download.jpg`。裸文件名反查残留均为索引表格 / 文档内文字（正常）。`doc_archive.py verify` 报 136 处死链，**与本次移动相关的 0 处** —— 均为 `.workbuddy/memory`、`.superpowers`、`.dumate` 等工具缓存目录里指向早已归档文档的既有旧断链，与本次无关，未顺手修。
+
+**行尾**：本轮编辑的 `docs/archive/courtyard-scene-任务.md` 经字节复核，CRLF=0 / LF=290，保持 LF。
+
+**变更史**：纯文档动作（实现已分别登记于 v2.40.0 / v2.40.3 及后续修复提交），`CHANGELOG.md` 不新增条目。
+
+📌 `docs/` 根入库 Markdown 计数：本轮 −1（`courtyard-scene-任务.md`；`森林溪畔小木屋-频谱效果开发方案.md` 是本轮新产生、从未计入过该计数），现 **5 份 tracked**：`conventions-adaptive-ui` / `e54-run-and-gun-survey`（在办）/ `gitee-mirror-setup` / `technical-overview` / `visualizer-effects-list`。`e60-qingcheng-trail-plan.md` 未入库、不计。另移出 UI 重设计目录（7 文件）与庭院原型 HTML；仓库根审查报告 −4 HTML / −1 审阅 md。
+
 ## 回滚
 
 归档为**纯移动**（`git mv`，历史保留），未删除任何内容。整体回滚：

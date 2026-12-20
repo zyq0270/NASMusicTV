@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NASMusicTV 代码审查报告（第二轮 · 2026-12-19）</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#151b24; --panel2:#1b2330; --line:#2a3442;
+  --fg:#e6edf3; --muted:#9aa8b8; --dim:#6e7d8f;
+  --high:#f85149; --med:#d29922; --low:#3fb950; --crit:#ff7b72;
+  --accent:#58a6ff; --code:#0b0f14;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65}
+.wrap{max-width:1080px;margin:0 auto;padding:36px 24px 80px}
+header{border-bottom:1px solid var(--line);padding-bottom:24px;margin-bottom:28px}
+h1{font-size:28px;line-height:1.3;margin:0 0 10px}
+.meta{color:var(--muted);font-size:13px}
+.meta b{color:var(--fg);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:24px 0 28px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 14px;text-align:center}
+.stat .n{font-size:28px;font-weight:700;line-height:1.2}
+.stat .l{font-size:12px;color:var(--muted);margin-top:4px}
+.s-all .n{color:var(--accent)} .s-high .n{color:var(--high)} .s-med .n{color:var(--med)} .s-low .n{color:var(--low)} .s-crit .n{color:var(--crit)}
+.notice{background:var(--panel2);border-left:3px solid var(--accent);border-radius:6px;padding:14px 18px;margin:0 0 26px;color:var(--muted);font-size:14px}
+.notice b{color:var(--fg)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 18px}
+button{background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:7px 15px;font-size:13px;cursor:pointer;font-family:inherit}
+button:hover{border-color:var(--accent);color:var(--fg)}
+button.on{background:var(--accent);border-color:var(--accent);color:#08121f;font-weight:600}
+h2{font-size:19px;margin:32px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:14px 0}
+.card.high{border-left:4px solid var(--high)}
+.card.med{border-left:4px solid var(--med)}
+.card.low{border-left:4px solid var(--low)}
+.card h3{font-size:16px;margin:0 0 10px;line-height:1.5}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px;margin-right:9px;vertical-align:2px}
+.tag.high{background:rgba(248,81,73,.16);color:var(--high)}
+.tag.med{background:rgba(210,153,34,.16);color:var(--med)}
+.tag.low{background:rgba(63,185,80,.16);color:var(--low)}
+.path{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;color:var(--accent);word-break:break-all;margin:0 0 12px}
+pre{background:var(--code);border:1px solid var(--line);border-radius:7px;padding:12px 14px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.55;color:#c9d7e6;margin:10px 0}
+.blk{margin:10px 0 0}
+.blk .k{display:inline-block;min-width:62px;color:var(--muted);font-size:13px;font-weight:600}
+.blk .v{font-size:14px}
+.conf{font-size:12px;color:var(--dim);margin-top:12px;border-top:1px dashed var(--line);padding-top:9px}
+ul{padding-left:20px;margin:8px 0}
+li{margin:5px 0}
+.small{font-size:13px;color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:42px;padding-top:18px;color:var(--dim);font-size:12px}
+.hidden{display:none !important}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:1px 6px;font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>NASMusicTV 第二轮代码审查报告</h1>
+  <div class="meta">
+    仓库 <b>D:/hxzhang/MyGithubSoftware/NasAudio/NASMusicTV</b> · 审阅 HEAD <b>a92f6e9</b>（v2.40.3）<br>
+    提交范围 <b>5b31a82^..a92f6e9</b>（v2.39.54 → v2.40.3，共 7 个提交）· 生成日期 <b>2026-12-19</b><br>
+    本轮为<b>独立从零审阅</b>：未读取上一轮 HTML 报告、未读取任何历史审查记录/审查笔记。
+  </div>
+</header>
+
+<div class="stats">
+  <div class="stat s-all"><div class="n">19</div><div class="l">成立发现</div></div>
+  <div class="stat s-crit"><div class="n">0</div><div class="l">Critical</div></div>
+  <div class="stat s-high"><div class="n">5</div><div class="l">High</div></div>
+  <div class="stat s-med"><div class="n">8</div><div class="l">Medium</div></div>
+  <div class="stat s-low"><div class="n">6</div><div class="l">Low</div></div>
+</div>
+
+<div class="notice">
+  <b>结论先行：</b>本轮最集中的风险在「下载域三态一致性」（清空不取消、删除不清内存、下载 tab 删除不可达）
+  与「我的页收藏状态源」——这四项均可由用户常规操作稳定触发，建议作为 P0。
+  网络封面链存在总预算顺序问题，使 iTunes 兜底在端点超时场景几乎拿不到执行机会。
+  E59 与工具链各有一项中等风险，其余为边界时序与视觉一致性问题。
+</div>
+
+<div class="toolbar">
+  <button class="on" data-f="all">全部 19</button>
+  <button data-f="high">High 5</button>
+  <button data-f="med">Medium 8</button>
+  <button data-f="low">Low 6</button>
+  <span class="small">按严重度筛选；每条均附 file:line 与触发路径。</span>
+</div>
+
+<h2 id="high">High（5 项）</h2>
+
+<div class="card high" data-s="high">
+<h3><span class="tag high">H1</span>清空全部下载不取消在途任务，已清歌曲会「复活」</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/viewmodel/DownloadViewModel.kt:277-316 · app/src/main/java/com/nasmusic/tv/backend/download/SongDownloadManager.kt:626-651,846-848</div>
+<pre>// DownloadViewModel.clearAllDownloads()
+app.songDownloadManager.clearAllStates()   // L285：仅 _downloadStates.update { emptyMap() }
+...
+repo.deleteAll()                            // L316：只清库
+
+// SongDownloadManager 中真正带取消的链路
+suspend fun cancelAll() { cancelGeneration++; currentCall?.cancel(); ... }   // L626
+suspend fun clearAll() = withContext(Dispatchers.IO) { cancelAll(); ... }    // L650
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">开始下载（手动或播放自动下载）→ 未完成前进入 设置 → 清除全部下载 → 确认。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">在途任务已把 DOWNLOADING 落库；clear 删除该行后任务继续写盘，随后 upsert COMPLETED 并写 local_songs / downloadStates。用户先看到「已清空」，随即又看到「已下载 X」，文件与记录死灰复燃。复核确认：生产代码中 <code>clearAll()</code> / <code>cancelAll()</code> 除自身互相调用外<b>无任何调用点</b>，取消链路为死代码。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v"><code>clearAllDownloads()</code> 首步改为调用挂起的 <code>songDownloadManager.clearAll()</code>，用其返回的 (count, freed) 生成提示；删除本函数内重复的删文件/deleteAll/deleteByStorageType，保留 onLocalSongsChanged 与 refreshDownloadedSongs。</span></div>
+<div class="conf">可信度：高（静态调用图 + 三处源码逐行核对；无需真机）</div>
+</div>
+
+<div class="card high" data-s="high">
+<h3><span class="tag high">H2</span>删除单曲不清内存 downloadStates：幽灵 ✓ 且无法重新下载</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/viewmodel/DownloadViewModel.kt:345-406 · app/src/main/java/com/nasmusic/tv/backend/download/SongDownloadManager.kt:681-699</div>
+<pre>// DownloadViewModel.deleteDownload()：删文件 → 删库 → 删 local_songs → 刷新
+targets.forEach { entity -&gt;
+    repo.delete(entity.songKey)                                  // L386
+    app.localMusicRepository.removeByPaths(listOf("file://$path")) // L390
+}
+_downloadStats.value = app.downloadRepository.getDownloadStats()  // L402
+refreshDownloadedSongs()                                          // L405
+// 全函数没有 _downloadStates.update { it - key }
+
+// 对照 SongDownloadManager.delete()
+repo.delete(key)
+_downloadStates.update { it - key }                               // L688
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">在曲库/首页歌曲行点 ✓ → 二次确认 → <code>deleteDownload()</code>。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">内存 Map 仍保留 Completed：① 原歌曲行永久显示 ✓，再点查不到记录 → 弹「下载记录不存在」；② <code>enqueueManual</code> 见 Completed 直接 return false，用户想重下同档位被静默拒绝（提示已下载）但本地无文件；③ 下载 tab 列表已空、曲库行还显示 ✓。onLocalSongsChanged 只重载 _localSongs，不触碰 downloadStates，挡不住。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">在 deleteDownload 的每个 target 上调用 <code>songDownloadManager.delete(entity.songKey)</code>（已封装文件+DB+Map+空目录），或在 repo.delete 后逐键 <code>_downloadStates.update { it - entity.songKey }</code>。</span></div>
+<div class="conf">可信度：高（删库/刷新/状态表三方对照，行为确定）</div>
+</div>
+
+<div class="card high" data-s="high">
+<h3><span class="tag high">H3</span>「我的 → 下载」tab 的删除入口不可达（生成 Song 被标 isLocalSong）</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/viewmodel/DownloadViewModel.kt:124-140 · app/src/main/java/com/nasmusic/tv/backend/download/model/DownloadKeys.kt:65-68,121-122 · app/src/main/java/com/nasmusic/tv/ui/components/song/UnifiedSongRow.kt:232-259</div>
+<pre>// refreshDownloadedSongs() 生成的 Song
+Song(id = e.songId.ifBlank { e.songKey }, ..., isLocalSong = true, path = e.audioPath)
+
+// stateOfSong()
+this[song.downloadKey]?.let { return it }
+if (!song.isNetworkSong || song.networkSource != METING_SOURCE) return None   // L68
+
+// UnifiedSongRow
+val effective = if (state is None &amp;&amp; isDownloadableSong(song)) Idle else state
+if (onDownload != null &amp;&amp; effective !is None &amp;&amp; !gatedOut) { ... }              // L259
+// isDownloadableSong = !song.isLocalSong &amp;&amp; ...
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">进入 我的 → 下载 tab，想删除列表中的歌曲。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">状态键 miss 后因 <code>isNetworkSong=false</code> 立即返回 None；fallback Idle 又因 <code>isLocalSong=true</code> 不成立 → 所有行的下载/删除按钮都不渲染，MineBranch 已传入的 <code>onDeleteDownloadSong</code> 永不被调用。用户只能绕到曲库/首页原歌曲行删除。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">给 <code>stateOfSong</code> 增加按路径兜底：<code>song.isLocalSong &amp;&amp; !song.path.isNullOrBlank()</code> 时匹配 Completed 的 audioPath；或让 refreshDownloadedSongs 保留 isNetworkSong/networkSource 并按可命中的 songKey 构造状态。</span></div>
+<div class="conf">可信度：高（纯静态可达性推演，三条判据互相闭合）</div>
+</div>
+
+<div class="card high" data-s="high">
+<h3><span class="tag high">H4</span>iTunes 兜底被 Meting 全变体循环「饿死」，端点超时时封面兜底恒失效</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/viewmodel/MainViewModel.kt:5508-5547 · app/src/main/java/com/nasmusic/tv/backend/network/MetingApiService.kt:146,343-357,364-377 · app/src/main/java/com/nasmusic/tv/util/NetworkCoverQuery.kt:14-28</div>
+<pre>return withTimeoutOrNull(COVER_SEARCH_TOTAL_TIMEOUT_MS) {   // 15_000L
+    for ((title, artist) in queries) { meting.searchCoverUrl(title, artist) ... }  // 先跑完所有 Meting 变体
+    for ((title, artist) in queries) { itunes.searchTrack(title, artist) ... }     // iTunes 在后
+    ...
+}
+// SEARCH_CALL_TIMEOUT_MS = 3_000L；端点链约 5 个串行 ⇒ 单变体最坏 ≈ 15s（源码注释亦如此估算）
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">Meting 公共端点「连得上但无响应」→ 用户点「在线歌词/重新搜索歌词与封面」→ 首个变体的 5 端点 × 3s 恰好吃满 15s 总预算 → 整链被取消。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">设计上作为「Meting 全挂时兜底」的 iTunes 分支根本没机会执行，用户反复重搜封面恒为空。现有代码挡不住的原因是预算为整链一个，却把最慢的 Meting 循环放在最快兜底之前。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">把两个循环合并为按变体交叉（每个变体先 Meting、紧接着 iTunes），或给 Meting 阶段单独封顶（如 6s），确保 iTunes 至少获得 1~2 次调用预算。</span></div>
+<div class="conf">可信度：高（超时常量 × 端点数 × 总预算的数值闭环；无需真机）</div>
+</div>
+
+<div class="card high" data-s="high">
+<h3><span class="tag high">H5</span>「我的 → 下载」收藏心形恒为空心，点击后无视觉反馈且会改动真实收藏</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/screens/MineScreen.kt:515-529 · app/src/main/java/com/nasmusic/tv/ui/components/branches/MineBranch.kt:97</div>
+<pre>UnifiedSongRow(
+    song = song,
+    isFavorited = false,                          // L520：硬编码
+    onToggleFavorite = { onToggleFavorite(song) }, // L521：回调却是活的
+    ...
+)
+// MineBranch: onToggleFavorite = { song -&gt; viewModel.toggleNetworkFavorite(song) }
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">收藏一首已下载歌曲 → 进入 我的 → 下载 tab → 心形仍空心；点击心形 → 真实收藏记录被切换 → 界面依旧空心。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">父组件已算出 mergedFavorites，但 DownloadsTabContent 没有对应入参。UnifiedSongRow 只信 isFavorited 入参，不会自行读 VM；用户看到「点了没反应」，实际持久化数据已被反向修改。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">给 DownloadsTabContent 增加 <code>favoriteIds: Set&lt;String&gt;</code> 入参，由 MineScreen 传 mergedFavorites 的 id 集合，L520 改为 <code>isFavorited = song.id in favoriteIds</code>。</span></div>
+<div class="conf">可信度：高（UI 入参与回调去向均逐行核对）</div>
+</div>
+
+<h2 id="med">Medium（8 项）</h2>
+
+<div class="card med" data-s="med">
+<h3><span class="tag med">M1</span>下载完成监听用高水位计数，清空/删除后新下载不再刷新</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/viewmodel/MainViewModel.kt:2142-2157</div>
+<pre>var lastCompletedCount = 0                                   // L2143：只增不减
+downloadVM.songDownloadStates
+    .map { states -&gt; states.values.count { it is DownloadState.Completed } }
+    .distinctUntilChanged()
+    .collect { completedCount -&gt;
+        if (completedCount &gt; lastCompletedCount) { ... }       // L2148
+    }
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">已有 N 首下载 → 清空全部 → 再下载 1 首；或停留在下载 tab 时播放触发自动下载完成。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">clearAllStates 把 Map 清零，但高水位不回退；新完成后计数 1 不大于 N，刷新分支整体跳过 → 统计与列表不更新，直到离开再进入 Mine 才自愈。与 H1 叠加时表现更乱。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">判据由「计数增加」改为「Completed 键集合变化」（map + distinctUntilChanged + 比较 keySet），或提供 onDownloadsCleared() 重置高水位。</span></div>
+<div class="conf">可信度：高</div>
+</div>
+
+<div class="card med" data-s="med">
+<h3><span class="tag med">M2</span>loadLyricsForCurrentSong 无代际校验，旧歌结果可覆盖新歌</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/viewmodel/MainViewModel.kt:5102-5123,5149,5161,5191,5202,5221（对照 5455-5462）</div>
+<pre>lyricsLoadJob?.cancel()          // L5111：只 cancel，无独立 generation
+lyricsSwitchJob?.cancel()
+lyricsSwitchGeneration++         // L5114：只保护 switchJob
+...
+_currentLyrics.value = lyrics    // L5149 / 5191 / 5202：无 stillCurrent()
+_networkCoverUrl.value = cover   // L5161 / 5221：无 stillCurrent()
+
+// 对照 switchLyricsSource
+fun stillCurrent(): Boolean =
+    generation == lyricsSwitchGeneration &amp;&amp; playerVM.playerState.value.currentSong?.id == songId
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">A 歌的 searchNetworkCover/checkAvailability 在 IO 线程返回，恰在用户切到 B 歌之后恢复执行；cancel 对已越过挂起点、正在执行非挂起写回的协程无效。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">B 歌界面可能显示 A 歌歌词或封面。对比同一 ViewModel 中 switchLyricsSource 已有双比对，此处缺位。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">launch 内捕获 song.id 与 lyricsLoadGeneration（或复用 switchGeneration），所有 _currentLyrics / _lyricsAvailability / _networkCoverUrl 写回前调用 stillCurrent()。</span></div>
+<div class="conf">可信度：中高（竞态窗口确定存在，触发时机依赖调度）</div>
+</div>
+
+<div class="card med" data-s="med">
+<h3><span class="tag med">M3</span>「有结果无 pic」也 markSuccess，无封面端点长期占据 fallback 首位</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/backend/network/MetingApiService.kt:743-755 · app/src/main/java/com/nasmusic/tv/backend/network/MetingEndpointHealth.kt:90-101</div>
+<pre>if (outcome.songs.isNotEmpty()) {
+    endpointHealth.markSuccess(endpoint)   // L746：仅凭 songs 非空清 streak / cooldown
+    val cover = outcome.songs.firstOrNull { !it.coverUrl.isNullOrBlank() }?.coverUrl
+    if (cover != null) return@withContext cover
+    // L752：无 pic 只打日志，不记失败
+}
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">某端点搜索能返回歌曲但条目 pic 全空；每次封面重搜都把它 markSuccess，健康度满格。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">该「永远给不出封面」的端点稳定排前，每轮先耗一次最长 3s 请求才继续；叠加 H4 会加速耗尽 15s 总预算。searchViaEndpoints 的「有歌即成功」口径不适用于取封面这一用途。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">把 markSuccess 移入 cover != null 分支；无 pic 分支按本用途记轻量失败，或新增 markCoverMiss 只影响封面链排序、不污染歌词/播放链健康口径。</span></div>
+<div class="conf">可信度：高（健康度实现已核对：markSuccess 清 streak/cooldown，sortByHealth 按健康度排序）</div>
+</div>
+
+<div class="card med" data-s="med">
+<h3><span class="tag med">M4</span>歌单卡片与操作按钮漏做焦点门控，触摸后焦点环永久残留</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/screens/MineScreen.kt:953-955,1122-1137（判据定义：ui/components/FocusIndicator.kt:320）</div>
+<pre>.onFocusChanged { state -&gt; isRowFocused = state.hasFocus }
+.flatFocusBar(visible = isRowFocused, ...)          // L954
+.focusRing(shape = FlatShape.sm, ..., visible = isRowFocused)
+
+.onFocusChanged { isFocused = it.isFocused }
+.focusRing(shape = FlatShape.xs, ..., visible = isFocused)  // L1127
+// MineScreen 全文未出现 shouldShowFocusVisuals；同页 UnifiedSongRow 已门控
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">手机触摸进入 我的 → 歌单 → 点歌单卡或播放/重命名/删除按钮，focusable 节点获得焦点并粘住。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">卡片左侧 focus bar + 焦点环、按钮主色文字永久保持，与同页歌曲行「点完即恢复」观感不一致；onClick 无法消除纯视觉状态。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">两处各加 <code>val showFocusVisuals = shouldShowFocusVisuals()</code>，把传给 flatFocusBar/focusRing/tint 的布尔值改为 <code>isXxxFocused &amp;&amp; showFocusVisuals</code>。</span></div>
+<div class="conf">可信度：高（同页对照 + 判据定义位置明确）</div>
+</div>
+
+<div class="card med" data-s="med">
+<h3><span class="tag med">M5</span>连接页 onBaseUrlChange 从未调用，改地址后旧测试结果残留</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/screens/ServerConnectScreen.kt:417,575-625,619,782</div>
+<pre>onBaseUrlChange: (TextFieldValue) -&gt; Unit,                    // L782：函数体内零引用
+// 调用方传入的 lambda 会清 testStatus：
+onBaseUrlChange = { baseUrl = it; testStatus = "" },           // L417
+// 真正改地址的地方绕过了它：
+InputField.BASE_URL -&gt; baseUrl = TextFieldValue(newText)       // L619：未清 testStatus
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">填地址 → 测试连接得到成功/失败 → 点地址框改地址并确认 → 旧结果文字继续显示；切换后端类型时同样不清。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">用户看到的是针对旧地址的测试结果，可能据此误判新地址可用。ServerAddressField 没有别的入口能清该状态。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">删除死参数，在 TextInputDialog.onConfirm 的 BASE_URL 分支直接清 testStatus；TypeCard.onClick 切换 backendType 时一并清。</span></div>
+<div class="conf">可信度：高（符号全文件仅两处出现，已逐处核对）</div>
+</div>
+
+<div class="card med" data-s="med">
+<h3><span class="tag med">M6</span>竖屏歌词来源页内下拉无 BACK 处理，返回键直接退页/弹退出确认</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/screens/NowPlayingScreen.kt:1772,1991-1995,2043-2128（对照 2558 / 2656 / 2699）</div>
+<pre>var showSourceMenu by remember { mutableStateOf(false) }     // L1772
+SourceTag(onClick = { showSourceMenu = !showSourceMenu })     // L1995
+if (showSourceMenu) { Column(...) { /* 4 源 + 重新搜索 */ } }  // L2043：页内 Column，无 Dialog
+// 同文件 PortraitInfoOverlay / PortraitMoreMenu 均注册 RegisterDialogBackHandler；此处没有
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">手机竖屏播放页 → 点「歌词来源 ▾」展开下拉 → 按系统返回键。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">下拉不收起，而是走到 MainActivity 的 BACK 分层里弹「退出播放」确认或直接切页；用户预期的「关掉下拉」从未发生。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">对 showSourceMenu 挂 <code>RegisterDialogBackHandler { showSourceMenu = false }</code>，或把下拉改为真 Dialog 承载。</span></div>
+<div class="conf">可信度：高（同文件已有三处同款处理可作对照）</div>
+</div>
+
+<div class="card med" data-s="med">
+<h3><span class="tag med">M7</span>E59 画质降档被页面 resize handler 重置，MEDIUM/LOW 实际失效</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinWebView.kt:249-255,262-270 · app/src/main/assets/forest_cabin/index.html:4455</div>
+<pre>// BRIDGE_JS.applyQuality(q)：降档只靠这里
+R.setPixelRatio(ratio);                          // ratio = dpr / min(dpr,1) / 0.75
+
+// index.html 自带 resize（C1 === D.renderer，已核对）
+function V1(){ ... n=Math.min(window.devicePixelRatio||1,2);
+  C1.setPixelRatio(n),C1.setSize(e,t,!1), ... }
+window.addEventListener(`resize`,V1),V1();        // 无条件覆盖降档
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">选 MEDIUM/LOW → 进入林溪木屋 → 注入并降档 → WebView 首次布局完成/旋转/分屏触发 resize → V1() 把 pixelRatio 改回 min(dpr,2)。orbit() 每帧只校正 fov/aspect，不复核 pixelRatio。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">降档被静默撤销，按 HIGH 像素比渲染；低端设备卡顿/掉帧，而「画质档位」表现为不生效。BRIDGE_JS 不接管 V1，没有 Second resize listener。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">注入时在 V1 之后追加 resize 监听 <code>() =&gt; applyQuality(S.quality)</code>，确保每次 resize 后重放降档；或直接改 canvas drawing-buffer 尺寸。</span></div>
+<div class="conf">可信度：高（C1 与 D.renderer 同一对象已由页面源码确认）</div>
+</div>
+
+<div class="card med" data-s="med">
+<h3><span class="tag med">M8</span>审计脚本 --json 对四元组用五变量解包，遇到图标符号即崩溃</h3>
+<div class="path">scripts/audit_ui_token_drift.py:150-159,336</div>
+<pre>def collect_xml_symbols():
+    out.append((rel(path), i, s, line.strip()))    # 四元组
+
+json.dump({k: [{"f": f, "l": l, "v": v, "code": c[:120]} for f, l, v, c, _ in vv]
+           for k, vv in data.items()}, fh, ...)     # L336：五变量解包
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">有人在 values/strings.xml（或 values-en）写入任一被门禁扫描的图标符号 → 单测判红 → 按 docstring 指引运行 <code>audit_ui_token_drift.py --json report.json</code> 复核。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">当前 symbols_xml total=0，空列表不进入解包，故 HEAD 绿灯且 --json 看似正常；一旦真有符号，脚本在 JSON 落盘处抛 ValueError，开发者拿不到文档承诺的机器可读命中清单。复核已用只读方式复现：<code>ValueError: not enough values to unpack (expected 5, got 4)</code>。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">让 collect_xml_symbols 产出与 symbols 一致的五元组，或在 JSON dump 处按 key 分别解包并补单测夹具。</span></div>
+<div class="conf">可信度：高（异常已复现；当前为潜伏缺陷）</div>
+</div>
+
+<h2 id="low">Low（6 项）</h2>
+
+<div class="card low" data-s="low">
+<h3><span class="tag low">L1</span>首页三个回调接线丢失：onPlayAlbum 永不触发，搜索/曲库入口不再渲染</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/screens/HomeScreen.kt:99-102,194,615-666</div>
+<pre>onPlayAlbum: (Album) -&gt; Unit,                    // L99：仅此处声明
+onNavigateToLibrary: () -&gt; Unit = {},             // L101：无使用
+onNavigateToSearch: () -&gt; Unit = {},              // L102：无使用
+HomeAlbumCard(album = album, ..., onPlay = { onPlayAlbum(album) })  // L194 传入
+private fun HomeAlbumCard(..., onPlay: (() -&gt; Unit)? = null) { ... }  // L618：函数体从未引用 onPlay
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">进入首页 → 点专辑卡只打开详情页；playAlbumMultiSource 无 UI 路径可触发。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">三个回调是默认空 lambda，不会产生任何报错；若产品语义仍需「点卡直接播放/首页直达搜索」，入口已静默丢失。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">若保留语义，在 HomeAlbumCard 给 onPlay 真实交互位（如长按或角标按钮）；若已收口到全局导航，从 HomeScreen/HomeBranch 一并删除死参数。</span></div>
+<div class="conf">可信度：高（符号全文件计数已核对）</div>
+</div>
+
+<div class="card low" data-s="low">
+<h3><span class="tag low">L2</span>CoverImage 注释承诺失败回退音乐符号，实现无 error 分支</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/ui/components/common/CoverImage.kt:26,53-62</div>
+<pre> * 封装 Coil 异步加载 + 加载失败时显示音乐符号 fallback + 加载中骨架占位。
+if (!coverUrl.isNullOrBlank()) {
+    AsyncImage(model = ...data(coverUrl).build(), ...)   // 无 error / placeholder
+} else {
+    Text(text = "\u266A", ...)
+}
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">歌曲/专辑带失效封面 URL（网络直链失效、本地文件被删、file:// 失效）→ 列表与详情页封面位显示空白灰块。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">用户看到「没有封面」而非预期的音乐符号占位；注释与实现不符。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">给 AsyncImage 加 error 分支绘制与 else 分支相同的 ♪，抽成共用 fallback composable。</span></div>
+<div class="conf">可信度：高</div>
+</div>
+
+<div class="card low" data-s="low">
+<h3><span class="tag low">L3</span>E59 桥接注入先置 injected 标记，初期音频帧调用尚不存在的 JS 接口</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinWebView.kt:140-151,174-176</div>
+<pre>if ("true" == value) {
+    injected = true                       // 先置位
+    evaluateJavascript(BRIDGE_JS) { ... }  // 异步，window.NasForestCabin 尚未定义
+    fadeIn()
+}
+// audioPump: if (frame != null &amp;&amp; injected) evaluateJavascript("NasForestCabin.setAudio(...)")
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">__READY__ 探测成功瞬间，100ms 周期的 audioPump 恰在 BRIDGE_JS 执行完成前命中。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">evaluateJavascript 抛 ReferenceError 且因未传回调被 WebView 吞掉；最初约 100ms 画面不跟音乐律动。影响轻微但确定存在。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">把 <code>injected = true</code> 移入 evaluateJavascript(BRIDGE_JS) 的回调内。</span></div>
+<div class="conf">可信度：中高（时序窗口确定，实际命中概率低）</div>
+</div>
+
+<div class="card low" data-s="low">
+<h3><span class="tag low">L4</span>E59 __READY__ 探测回调若丢失，轮询永久停止</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinWebView.kt:140-157</div>
+<pre>evaluateJavascript(probe) { value -&gt;
+    if ("true" == value) { ... } else {
+        handler.postDelayed(this, READY_POLL_MS)   // 重试只在回调内
+    }
+}
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">任一 probe 的 evaluateJavascript 回调因 WebView 异常/页面重载未回调。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">injected 永远 false → audioPump 的条件恒不成立 → 画面只有 fadeInFallback 兜底显示静态原型，完全不响应音频；无超时兜底重试。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">增加独立于 evaluateJavascript 回调的定时探测循环，并设总超时上限。</span></div>
+<div class="conf">可信度：中（依赖 WebView 回调丢失这一外部异常）</div>
+</div>
+
+<div class="card low" data-s="low">
+<h3><span class="tag low">L5</span>E59 fadeIn 在未 attach 时直接返回，最坏 5s 才出画</h3>
+<div class="path">app/src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinWebView.kt:94,118,159-165</div>
+<pre>private fun fadeIn() {
+    if (!started || !isAttachedToWindow) return   // 未 attach 直接放弃
+    animate().alpha(1f).setDuration(FADE_MS).start()
+}
+private val fadeInFallback = Runnable { fadeIn() }  // 仅 5s 后一次兜底
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">JS 加载/探测完成早于 WebView attach 到窗口（低端机、复杂首帧）。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">waitReady 路径不再重试，画面保持 alpha=0 直到 READY_FALLBACK_MS=5000 的一次兜底。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">未 attach 时 <code>post { fadeIn() }</code> 短间隔重试（带次数上限），并在 onViewAttached 主动触发一次 fadeIn。</span></div>
+<div class="conf">可信度：中高（条件判断直接可读）</div>
+</div>
+
+<div class="card low" data-s="low">
+<h3><span class="tag low">L6</span>审计脚本 JSON 的 code 字段取自原始行且被截断，无法还原白名单键</h3>
+<div class="path">scripts/audit_ui_token_drift.py:192,228,336</div>
+<pre>out[key].append((rel(path), i, v, raw_t, code))   # L192：第 4 项 raw_t、第 5 项 code
+{"f": f, "l": l, "v": v, "code": c[:120]}         # L336：c 取到 raw_t，真正的 code 被丢弃
+</pre>
+<div class="blk"><span class="k">触发路径</span><span class="v">用 --json 产物核对/生成白名单，且命中行超过 120 字符。</span></div>
+<div class="blk"><span class="k">后果链</span><span class="v">白名单键要求「整行 trim 后全文」；JSON 无完整 raw_t，超长行无法还原键。字段名为 code 却写入含注释的原始行，docstring 的承诺落空。</span></div>
+<div class="blk"><span class="k">修复建议</span><span class="v">JSON 同时输出完整 <code>raw</code> 与（剥注释后可截断的）<code>code</code>。</span></div>
+<div class="conf">可信度：高</div>
+</div>
+
+<h2 id="pending">疑似待确认（不计入 19 项统计）</h2>
+<div class="card">
+<ul>
+<li><b>ShortTitleForCapsule 的 BreakIterator 在 API 22 上的字素簇边界</b>：ZWJ emoji、国旗、组合音标是否按整簇切分需真机定论；静态无法构造失败路径。</li>
+<li><b>Meting parseSongs 丢弃「有 pic 无 url」条目</b>：封面链只从 outcome.songs 取封面，若端点返回无 url 搜索项会被整条丢弃；现有源码无法稳定构造该响应。</li>
+<li><b>QueueScreen 竖屏 ⋮ 菜单 Box(fillMaxSize)</b>：作为 Column 第二个非 weight 子项，静态推演可能把队列列表压成 0 高，但被 60% 遮罩掩盖，可见影响需真机确认。</li>
+<li><b>NowPlayingScreen 页内下拉在极矮屏的溢出</b>：是否把 weight(1f) 歌词区与进度条挤出可视区取决于屏高与字号档。</li>
+<li><b>ForestCabinWebView.stop() 调 onPause 但 start() 从不 onResume</b>：当前「摘离即 destroy、重进新建」架构下无法构造复用同一 WebView 的路径；若未来引入 View 缓存会立即冻结画面，建议补 onResume。</li>
+<li><b>SourceText.stripComments 不处理字符字面量与三引号字符串</b>、<b>spacedBy 正则只匹配整数</b>：当前 UI 目录无此类写法，门禁总命中为 0，属潜在绕过而非现存缺陷。</li>
+</ul>
+</div>
+
+<h2 id="out">范围外提示（不计入统计）</h2>
+<div class="card">
+<p class="small"><b>gradle/wrapper/gradle-wrapper.properties:3</b> 指向 <code>file:///C:/Users/hxzha/Downloads/gradle-9.5.0-bin.zip</code>，CI 三个 job 均用 sed 覆盖为网络 URL。子审查曾报为 High，但主审复核发现：① 该文件<b>不在本轮提交范围 5b31a82^..HEAD 内</b>（最后一次改动是更早的 9df18c7）；② AGENTS.md 明确记录这是本机离线构建的<b>有意取舍</b>。因此不计为本轮回归，仅作为「若要接纳外部贡献者需另行决策」的提示项。</p>
+</div>
+
+<h2 id="order">建议修复顺序</h2>
+<div class="card">
+<ul>
+<li><b>P0（先修，用户可稳定触发）</b>：H1 → H2 → H3 → H5（下载清空/删除/列表入口 + 收藏状态源）。这四项建议一起改，共同根因是「内存状态表与 DB/UI 状态源不同步」。</li>
+<li><b>P1（功能有效性）</b>：H4（封面兜底预算顺序）→ M3（端点健康口径）→ M1（刷新高水位）→ M8（审计脚本崩溃）→ M7（E59 降档）→ M5/M6（连接页与返回键）。</li>
+<li><b>P2（一致性/边界时序）</b>：M2、M4、L1–L6。M2 虽列 P2，但如需彻底消除切歌串味，可与 P1 的歌词链一并处理。</li>
+</ul>
+<p class="small">修复后建议：本地全量 <code>testDebugUnitTest</code> 复跑（本仓库当前基线约 4037 例 / 0 失败）；下载域与网络封面链建议补针对性单测或门禁断言；E59 的画面/帧率与焦点表现需所有者本人在设备上确认，代理不主动操作电视。</p>
+</div>
+
+<h2 id="method">复核方法与边界</h2>
+<div class="card">
+<ul>
+<li>五路独立审查（网络/封面/歌词、下载与本地数据、UI 屏幕与组件、E59 可视化、门禁与构建配置）从当前源码出发，明确禁止读取上一轮报告与审查笔记。</li>
+<li>主审对每条 High 与关键 Medium 逐项回读源码复核：<code>git log/diff 5b31a82^..HEAD</code>、调用点全文件计数、跨文件状态流对照；对子审查结论做了降级（wrapper）与剔除（需真机定论项）。</li>
+<li>对可机械验证的缺陷做了只读复现：JSON 五变量解包异常、Meting 3s × 5 端点与 15s 总预算的数值关系、index.html 中 C1 === D.renderer 与 resize 覆盖。</li>
+<li>本轮<b>未运行 Gradle 编译/单测</b>，也<b>未操作设备</b>；报告结论为静态源码证据，不等同于编译通过或真机复现。所有「修复建议」落地后仍需按项目约定由所有者执行构建与验证。</li>
+</ul>
+</div>
+
+<footer>报告为单文件离线 HTML，无外部依赖。按 <kbd>High / Medium / Low</kbd> 可筛选发现列表。</footer>
+</div>
+
+<script>
+(function(){
+  var btns = document.querySelectorAll('.toolbar button');
+  var cards = document.querySelectorAll('.card[data-s]');
+  for (var i=0;i<btns.length;i++){
+    btns[i].addEventListener('click', function(){
+      for (var j=0;j<btns.length;j++) btns[j].classList.remove('on');
+      this.classList.add('on');
+      var f = this.getAttribute('data-f');
+      for (var k=0;k<cards.length;k++){
+        var show = (f === 'all' || cards[k].getAttribute('data-s') === f);
+        if (show) cards[k].classList.remove('hidden'); else cards[k].classList.add('hidden');
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

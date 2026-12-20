@@ -3,7 +3,7 @@ package com.nasmusic.tv.visualizer.forest
 import kotlin.math.sqrt
 
 /**
- * E59「林溪木屋」的原型常量表（方案 `docs/森林溪畔小木屋-频谱效果开发方案.md` 附录 B）。
+ * E59「林溪木屋」的原型常量表（方案 `docs/archive/森林溪畔小木屋-频谱效果开发方案.md` 附录 B）。
  *
  * 所有数值逐项照抄原型（three.js 微缩立体模型），单测 [ForestCabinParamsTest] 逐值对拍。
  * ⛔ 不要「顺手规整」任何系数：它们是画面构图与配色一致性的唯一依据。

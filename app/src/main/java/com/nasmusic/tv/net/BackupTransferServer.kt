@@ -7,7 +7,6 @@ import com.nasmusic.tv.data.model.ImportedBackupRecord
 import com.nasmusic.tv.util.AppLog
 import com.nasmusic.tv.util.BackupFileUtils
 import fi.iki.elonen.NanoHTTPD
-import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -37,7 +36,7 @@ class BackupTransferServer(
 ) {
 
     companion object {
-        const val DEFAULT_PORT = 18081
+        const val DEFAULT_PORT = LocalServerPorts.BACKUP_TRANSFER
         private const val TAG = "BackupTransferServer"
 
         /**
@@ -56,11 +55,14 @@ class BackupTransferServer(
 
     private var server: Impl? = null
 
+    /** 实际监听端口（主端口被占时可能是专属备用端口） */
+    private var boundPort: Int = port
+
     /** P1-1：一次性鉴权 token，随二维码 URL 下发（server 重启即更换） */
     private val authToken = LocalServerAuth.newToken()
 
-    /** P1-1：带 token 的二维码 URL（手机浏览器打开后种 Cookie） */
-    fun buildUrl(ip: String): String = "http://$ip:$port/?t=$authToken"
+    /** P1-1：带 token 的二维码 URL（手机浏览器打开后种 Cookie）。必须在 [start] 成功后调用 */
+    fun buildUrl(ip: String): String = "http://$ip:$boundPort/?t=$authToken"
 
     fun start(): Boolean {
         AppLog.i(TAG, "start: called, server=$server")
@@ -68,16 +70,21 @@ class BackupTransferServer(
             AppLog.i(TAG, "start: already running, returning true")
             return true
         }
-        val impl = Impl(context, onRestore, onBackupChanged, port, authToken, importedBackups)
-        return try {
-            impl.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
-            server = impl
-            AppLog.i(TAG, "start: started on port $port")
-            true
-        } catch (e: IOException) {
-            AppLog.e(TAG, "start: failed on port $port", e)
-            false
+        val candidates = LocalServerPorts.candidatePorts(port, LocalServerPorts.BACKUP_TRANSFER_FALLBACK)
+        for (candidate in candidates) {
+            val impl = Impl(context, onRestore, onBackupChanged, candidate, authToken, importedBackups)
+            try {
+                impl.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
+                server = impl
+                boundPort = candidate
+                AppLog.i(TAG, "start: started on port $candidate")
+                return true
+            } catch (e: Exception) {
+                AppLog.w(TAG, "start: failed on port $candidate (${e.javaClass.simpleName}), trying next", e)
+                runCatching { impl.stop() }
+            }
         }
+        return false
     }
 
     fun stop() {

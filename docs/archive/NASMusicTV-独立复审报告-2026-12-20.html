@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NASMusicTV 独立复审报告 · 2026-12-20（抛开既有审查报告）</title>
+<style>
+  :root{
+    --bg:#f6f8fa; --card:#ffffff; --card2:#f0f3f6; --line:#d8dee4;
+    --fg:#1f2328; --muted:#656d76; --hi:#cf222e; --mid:#9a6700; --low:#0969da; --ok:#1a7f37;
+    --code:#f6f8fa; --hi-bg:#fff1f0; --mid-bg:#fff8e5; --low-bg:#eef5ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+       line-height:1.7;font-size:15px}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 24px 100px}
+  header.hero{background:linear-gradient(135deg,#0d1117 0%,#161b22 100%);color:#e6edf3;
+       margin:0 -24px 30px;padding:40px 48px 34px;border-radius:0 0 16px 16px}
+  header.hero h1{font-size:27px;margin:0 0 10px;letter-spacing:.3px}
+  header.hero .sub{color:#9aa7b4;font-size:13.5px;line-height:1.9}
+  header.hero .sub b{color:#e6edf3}
+  header.hero .tag{display:inline-block;background:#238636;color:#fff;font-size:11.5px;
+       padding:2px 10px;border-radius:999px;margin-left:8px;vertical-align:middle}
+  h2{font-size:20px;margin:40px 0 14px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+  h3{font-size:16px;margin:24px 0 10px}
+  p{margin:10px 0}
+  code{font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace;font-size:12.6px;
+       background:var(--code);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:#0550ae}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px 14px;
+      overflow-x:auto;margin:8px 0;font-size:12.4px;line-height:1.65}
+  pre code{background:none;border:none;padding:0;color:var(--fg);font-size:12.4px}
+  a.toc{color:var(--fg);text-decoration:none}
+  a.toc:hover{text-decoration:underline}
+  nav.toc{position:sticky;top:0;z-index:20;background:rgba(246,248,250,.96);
+      backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:10px;
+      padding:12px 16px;margin:20px 0;display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px}
+  nav.toc b{color:var(--muted);font-weight:600;margin-right:4px}
+  .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:20px 0 10px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .card .n{font-size:27px;font-weight:700;line-height:1.2}
+  .card .l{font-size:12px;color:var(--muted);margin-top:2px}
+  .n-hi{color:var(--hi)} .n-mid{color:var(--mid)} .n-low{color:var(--low)} .n-all{color:var(--fg)} .n-ok{color:var(--ok)}
+  .note{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--low);
+        border-radius:8px;padding:14px 18px;margin:16px 0}
+  .note.ok{border-left-color:var(--ok)}
+  .note.warn{border-left-color:var(--mid)}
+  table{width:100%;border-collapse:collapse;font-size:13.4px;margin:14px 0;background:var(--card)}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:var(--card2);color:var(--muted);font-weight:600}
+  tr[data-sev="High"]{background:var(--hi-bg)}
+  tr[data-sev="Medium"]{background:var(--mid-bg)}
+  tr[data-sev="Low"]{background:var(--low-bg)}
+  .pill{display:inline-block;font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;white-space:nowrap}
+  .p-hi{color:#fff;background:var(--hi)} .p-mid{color:#fff;background:#bf8700} .p-low{color:#fff;background:var(--low)}
+  .v-conf{color:var(--ok);font-weight:600;font-size:12px}
+  .v-part{color:var(--mid);font-weight:600;font-size:12px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
+  .filters button{background:var(--card);color:var(--fg);border:1px solid var(--line);
+      border-radius:999px;padding:6px 15px;font-size:13px;cursor:pointer}
+  .filters button.active{background:var(--fg);color:#fff;border-color:var(--fg);font-weight:600}
+  .finding{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);
+      border-radius:10px;padding:16px 18px;margin:14px 0}
+  .finding.hi{border-left-color:var(--hi)} .finding.mid{border-left-color:var(--mid)} .finding.low{border-left-color:var(--low)}
+  .ftitle{display:flex;gap:9px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+  .bid{font-weight:700;font-size:15px}
+  .loc{color:var(--muted);font-size:12.5px;margin:4px 0 8px;word-break:break-all}
+  .lbl{font-size:11.5px;color:var(--muted);letter-spacing:.6px;margin:11px 0 2px;text-transform:uppercase;font-weight:600}
+  ul{margin:8px 0;padding-left:22px} li{margin:4px 0}
+  .dist{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:12px 0 4px;border:1px solid var(--line)}
+  .dist span{display:block;height:100%}
+  footer{margin-top:50px;border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font-size:12.5px}
+  @media(max-width:820px){.cards{grid-template-columns:repeat(3,1fr)}header.hero{padding:30px 24px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>NASMusicTV 独立复审报告 · 2026-12-20 <span class="tag">抛开既有报告</span></h1>
+  <div class="sub">
+    仓库 <b>D:/hxzhang/MyGithubSoftware/NasAudio/NASMusicTV</b> · 分支 <b>main</b> · HEAD <b>f44f76f</b><br>
+    审查范围 <b>a92f6e9..当前工作树</b>（11 个已提交 fix + 23 文件未提交修复）· 36 个源码/测试/资源文件 · 6 个子系统并行深审<br>
+    方法论 <b>子系统并行深审 → 全部 High 与关键 Medium 独立复核（防四类误报）→ 终稿汇总</b>
+  </div>
+</header>
+
+<div class="note ok">
+  <b>独立性声明：</b>本报告<b>不依据、不引用</b>同日的《代码审查报告-2026-12-20》的任何结论。全部发现由 6 个互不相交的子系统并行读取真实源码得出，
+  并对全部 High 与关键 Medium 做了第二轮独立复核。复核判定标注在每条发现上：<span class="v-conf">CONFIRMED</span> /
+  <span class="v-part">PARTIALLY CORRECT（已降级）</span>。5 项经复核被降级或剔除，详见 §5。
+</div>
+
+<nav class="toc">
+  <b>目录</b>
+  <a class="toc" href="#s1">1 执行摘要</a>
+  <a class="toc" href="#s2">2 高优先级修复</a>
+  <a class="toc" href="#s3">3 分系统发现</a>
+  <a class="toc" href="#s4">4 复核记录</a>
+  <a class="toc" href="#s5">5 降级与剔除</a>
+  <a class="toc" href="#s6">6 Strengths</a>
+  <a class="toc" href="#s7">7 修复路线</a>
+</nav>
+
+<h2 id="s1">1. 执行摘要</h2>
+<p>终稿 <b>21 项</b>发现：<b>1 High / 14 Medium / 6 Low</b>，0 Critical。整体质量较前几轮继续提升——本轮唯一的 High 是<b>门禁自身失效</b>（不是产品代码 bug）：一条退出门禁的判据在代码改动后恒为假，必然误红，会挡住 CI。
+真正有用户可见影响的是两条 <b>P0 级竞态</b>（清空下载后复活的两个残余窗口）与两条封面链问题。</p>
+
+<div class="cards">
+  <div class="card"><div class="n n-all">21</div><div class="l">终稿发现</div></div>
+  <div class="card"><div class="n n-hi">1</div><div class="l">High</div></div>
+  <div class="card"><div class="n n-mid">14</div><div class="l">Medium</div></div>
+  <div class="card"><div class="n n-low">6</div><div class="l">Low</div></div>
+  <div class="card"><div class="n n-ok">5</div><div class="l">复核降级/剔除</div></div>
+</div>
+<div class="dist">
+  <span style="width:4.8%;background:var(--hi)"></span>
+  <span style="width:66.7%;background:var(--mid)"></span>
+  <span style="width:28.5%;background:var(--low)"></span>
+</div>
+<p style="font-size:12px;color:var(--muted)">High 4.8% · Medium 66.7% · Low 28.5%</p>
+<div class="note ok">
+  <b>修复状态（2026-12-20）：</b>终稿 21 项已全部修复，并按修复项同步校正门禁判据与负向自证；
+  本次为修复已有功能问题，<b>不升版本号</b>。验证：<code>:app:testDebugUnitTest</code> 全量 BUILD SUCCESSFUL；
+  未做真机验证。
+</div>
+
+<div class="note warn">
+  <b>复核价值：</b>6 个初审 agent 原始报出 24 项（1 High / 16 Medium / 7 Low）。第二轮对 High 与关键 Medium 逐条重读源码后：
+  <b>3 项剔除</b>（1 项影响夸大不计入终稿、1 项机制说反、1 项作者刻意取舍）、<b>1 项</b>从 Medium 降级为 Low（仍计入终稿）、
+  <b>1 个</b>伴生子点判为误报。终稿落为 21 项（1 High / 14 Medium / 6 Low）——
+  若直接采信初审，"退出门禁误红"会与 3 项误报混在一起，修复优先级会被稀释。
+</div>
+
+<h2 id="s2">2. 高优先级修复（P0 / P1）</h2>
+<table>
+  <tr><th>级别</th><th>编号</th><th>一句话问题</th><th>影响</th><th>复核</th></tr>
+  <tr data-sev="High"><td><span class="pill p-hi">High</span></td><td>H1</td><td>退出门禁判据恒假，必误红</td><td>CI 挡下合入；门禁失去保护</td><td><span class="v-conf">CONFIRMED</span></td></tr>
+  <tr data-sev="Medium"><td><span class="pill p-mid">Medium</span></td><td>M1</td><td>下载落库段无二次取消校验（TOCTOU）</td><td>清空下载后歌曲复活</td><td><span class="v-conf">CONFIRMED</span></td></tr>
+  <tr data-sev="Medium"><td><span class="pill p-mid">Medium</span></td><td>M2</td><td>异步入队绕过世代排空</td><td>清空下载后歌曲复活（第二条窗口）</td><td><span class="v-conf">CONFIRMED</span></td></tr>
+  <tr data-sev="Medium"><td><span class="pill p-mid">Medium</span></td><td>M3</td><td>封面兜底预算耗尽，末级专辑级拿不到窗口</td><td>慢端点下始终无封面</td><td><span class="v-conf">CONFIRMED</span></td></tr>
+  <tr data-sev="Medium"><td><span class="pill p-mid">Medium</span></td><td>M13</td><td>字节序门禁丢命中数断言</td><td>相关代码全删也会误绿</td><td><span class="v-conf">CONFIRMED</span></td></tr>
+  <tr data-sev="Medium"><td><span class="pill p-mid">Medium</span></td><td>M14</td><td>python 探测先读后等，挂起即无限阻塞</td><td>门禁卡死（三处，含一处未同步）</td><td><span class="v-conf">CONFIRMED</span></td></tr>
+</table>
+
+<h2 id="s3">3. 分系统发现</h2>
+<div class="filters">
+  <button class="active" data-sev="all">全部 21</button>
+  <button data-sev="High">High 1</button>
+  <button data-sev="Medium">Medium 14</button>
+  <button data-sev="Low">Low 6</button>
+</div>
+
+<h3>3.1 门禁 / 测试工程（1 High · 3 Medium · 2 Low）</h3>
+
+<div class="finding hi" data-sev="High">
+  <div class="ftitle"><span class="bid">H1</span><span class="pill p-hi">High</span><span>退出门禁判据恒为假，必然误红</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/test/java/com/nasmusic/tv/ui/UserFeedbackExitAndEnrichGateTest.kt:60-64 · app/src/main/java/com/nasmusic/tv/ui/MainActivity.kt:446-449</div>
+  <div class="lbl">问题</div>
+  <pre><code>// 门禁判据（剥注释后）要求：
+//   onConfirm 块内含 applicationScope.launch 且 finishAffinity() 早于 disconnect()
+// 当前工作区 onConfirm 实际：
+runCatching { stopService(Intent(this@MainActivity, PlaybackService::class.java)) }
+finishAffinity()
+android.os.Process.killProcess(android.os.Process.myPid())
+// applicationScope.launch / disconnect() 只存在于注释中，被 SourceText.stripComments 剥离</code></pre>
+  <div class="lbl">影响</div><p>两个判据字符串在真实代码里都不存在，<code>assertTrue</code> 恒假，该类必失败；CI 被挡，门禁也失去对退出路径的保护。</p>
+  <div class="lbl">建议修法</div><p>把判据改为「块内<b>不含</b> <code>withTimeout</code>/<code>disconnect()</code>，且<b>含</b> <code>stopService</code> + <code>finishAffinity</code> + <code>killProcess</code>」，并保留一个负向样本（旧写法）验证其判负。</p>
+</div>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M13</span><span class="pill p-mid">Medium</span><span>字节序门禁丢掉命中数断言，删光代码反而误绿</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/test/java/com/nasmusic/tv/visualizer/lighthouse/LighthouseUniformUploadGateTest.kt:212-228</div>
+  <div class="lbl">问题</div><p>复核确认旧版 <code>hits.isNotEmpty()</code>（旧 L208）被删，现在只断言 <code>files.isNotEmpty()</code> 与 <code>bad.isEmpty()</code>。若所有 <code>allocateDirect(</code> 被改名或移除，<code>bad</code> 恒空，门禁误绿。git diff 已证实该断言被删除。</p>
+  <div class="lbl">影响</div><p>门禁从「检出字节序错误」退化为「文件存在即通过」，未来字节序事故不再被拦截。</p>
+  <div class="lbl">建议修法</div><p>恢复对 <code>allocateDirect</code> 命中数的断言（&gt;0），并加一条负向自检：喂一段缺少 <code>nativeOrder()</code> 的样例，确认 <code>bad</code> 非空。</p>
+</div>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M14</span><span class="pill p-mid">Medium</span><span>python 探测先 readText 后 waitFor，解释器挂起时无限阻塞</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">GiteePrimaryGateTest.kt:233 · PrivateOverlayDriftGateTest.kt:56 · DocParityGateTest.kt:48（第三处未同步）</div>
+  <div class="lbl">问题</div><p>两处探测均是 <code>process.inputStream.readText()</code> 在 <code>waitFor(20s)</code> 之前调用；子进程卡住时 <code>readText()</code> 阻塞在流上，20s 超时形同虚设，外层 catch 也挡不住。此外第三处 <code>DocParityGateTest.kt:48</code> 的命令列表仍只有 <code>python/python3</code>，未同步前两处的 <code>py</code> 与「输出含 Python 3」校验。</p>
+  <div class="lbl">影响</div><p>门禁进程无限挂起（CI 卡死），且第三处探测口径与前两处分叉。</p>
+  <div class="lbl">建议修法</div><p>先 <code>waitFor(20s)</code> 成功后再读输出；三处统一抽到 testutil 的同一实现。</p>
+</div>
+
+<div class="finding low" data-sev="Low">
+  <div class="ftitle"><span class="bid">L1</span><span class="pill p-low">Low</span><span>H4 负样本空心，未真正验证两段式循环</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/test/java/com/nasmusic/tv/review/SecondRoundFixGateTest.kt:146</div>
+  <div class="lbl">问题</div><p>负样本用 <code>for (v in queries)</code> 而非旧写法 <code>for ((title, artist) in queries)</code>，且缺 <code>private suspend fun searchNetworkCover</code> 锚点，导致 <code>region()</code> 返回空、L111 <code>braceBlockRange(...) ?: return false</code>，<code>assertFalse</code> 因「找不到锚」而通过，并非真的验证了判据能识别旧写法。</p>
+  <div class="lbl">影响</div><p>H4 的负向自证是假阳性；若有人改回旧写法，门禁不一定能拦。</p>
+  <div class="lbl">建议修法</div><p>负样本保留旧 <code>for ((title, artist) ...)</code> 原文与完整函数锚点，确认 <code>braceBlockRange</code> 命中后才判负。</p>
+</div>
+
+<div class="finding low" data-sev="Low">
+  <div class="ftitle"><span class="bid">L2</span><span class="pill p-low">Low</span><span>M2 门禁 region 终止锚点失效（已降级）</span><span class="v-part">PARTIALLY CORRECT · 降级</span></div>
+  <div class="loc">app/src/test/java/com/nasmusic/tv/review/SecondRoundFixGateTest.kt:152</div>
+  <div class="lbl">问题</div><p>终止锚 <code>"private fun getCoverCandidates"</code> 在当前 MainViewModel:5273 实为 <code>fun getCoverCandidates</code>（无 private），region 延至文件尾属实。但复核确认：即便用正确锚，区间内的 <code>loadGeneration</code>、<code>id == loadSongId</code> 与 9 处 <code>loadStillCurrent()</code> 已满足三条判据——是「正确绿」而非「误绿」。</p>
+  <div class="lbl">影响</div><p>属潜在脆弱性：后段函数若出现相同字面量可能造成误绿，但当前无实际错误放行。</p>
+  <div class="lbl">建议修法</div><p>改正锚点并校验两个锚都命中（region 返回 null 时直接 fail）。</p>
+</div>
+
+<h3>3.2 下载链路（2 Medium · 1 Low）</h3>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M1</span><span class="pill p-mid">Medium</span><span>落库段无二次取消校验，清空下载仍可复活（TOCTOU）</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/backend/download/SongDownloadManager.kt:488/497/516/519</div>
+  <div class="lbl">问题</div>
+  <pre><code>if (isCancelRequested()) { ... return Failure("已取消") }   // 488 唯一校验
+repo.upsert(record)                                          // 497 withContext(IO)，挂起点
+onCompleted?.invoke(done)                                    // 516 写 local_songs，挂起点
+_downloadStates.update { it + (key to Completed(...)) }        // 519 发布 ✓
+// 497→519 之间无任何 generation 校验</code></pre>
+  <div class="lbl">影响</div><p><code>repo.upsert</code>/<code>getCompleted</code> 均走 <code>Dispatchers.IO</code> 多线程池，<code>cancelAll()</code> 的 <code>cancelGeneration++</code> 可在另一线程物理并行插入 488 之后。clearAll 只做一次 <code>getCompleted()</code> 快照，无法覆盖后续写入 → 清空后歌曲带 ✓ 重新出现，local_songs 残留指向已删文件的幽灵条目。</p>
+  <div class="lbl">建议修法</div><p>把「DB upsert + onCompleted + 状态发布」作为受 generation 保护的原子提交段，497 前与 516 前各再校验一次；失配则回滚（删 finalFile/旁路、<code>repo.delete(key)</code>、清 local_songs、清状态）。</p>
+</div>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M2</span><span class="pill p-mid">Medium</span><span>世代只在执行入口领取，异步入队绕过 cancelAll 排空</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/backend/download/SongDownloadManager.kt:177-182/213/639-657</div>
+  <div class="lbl">问题</div>
+  <pre><code>enqueue → scope.launch(Dispatchers.IO) { channel.send(req) }   // 177-182 异步投递
+cancelAll → cancelGeneration++; while (tryReceive() != null) {} // 644-645 排空当前队列
+执行入口 → activeTaskGeneration = cancelGeneration              // 213 领号</code></pre>
+  <div class="lbl">影响</div><p>channel 为 UNLIMITED，<code>send</code> 协程尚未执行时队列为空，排空漏掉该请求；该任务随后在 213 领到取消后的<b>新</b>世代，<code>isCancelRequested()</code> 恒为 false，488/403/410/449 所有闸失效 → 全程不取消直到完成复活。</p>
+  <div class="lbl">建议修法</div><p>入队时即打上入队世代，<code>executeDownload</code> 校验世代匹配才执行；排空改为「标记取消世代后由消费者丢弃旧世代任务」，而非依赖 channel 当前快照。</p>
+</div>
+
+<div class="finding low" data-sev="Low">
+  <div class="ftitle"><span class="bid">L3</span><span class="pill p-low">Low</span><span>songId 回退截取边界需裁决</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/ui/viewmodel/DownloadViewModel.kt:131</div>
+  <div class="lbl">问题</div><p><code>id = e.songId.ifBlank { e.songKey.substringBefore(":q") }</code>：常规键 <code>ntwk_meting_x:q320</code> 正确；仅当 songId 为空且 networkId 字面含 <code>:q</code> 时误截。另外下载 Song 带 <code>isLocalSong=true</code> 却用 <code>ntwk_</code> id，收藏会以 networkSource="local" 落盘。</p>
+  <div class="lbl">影响</div><p>极端 id 下收藏心形对不上 / 回放路由异常。</p>
+  <div class="lbl">建议修法</div><p>用末段 <code>:q\d+</code> 正则裁剪并保留原 id；收藏写入改用真实来源字段（需所有者裁决）。</p>
+</div>
+
+<h3>3.3 网络音乐源与封面链（2 Medium · 1 Low）</h3>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M3</span><span class="pill p-mid">Medium</span><span>封面预算数学不保证末级窗口</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/ui/viewmodel/MainViewModel.kt:5556-5600</div>
+  <div class="lbl">问题</div>
+  <pre><code>TOTAL=15000 / METING=6000 / ITUNES=3000 / MIN=400
+N=4 全跑满逐式核算：meting 6000+2250+400+400 + itunes 2250+1500+1300+900 = 15000
+→ 专辑级 remaining=0，0.coerceIn(400,3000)=400，但外层 15s 已到期，必被取消
+reserve = queriesLeft×1500  与  itunesBudget = remaining/queriesLeft  口径不一致
+remaining &lt; MIN 时放行一个必被外层取消的调用</code></pre>
+  <div class="lbl">影响</div><p>端点慢 + iTunes 慢时，最后兜底的专辑封面恒不执行，链返回「无封面」。N=1 时末级有 3000ms 窗口，问题只在 N≥2 出现。</p>
+  <div class="lbl">建议修法</div><p>先从总预算中<b>扣除固定的专辑预留</b>，再在变体间分配；去掉 MIN_STAGE_MS 下限，或令外层 deadline 与之对齐（当前常量 400&lt;3000/6000，<code>coerceIn</code> 本身不会抛异常——该伴生子点已判为误报）。</p>
+</div>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M4</span><span class="pill p-mid">Medium</span><span>withTimeoutOrNull 中断不了阻塞的端点链</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/backend/network/MetingApiService.kt:755-774</div>
+  <div class="lbl">问题</div><p><code>searchWithEndpoint</code> 是非 suspend 的普通函数，内部 <code>call.execute()</code> 阻塞（:376/:390）；循环内无 <code>ensureActive</code>/<code>isActive</code>/<code>Call.cancel</code>。外层 <code>withTimeoutOrNull</code> 只取消协程，让调用方停止等待，实际 HTTP 请求继续跑完并写健康桶（:766/:769）。<code>call.timeout(3s)</code> 只限制单次时长，不阻断残留。</p>
+  <div class="lbl">影响</div><p>残留最多 5×3s 请求继续占共享 dispatcher；过期的 <code>markFailure</code> 可能把本已恢复的端点误冷却 5 分钟。</p>
+  <div class="lbl">建议修法</div><p>每端点前 <code>currentCoroutineContext().ensureActive()</code>；把 <code>Call</code> 绑到协程 <code>invokeOnCompletion</code> 上，取消时一并 <code>call.cancel()</code>。</p>
+</div>
+
+<div class="finding low" data-sev="Low">
+  <div class="ftitle"><span class="bid">L4</span><span class="pill p-low">Low</span><span>markFailure CAS 后非原子写冷却</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/backend/network/MetingEndpointHealth.kt:93-113</div>
+  <div class="lbl">问题</div><p> CAS 得 <code>next=3</code> 后，:113 <code>c[endpoint] = clock() + COOLDOWN_MS</code> 无条件写入；另一线程 <code>markSuccess</code>（:116-119）清桶与之无互斥，竞态下成功后端点仍被冷却 5 分钟。</p>
+  <div class="lbl">影响</div><p>端点偶发误冷却，封面/播放链短暂不可用。</p>
+  <div class="lbl">建议修法</div><p>写冷却前再校验 streak 仍为阈值；或用同一把锁包住 CAS + 写冷却。</p>
+</div>
+
+<h3>3.4 UI 播放 / 导入 / 退出（2 Medium · 1 Low；另 2 项降级见 §5）</h3>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M5</span><span class="pill p-mid">Medium</span><span>补全重入守卫在异步 launch 之前</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/ui/viewmodel/PlaylistImportViewModel.kt:300-321</div>
+  <div class="lbl">问题</div><p>守卫读 <code>_enrichProgress.value</code> 判 null（:300）与真正置位（:321 <code>emitProgress(0,0,force)</code>）之间隔着 :302 的磁盘读取 <code>getLocalPlaylists()</code>；UI 层直传无防抖（MineBranch:138）。连点命中该窗口会起两个协程，各自写进度、各自在 finally 清空。</p>
+  <div class="lbl">影响</div><p>进度乱跳、重复补全请求、进度条提前消失。</p>
+  <div class="lbl">建议修法</div><p>在调用线程同步 CAS 占位后再 launch；finally 按 playlistId + 占位 token 校验才清空。</p>
+</div>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M6</span><span class="pill p-mid">Medium</span><span>切歌单时旧协程污染新进度</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/ui/viewmodel/PlaylistImportViewModel.kt:315-364</div>
+  <div class="lbl">问题</div><p><code>emitProgress</code> 是捕获外层 <code>playlistId</code> 的局部函数，恒写旧 id；:364 finally 无条件把 StateFlow 置 null、无 id 校验；每次调用 launch 新协程、无 job 保存/cancel。</p>
+  <div class="lbl">影响</div><p>A→B 切歌单时旧协程持续覆盖进度，其 finally 把仍在跑的 B 进度置 null：100%→0%、B 未完成却消失。</p>
+  <div class="lbl">建议修法</div><p>维护单一 active job，切 id 先 cancel；每次写前校验 <code>value?.playlistId == 当前 id</code>。</p>
+</div>
+
+<div class="finding low" data-sev="Low">
+  <div class="ftitle"><span class="bid">L5</span><span class="pill p-low">Low</span><span>并发 emit 不校验单调，进度可回退</span><span class="v-conf">CONFIRMED</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/ui/viewmodel/PlaylistImportViewModel.kt:315-320</div>
+  <div class="lbl">问题</div><p>节流只按 100ms、无 <code>done</code> 单调校验；<code>done</code> 来自并发 <code>incrementAndGet</code>（:327/:349），多 launch 写入顺序可与 p 分配顺序不一致，后写的小值可覆盖已写的 100%（force 仅在 <code>p &gt;= stubs.size</code> 时生效）。</p>
+  <div class="lbl">影响</div><p>进度条短暂闪回。</p>
+  <div class="lbl">建议修法</div><p>过滤 <code>done &lt;= 已发出最大值</code>，<code>lastEmitMs</code> 改用原子 CAS。</p>
+</div>
+
+<h3>3.5 UI 焦点 / 导航 / 舞台（3 Medium · 1 Low）<span style="font-size:12px;color:var(--muted);font-weight:400"> — 均为 Medium/Low，未做第二轮独立复核</span></h3>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M7</span><span class="pill p-mid">Medium</span><span>夺焦重试未判「焦点已被他处拿走」</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/ui/components/FocusRetry.kt:37</div>
+  <div class="lbl">问题 / 影响 / 建议</div><p>while 循环只看 <code>focused()</code>，他处已聚焦本组件时仍逐帧 <code>requestFocus</code> 直到 30 帧，造成进场抢焦点。建议首次成功即停，或焦点离开本区域即 break。</p>
+</div>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M8</span><span class="pill p-mid">Medium</span><span>不可见的下拉仍吃 BACK 键</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/ui/screens/NowPlayingScreen.kt:1777</div>
+  <div class="lbl">问题 / 影响 / 建议</div><p><code>showSourceMenu</code> 的 BACK handler 早于沉浸模式的早退注册，且进入沉浸后未清除；开菜单再进沉浸，首次 BACK 只关掉空菜单。建议 handler 加 <code>!isImmersiveMode</code>，或进沉浸时置 <code>showSourceMenu=false</code>。</p>
+</div>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M9</span><span class="pill p-mid">Medium</span><span>禁用项仍可被 TV 遥控器聚焦</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/ui/screens/settings/LxScriptsSubBlock.kt:344</div>
+  <div class="lbl">问题 / 影响 / 建议</div><p><code>rowEnabled=false</code> 只让 onClick 空转，<code>FocusableSurface</code> 仍 focusable；遥控器停在无效的「验证/开关」项上。建议禁用时移除焦点并加 disabled 语义。</p>
+</div>
+
+<div class="finding low" data-sev="Low">
+  <div class="ftitle"><span class="bid">L6</span><span class="pill p-low">Low</span><span>凭据变更未清空连接测试结果</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/ui/screens/ServerConnectScreen.kt:624</div>
+  <div class="lbl">问题 / 影响 / 建议</div><p>只有 baseUrl/后端类型变更时清 <code>testStatus</code>；USERNAME/PASSWORD/TOKEN/ACCESS_CODE 确认后仍留旧结果，误导用户以为新凭据已验证。建议所有字段确认后统一清空。</p>
+</div>
+
+<h3>3.6 可视化 · 灯塔 / 木屋（3 Medium）<span style="font-size:12px;color:var(--muted);font-weight:400"> — 未做第二轮独立复核</span></h3>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M10</span><span class="pill p-mid">Medium</span><span>injected 只由异步回调置位，回调丢失即不推帧</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinWebView.kt:163-169/208</div>
+  <div class="lbl">问题 / 影响 / 建议</div><p>只有 probe / BRIDGE_JS 的异步回调才置 <code>injected=true</code>；回调丢失则 <code>audioPump</code>(:208) 永不推帧；stop(:133) 重置后，已入队的旧回调仍可把它置 true，下次 start 时 readyPoll(:159) 直接 return。表现为画面在动但不跟音乐。建议回读页面 <code>window.NasForestCabin</code> 判定，回调校验 started/generation，发 BRIDGE_JS 后不依赖回调推进。</p>
+</div>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M11</span><span class="pill p-mid">Medium</span><span>WebViewClient 无 onPageStarted，运行期重载不自愈</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinWebView.kt:81-92</div>
+  <div class="lbl">问题 / 影响 / 建议</div><p>只拦导航，未覆写 <code>onPageStarted</code>；运行期页面回收/重载时 <code>injected/readyAttempts/fadeInTries</code> 不重置（工作区 :133 的重置仅覆盖 stop 期间）。重载后 readyPoll 不再注入，桥接永久静默。建议 onPageStarted 重置状态、归零 alpha、用 generation 丢弃旧回调。</p>
+</div>
+
+<div class="finding mid" data-sev="Medium">
+  <div class="ftitle"><span class="bid">M12</span><span class="pill p-mid">Medium</span><span>READY 探测 6s 硬上限，低端机超时后永久不注入</span></div>
+  <div class="loc">app/src/main/java/com/nasmusic/tv/visualizer/forest/ForestCabinWebView.kt:160/242/249</div>
+  <div class="lbl">问题 / 影响 / 建议</div><p>60 次 ×100ms 后停止轮询，而 :249 在 5s 已淡入；低端机 &gt;6s 才 READY 时不再注入，永久不跟音乐（注释自述已知低端机慢）。建议探测持续到 READY 或 onPageFinished 后回读，不以固定次数终止未注入状态。</p>
+</div>
+
+<h2 id="s4">4. 复核记录（独立第二轮）</h2>
+<table>
+  <tr><th>子系统</th><th>初审</th><th>复核结果</th><th>调整</th></tr>
+  <tr data-sev="High"><td>门禁/测试</td><td>1 High / 3 Medium / 1 Low</td><td>1 High 确认；1 Medium 降级为 Low；其余确认</td><td>Medium −1 / Low +1</td></tr>
+  <tr data-sev="Medium"><td>下载链路</td><td>2 Medium / 1 Low</td><td>2 Medium 均确认（TOCTOU 与世代绕过，机制未被上层兜底覆盖）</td><td>无</td></tr>
+  <tr data-sev="Medium"><td>网络音乐源</td><td>2 Medium / 2 Low</td><td>2 Medium 确认；1 Low 确认；1 Low「吞取消」机制说反剔除；预算项 1 个子点误报</td><td>Low −1</td></tr>
+  <tr data-sev="Medium"><td>UI 播放导入</td><td>3 Medium / 2 Low</td><td>2 Medium 确认；1 Medium 影响夸大降级（见 §5）；1 Low 确认；1 Low 作者刻意取舍剔除</td><td>Medium −1 / Low −1</td></tr>
+  <tr data-sev="Low"><td>UI 焦点 / 可视化</td><td>6 Medium / 1 Low</td><td>仅单轮深审（均 Medium/Low，未触发强制复核门槛）</td><td>无</td></tr>
+</table>
+<div class="note">
+  <b>四类误报的实际命中：</b>本轮复核命中「机制说反」2 处（吞取消、killProcess 统计因果）、「死代码/刻意取舍」1 处（字素簇 virama）、「影响夸大」1 处、
+  「条件写必然」类 0 处。没有命中「忽略上层 catch」——本轮各链的取消重抛整体是完整的。
+</div>
+
+<h2 id="s5">5. 降级与剔除明细（5 项）</h2>
+<table>
+  <tr><th>初审条目</th><th>处置</th><th>理由</th></tr>
+  <tr data-sev="Low"><td>MainActivity exit — 「onDestroy 不执行致时长丢失」</td><td>Medium → 影响降级</td><td>链条真实（stopService→killProcess 同栈，onDestroy 轮不到；finishActivePlay→recordEnded 调用链存在），但 recordEnded 只是 trySend 入 Channel，落盘靠 applicationScope 协程，强杀同样杀掉消费协程——因果不止「onDestroy 不执行」；且属后台年度统计、用户不可感知，进程强杀下 onDestroy 不可靠是 Android 固有语义。</td></tr>
+  <tr data-sev="Low"><td>SecondRoundFixGateTest M2 region 锚点</td><td>Medium → Low（L2）</td><td>锚确实失效、region 延到文件尾，但正确区间内三条判据已满足，属「正确绿」而非「误绿」，只是潜在脆弱性。</td></tr>
+  <tr data-sev="Low"><td>ShortTitleForCapsule virama / flag tag 截断</td><td>剔除</td><td>机制属实（不合并 virama 链、不含 tag 字符），但这是作者刻意取舍且 KDoc 已明示；英格兰 subdivision flag 在歌名/歌手场景几乎不现实，天城文为长尾，切半仅显示层一字偏差、无功能影响。</td></tr>
+  <tr data-sev="Low"><td>MetingApiService catch 吞 CancellationException</td><td>剔除</td><td>searchNativeFirst 的 withContext 退出会自行重抛，仅延迟响应；getPlaylist 块内纯阻塞 execute 不抛 CancellationException，取消靠 withContext 退出检查处理——「吞取消」机制说反。</td></tr>
+  <tr data-sev="Low"><td>封面 coerceIn(max &lt; min) 抛异常</td><td>剔除</td><td>常量固定为 400 &lt; 3000/6000，max 恒大于 min，该分支不可能触发。</td></tr>
+</table>
+
+<h2 id="s6">6. Strengths（跨子系统）</h2>
+<ul>
+  <li><b>取消/代际机制整体扎实</b>：单调 generation 取代布尔复位，消除双向竞态；唯一 loop 消费者保证串行；完整性校验（0 字节 / Content-Length）与 embed 前 marker 崩溃保护完整。</li>
+  <li><b>封面健康桶语义一致</b>：封面链与通用桶分离，设置页取两桶最差状态显示，与真实可用性一致；markFailure 用 CAS 并规避 API24 merge 坑。</li>
+  <li><b>歌词写回代际校验覆盖全部写回点</b>：loadStillCurrent() 在 9 处写回前调用，切歌后旧结果不再覆盖新歌。</li>
+  <li><b>退出路径「不卡」目标达成</b>：彻底移除阻塞式 disconnect await 与主线程 release()；补全改 coroutineScope + Semaphore(4) + AtomicInteger，首条超时不再卡 0/N。</li>
+  <li><b>字节序与 GLSL 正确</b>：matrixBuf / 海面顶点索引 / 森林缓冲均显式 nativeOrder；光照移除后 5 字段与 LIMITS 对齐，vec2 均 glUniform2f，未见参数错位或编译回归。</li>
+  <li><b>字素簇按 codePoint 步进</b>：无代理对越界，ZWJ / RI / Hangul Jamo 单测齐备；文本解析 range 在 stripNumbering 后的同一字符串上计算，偏移正确。</li>
+  <li><b>门禁整体带负向自证</b>：多数门禁有负样本；字节序扫描已扩至全 <code>visualizer/**</code>；<code>download_delete_partial</code> 双语齐全、占位符一致。</li>
+</ul>
+
+<h2 id="s7">7. 修复路线</h2>
+<table>
+  <tr><th>优先级</th><th>条目</th><th>说明</th></tr>
+  <tr data-sev="High"><td>P0 · 合入前必修</td><td>H1</td><td>退出门禁判据恒假，直接挡 CI；改判据并保留负样本。修完立即重跑该类。</td></tr>
+  <tr data-sev="Medium"><td>P0 · 用户可见</td><td>M1、M2</td><td>清空下载后复活的两个残余窗口。M2 是根（世代领取时机），M1 是落库段原子性，建议一并改并补并发门禁。</td></tr>
+  <tr data-sev="Medium"><td>P1 · 门禁有效性</td><td>M13、M14、L1、L2</td><td>三条门禁会误绿/挂起/负样本空心，修它们比修业务 bug 更优先——否则后续回归无防线。M14 顺带统一第三处 python 探测。</td></tr>
+  <tr data-sev="Medium"><td>P1 · 封面链</td><td>M3、M4</td><td>预算改成「先扣专辑预留再分配」；端点链绑 Call 取消 + ensureActive。二者叠加才能覆盖慢端点场景。</td></tr>
+  <tr data-sev="Medium"><td>P2 · 进度与交互</td><td>M5、M6、L5、M7、M8、M9、L6</td><td>补全重入/切歌单/单调、焦点抢焦与 BACK、禁用项聚焦、连接状态残留。按手感择机。</td></tr>
+  <tr data-sev="Medium"><td>P2 · 木屋恢复路径</td><td>M10、M11、M12</td><td>三条同根（injected 状态机依赖异步回调 + 固定上限），建议一次性改成页面回读 + generation 回调校验。</td></tr>
+  <tr data-sev="Low"><td>P3</td><td>L3、L4</td><td>songId 边界（需裁决）、健康桶 CAS 竞态，可随对应文件改动顺手修。</td></tr>
+</table>
+
+<div class="note ok">
+  <b>验证边界：</b>本报告全部结论来自<b>静态源码审阅</b>（含跨文件调用链与 grep 核对），未复跑编译与单测、未做真机验证。
+  H1 的「必误红」是从判据字符串与源码逐字对照推出的静态结论，建议以一次实际单测执行确认。
+  按项目既定规则，修复已有功能的问题<b>不升版本号</b>。
+</div>
+
+<footer>
+  NASMusicTV 独立复审报告 · 2026-12-20 · 范围 a92f6e9..当前工作树 · 6 子系统并行深审 + High/关键 Medium 独立复核 ·
+  终稿 21 项（1 High / 14 Medium / 6 Low），5 项降级或剔除 · 静态审阅，未复跑构建与真机。
+</footer>
+
+</div>
+<script>
+  const buttons = document.querySelectorAll('.filters button');
+  const items = document.querySelectorAll('.finding, table tr[data-sev]');
+  buttons.forEach(btn => btn.addEventListener('click', () => {
+    buttons.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const sev = btn.dataset.sev;
+    items.forEach(el => {
+      const show = (sev === 'all' || el.dataset.sev === sev);
+      if (el.classList.contains('finding')) el.style.display = show ? '' : 'none';
+      else el.style.display = show ? '' : 'none';
+    });
+  }));
+</script>
+</body>
+</html>

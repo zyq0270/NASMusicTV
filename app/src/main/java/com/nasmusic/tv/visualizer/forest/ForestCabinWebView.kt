@@ -19,7 +19,7 @@ import com.nasmusic.tv.visualizer.AudioFrame
 /**
  * 原型 HTML 的 WebView 宿主（E59「完全移植」路线，所有者 2026-12-18 裁决）。
  *
- * - 页面文件是 `assets/forest_cabin/index.html`，与 `docs/森林溪畔小木屋-threejs.html`
+ * - 页面文件是 `assets/forest_cabin/index.html`，与 `docs/archive/森林溪畔小木屋-threejs.html`
  *   **逐字节相同**；three.js 场景、材质、贴图、阴影、水面 shader 全是原型原件。
  * - 本类只做两件事：① 等 `window.__DIORAMA__` 就绪后注入一段**不改变场景结构**的
  *   rAF 驱动（音频调时间流速 / 太阳强度 / 灯光脉冲 + §3.2 极慢镜头环绕）；② 以
