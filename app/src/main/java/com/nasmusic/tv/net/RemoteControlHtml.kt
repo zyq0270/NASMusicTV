@@ -135,6 +135,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;b
 <script>
 const BASE = location.origin;
 var STR = $strJson;
+${NetPageToken.JS}
 var queueData = null;
 var voiceRecognition = null;
 var activeSearchController = null;
@@ -186,7 +187,7 @@ function fetchQueue() {
   // 触摸/拖拽期间跳过渲染：5s 轮询若重建队列 DOM，被拖拽元素会变成游离节点，
   // 导致长按拖拽中（未松手）移动状态失效或激活失败
   if (dragState) return;
-  fetch(BASE + '/api/queue')
+  fetch(apiUrl(BASE + '/api/queue'))
     .then(r => r.json())
     .then(data => {
       queueData = data;
@@ -235,7 +236,7 @@ function renderQueue(data) {
 
 // 播放指定歌曲
 function playAt(index) {
-  fetch(BASE + '/api/queue/play', {
+  fetch(apiUrl(BASE + '/api/queue/play'), {
     method: 'POST',
     body: JSON.stringify({index: index})
   }).then(r => r.json()).then(d => {
@@ -245,7 +246,7 @@ function playAt(index) {
 
 // 移动队列顺序
 function moveItem(from, to) {
-  fetch(BASE + '/api/queue/move', {
+  fetch(apiUrl(BASE + '/api/queue/move'), {
     method: 'POST',
     body: JSON.stringify({from: from, to: to})
   }).then(r => r.json()).then(d => {
@@ -354,7 +355,7 @@ function doSearch() {
 
   results.innerHTML = '<div class="loading">' + STR.searching + '</div>';
   var options = {signal: controller ? controller.signal : undefined};
-  fetch(BASE + '/api/search?q=' + encodeURIComponent(q), options)
+  fetch(apiUrl(BASE + '/api/search?q=' + encodeURIComponent(q)), options)
     .then(function(r) {
       return r.json().catch(function() { return {}; }).then(function(data) {
         if (!r.ok) throw {status: r.status, code: data && data.error};
@@ -427,7 +428,7 @@ function renderSearchItem(song) {
 
 // 加入队列
 function addToQueue(song) {
-  fetch(BASE + '/api/queue/add', {
+  fetch(apiUrl(BASE + '/api/queue/add'), {
     method: 'POST',
     body: JSON.stringify({song: song})
   }).then(r => r.json()).then(d => {
@@ -437,7 +438,7 @@ function addToQueue(song) {
 
 // 从队列删除歌曲
 function removeItem(index) {
-  fetch(BASE + '/api/queue/remove', {
+  fetch(apiUrl(BASE + '/api/queue/remove'), {
     method: 'POST',
     body: JSON.stringify({index: index})
   }).then(r => r.json()).then(d => {

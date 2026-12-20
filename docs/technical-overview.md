@@ -30733,3 +30733,20 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - 门禁：新增 `LocalServerPortsGateTest` 3 例（6 个主端口集中登记且与各 server 常量一致；各服务候选端口两两不相交——带「跨服务重复 / 服务内重复 / 非法端口」三条负向自证；5 个扫码弹窗源码必须先 start 再 buildUrl——带「URL 在前 / 缺 start」两条负向自证）；`PlaylistUploadPortFallbackTest` 的保留段谓词改取 `LocalServerPorts.allPrimaryPorts`，并断言候选端口来自总表专属段。
   - `CHANGELOG.md` v2.40.3 Fixed 补 1 条用户可感知描述。
 - **验证状态**：`python scripts/kotlin_comment_balance.py` 0 未配对；所有改动文件 LF（CRLF=0）；⛔ 编译/单测由所有者执行（`testDebugUnitTest` / `lintDebug` / `assembleRelease`），未操作设备、未 push/tag/release。
+
+### 10.474 2026-12-20 全量复审 9 项落地（v2.40.3 同版本十三次补丁，2026-12-20，版本号不升）
+
+- **上报**：所有者提供 `NASMusicTV-代码审查报告-2026-12-20-全量复审.html`（范围 `d866744` + 工作区改动，结论 High 1 / Medium 5 / Low 3），要求按报告修代码；随后追加「电视上导入歌单弹窗中没有二维码，也一起改掉」。
+- **改动（9 项发现 + 弹窗二维码）**：
+  - **P1 切音质状态源分裂**：`playSong` 命中同 id 队列项时把新 `Song` **同帧写回 `queue[existingIndex]`**（连同 `currentIndex` / `currentSong`）。旧实现只改 `currentSong`，任意 `onMediaItemTransition` 会用 `queue[currentIndex]` 把 `streamUrl` / `resolvedQuality` 覆盖回旧档位。
+  - **N1 搜索链取消保护**：`searchViaEndpoints` 与封面链同口径 —— 每端点前后 `ensureActive()`，`onCallCreated` 把阻塞 `Call` 绑定调用方 Job（取消即 `call.cancel()`），取消后不再打后续端点、不再误写 `markFailure`。
+  - **N2 洛雪验证链出站守卫**：`runL2` 拿到 URL 先过 `NetAddressGuard.rejectReasonForPlayback`；`LxUrlInspector` 改 `followRedirects(false)` + 逐跳解析 `Location`（≤5 跳），**每跳（含终址）**过守卫后才发 `Range` 请求并读 8 字节；同族 `HttpPlayabilityProbe` 的跟随客户端加 network interceptor 复核每一跳。
+  - **P2 分页原子快照**：`loadSongsNextPage` 改 `getActiveConnection()` 一次取 (adapter, config)，以 `backendType|baseUrl` 作为连接代际，写回前比对；`isLoading` 在 `launch` 前同步置位；合并改为基于实时 `_songsPaging.value` 的增量（同 id 去重），失败分支只清 `isLoading`，不再用旧 state 覆盖。
+  - **D1 扫码页 token 回传**：新增 `net/NetPageToken.kt`（`apiUrl(p)` 从 `location.search` 取 `t=` 并附加），注入歌单上传 / 文本输入 / 模型上传 / 服务器配置 / 手机遥控 5 个页面，全部 `fetch` / `xhr.open` 的 URL 改为 `apiUrl(...)` —— 彻底不依赖 Cookie（小米自带浏览器不给 IP 站点存 Cookie；同名 `auth` Cookie 跨端口互相覆盖）。备份页原有同名实现保持不动。
+  - **B1 字节序门禁**：`LighthouseUniformUploadGateTest` 走 `SourceText.stripComments`，判定抽成单一谓词 `missingByteOrder(src)`（谓词内部自己剥注释），正向扫描 / 负向自证 / 注释陷阱样本 / 正向样本共用；扫描窗口从「200 字符」改为「到语句结束（括号链 + 续行 `.`，上限 400）」。
+  - **N3 端点健康读侧加锁**：`MetingEndpointHealth.statusOf/isHealthy` 的到期清桶纳入 `stateLock`，与 `markFailure/markSuccess` 同一把锁，消除「刚写入的冷却被读侧删掉」的窄竞态。
+  - **U1 扫码输入失败可见**：`TextInputDialog` 服务启动失败时置 `serverStartFailed` 并渲染 `text_input_scan_unavailable`（中英各一条）。
+  - **B2 门禁判红对齐**：`DocParityGateTest` / `PrivateOverlayDriftGateTest` 的「找不到仓库根 / 找不到 Python」由静默 `return` 改为 `checkNotNull` 判红（与 `GiteePrimaryGateTest` 同口径；「没有私有分支 ref」仍由脚本退出码 2 走不适用跳过）。
+  - **歌单弹窗二维码**：`PlaylistImportUploadDialog` 的位图生成改为随 `serverUrl` 触发的 `LaunchedEffect`（失败重试一次、失败渲染 `playlist_upload_qr_failed`），URL 行移出 `qrBitmap` 分支**始终可见可点**；不再出现「状态停在等待上传、二维码区空白」。
+  - 门禁：新增 `net/NetPageTokenGateTest`（扫 `net/` 全部源码，`fetch(` 后直接跟引号 / `.open('METHOD','/…'` 即判红；负向两条 + 正向两条自证；并断言每页都注入 helper）。
+- **验证状态**：`:app:compileDebugKotlin` / `:app:assembleRelease` BUILD SUCCESSFUL（⚠️ `--offline` 下 release 变体缺 artifact 会报一批「Unresolved reference」，去掉 `--offline` 即正常）；`:app:testDebugUnitTest` 4095 例中 `LighthouseUniformUploadGateTest` 曾因谓词未剥注释失败（已修）与 `DocParityGateTest`（两分支 docs 未同步，本次已同步）失败，其余全绿；门禁定向复跑通过。⛔ 未操作设备、未 push/tag/release；⚠️ 电视歌单弹窗二维码现场未复现定性（弹窗已补失败原因与常显地址，需装新包看提示文案或 `PlaylistImportUploadDialog` 日志）。

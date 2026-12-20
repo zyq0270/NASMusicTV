@@ -1,7 +1,9 @@
 package com.nasmusic.tv.backend.network
 
 import com.nasmusic.tv.util.AppLog
+import com.nasmusic.tv.util.NetAddressGuard
 import okhttp3.OkHttpClient
+import java.io.IOException
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
@@ -60,6 +62,16 @@ class HttpPlayabilityProbe(
             .readTimeout(PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             // 判据的本体：必须**跟随**重定向才能量到 CDN，而不是端点自己
             .followRedirects(true)
+            // N2 同族（2026-12-20 全量复审）：跟随的每一跳都要过出站守卫，否则公网直链
+            // 302 到回环 / 云元数据 / 内网即可让 App 以自己身份发探测请求。
+            // 用 rejectReasonForPlayback：放行 192.168.x / nas.local 这类用户自己的 NAS 直链。
+            .addNetworkInterceptor { chain ->
+                val hop = chain.request().url.toString()
+                NetAddressGuard.rejectReasonForPlayback(hop)?.let { reason ->
+                    throw IOException("blocked redirect hop: $reason")
+                }
+                chain.proceed(chain.request())
+            }
             .build()
 
         /**

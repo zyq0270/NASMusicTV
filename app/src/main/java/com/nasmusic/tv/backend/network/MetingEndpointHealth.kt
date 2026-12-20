@@ -52,7 +52,9 @@ internal class MetingEndpointHealth(
      *
      * @param coverPurpose true ⇒ 查封面链独立桶（M2：封面链冷却时徽标不再显示「正常」）
      */
-    fun statusOf(endpoint: String, coverPurpose: Boolean = false): Status {
+    fun statusOf(endpoint: String, coverPurpose: Boolean = false): Status = synchronized(stateLock) {
+        // N3（2026-12-20 全量复审）：到期清桶必须在 stateLock 内。旧实现在锁外 remove，
+        // 与 markFailure 的 CAS 并发时可删掉刚写入的冷却/streak ⇒ 本应冷却 5 分钟的端点继续被重试。
         val s = streakOf(coverPurpose)
         val c = cooldownOf(coverPurpose)
         val until = c[endpoint]
@@ -62,17 +64,18 @@ internal class MetingEndpointHealth(
             s.remove(endpoint)
             return Status.HEALTHY
         }
-        return if ((s[endpoint] ?: 0) > 0) Status.DEGRADED else Status.HEALTHY
+        if ((s[endpoint] ?: 0) > 0) Status.DEGRADED else Status.HEALTHY
     }
 
-    fun isHealthy(endpoint: String, coverPurpose: Boolean = false): Boolean {
+    fun isHealthy(endpoint: String, coverPurpose: Boolean = false): Boolean = synchronized(stateLock) {
+        // N3：同上 —— 读侧清桶与写侧 markFailure/markSuccess 共用同一把锁。
         val s = streakOf(coverPurpose)
         val c = cooldownOf(coverPurpose)
         val until = c[endpoint] ?: return true
         if (clock() < until) return false
         c.remove(endpoint)
         s.remove(endpoint)
-        return true
+        true
     }
 
     fun markFailure(endpoint: String, coverPurpose: Boolean = false) = synchronized(stateLock) {

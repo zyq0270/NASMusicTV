@@ -186,10 +186,11 @@ button:active{transform:scale(.98);background:#c73e54}
 </div>
 <p class="hint">${context.getString(R.string.local_input_hint)}</p>
 <script>
+${NetPageToken.JS}
 function send(){
   var t=document.getElementById('t').value;
   if(!t.trim())return;
-  fetch('/submit',{method:'POST',body:t})
+  fetch(apiUrl('/submit'),{method:'POST',body:t})
     .then(function(r){return r.json()})
     .then(function(d){
       if(d.ok){

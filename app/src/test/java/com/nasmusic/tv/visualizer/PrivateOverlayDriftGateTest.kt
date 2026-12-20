@@ -80,8 +80,11 @@ class PrivateOverlayDriftGateTest {
 
     @Test
     fun 覆盖层与隐藏分支源码不得漂移() {
-        val root = repoRoot() ?: return          // 找不到脚本（异常环境）⇒ 跳过
-        val py = pythonCommand() ?: return       // 没有 python（CI 的某些 runner）⇒ 跳过
+        // B2（2026-12-20 全量复审）：探测失败判红，与 GiteePrimaryGateTest 同口径
+        // （覆盖层漂移不能因「探测不到 python」被静默跳过）。
+        // 「没有私有分支 ref」不是探测失败：脚本退出码 2，本测试仍按不适用跳过。
+        val root = checkNotNull(repoRoot()) { "找不到仓库根，覆盖层漂移门禁不能静默跳过" }
+        val py = checkNotNull(pythonCommand()) { "找不到 Python，覆盖层漂移门禁不能静默跳过" }
 
         val proc = try {
             ProcessBuilder(py, "scripts/sync_private_overlay.py", "--check")

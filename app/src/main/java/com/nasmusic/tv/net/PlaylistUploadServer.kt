@@ -178,6 +178,7 @@ input[type=file]{width:100%;padding:10px;font-size:14px;background:#0a0a23;borde
 
 <script>
 var STR = $strJson;
+${NetPageToken.JS}
 function uploadPlaylist(){
   var input=document.getElementById('fileInput');
   var btn=document.getElementById('uploadBtn');
@@ -192,7 +193,7 @@ function uploadPlaylist(){
   var reader=new FileReader();
   reader.onload=function(){
     var blob=new Blob([reader.result]);
-    fetch('/api/upload?name='+encodeURIComponent(file.name),{method:'POST',body:blob})
+    fetch(apiUrl('/api/upload?name='+encodeURIComponent(file.name)),{method:'POST',body:blob})
       .then(function(r){return r.json()})
       .then(function(d){
         if(d.ok){

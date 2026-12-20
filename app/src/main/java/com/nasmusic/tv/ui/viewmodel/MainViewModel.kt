@@ -2687,11 +2687,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
             AppLog.d("NASMusic", "loadSongsNextPage: NAS 已关闭，跳过请求")
             return
         }
+        // P2（2026-12-20 全量复审）：分页必须与「请求发出时的连接」绑定。旧实现用
+        // getAdapter() + 协程外捕获的 state：请求在途期间换服，旧适配器返回的批次会用旧
+        // state.songs 整体覆盖新服务器的分页态（totalCount/currentPage 也是旧服口径）。
+        // 一次原子取 (adapter, config)；isLoading 在 launch **前**同步置位，两次快速触底
+        // 不会双发同一 offset。
+        val connection = backendRegistry.getActiveConnection() ?: return
+        val adapter = connection.first
+        val connectionKey = connection.second.backendType + "|" + connection.second.baseUrl
         val state = _songsPaging.value
         if (state.isLoading || !state.hasMore || _isBackgroundLoadingAll.get()) return
+        _songsPaging.value = state.copy(isLoading = true)
         viewModelScope.launch {
-            val adapter = backendRegistry.getAdapter() ?: return@launch
-            _songsPaging.value = state.copy(isLoading = true)
             try {
                 val offset = state.songs.size
                 val batch = adapter.getSongs(pageSize, offset)
@@ -2699,6 +2706,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
                 if (!sourceVisibility.isVisible(MusicSourceType.NAS)) {
                     _songsPaging.value = _songsPaging.value.copy(isLoading = false)
                     AppLog.d("NASMusic", "loadSongsNextPage: NAS 已关闭，丢弃在途结果")
+                    return@launch
+                }
+                // P2：换服/换后端后旧服务器的批次一律丢弃，不能写回新服务器的分页态。
+                val activeKey = backendRegistry.getActiveConnection()
+                    ?.second?.let { it.backendType + "|" + it.baseUrl }
+                if (activeKey != connectionKey) {
+                    _songsPaging.value = _songsPaging.value.copy(isLoading = false)
+                    AppLog.d("NASMusic", "loadSongsNextPage: 连接已切换，丢弃在途分页结果")
                     return@launch
                 }
                 val totalCount = if (state.totalCount == 0) adapter.getSongsTotalCount() else state.totalCount
@@ -2712,12 +2727,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
                     parseFailedFallback = getApplication<Application>()
                         .getString(R.string.library_songs_parse_failed)
                 )
+                // P2：以实时值做增量合并 —— 在途期间列表若被重置/刷新，不能拿旧 state.songs 覆盖；
+                // 同 id 去重，避免并发失效时的重复行。
+                val live = _songsPaging.value
+                val baseSongs = if (live.songs.size >= state.songs.size) live.songs else state.songs
+                val existingIds = baseSongs.mapTo(HashSet()) { it.id }
                 val newState = SongsPagingState(
-                    songs = state.songs + batch,
+                    songs = baseSongs + batch.filter { it.id !in existingIds },
                     totalCount = totalCount,
                     isLoading = false,
                     hasMore = batch.size == pageSize,
-                    currentPage = state.currentPage + 1,
+                    currentPage = live.currentPage + 1,
                     error = loadError
                 )
                 _songsPaging.value = newState
@@ -2732,7 +2752,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
                 AppLog.e("NASMusic", "loadSongsNextPage failed", e)
-                _songsPaging.value = state.copy(isLoading = false, error = e.message?.take(120))
+                // 失败只清 isLoading，不能拿旧 state 覆盖（期间可能已重置/换服）
+                _songsPaging.value = _songsPaging.value.copy(isLoading = false, error = e.message?.take(120))
                 showError(getApplication<Application>().getString(R.string.load_songs_error, e.message?.take(50)))
             }
         }

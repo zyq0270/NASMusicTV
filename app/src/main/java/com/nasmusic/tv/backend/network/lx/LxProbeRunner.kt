@@ -1,6 +1,7 @@
 package com.nasmusic.tv.backend.network.lx
 
 import com.nasmusic.tv.util.AppLog
+import com.nasmusic.tv.util.NetAddressGuard
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -249,6 +250,13 @@ internal class LxProbeRunner(
             url.contains("undefined") || url.contains("null")
         ) {
             return LxL2.Error(LxFailReason.BAD_URL, url.take(200))
+        }
+        // N2（2026-12-20 全量复审）：脚本给的直链是远端不可信内容，进 L3 前必须过出站守卫，
+        // 否则 inspector 会以 App 身份向 127.0.0.1 / 169.254.169.254 / 内网发请求
+        // （与播放链 LxPlayUrlEnhancer 同口径：放行 192.168.x / nas.local 直链）。
+        NetAddressGuard.rejectReasonForPlayback(url)?.let { reason ->
+            AppLog.w("LxProbe", "runL2 拒绝直链：$reason")
+            return LxL2.Error(LxFailReason.BAD_URL, reason)
         }
         return LxL2.Url(url)
     }

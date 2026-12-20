@@ -184,6 +184,7 @@ button:disabled{background:#555;color:#999}
 <div class="status" id="status"></div>
 </div>
 <script>
+${NetPageToken.JS}
 function submitConfig(){
   var btn=document.getElementById('submitBtn');
   var st=document.getElementById('status');
@@ -197,7 +198,7 @@ function submitConfig(){
   if(!payload.baseUrl){show('${context.getString(R.string.cfg_web_js_url_required)}','err');return;}
   btn.disabled=true;
   show('${context.getString(R.string.cfg_web_js_sending)}','');
-  fetch('/api/config',{method:'POST',body:JSON.stringify(payload)})
+  fetch(apiUrl('/api/config'),{method:'POST',body:JSON.stringify(payload)})
     .then(function(r){return r.json()})
     .then(function(d){
       show(d.message||'${context.getString(R.string.cfg_web_js_done)}', d.ok?'ok':'err');

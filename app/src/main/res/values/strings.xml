@@ -796,6 +796,7 @@
     <string name="playlist_upload_waiting">等待手机上传歌单文件</string>
     <string name="playlist_upload_start_failed">服务器启动失败（端口被占）</string>
     <string name="playlist_upload_no_ip">无法获取网络 IP，请检查 Wi-Fi 连接</string>
+    <string name="playlist_upload_qr_failed">二维码生成失败，请在手机浏览器输入下方地址</string>
     <string name="playlist_unrecognized_entries">未识别到可导入的歌曲条目</string>
 
     <!-- Queue -->
@@ -934,6 +935,7 @@
     <string name="text_input_history_top">热门</string>
     <string name="text_input_scan_code">扫码输入</string>
     <string name="text_input_scan_phone_hint">扫码用手机输入</string>
+    <string name="text_input_scan_unavailable">扫码输入暂不可用（端口被占），请用键盘输入</string>
     <string name="text_input_phone_search">手机浏览器打开</string>
 
     <!-- Lyrics Settings Dialog -->

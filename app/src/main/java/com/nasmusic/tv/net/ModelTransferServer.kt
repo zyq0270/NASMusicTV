@@ -395,6 +395,7 @@ ${context.getString(R.string.html_model_download_link)}
 
 <script>
 var STR = $strJson;
+${NetPageToken.JS}
 var fileInput=document.getElementById('fileInput');
 var uploadBtn=document.getElementById('uploadBtn');
 fileInput.addEventListener('change',function(){
@@ -416,7 +417,7 @@ function uploadModel(){
   formData.append('file',file,file.name);
 
   var xhr=new XMLHttpRequest();
-  xhr.open('POST','/api/upload',true);
+  xhr.open('POST',apiUrl('/api/upload'),true);
   xhr.timeout=300000; // 5分钟超时
 
   xhr.upload.onprogress=function(e){
@@ -466,7 +467,7 @@ function uploadModel(){
 }
 
 function refreshStatus(){
-  fetch('/api/status')
+  fetch(apiUrl('/api/status'))
     .then(function(r){return r.json()})
     .then(function(d){
       document.getElementById('modelStatus').textContent=d.exists?STR.statusExist:STR.statusNotExist;

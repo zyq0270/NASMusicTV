@@ -2,6 +2,7 @@ package com.nasmusic.tv.backend.network.lx
 
 import com.nasmusic.tv.backend.network.HttpPlayabilityProbe
 import com.nasmusic.tv.backend.network.Playability
+import com.nasmusic.tv.util.NetAddressGuard
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -20,16 +21,50 @@ internal open class LxUrlInspector(
 
     /** `open` 只为单测注入假 L3（T21 要求「不打网络」），线上只有一个实现 */
     open fun inspect(url: String): LxL3 = try {
-        val request = Request.Builder().url(url).header("Range", "bytes=0-511").build()
-        client.newCall(request).execute().use { response ->
-            // 只要前 8 个字节就能判魔数；⛔ 绝不把整首拉下来（§9.3 带宽预算）
-            val bytes = ByteArray(MAGIC_BYTES.toInt())
-            val read = runCatching {
-                response.body?.source()?.read(bytes, 0, MAGIC_BYTES.toInt()) ?: -1
-            }.getOrDefault(-1)
-            val magic = if (read > 0) LxMagic.detect(bytes.copyOf(read)) else null
-            judgeL3(response.code, response.header("Content-Type"), magic)
+        // N2（2026-12-20 全量复审）：⛔ 不能交给 OkHttp 自动跟随重定向 —— 脚本给的直链
+        // 302 到 127.0.0.1 / 169.254.169.254 / 内网时，终址不受守卫，照样会带 Range 发
+        // 请求并读回前 8 字节（出站守卫被重定向绕过）。改为 followRedirects(false) 逐跳解析
+        // Location，每跳（含终址）过 NetAddressGuard 后才发请求。
+        var target = url
+        var hops = 0
+        var verdict: LxL3? = null
+        while (verdict == null) {
+            NetAddressGuard.rejectReasonForPlayback(target)?.let { reason ->
+                return LxL3.Error(LxFailReason.BAD_URL, "出站地址被拒绝：$reason")
+            }
+            val request = Request.Builder().url(target).header("Range", "bytes=0-511").build()
+            val next: String? = client.newCall(request).execute().use { response ->
+                if (response.isRedirect) {
+                    val location = response.header("Location")
+                    if (location.isNullOrBlank()) {
+                        verdict = LxL3.Error(LxFailReason.BAD_URL, "重定向缺少 Location")
+                        return@use null
+                    }
+                    val resolved = response.request.url.resolve(location)?.toString()
+                    if (resolved == null) {
+                        verdict = LxL3.Error(LxFailReason.BAD_URL, "重定向目标不合法")
+                    }
+                    resolved
+                } else {
+                    // 只要前 8 个字节就能判魔数；⛔ 绝不把整首拉下来（§9.3 带宽预算）
+                    val bytes = ByteArray(MAGIC_BYTES.toInt())
+                    val read = runCatching {
+                        response.body?.source()?.read(bytes, 0, MAGIC_BYTES.toInt()) ?: -1
+                    }.getOrDefault(-1)
+                    val magic = if (read > 0) LxMagic.detect(bytes.copyOf(read)) else null
+                    verdict = judgeL3(response.code, response.header("Content-Type"), magic)
+                    null
+                }
+            }
+            if (next != null) {
+                if (hops >= MAX_REDIRECTS) {
+                    return LxL3.Error(LxFailReason.BAD_URL, "重定向超过 $MAX_REDIRECTS 跳")
+                }
+                hops++
+                target = next
+            }
         }
+        verdict ?: LxL3.Error(LxFailReason.TIMEOUT, null)
     } catch (e: Exception) {
         LxL3.Error(LxFailReason.TIMEOUT, "${e.javaClass.simpleName}: ${e.message}")
     }
@@ -37,13 +72,16 @@ internal open class LxUrlInspector(
     private companion object {
         const val MAGIC_BYTES = 8L
         const val TIMEOUT_MS = 3_000L
+        /** 逐跳守卫的最大重定向跳数（对齐常见浏览器的 5 跳） */
+        const val MAX_REDIRECTS = 5
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .dispatcher(com.nasmusic.tv.backend.BackendRegistry.sharedDispatcher)
             .connectionPool(com.nasmusic.tv.backend.BackendRegistry.sharedConnectionPool)
             .connectTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            // 必须跟到 CDN 才量得到真实响应（端点自己往往只回 302）
-            .followRedirects(true)
+            // ⛔ 关闭自动跟随：CDN 一跳由 inspect() 自己逐跳解析并守卫（N2）。
+            // 旧实现 followRedirects(true) 直接跟到终址，终址不过守卫。
+            .followRedirects(false)
             .build()
     }
 }

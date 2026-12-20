@@ -163,6 +163,9 @@ fun TextInputDialog(
     // QR 扫码输入状态
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var serverUrl by remember { mutableStateOf<String?>(null) }
+    // U1（2026-12-20 全量复审）：启动失败此前只写日志 —— 二维码面板消失但没有任何说明，
+    // 电视用户无从判断。与 BackupTransferDialog / PlaylistImportUploadDialog 同口径补用户可见状态。
+    var serverStartFailed by remember { mutableStateOf(false) }
     var qrText by remember { mutableStateOf<String?>(null) }
     val server = remember { LocalInputServer(context) }
     val qrScope = rememberCoroutineScope()
@@ -203,6 +206,7 @@ fun TextInputDialog(
                     }
                 } else {
                     AppLog.e("TextInputDialog", "local input server start failed on all candidate ports")
+                    serverStartFailed = true
                 }
             }
         }
@@ -583,6 +587,15 @@ fun TextInputDialog(
                             textInputQrPanel(Modifier.width(180.dp))
                         }
                     }
+                }
+                // U1：扫码服务起不来时给出可见说明（否则二维码面板只是「不见了」）
+                if (effectiveShowQrCode && serverStartFailed) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.text_input_scan_unavailable),
+                        color = NasMusicColors.Warning,
+                        fontSize = FontSize.small()
+                    )
                 }
             }
         }

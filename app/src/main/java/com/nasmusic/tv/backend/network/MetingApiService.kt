@@ -296,9 +296,18 @@ class MetingApiService(
         val endpoints = buildEndpointFallbackOrder(currentBase)
         AppLog.d(DIAG, "search: endpoint fallback order=${endpoints.map { it.take(40) }}")
 
+        // N1（2026-12-20 全量复审）：与封面链同口径的取消保护。阻塞 call.execute() 不响应
+        // 协程取消，此前普通搜索链（快速改词触发 networkSearchJob.cancel()）取消后仍会继续
+        // 打后续端点，并把取消误记成 markFailure（连败 3 次 ⇒ 端点被冷却 5 分钟）。
+        val job = currentCoroutineContext()[kotlinx.coroutines.Job]
         for ((index, endpoint) in endpoints.withIndex()) {
+            job?.ensureActive()
             AppLog.d(DIAG, "search: trying endpoint[$index]='${endpoint.take(60)}'")
-            val outcome = searchWithEndpoint(keyword, endpoint)
+            val outcome = searchWithEndpoint(keyword, endpoint) { call ->
+                job?.invokeOnCompletion { call.cancel() }
+            }
+            // 结果回来后再验一次取消，避免过期响应继续写健康桶
+            job?.ensureActive()
             if (outcome.songs.isNotEmpty()) {
                 endpointHealth.markSuccess(endpoint)
                 AppLog.d(DIAG, "search: endpoint[$index] returned ${outcome.songs.size} songs, success")

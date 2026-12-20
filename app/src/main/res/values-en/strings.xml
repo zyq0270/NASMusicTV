@@ -885,6 +885,7 @@
     <string name="text_input_history_top">Popular</string>
     <string name="text_input_scan_code">Scan Code</string>
     <string name="text_input_scan_phone_hint">Scan to input from phone</string>
+    <string name="text_input_scan_unavailable">Scan input unavailable (ports busy). Please type instead.</string>
     <string name="text_input_phone_search">Open in phone browser</string>
 
     <!-- Lyrics Settings Dialog -->
@@ -1392,6 +1393,7 @@
     <string name="playlist_upload_waiting">Waiting for phone to upload playlist file</string>
     <string name="playlist_upload_start_failed">Server start failed (port in use)</string>
     <string name="playlist_upload_no_ip">Cannot get network IP, please check Wi-Fi</string>
+    <string name="playlist_upload_qr_failed">QR code failed to generate. Open the URL below on your phone.</string>
     <string name="playlist_unrecognized_entries">No importable song entries found</string>
     <!-- PlaylistUploadServer HTML page -->
     <string name="html_playlist_title">NAS Music TV Playlist Import</string>

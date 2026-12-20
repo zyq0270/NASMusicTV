@@ -49,8 +49,11 @@ class DocParityGateTest {
 
     @Test
     fun 两分支文档必须逐字节一致() {
-        val root = repoRoot() ?: return          // 找不到脚本（异常环境）⇒ 跳过
-        val py = pythonCommand() ?: return       // 没有 python（CI 的某些 runner）⇒ 跳过
+        // B2（2026-12-20 全量复审）：探测失败必须判红，与 GiteePrimaryGateTest 同口径。
+        // 旧写法「探测不到就 return」让 PATH 里 python 是 WindowsApps 占位符的环境静默跳过 ⇒
+        // 文档漂移照样 CI 全绿。（「没有私有分支 ref」不是探测失败：脚本退出码 2，仍按不适用跳过。）
+        val root = checkNotNull(repoRoot()) { "找不到仓库根，文档一致性门禁不能静默跳过" }
+        val py = checkNotNull(pythonCommand()) { "找不到 Python，文档一致性门禁不能静默跳过" }
 
         val proc = try {
             ProcessBuilder(py, "scripts/check_doc_parity.py", "--check")

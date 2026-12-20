@@ -1,5 +1,6 @@
 package com.nasmusic.tv.visualizer.lighthouse
 
+import com.nasmusic.tv.testutil.SourceText
 import com.nasmusic.tv.visualizer.lighthouse.glsl.LighthouseShaders
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -212,19 +213,11 @@ class LighthouseUniformUploadGateTest {
         assertTrue("visualizer/** 下应有 Kotlin 源（门槛可能已过期）", files.isNotEmpty())
         var allocateDirectHits = 0
         val bad = files.flatMap { f ->
-            val src = f.readText()
-            var idx = src.indexOf("allocateDirect(")
-            val hits = mutableListOf<String>()
-            while (idx >= 0) {
-                allocateDirectHits++
-                val window = src.substring(idx, (idx + 200).coerceAtMost(src.length))
-                if (!window.contains("nativeOrder()")) {
-                    val line = window.lineSequence().firstOrNull()?.trim().orEmpty()
-                    hits += "${f.name}: $line"
-                }
-                idx = src.indexOf("allocateDirect(", idx + 1)
-            }
-            hits
+            // B1（2026-12-20 全量复审）：必须先剥注释。提醒式注释 `// 记得 order(nativeOrder())`
+            // 落在扫描窗口内会让缺 order 的代码假通过 —— 这正是 d866744 修复的真实事故形态。
+            val src = SourceText.stripComments(f.readText())
+            allocateDirectHits += countOccurrences(src, "allocateDirect(")
+            missingByteOrder(src).map { snippet -> "${f.name}: $snippet" }
         }
         assertTrue(
             "visualizer/** 下未发现 allocateDirect(...)：扫描门槛可能已过期或被改名绕过",
@@ -235,10 +228,73 @@ class LighthouseUniformUploadGateTest {
                 bad.joinToString("\n"),
             bad.isEmpty(),
         )
+        // 负向自证：与正向**同一谓词**（B1：旧实现正向用 200 字符窗口、负向用「到串尾」，口径不一）
         val negative = "val b = ByteBuffer.allocateDirect(16).asFloatBuffer()"
-        val negativeBad = negative.contains("allocateDirect(") &&
-            !negative.substring(negative.indexOf("allocateDirect(")).contains("nativeOrder()")
-        assertTrue("负向自证失败：缺 nativeOrder 的样本未被识别", negativeBad)
+        assertTrue(
+            "负向自证失败：缺 nativeOrder 的样本未被识别",
+            missingByteOrder(negative).isNotEmpty(),
+        )
+        // 注释陷阱：代码缺 order，注释里写了 nativeOrder ⇒ 仍必须判红
+        val commentTrap =
+            "val b = ByteBuffer.allocateDirect(16).asFloatBuffer() // 记得 order(nativeOrder())"
+        assertTrue(
+            "负向自证失败：注释中的 nativeOrder 让缺 order 的样本假通过",
+            missingByteOrder(commentTrap).isNotEmpty(),
+        )
+        // 正向样本：真的写了 order 不得误红
+        val positive =
+            "val b = ByteBuffer.allocateDirect(16).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()"
+        assertTrue("正向样本被误判：${missingByteOrder(positive)}", missingByteOrder(positive).isEmpty())
+    }
+
+    /**
+     * 单一谓词（B1）：返回「缺 `.order(...nativeOrder()...)` 的 allocateDirect 语句」片段。
+     *
+     * ⚠️ 正向扫描、负向自证、正向样本三条断言共用本函数，避免旧实现那种「正负向喂不同谓词」的假通过。
+     * 传入原始源码即可：本函数先 [SourceText.stripComments] 再判定。
+     */
+    private fun missingByteOrder(src: String): List<String> {
+        // ⚠️ 谓词内部自己剥注释：正向扫描、负向自证、注释陷阱样本都喂**原始源码**，
+        // 三条断言口径才能真正一致（否则注释陷阱样本仍会假通过）。
+        val code = SourceText.stripComments(src)
+        val hits = mutableListOf<String>()
+        var idx = code.indexOf("allocateDirect(")
+        while (idx >= 0) {
+            val statement = allocateDirectStatement(code, idx)
+            if (!statement.contains("nativeOrder")) {
+                hits += statement.lineSequence().firstOrNull()?.trim().orEmpty()
+            }
+            idx = code.indexOf("allocateDirect(", idx + 1)
+        }
+        return hits
+    }
+
+    /**
+     * 取 `allocateDirect(` 起的那条语句：链式调用常跨行（`.order(...)` 在下一行），
+     * 因此一直取到「换行后首个非空白字符不是 `.`」处，上限 400 字符。
+     */
+    private fun allocateDirectStatement(code: String, start: Int): String {
+        var i = start
+        val limit = (start + 400).coerceAtMost(code.length)
+        while (i < limit) {
+            if (code[i] == '\n') {
+                var j = i + 1
+                while (j < code.length && (code[j] == ' ' || code[j] == '\t')) j++
+                if (j >= code.length || code[j] != '.') return code.substring(start, i)
+            }
+            i++
+        }
+        return code.substring(start, limit)
+    }
+
+    private fun countOccurrences(src: String, token: String): Int {
+        var count = 0
+        var idx = src.indexOf(token)
+        while (idx >= 0) {
+            count++
+            idx = src.indexOf(token, idx + 1)
+        }
+        return count
     }
 
     private fun repoVisualizerDirs(): List<File> {

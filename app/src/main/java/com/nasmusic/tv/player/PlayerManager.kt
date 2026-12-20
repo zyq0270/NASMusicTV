@@ -1119,8 +1119,16 @@ class PlayerManager(private val applicationContext: Context) {
         // 命中后先 replaceMediaItem 换上新 URL，否则新档位不生效。
         val existingIndex = _playerState.value.queue.indexOfFirst { it.id == song.id }
         if (existingIndex >= 0) {
-            // T3：三元组同帧发布（索引 + 当前歌曲）
-            _playerState.update { it.copy(currentIndex = existingIndex, currentSong = song) }
+            // T3：三元组同帧发布（队列项 + 索引 + 当前歌曲）。
+            // P1（2026-12-20 全量复审）：只改 currentSong 会让 queue[existingIndex] 留在旧档位，
+            // 随后任意 transition 走 updateCurrentSongFromPlayer 用 queue[currentIndex] 把
+            // 新档位（streamUrl/resolvedQuality）覆盖回旧值 ⇒ 音质徽标回退、后续切歌用旧 URL。
+            // 必须把 song 写回队列同一帧，保持 currentSong === queue[currentIndex] 契约。
+            _playerState.update { st ->
+                val newQueue = st.queue.toMutableList()
+                if (existingIndex in newQueue.indices) newQueue[existingIndex] = song
+                st.copy(queue = newQueue, currentIndex = existingIndex, currentSong = song)
+            }
             try {
                 p.replaceMediaItem(existingIndex, buildMediaItem(song, streamUrl))
                 p.seekTo(existingIndex, 0)

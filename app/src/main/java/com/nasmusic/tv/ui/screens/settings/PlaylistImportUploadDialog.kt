@@ -20,10 +20,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,7 +49,6 @@ import com.nasmusic.tv.util.LinkUtils
 import com.nasmusic.tv.util.NetworkUtils
 import com.nasmusic.tv.util.QrCodeGenerator
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.nasmusic.tv.ui.theme.FlatShape
 import com.nasmusic.tv.ui.theme.FlatSpace
@@ -74,12 +73,11 @@ fun PlaylistImportUploadDialog(
 ) {
     val context = LocalContext.current
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var qrFailed by remember { mutableStateOf(false) }
     var serverUrl by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf(context.getString(R.string.playlist_upload_starting)) }
     val server = remember { PlaylistUploadServer(context, onFileReceived) }
     val closeFocusRequester = remember { FocusRequester() }
-    // C27 / N09：二维码生成协程作用域
-    val qrScope = rememberCoroutineScope()
 
     // 启动/停止服务器
     DisposableEffect(Unit) {
@@ -101,10 +99,6 @@ fun PlaylistImportUploadDialog(
                 // 日志不记 token，只记地址与端口
                 AppLog.i("PlaylistImportUploadDialog", "server started at ${url.substringBefore("?")}")
                 serverUrl = url
-                qrScope.launch(Dispatchers.Default) {
-                    val bmp = QrCodeGenerator.generateQrBitmap(url, 360)
-                    withContext(Dispatchers.Main) { qrBitmap = bmp }
-                }
             } else {
                 AppLog.e("PlaylistImportUploadDialog", "server start failed on all candidate ports")
             }
@@ -115,6 +109,24 @@ fun PlaylistImportUploadDialog(
         onDispose {
             server.stop()
         }
+    }
+
+    // r10（2026-12-20 用户反馈「电视上导入歌单弹窗没有二维码」）：位图生成改成随 serverUrl 触发的
+    // LaunchedEffect —— 失败重试一次，仍失败则给出**可见原因**。旧实现只在 DisposableEffect 里
+    // 发射一次，任何失败（含 zxing 异常）都会让弹窗只剩「等待手机上传歌单文件」、二维码区空白，
+    // 用户看到的就是「没有二维码」。
+    LaunchedEffect(serverUrl) {
+        val url = serverUrl ?: return@LaunchedEffect
+        var bmp: Bitmap? = null
+        repeat(2) { attempt ->
+            if (bmp == null) {
+                bmp = withContext(Dispatchers.Default) { QrCodeGenerator.generateQrBitmap(url, 360) }
+                if (bmp == null) AppLog.w("PlaylistImportUploadDialog", "QR bitmap attempt ${attempt + 1} failed")
+            }
+        }
+        qrBitmap = bmp
+        qrFailed = bmp == null
+        if (bmp == null) AppLog.e("PlaylistImportUploadDialog", "QR bitmap generation failed")
     }
 
     Dialog(
@@ -169,32 +181,32 @@ fun PlaylistImportUploadDialog(
                         color = NasMusicColors.TextSecondary,
                         fontSize = FontSize.body()
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    serverUrl?.let { url ->
-                        // URL 可点击：直接打开浏览器访问上传页（手机端便捷操作）
-                        FocusableSurface(
-                            onClick = { LinkUtils.openInBrowser(context, url) },
-                            shape = FlatShape.xs,
-                            animationDurationMs = FlatMotion.QUICK,
-                            contentColor = NasMusicColors.Primary,
-                            ) {
-                            Text(
-                                text = url,
-                                color = NasMusicColors.Primary,
-                                fontSize = FontSize.small(),
-                                modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s1)
-                            )
-                        }
-                    }
                 } ?: run {
-                    // 无 QR 时显示状态
+                    // 无 QR 时显示状态（r10：二维码生成失败要说清原因，不能只显示「等待上传」）
                     Spacer(modifier = Modifier.height(40.dp))
                     Text(
-                        text = status,
+                        text = if (qrFailed) stringResource(R.string.playlist_upload_qr_failed) else status,
                         color = NasMusicColors.Warning,
                         fontSize = FontSize.button()
                     )
                     Spacer(modifier = Modifier.height(40.dp))
+                }
+                // 地址始终可见（二维码未生成时也能在手机浏览器手输；token 已含在 URL 里）
+                serverUrl?.let { url ->
+                    Spacer(modifier = Modifier.height(6.dp))
+                    FocusableSurface(
+                        onClick = { LinkUtils.openInBrowser(context, url) },
+                        shape = FlatShape.xs,
+                        animationDurationMs = FlatMotion.QUICK,
+                        contentColor = NasMusicColors.Primary,
+                        ) {
+                        Text(
+                            text = url,
+                            color = NasMusicColors.Primary,
+                            fontSize = FontSize.small(),
+                            modifier = Modifier.padding(horizontal = FlatSpace.s3, vertical = FlatSpace.s1)
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
