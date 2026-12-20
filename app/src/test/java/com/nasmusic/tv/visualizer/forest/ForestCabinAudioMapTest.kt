@@ -31,7 +31,6 @@ class ForestCabinAudioMapTest {
         assertEquals(0f, g.smokeRiseDelta, 0f)
         assertEquals(0f, g.pollenDelta, 0f)
         assertEquals(0f, g.treeSwayDelta, 0f)
-        assertEquals(0f, g.camPush, 0f)
         assertEquals(0f, g.sunWarmth, 0f)
         assertEquals(0f, g.beatEnv, 0f)
         assertTrue(g.bars.all { it == 0f })
@@ -69,7 +68,6 @@ class ForestCabinAudioMapTest {
         assertEquals(ForestCabinAudioMap.MAX_SMOKE_RISE, g.smokeRiseDelta, 1e-3f)
         assertEquals(ForestCabinAudioMap.MAX_POLLEN, g.pollenDelta, 1e-3f)
         assertEquals(ForestCabinAudioMap.MAX_TREE_SWAY, g.treeSwayDelta, 1e-3f)
-        assertEquals(1f, g.camPush, 0f)
         assertEquals(1f, g.sunWarmth, 0f)
         assertTrue(g.bars.all { it > 0.99f })
     }

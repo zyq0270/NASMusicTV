@@ -30670,3 +30670,18 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - **数据链路核对**：`PlaylistViewModel.localPlaylists` 由 `PlaylistPrefs.localPlaylists`（委托 `AppPreferences.localPlaylists`）收集；`PlaylistEnricher.enrichAndPersist` 经 `AppPreferences.replaceSongInPlaylist` 写回同一 DataStore key，导入/补全链路读写一致。
 - **门禁**：新增 `UserFeedbackExitAndEnrichGateTest`（3 例：退出 `onConfirm` 块不得含 `withTimeout` 且 `finishAffinity` 先于异步 `disconnect`、我的页必须 collect 并展示/消费 `importMessage` + 补全中按钮态、`enrichPlaylist` 必须 `coroutineScope + launch` 并发且防重复触发；前两例带负自检）。
 - **验证状态**：`python scripts/kotlin_comment_balance.py` 0 未配对；定向单测 `PlaylistParserTest` 28 例、`UserFeedbackExitAndEnrichGateTest` 3 例、`PlaylistImporterAtomicTest` 5 例全绿；`PlaylistEnricherTest` 16 例中 `enrichAndPersist replaces stub inside playlist` 1 例失败于既有 `AppPreferences` 测试桩的 DataStore 多实例竞态（`There are multiple DataStores active for the same file`，本轮未改该类/测试，单跑同样复现）；⛔ 未操作设备、未 push/tag/release。
+
+### 10.469 手机实测反馈两项修复：E57 灯塔海面与灯塔不显示（矩阵直接缓冲区字节序）+ E59 林溪木屋去掉呼吸缩放改为连续慢旋转（v2.40.3 同版本八次补丁，2026-12-20，版本号不升）
+
+- **基准**：手机真机实测反馈两项（2026-12-20）。① `LIGHTHOUSE` 灯塔：海面和灯塔无法显示（天空/云层/雨仍在）；② `FOREST_CABIN` 林溪木屋：去掉「呼吸放大缩小」，需要自动缓慢旋转。
+- **① E57 灯塔海面与灯塔不显示**：
+  - **根因**：`LighthouseGlScene.Prog.uploadMatrix`（`82f4063` V01 引入的复用直接缓冲区）声明为 `ByteBuffer.allocateDirect(16 * 4).asFloatBuffer()`，**漏了 `.order(ByteOrder.nativeOrder())`** ⇒ 默认 `BIG_ENDIAN`；而 `glUniformMatrix4fv(…, FloatBuffer)` 的 JNI 把直接缓冲区**原始地址**直接交给 native（不做字节序转换）⇒ 小端 ARM 上读到的是字节颠倒的 float（如 `-1f` = `0xBF800000` 写成大端 `BF 80 00 00`、按小端读成 `0x000080BF ≈ 4.6e-41`）⇒ 投影 / 视图 / 模型矩阵全部退化成近似零矩阵 ⇒ 海面与灯塔顶点全部塌到 clip 原点、整场只剩天空背板与 post（全屏三角形不走矩阵）。该缺陷在 `82f4063`（2026-12-12）引入，与此前离线 GLSL 校验 11/11 通过不矛盾（不是着色器错误）。
+  - **修复**：`matrixBuf` 改为 `.order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()`（与同文件 `uniF` / `verts` / `idx` 的直接缓冲区写法一致）。
+  - **诊断增强**：`logSkyUniformsOnce` 的 `selfCheck` 日志追加 `seaLinked=` / `meshLinked=`（`glGetProgramiv(GL_LINK_STATUS)`，`link()` 失败只打日志不抛异常，此前无任何运行时检查）、`seaVao=` / `seaCount=` / `meshParts=`、`sceneFbo=`（`glCheckFramebufferStatus` 读回后恢复原绑定），便于真机 `adb logcat -d -s Lighthouse` 取证。
+  - **门禁**：`LighthouseUniformUploadGateTest` 新增 `direct buffers must declare native byte order`（扫描 `LighthouseGlScene.kt` 所有 `allocateDirect(...)…asXxxBuffer()`，必须显式 `nativeOrder()`；带负自检：至少命中一处直接缓冲区）。
+- **② E59 林溪木屋去掉呼吸缩放、改连续慢旋转**：
+  - **现状根因**：`ForestCabinWebView.BRIDGE_JS` 的 `orbit(t, energy)` 里 `dist = pre.dist * (1 - CAM.energyPush * (energy || 0))`（`energyPush:0.02`，即音频能量驱动的距离缩放 = 「呼吸放大缩小」）；方位 `az = CAM.az0 + CAM.azAmp * Math.sin(2πt/azT)` 是 ±0.10 rad 的正弦来回摆，不是旋转。
+  - **修复**：`CAM` 去掉 `azAmp` / `energyPush`，`azT` 改 `180`；`orbit(t)`（去掉 `energy` 参数）改为 `az = CAM.az0 + 2*Math.PI*t/CAM.azT`（连续缓慢旋转，180 s 一周）、`dist = pre.dist`（固定，不随能量缩放），仰角 `el = CAM.el0 + CAM.elAmp * Math.sin(2πt/CAM.elT)`（±0.015 rad 轻摆）保留；`tick()` 调用 `orbit(S.t)`。
+  - **同步改动**：`ForestCabinParams` 删除 `DRIFT_AZIMUTH_AMP` / `DRIFT_DISTANCE_ENERGY`、`DRIFT_AZIMUTH_PERIOD` 改 `180f`（语义 = 连续旋转一周周期）；dormant GLES 路径 `ForestCabinScene.updateCamera()` 同款改法（去掉距离能量缩放，`updateCamera(gains)` → `updateCamera()`）；`ForestCabinAudioMap` 删除 `camPush`（A10 相机微推取消，`energy` 通道不再被本效果消费，`isSilent` 判据同步去掉该字段）；`ForestCabinAudioMapTest` 删除 2 条 `camPush` 断言；`ForestCabinThemeWiringTest` 断言改为 `azT:180` / `elAmp:0.015` / 无 `energyPush` / 无 `CAM.azAmp` / 方位连续旋转公式 / `var dist = pre.dist;` / `orbit(S.t)`。
+  - **文档**：`docs/森林溪畔小木屋-频谱效果开发方案.md` §3.2 表、§4.1 通道表、§4.2 A10 行（标为已取消）、§1 问题 5 同步。
+- **验证状态**：`python scripts/kotlin_comment_balance.py` 0 未配对；离线 GLSL 校验 `node tools/lighthouse/check_glsl.mjs` 11/11 通过（排除着色器编译/链接）；定向单测 `*ForestCabin*`（9 类 48 例）+ `*Lighthouse*`（9 类 57 例）共 105 例全绿（`testDebugUnitTest --no-daemon -Pkotlin.compiler.execution.strategy=in-process`）；⛔ 未操作设备、未 push/tag/release。

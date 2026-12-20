@@ -282,7 +282,7 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
         adaptiveTick(dt)
 
         // 相机
-        updateCamera(gains)
+        updateCamera()
         updateLightMatrices()
 
         val skyP = skyProg
@@ -631,7 +631,7 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
 
     // ── 相机 / 光照矩阵 ─────────────────────────────────────────────────────
 
-    private fun updateCamera(gains: ForestCabinAudioGains) {
+    private fun updateCamera() {
         val aspect = renderW.toFloat() / renderH.toFloat()
         var fov = ForestCabinParams.FOV
         var dist = ForestCabinParams.DISTANCE
@@ -642,10 +642,10 @@ internal class ForestCabinScene(private val appContext: Context) : GLSurfaceView
         var az = ForestCabinParams.AZIMUTH
         var el = ForestCabinParams.ELEVATION
         if (cameraDrift) {
-            az += ForestCabinParams.DRIFT_AZIMUTH_AMP * sin((2f * PI.toFloat() * time) / ForestCabinParams.DRIFT_AZIMUTH_PERIOD)
+            // 方位连续慢旋转（⛔ 不是正弦来回摆）；仰角小幅慢摆错拍；距离不随能量缩放。
+            az += (2f * PI.toFloat() * time) / ForestCabinParams.DRIFT_AZIMUTH_PERIOD
             el += ForestCabinParams.DRIFT_ELEVATION_AMP * sin((2f * PI.toFloat() * time) / ForestCabinParams.DRIFT_ELEVATION_PERIOD)
         }
-        dist *= (1f - ForestCabinParams.DRIFT_DISTANCE_ENERGY * gains.camPush)
         val target = ForestCabinParams.V3(ForestCabinParams.TARGET.x, ty, ForestCabinParams.TARGET.z)
         val dir = ForestCabinParams.V3(sin(az) * cos(el), sin(el), cos(az) * cos(el))
         camPos = target.plus(dir.times(dist))

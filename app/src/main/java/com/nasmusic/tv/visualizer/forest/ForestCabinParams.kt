@@ -63,13 +63,12 @@ internal object ForestCabinParams {
         AspectPreset(1.32f, 39f, 34.4f, 1.52f),
     )
 
-    // ── 镜头极慢环绕（§3.2，唯一的非原型运动）─────────────────────────────
+    // ── 镜头极慢旋转（§3.2，唯一的非原型运动）─────────────────────────────
 
-    const val DRIFT_AZIMUTH_AMP = 0.10f
-    const val DRIFT_AZIMUTH_PERIOD = 90f
+    /** 方位角连续慢旋转一周的周期（秒）：`az = AZIMUTH + 2π·t/period`。 */
+    const val DRIFT_AZIMUTH_PERIOD = 180f
     const val DRIFT_ELEVATION_AMP = 0.015f
     const val DRIFT_ELEVATION_PERIOD = 67f
-    const val DRIFT_DISTANCE_ENERGY = 0.02f
 
     // ── B2 灯光 ────────────────────────────────────────────────────────────
 

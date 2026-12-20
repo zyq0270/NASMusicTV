@@ -117,7 +117,12 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
         fun loc(name: String): Int = locs.getOrPut(name) { GLES30.glGetUniformLocation(id, name) }
 
         // V01（2026-12-12 审查）：矩阵上传复用同一块直接缓冲区，消除每帧 FloatBuffer.wrap 分配。
-        private val matrixBuf = java.nio.ByteBuffer.allocateDirect(16 * 4).asFloatBuffer()
+        // ⛔ 必须 .order(nativeOrder())：ByteBuffer.allocateDirect 默认 BIG_ENDIAN，而
+        //    glUniformMatrix4fv(…, FloatBuffer) 的 JNI 把直接缓冲区**原始地址**交给 native
+        //    （不做字节序转换）⇒ 小端 ARM 上读出的是字节颠倒的 float（例如 -1f → 0x000080BF ≈ 0）
+        //    ⇒ 投影 / 视图 / 模型矩阵全成垃圾 ⇒ 海面与灯塔顶点全部退化、整场只剩天空背板。
+        private val matrixBuf = java.nio.ByteBuffer.allocateDirect(16 * 4)
+            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
         fun uploadMatrix(name: String, m: FloatArray) {
             matrixBuf.clear()
             matrixBuf.put(m)
@@ -1352,8 +1357,31 @@ internal class LighthouseGlScene(private val appContext: Context) : GLSurfaceVie
                 uniF(prog, "uSunDir", 3) + " " + uniF(prog, "uSunRad", 1) + " " +
                 uniF(prog, "uCoverage", 1) + " " + uniF(prog, "uCloudBase", 1) + " " +
                 uniF(prog, "uCloudTop", 1) + " " + uniF(prog, "uCloudSigma", 1) + " " +
-                uniF(prog, "uMaxDist", 1) + " profile=" + level.profile,
+                uniF(prog, "uMaxDist", 1) + " profile=" + level.profile +
+                " seaLinked=" + linkedOf(seaProg) + " meshLinked=" + linkedOf(meshProg) +
+                " seaVao=" + seaVao + " seaCount=" + (sea?.indices?.size ?: 0) +
+                " meshParts=" + (lighthouse?.parts?.size ?: 0) +
+                " sceneFbo=" + sceneFboStatus(),
         )
+    }
+
+    /** program 是否真的链接成功（`link()` 失败只打日志，不抛异常 ⇒ 只能查状态）。 */
+    private fun linkedOf(p: Prog?): Boolean {
+        if (p == null || p.id == 0) return false
+        val out = IntArray(1)
+        GLES30.glGetProgramiv(p.id, GLES30.GL_LINK_STATUS, out, 0)
+        return out[0] != 0
+    }
+
+    /** `scene` FBO 的完整性状态（非 COMPLETE 时海面/灯塔整块画不出来）。 */
+    private fun sceneFboStatus(): Int {
+        if (scene.fbo == 0) return -1
+        val prev = IntArray(1)
+        GLES30.glGetIntegerv(GLES30.GL_FRAMEBUFFER_BINDING, prev, 0)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, scene.fbo)
+        val st = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, prev[0])
+        return st
     }
 
     /** 读回 program 里一个 float / vecN uniform 的**实际生效值**（诊断用；`n` = 分量数）。 */

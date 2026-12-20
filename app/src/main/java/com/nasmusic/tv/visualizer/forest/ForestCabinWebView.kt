@@ -257,9 +257,10 @@ internal class ForestCabinWebView(
   var S = { audio:{bass:0,mid:0,treble:0,energy:0,section:0,beat:0,spectrum:[]},
             t:8.4, last:performance.now(), frames:0, fpsT:performance.now(), beatEnv:0,
             quality:1 };
-  // §3.2 极慢环绕常量（与 ForestCabinParams 逐值一致）：目标固定，方位/仰角错拍。
+  // §3.2 极慢旋转常量（与 ForestCabinParams 逐值一致）：目标固定，方位连续慢转（一周 azT 秒）、
+  // 仰角轻摆错拍；⛔ 距离不随能量缩放（已去掉「呼吸放大缩小」）。
   var CAM = { tx:0.08, ty:1.49, tz:0.1, dist:31.15, az0:0.86, el0:0.47,
-              azAmp:0.10, azT:90, elAmp:0.015, elT:67, energyPush:0.02 };
+              azT:180, elAmp:0.015, elT:67 };
   // 审查 M2：竖屏/窄画幅三档预设（与 ForestCabinParams.PORTRAIT_PRESETS 逐值一致；原型 j1()）。
   function presetFor(aspect){
     if (aspect < 0.75) return { fov:54, dist:51, ty:1.52 };
@@ -296,7 +297,7 @@ internal class ForestCabinWebView(
   };
   D.pause();
   // 审查 H6 / M2：直接改相机与 controls，不调 D.setView（setView 内部会额外 render）。
-  function orbit(t, energy){
+  function orbit(t){
     var cam = D.camera, ctl = D.controls;
     if (!cam || !ctl) return;
     var w = window.innerWidth || 16, h = window.innerHeight || 9;
@@ -305,9 +306,10 @@ internal class ForestCabinWebView(
     if (cam.fov !== pre.fov || Math.abs((cam.aspect || 0) - aspect) > 1e-4) {
       cam.fov = pre.fov; cam.aspect = aspect; cam.updateProjectionMatrix();
     }
-    var az = CAM.az0 + CAM.azAmp * Math.sin(2*Math.PI*t/CAM.azT);
+    // 方位：连续缓慢旋转（⛔ 不是正弦来回摆）；仰角：小幅慢摆错拍。
+    var az = CAM.az0 + 2*Math.PI*t/CAM.azT;
     var el = CAM.el0 + CAM.elAmp * Math.sin(2*Math.PI*t/CAM.elT);
-    var dist = pre.dist * (1 - CAM.energyPush * (energy || 0));
+    var dist = pre.dist;
     var tx = CAM.tx, ty = pre.ty, tz = CAM.tz;
     var px = tx + dist * Math.sin(az) * Math.cos(el);
     var py = ty + dist * Math.sin(el);
@@ -326,7 +328,7 @@ internal class ForestCabinWebView(
       S.t += dt * (0.62 + 0.55 * (a.mid || 0));
       S.beatEnv = Math.max(S.beatEnv * Math.exp(-dt/0.45), a.beat ? 1 : 0);
       setTimeNoRender(S.t);
-      orbit(S.t, a.energy);
+      orbit(S.t);
       var atmo = D.modules && D.modules.atmosphere;
       if (atmo && atmo.sun) atmo.sun.intensity = 3.15 * (0.92 + 0.16 * (a.section || 0));
       var lights = D.modules && D.modules.cabin && D.modules.cabin.lights;

@@ -36,8 +36,6 @@ internal class ForestCabinAudioGains(
     val pollenDelta: Float = 0f,
     /** A9：树冠摆幅增量 `× (1 + treeSwayDelta)`，上限 0.5。 */
     val treeSwayDelta: Float = 0f,
-    /** A10：相机微推 `dist = 31.15·(1 - 0.02·camPush)`，0..1（= energy）。 */
-    val camPush: Float = 0f,
     /** A12：天光暖度（= sectionEnergy），0..1。 */
     val sunWarmth: Float = 0f,
     /** A11：节拍包络（0.45 s 指数衰减），0..1。 */
@@ -51,7 +49,7 @@ internal class ForestCabinAudioGains(
             glintDelta == 0f && specExpDrop == 0f && wheelDelta == 0f &&
             windowLightDelta == 0f && beatLight == 0f && smokeDelta == 0f &&
             smokeRiseDelta == 0f && pollenDelta == 0f && treeSwayDelta == 0f &&
-            camPush == 0f && sunWarmth == 0f && beatEnv == 0f &&
+            sunWarmth == 0f && beatEnv == 0f &&
             bars.all { it == 0f }
 
     companion object {
@@ -112,7 +110,6 @@ internal class ForestCabinAudioMap {
         val mid = finite(frame.mid)
         val treble = finite(frame.treble)
         val pulse = finite(frame.pulse)
-        val energy = finite(frame.energy)
         val section = finite(frame.sectionEnergy)
 
         // 聚合频谱柱（LOW 档 32：相邻两两取平均，覆盖全频段；⛔ 不是只取前 32）
@@ -154,7 +151,6 @@ internal class ForestCabinAudioMap {
             smokeRiseDelta = MAX_SMOKE_RISE * section,
             pollenDelta = MAX_POLLEN * envTreble,
             treeSwayDelta = MAX_TREE_SWAY * envMid,
-            camPush = energy,
             sunWarmth = section,
             beatEnv = beatEnv,
             bars = bars,

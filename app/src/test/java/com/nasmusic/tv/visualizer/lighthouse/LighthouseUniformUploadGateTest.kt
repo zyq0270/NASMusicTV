@@ -191,6 +191,30 @@ class LighthouseUniformUploadGateTest {
         )
     }
 
+    /**
+     * 直接缓冲区必须显式 `order(nativeOrder())`。
+     *
+     * `ByteBuffer.allocateDirect(...).asFloatBuffer()` 默认 **BIG_ENDIAN**；而
+     * `glUniformMatrix4fv(…, FloatBuffer)` 的 JNI 把直接缓冲区**原始地址**交给 native
+     * （不做字节序转换）⇒ 小端 ARM 上读到的是字节颠倒的 float。真实事故（2026-12-20 手机反馈
+     * 「海面和灯塔无法显示」）：V01 复用直接缓冲区漏了 `.order(nativeOrder())` ⇒ 投影 / 视图 /
+     * 模型矩阵全成垃圾 ⇒ 海面与灯塔顶点全部退化，只剩天空背板与 post（全屏三角形不走矩阵）。
+     */
+    @Test
+    fun `direct buffers must declare native byte order`() {
+        val src = sceneSource()
+        val re = Regex("allocateDirect\\([^)]*\\)([\\s\\S]{0,160}?)\\.as(?:Float|Int|Short|Double|Long)Buffer\\(\\)")
+        val hits = re.findAll(src).toList()
+        assertTrue("LighthouseGlScene.kt 应至少有直接缓冲区（门槛可能已过期）", hits.isNotEmpty())
+        val bad = hits.filterNot { it.groupValues[1].contains("nativeOrder()") }
+            .map { it.value.replace(Regex("\\s+"), " ").take(120) }
+        assertTrue(
+            "直接缓冲区缺少 .order(ByteOrder.nativeOrder())（glUniform* 的 JNI 按原始字节读 ⇒ 数值字节颠倒）：\n" +
+                bad.joinToString("\n"),
+            bad.isEmpty(),
+        )
+    }
+
     @Test
     fun `uSkyRect regression - must be uploaded as vec2`() {
         val src = sceneSource()

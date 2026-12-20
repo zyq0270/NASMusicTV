@@ -96,11 +96,15 @@ class ForestCabinThemeWiringTest {
         assertTrue("须直接改相机位置", src.contains("cam.position.set(px, py, pz)"))
         assertTrue("须直接改 controls 目标", src.contains("ctl.target.set(tx, ty, tz)"))
         assertTrue("setTime 期间须屏蔽 render 保证整帧只渲染一次", src.contains("setTimeNoRender"))
-        assertTrue("方位周期须为 90 s", src.contains("azT:90"))
+        assertTrue("方位旋转周期须为 180 s", src.contains("azT:180"))
         assertTrue("仰角周期须为 67 s", src.contains("elT:67"))
-        assertTrue("方位振幅须为 0.10", src.contains("azAmp:0.10"))
-        assertTrue("能量微推须为 0.02", src.contains("energyPush:0.02"))
-        assertTrue("须逐帧调用 orbit", src.contains("orbit(S.t, a.energy)"))
+        assertTrue("仰角振幅须为 0.015", src.contains("elAmp:0.015"))
+        // 2026-12-20 所有者反馈：去掉能量呼吸缩放，方位改连续慢旋转（⛔ 不再是正弦来回摆）
+        assertFalse("不得再有能量呼吸缩放 energyPush", src.contains("energyPush"))
+        assertFalse("方位不得再用正弦摆动", src.contains("CAM.azAmp"))
+        assertTrue("方位须连续旋转", src.contains("CAM.az0 + 2*Math.PI*t/CAM.azT"))
+        assertTrue("距离须与能量无关（固定 pre.dist）", src.contains("var dist = pre.dist;"))
+        assertTrue("须逐帧调用 orbit", src.contains("orbit(S.t)"))
         // 审查 M2：竖屏/窄画幅三档预设（与 ForestCabinParams.PORTRAIT_PRESETS 逐值一致）
         assertTrue("须有竖屏镜头预设",
             src.contains("aspect < 0.75") && src.contains("aspect < 1.05") && src.contains("aspect < 1.32"))
