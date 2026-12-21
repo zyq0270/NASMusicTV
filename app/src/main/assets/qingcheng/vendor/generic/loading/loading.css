@@ -1,0 +1,41 @@
+.generic-loading {
+  position: absolute;
+  z-index: var(--generic-loading-z-index, 2);
+  inset: 0;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 18px;
+  padding: 16px;
+  box-sizing: border-box;
+  overflow: auto;
+  background: var(--generic-loading-background, #38352e);
+  color: var(--generic-loading-color, #e1d9c5);
+  font-size: 14px;
+}
+
+.generic-loading[hidden] { display: none; }
+
+.generic-loading__status {
+  max-width: min(360px, 100%);
+  margin: 0;
+  font-size: 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.generic-loading__stages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 24px;
+  width: min(260px, 100%);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.generic-loading__stages dd {
+  margin: 0;
+  color: var(--generic-loading-accent, #e4bc87);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

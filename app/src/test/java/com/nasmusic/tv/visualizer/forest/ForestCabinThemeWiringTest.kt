@@ -132,6 +132,6 @@ class ForestCabinThemeWiringTest {
         val list = findFile("docs/visualizer-effects-list.md").readText()
         assertTrue(list.contains("| E59 | FOREST_CABIN | 林溪木屋 |"))
         assertTrue(list.contains("| E58 | RAIN_ON_GLASS | 午夜窗雨 |"))
-        assertTrue(list.contains("共 **33** 个效果"))
+        assertTrue(list.contains("共 **34** 个效果"))
     }
 }

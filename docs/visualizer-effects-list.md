@@ -1,10 +1,10 @@
 # 可视化效果列表
 
-> **版本**：v2.39.54（versionCode 239）
-> **更新日期**：2026-12-18
+> **版本**：v2.40.4（versionCode 244）
+> **更新日期**：2026-12-21
 > **来源**：`app/src/main/java/com/nasmusic/tv/data/model/AppSettings.kt` — `VisualizerTheme` 枚举
 
-> 共 **33** 个效果，分三档。档位只决定「在哪种画质下可选」：
+> 共 **34** 个效果，分三档。档位只决定「在哪种画质下可选」：
 
 - **BASIC** —— 三档画质全可用。
 - **ADV** —— 逐项门控：看该效果**是否真的读取** `ctx.quality.maxParticles`（枚举第 4 参 `needsParticleBudget`），
@@ -56,12 +56,12 @@
 > ⚠️ **`E51 像素城市` / `E52 旷野公路` 只存在于带变体开关的构建**：受编译期开关
 > `BuildConfig.LOFI_CITY_ENABLED`（Gradle 属性 `lofi.city`）/ `BuildConfig.HIGHWAY_ENABLED`
 > （`highway.enabled`）控制，**公开版与 CI 缺省关闭**
-> ⇒ 这两套在公开包里**不出现在效果选择器里**（公开版可选 = 29 套）。
-> 上面的 **31 套 / ADV 19 套**是**含这两套**的口径。
+> ⇒ 这两套在公开包里**不出现在效果选择器里**（公开版可选 = 32 套）。
+> 上面的 **34 套 / ADV 21 套**是**含这两套**的口径。
 >
 > ⭐ **`E55 街机合集` 已在 v2.39.18 起公开**：所有者 2026-11-10 裁定「魂斗罗应当是公开的、在 main 分支下的」
 > ⇒ 实现、图集与测试全部入 `main`，编译期开关 `BuildConfig.ARCADE_ENABLED`（`arcade.enabled`）**缺省 true**
-> ⇒ 公开版**可选 = 31 套**（= 33 − E51 − E52）。要裁掉它就把 `arcade.enabled` 显式写成 `false`。
+> ⇒ 公开版**可选 = 32 套**（= 34 − E51 − E52）。要裁掉它就把 `arcade.enabled` 显式写成 `false`。
 >
 > `E55 街机合集`：唯一**单文件运行时整合**的效果（`visualizer/arcade/`），256×240 逻辑分辨率、
 > 一次 `glDrawArrays` 画完全场景，绘制路径零分配；自动玩 bot 驱动、无需遥控操作即可自行推进。
@@ -95,13 +95,14 @@
 > 音频经 JS 桥驱动时间流速 / 灯光 / 天光，场景本体一行未改；按所有者裁决「先完全移植、不考虑电视」。
 > 编号 `"59"`。
 
-## ULTRA 档（3 套）
+## ULTRA 档（4 套）
 
 | 序号 | 枚举键 | 显示名 |
 |---|---|---|
 | E41 | WORLD | 世界 |
 | E54 | ECO_GLOBE | 生态地球 |
 | E57 | LIGHTHOUSE | 灯塔 |
+| E60 | QINGCHENG_TRAIL | 雨后青城山 |
 
 > `E41 世界` 是 WebView + WebGL 的 3D 地球（完全离线）。归 ULTRA 的理由：2026-10-06 真机故障
 > ——**电视端 WebView 只画首帧**，MEDIUM / LOW 用户会看到一块静止的地球，所有者裁决改为仅最高画质档提供（§10.215）。
@@ -121,11 +122,16 @@
 > 主步进次数降到原型的一半以下（光照步数不动）——只换着色器的 `#define`，原型着色器文本不动）。
 > ⇒ 只有 `allowFramebuffer` 的 `HIGH` 档才提供，MEDIUM / LOW 一律不出现在列表里。
 > 编号 `"57"`；`needsParticleBudget = false`（不读 `ctx.quality.maxParticles`）。
+>
+> `E60 雨后青城山` 是 WebView 承载的 Toy 山路移植（`assets/qingcheng/`，公开效果、无编译期开关）：
+> 第一人称自动巡航（恒速）+ 频谱驱动雨丝 / 涟漪 / 风摆；切歌自动换天气（`雨后 → 晴天 → 山雾 → 细雨` 单向循环），上下键 / 手机竖滑手动切一档；
+> 右下角显示当前天气标签，帧率取页面自报。归 ULTRA 的理由与 E41/E54 相同（WebView 宿主的设备上限，
+> 见 §10.215；电视端 Chrome 39 不支持）⇒ 仅 `HIGH` 画质档提供。`needsParticleBudget = false`；编号 `"60"`。
 
 ## 门控的三个特殊项（容易漏）
 
 1. **E39 照片墙是唯一有「列表级」门控的效果**：`VisualizerTheme.selectable(photoWallAvailable)` 在三个照片来源
-   开关全关时把 `PHOTO_WALL` 从列表里过滤掉（指示器不显示、左右键也切不到）。其余 30 套恒在列表里（受画质档约束）。
+   开关全关时把 `PHOTO_WALL` 从列表里过滤掉（指示器不显示、左右键也切不到）。其余 31 套恒在列表里（受画质档约束）。
    （E51/E52 的过滤是**编译期**决定的 `publishable()`，不是运行时 `selectable()`，不属本节口径。
    E55 自 v2.39.18 起**默认在列表里**，只有显式 `arcade.enabled=false` 才被编译期过滤掉。）
 2. **E14 节拍烟花**：ADV 档里唯一 `needsParticleBudget = true` 且非 ULTRA 的效果 ⇒ `LOW.maxParticles = 0` 时被

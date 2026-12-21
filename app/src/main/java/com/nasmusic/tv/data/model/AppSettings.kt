@@ -654,6 +654,16 @@ enum class VisualizerTheme(
      * 编号 `"59"`：E58「午夜窗雨」占 `"58"`。
      */
     FOREST_CABIN(R.string.visualizer_theme_forest_cabin, "林溪木屋", Tier.ADV, "59", needsParticleBudget = false),
+
+    /**
+     * E60「雨后青城山」：B 站 Toy 山路的 WebView 移植（频谱驱动巡航 + 切歌换天气）。
+     * 方案：`docs/e60-qingcheng-trail-plan.md`
+     *
+     * ⛔ 电视端不可用：WebView = Chrome 39 解析不了 `?.`/`??`，且被 Compose 承载时只画首帧
+     * （`docs/technical-overview.md` §10.215）—— 与 E41/E54 同病，按所有者 2026-12-18 裁决
+     * **不额外兼容**。
+     */
+    QINGCHENG_TRAIL(R.string.visualizer_theme_qingcheng, "雨后青城山", Tier.ULTRA, "60", needsParticleBudget = false),
     ;
 
     /** 效果分级：决定画质档位可用性 */

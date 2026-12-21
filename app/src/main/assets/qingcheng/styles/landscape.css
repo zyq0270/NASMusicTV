@@ -1,0 +1,101 @@
+/* SDK dimensions are CSS pixels. Browser insets are the offline fallback. */
+:root {
+  --trail-w:100vw; --trail-h:100vh;
+  --inset-top:env(safe-area-inset-top,0px);
+  --inset-right:env(safe-area-inset-right,0px);
+  --inset-bottom:env(safe-area-inset-bottom,0px);
+  --inset-left:env(safe-area-inset-left,0px);
+}
+@supports (height:100dvh) {
+  :root { --trail-w:100dvw; --trail-h:100dvh; }
+}
+body {
+  --toy-safe-top:var(--inset-top);
+  --toy-safe-right:var(--inset-right);
+  --toy-safe-bottom:var(--inset-bottom);
+  --toy-safe-left:var(--inset-left);
+  --play-width:var(--trail-w);
+  --play-height:var(--trail-h);
+  --usable-width:calc(var(--play-width) - var(--toy-safe-left) - var(--toy-safe-right));
+  --usable-height:calc(var(--play-height) - var(--toy-safe-top) - var(--toy-safe-bottom));
+}
+html.trail-player { width:100%; height:100%; overflow:hidden; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+html.trail-player body {
+  position:fixed; left:0; top:0; width:var(--play-width); height:var(--play-height);
+  transform:none; transform-origin:top left;
+}
+/* Clockwise quarter turn. The left edge of the game faces the phone's top inset. */
+html.trail-rotated { overflow:hidden; }
+html.trail-rotated body {
+  position:fixed;
+  top:0;
+  left:var(--trail-w);
+  --play-width:var(--trail-h);
+  --play-height:var(--trail-w);
+  width:var(--play-width);
+  height:var(--play-height);
+  transform-origin:top left;
+  transform:rotate(90deg);
+  --toy-safe-left:var(--inset-top);
+  --toy-safe-top:var(--inset-right);
+  --toy-safe-right:var(--inset-bottom);
+  --toy-safe-bottom:var(--inset-left);
+}
+#tools {
+  --settings-width:min(350px,calc(var(--usable-width) - 32px));
+  max-width:calc(var(--usable-width) - 32px);
+  top:calc(var(--toy-safe-top) + 12px);
+  right:calc(var(--toy-safe-right) + 16px);
+}
+#settings,#performance .generic-performance-metrics {
+  max-height:min(680px,calc(var(--usable-height) - 100% - var(--tools-panel-gap,8px) - 22px));
+  max-block-size:min(680px,calc(var(--usable-height) - 100% - var(--tools-panel-gap,8px) - 22px));
+  overscroll-behavior:contain;
+}
+#performance .generic-performance-metrics { width:min(312px,calc(var(--usable-width) - 32px)); }
+#stage .first-person-pad {
+  left:calc(21px + var(--toy-safe-left));
+  bottom:calc(22px + var(--toy-safe-bottom));
+  width:clamp(80px,calc(var(--usable-height) * .29),108px);
+  height:clamp(80px,calc(var(--usable-height) * .29),108px);
+  border-color:#dce8d58c; background:#15251d55; box-shadow:inset 0 0 22px #11261c40;
+}
+#stage .first-person-help {
+  left:calc(14px + var(--toy-safe-left));
+  bottom:calc(12px + var(--toy-safe-bottom));
+}
+#stage .first-person-pad span { width:32%; height:32%; background:#e7f2db61; border-color:#eef7e395; }
+#stage .first-person-pad:active span { background:#e7f2db9c; }
+.touring .trail-walk-actions,.first-person-overlay:has(.first-person-pad:not([hidden])) .first-person-help { display:none; }
+.touring #stage::after { bottom:calc(var(--toy-safe-bottom) + 18px); }
+#trail-follow,#trail-follow-note {
+  position:absolute; z-index:5; top:0; right:0; bottom:0; left:0;
+  display:grid; place-items:center;
+  padding:calc(var(--toy-safe-top) + 12px) calc(var(--toy-safe-right) + 16px)
+          calc(var(--toy-safe-bottom) + 12px) calc(var(--toy-safe-left) + 16px);
+}
+#trail-follow { background:#07191078; }
+#trail-follow section {
+  width:min(100%,340px); max-height:calc(var(--usable-height) - 24px);
+  overflow:auto; overscroll-behavior:contain; padding:18px 20px 12px;
+  color:var(--ink); background:#1d2c25f7; border:1px solid var(--border);
+  border-radius:18px; box-shadow:0 16px 60px #08170f55;
+}
+#trail-follow h2 { margin:0; font-size:19px; font-weight:500; letter-spacing:.1em; }
+#trail-follow p { font-size:14px; line-height:1.65; margin:8px 0; }
+#trail-follow p[role=status] { color:#b7c9b1; font-size:12px; }
+#trail-follow section div { display:flex; gap:10px; margin-top:14px; }
+#trail-follow button { border:1px solid var(--border); background:#34493d; border-radius:22px; min-height:42px; font-size:14px; flex:1; }
+#trail-follow div button:first-child { color:#1c3828; background:#d9e7ce; }
+#trail-follow button:disabled { opacity:.5; }
+#trail-follow section>button { width:100%; background:none; border:none; color:#c5d3c0; margin-top:4px; }
+#trail-follow-note {
+  inset:var(--toy-safe-top) var(--toy-safe-right) var(--toy-safe-bottom) var(--toy-safe-left);
+  margin:auto; width:fit-content; height:fit-content; max-width:calc(var(--usable-width) - 30px);
+  pointer-events:none; background:#15241be8; border-radius:12px; padding:12px 16px; font-size:14px;
+}
+.trail-rotated .first-person-help { display:none; }
+.trail-rotated .top,.trail-rotated .layout {
+  padding-left:calc(var(--toy-safe-left) + 6px);
+  padding-right:calc(var(--toy-safe-right) + 6px);
+}

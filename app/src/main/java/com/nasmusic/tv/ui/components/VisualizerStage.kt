@@ -54,6 +54,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -195,6 +196,8 @@ fun VisualizerStage(
 
     // ── 渲染器生命周期（自动导演档 600ms 交叉淡入）────────────
     val renderCtx = remember { RenderContext() }
+    // 手机竖屏要把右下 env 标签抬到底部指示器之上（§7.9-④）。⛔ 数值不许猜 ⇒ 量出来。
+    var bottomStripPx by remember { mutableIntStateOf(0) }
     // LocalContext 供默认工厂创建 View 型渲染器（three-globe WebView）用
     val context = LocalContext.current
     val swapper = remember { RendererSwapper(context) }
@@ -232,6 +235,9 @@ fun VisualizerStage(
     }
     val fpsMeter = remember { FpsMeter() }
     val fpsValue = remember { mutableFloatStateOf(0f) }
+    // 右下角 env 天气标签（E60）：2 Hz 刷新，单独 State ⇒ 只重组这个徽章
+    val envLabelState = remember { mutableStateOf("") }
+    val envLabelNs = remember { longArrayOf(0L) }
 
     // 主题 / 画质变化 → 同步渲染器（自动导演走淡入，手动切换硬切）
     LaunchedEffect(theme, quality) {
@@ -289,7 +295,21 @@ fun VisualizerStage(
         while (true) {
             withFrameNanos { ns ->
                 tick = ns
-                if (showFps && fpsMeter.onFrame(ns)) fpsValue.floatValue = fpsMeter.fps
+                if (showFps) {
+                    val rf = (activeRenderer.value?.renderer ?: swapper.current)?.renderFps() ?: 0f
+                    if (rf > 0f) fpsValue.floatValue = rf
+                    else if (fpsMeter.onFrame(ns)) fpsValue.floatValue = fpsMeter.fps
+                }
+                // env 标签 —— 2 Hz 刷新（换歌/按键才变，每帧读会白重组）；与 showFps 无关，是常驻信息
+                if (ns - envLabelNs[0] >= 500_000_000L) {
+                    envLabelNs[0] = ns
+                    val lbl = (activeRenderer.value?.renderer ?: swapper.current)
+                        ?.currentEnvLabel().orEmpty()
+                    if (lbl != envLabelState.value) {
+                        envLabelState.value = lbl
+                        android.util.Log.i("VisualizerStage", "env label badge = \"" + lbl + "\"")
+                    }
+                }
                 if (swapper.isCrossfading) {
                     val ms = ns / 1_000_000L
                     swapper.advance(ms)
@@ -300,7 +320,12 @@ fun VisualizerStage(
                 // 照片墙：与 draw 同帧、同线程（主线程）。
                 // ⛔ 必须在下面 Canvas 的 `renderCtx.update(...)` **之前**跑完，
                 //    这样 `applyTo` 写进 `RenderContext` 的值与本次 draw 看到的是同一帧。
-                photoWall?.onFrame(frame())
+                val fNow = frame()
+                photoWall?.onFrame(fNow)
+                // E60：View 型旁路下 `renderCtx.update(...)` 不执行（它在 Canvas 的 draw 块里）
+                // ⇒ 每帧把**同一帧**的 AudioFrame + ctx 推给 View 型渲染器（切歌检测读 ctx.songId）。
+                // 其余 View 型渲染器的 onFrame 是默认空实现 ⇒ 零影响。
+                swapper.current?.takeIf { it.isViewBased }?.onFrame(fNow, renderCtx)
             }
         }
     }
@@ -474,6 +499,10 @@ fun VisualizerStage(
                                 true
                             } else if (applyLyricsStageMode(+1)) true
                             else {
+                                // E60「雨后青城山」：上键 = 下一档天气（与自动换歌共游标）
+                                if (theme == VisualizerTheme.QINGCHENG_TRAIL) {
+                                    (activeRenderer.value?.renderer ?: swapper.current)?.requestEnvSwitch()
+                                }
                                 applyQianliColorVersion(+1)
                                 true
                             }
@@ -487,7 +516,11 @@ fun VisualizerStage(
                                 cassette.moveFocus(+1)
                                 true
                             } else if (applyLyricsStageMode(-1)) true
-                            else if (applyQianliColorVersion(-1)) true else false
+                            else if (applyQianliColorVersion(-1)) true
+                            else if (theme == VisualizerTheme.QINGCHENG_TRAIL) {
+                                (activeRenderer.value?.renderer ?: swapper.current)?.requestEnvSwitch()
+                                true
+                            } else false
                         }
                         // E56 确认键：触发当前焦点的走带动作。目前舞台未消费确认键
                         //（街机在 View 层自己处理）⇒ 新增本分支无冲突。
@@ -537,11 +570,23 @@ fun VisualizerStage(
                         when {
                             totalDrag < -threshold -> {
                                 if (cassette != null) cassette.moveFocus(-1)
-                                else if (!applyLyricsStageMode(+1)) applyQianliColorVersion(+1)
+                                else if (!applyLyricsStageMode(+1)) {
+                                    applyQianliColorVersion(+1)
+                                    // E60：上滑 = 下一档天气（与 E52 同形态）
+                                    if (theme == VisualizerTheme.QINGCHENG_TRAIL) {
+                                        (activeRenderer.value?.renderer ?: swapper.current)?.requestEnvSwitch()
+                                    }
+                                }
                             }
                             totalDrag > threshold -> {
                                 if (cassette != null) cassette.moveFocus(+1)
-                                else if (!applyLyricsStageMode(-1)) applyQianliColorVersion(-1)
+                                else if (!applyLyricsStageMode(-1)) {
+                                    applyQianliColorVersion(-1)
+                                    // E60：下滑同样 advance（单向游标，§6.4）
+                                    if (theme == VisualizerTheme.QINGCHENG_TRAIL) {
+                                        (activeRenderer.value?.renderer ?: swapper.current)?.requestEnvSwitch()
+                                    }
+                                }
                             }
                         }
                     }
@@ -609,6 +654,9 @@ fun VisualizerStage(
             // key(active)：渲染器实例变化（切主题）⇒ 重建整个组 ⇒ AndroidView 的
             // factory 重新执行、旧 View 随组销毁，避免「旧 View 配新渲染器」。
             key(active) {
+                // E60：View 型路径下 `renderCtx.songId` 永远是旧值（update 只在 Canvas 块里）
+                // ⇒ song 变化时同步一次（与 Canvas 路径 update() 写入同源同值）。
+                LaunchedEffect(song?.id) { renderCtx.songId = song?.id }
                 AndroidView(
                     factory = { ctx -> active.createView(ctx)!! },
                     modifier = Modifier.fillMaxSize()
@@ -905,7 +953,11 @@ fun VisualizerStage(
             }
 
             // 底部：指示器（控制栏已移除）
-            Column(modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .onSizeChanged { bottomStripPx = it.height }
+            ) {
                 ThemeIndicator(
                     themes = VisualizerTheme.selectable(photoWallAvailable),
                     current = theme,
@@ -915,6 +967,20 @@ fun VisualizerStage(
 
                 Spacer(Modifier.size(24.dp))
             }
+        }
+
+        // 右下：env 天气标签（E60「雨后青城山」；E52「旷野公路」在覆盖层同位置）
+        if (theme == VisualizerTheme.QINGCHENG_TRAIL) {
+            EnvLabelBadge(
+                label = envLabelState.value,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(
+                        bottom = if (isTV) 12.dp
+                                 else with(density) { (bottomStripPx + 12.dp.toPx()).toDp() },
+                        end = 20.dp
+                    )
+            )
         }
 
         // 右上：帧率读数（真机验收用，⛔ 默认关闭 ⇒ 常驻 UI 上不可见）
@@ -1117,6 +1183,31 @@ internal fun computeLyricInfo(
     return LyricInfo(
         current.text, next?.text, progress, hasWords, idx, wordStarts,
         metrics.maxChars, metrics.longest ?: current.text
+    )
+}
+
+/**
+ * 右下角：景色 / 天气标签（E52 的景色组合、E60 的天气档名）。
+ *
+ * ⛔ 底色用 `drawBehind` 画圆角矩形，⛔ 不用 `RoundedCornerShape` clip（同 `FpsBadge` 的理由：
+ *    Android 5.1 的 hwui Region 路径会段错误）。
+ */
+@Composable
+private fun EnvLabelBadge(label: String, modifier: Modifier = Modifier) {
+    if (label.isEmpty()) return
+    Text(
+        text = label,
+        color = Color(0xFFE8E8E8),
+        fontSize = 12.sp,
+        maxLines = 1,
+        modifier = modifier
+            .drawBehind {
+                drawRoundRect(
+                    color = Color.Black.copy(alpha = 0.45f),
+                    cornerRadius = CornerRadius(6.dp.toPx())
+                )
+            }
+            .padding(horizontal = 8.dp, vertical = 3.dp)
     )
 }
 

@@ -275,8 +275,11 @@ android {
         // ⭐ v2.40.3（续，2026-12-21 代码复审修复，沿用版本号不升）：洛雪 L3 探测逐跳总预算 /
         //    封面链不再吞掉协程取消 / 继承式扫码服务改为 bind 时才选端口 / E59 注入后看门狗降频 /
         //    txt 双空格不再误拆英文标题 / 取消下载独立成结果类型 / 结果提示计时器不再被相等文案吞掉。
-        versionCode = 243
-        versionName = "2.40.3"
+        // ⭐ v2.40.4：新增可视化效果 E60「雨后青城山」（WebView 型 Toy 山路移植：第一人称恒速自动巡航 +
+        //    频谱驱动雨丝/涟漪/风摆 + 天气循环/手动切档 + 右下角天气标签）；公开工厂 LOFI_CITY/HIGHWAY
+        //    回落兜底，无覆盖层时可独立编译。
+        versionCode = 244
+        versionName = "2.40.4"
 
         // 洛雪宿主的引擎测试依赖 native 库，只能在设备上跑（见文件末尾 androidTestImplementation 注释）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

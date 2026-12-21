@@ -516,6 +516,12 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 | ⑰ | `app/src/test/java/.../QingchengAssetDiffGateTest.kt`（**新增，第五轮**） | 断言 `assets/qingcheng/` 相对 `docs/mountain-climb/` 的差异 ⊆ **§7.1 的 9 处 + 3 个新增文件 + 7 个排除项**；并断言 `docs/mountain-climb/` 未被改动（裁决 ⑬ 的冻结契约）。⛔ 取代第四轮 G-9 的"逐字节一致"建议（那条已作废） |
 | ⑱ | `app/src/test/java/com/nasmusic/tv/visualizer/VisualizerStageThemeAgnosticGateTest.kt`（**第五轮新增，漏则必红**） | 把 `QINGCHENG_TRAIL` 加进 `ALLOWED_THEME_CONSTANTS`（`:46-54`）并登记理由 —— §7.9 的 ③④ 要在舞台源码里写这个常量，而该门禁要求"舞台里的主题常量 ⊆ 白名单"；测试树不被覆盖层遮蔽 ⇒ **两分支共用同一份**，要同步。详见 §7.9-⓪ |
 
+> **落地补充（2026-12-21，全量单测与无覆盖层编译发现的 4 处漏项，方案未列）**：
+> - `StarrySkyTest` `⑥ 注册链 枚举 工厂 计数三处一致` 硬计数 `33 → 34`（与 `VisualizerThemeTest` 同类的第二处硬编码总数）；
+> - `ForestCabinThemeWiringTest` `效果名册收录 E59` 断言 `共 **33** 个效果` ⇒ `34`；
+> - `UpstreamOriginalsHygieneTest` 白名单加 `assets/qingcheng/`（所有者 2026-12-18 已确认该页为公开代码、无授权限制，见 §十 内容来源注）；
+> - `main` 的 `VisualizerRendererFactory.kt` 自 916ab2b 起 import 了只存在于私有分支/覆盖层的 `LofiCityRenderer` / `HighwayRenderer` ⇒ **无覆盖层编译必红**（公开构建编不过）。已把 `LOFI_CITY` / `HIGHWAY` 两条分支恢复为公开兜底 `CircularRingRenderer()` 并删掉两条私有 import（覆盖层那份工厂保持真实现 + E60 分支不变）。
+
 > **公开效果**（裁决 ⑤）：⛔ **不设** `qingcheng.enabled` 这类编译期开关 —— 效果随包发布、直接进选择器。
 > 内容来源见 §10 注：**公开代码、无授权限制**，因此不需要分发开关或水印。
 >

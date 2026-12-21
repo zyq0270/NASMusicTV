@@ -49,6 +49,9 @@ class UpstreamOriginalsHygieneTest {
             Regex("""assets[/\\]lx[/\\]"""),
             // E54：本项目自有生成页 + MIT 授权的 three.js addons 打包产物（见类注释表格）
             Regex("""assets[/\\]eco-globe[/\\]"""),
+            // E60「雨后青城山」：B 站 Toy `mountain_climb` 的页面资源。所有者 2026-12-18 已确认
+            // 「属公开代码、无授权限制」⇒ 不设分发开关、不做授权处理（方案 §十 内容来源注）。
+            Regex("""assets[/\\]qingcheng[/\\]"""),
         )
         val offenders = leaked.filterNot { p -> allowed.any { it.containsMatchIn(p) } }
         assertTrue(

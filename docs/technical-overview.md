@@ -30764,3 +30764,35 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - **顺带修掉的测试 flaky**：`ArtistPhotoResolverTest.photoCalls` 用普通 `ArrayList` 被两个并发 IO 线程 `add` ⇒ **丢更新**，全量跑偶发 `expected:<2> but was:<1>`（单跑 3 次全绿）；改 `Collections.synchronizedList`（`kugouCalls` 同）。属测试桩缺陷，不是产品代码。
 - **未做（留待裁定）**：① 全仓 122 个文件缺行尾换行的格式化 —— 一次性补上后又回滚 115 个纯格式改动，避免埋掉 bugfix diff，建议单开 style 提交；② `NetAddressGuard` 挡不住「域名解析到回环 / 链路本地 / 元数据」的 DNS rebinding（URL 层校验的固有边界），要治得自定义 `okhttp3.Dns` 过滤解析结果，属设计决策，只在 `PlayabilityProbe` 处留了注释；③ 退出路径「不注销后端会话」的取舍只落到代码注释与本节，根 `AGENTS.md` 未动。
 - **验证状态**：`:app:testDebugUnitTest` **4108 例 / 0 失败 / 1 跳过**（较 §10.474 的 4095 增 13 例）；`:app:assembleRelease --no-daemon -Pkotlin.compiler.execution.strategy=in-process -Plofi.city=true` BUILD SUCCESSFUL（16m55s，E51/E52 覆盖层已挂入），产物 `NASMusicTV-release-v2-40-3.apk` 56.8 MB，`apksigner verify` V2 通过（CN=NASMusicTV，SHA-256 `24ed591af66cb925…`）；versionName/Code 沿用 **2.40.3 / 243 未升**。本节与 `CHANGELOG.md` 已同步到 `feat/e51-private`，`check_doc_parity.py --check` 与 `sync_private_overlay.py --check` 退出码均为 0。⛔ 未操作设备：E59 长播帧率与发热、洛雪「验证」按钮响应、扫码端口被占时的出码、TV 搜索历史回填四项**待电视真机观察**；未 push / tag / 未建远端 Release。
+
+
+### 10.476 新增 E60「雨后青城山」可视化效果（v2.40.4，2026-12-21；versionName 2.40.3 → 2.40.4 / versionCode 243 → 244）
+
+**方案**：`docs/e60-qingcheng-trail-plan.md`（第五轮，所有者裁决 ⑥–⑮）；**冻结基准**：`docs/mountain-climb/`（一个文件未动）；**版本**：按所有者 2026-12-21 指示升级版本 —— 新增效果按 patch 递增（同 E58/E59 先例），`app/build.gradle.kts` 的 `versionCode` / `versionName` 与 `CHANGELOG.md` 新段 `v2.40.4` 同步（⛔ `CHANGELOG.md` 不写版本号变更行）。
+
+**落点**：
+
+| 文件 | 职责 |
+|---|---|
+| `app/src/main/java/com/nasmusic/tv/visualizer/qingcheng/QingchengTrailRenderer.kt` | `VisualizerRenderer` 实现；WebView 型旁路（虚拟资产域 `appassets.androidplatform.net`、100 ms tick、`onFrame` 音频桥、`renderFps()` / `currentEnvLabel()` / `requestEnvSwitch()`）；黑底 + `正在准备山路…` 占位层，首帧后隐藏 |
+| `app/src/main/java/com/nasmusic/tv/visualizer/qingcheng/WeatherCursor.kt` | 天气顺序游标（`after → clear → fog → rain` 循环）；切歌与手动切档共用 |
+| `app/src/main/assets/qingcheng/` | 96 文件 / 2,282,480 B：93 个拷贝（排除 `src/audio/` 6 文件与 `assets/footsteps.js`）+ 新增 `src/platform/host.js` / `src/effects/spectrum.js` / `styles/showcase.css` |
+| `src/platform/toy.js` | 跳过名单加 `appassets.androidplatform.net` |
+| `src/effects/atmosphere/weather.js` / `src/ui/weather.js` | 抽出 `set(key)` / `label()`；取不到操作栏时提前 `return` |
+| `src/effects/spectrum.js` | `TrailNature.spectrum` 单例：宿主 4 标量 → 四个 gain（`rain` / `rainSpeed` / `ring` / `wind`）；失联 >800 ms 平滑回 1.0 |
+| `src/effects/runtime.js` / `src/effects/rain/{drizzle,showers}.js` | 音频守卫 `N.sound ? N.sound(…) : null` + 可选链；gain 乘进雨丝 / 雨速 / 涟漪 / 风摆 |
+| `src/player/walker.js` | 到头循环 `stopTour()` → `startTour()`；删除页面 `keydown` / 触摸手势监听 |
+| `src/app/walk.js` / `index.html` | 加载链删音频 7 项、注入 `spectrum`、首帧后无条件 `startTour()`；加 2 个 `<script>` + 1 个 `<link>` |
+
+**集成**：`VisualizerTheme.QINGCHENG_TRAIL`（编号 `"60"`、`Tier.ULTRA`、`needsParticleBudget = false`、中文「雨后青城山」/ 英文 `Qingcheng Trail`，公开效果、无编译期开关）；主工厂与 E51 覆盖层工厂各加一条分支；`VisualizerStage.kt` 补 4 处接线（View 型 `onFrame` 推送 + `renderCtx.songId` 同步 + 上下键 / 手机竖滑 `requestEnvSwitch()` + `renderFps()` 优先 / 右下角 `EnvLabelBadge` 2 Hz 轮询）；`VisualizerStageThemeAgnosticGateTest` 白名单加 `QINGCHENG_TRAIL`；`VisualizerThemeTest` 7 处计数各 +1；`docs/visualizer-effects-list.md` 增 E60 ULTRA 行并修旧口径矛盾（34 套 / ULTRA 4 / 公开版可选 32 套 / ADV 21 套）。顺带修 `main` 工厂既有错误引用：`LOFI_CITY` / `HIGHWAY` 两条分支改为公开兜底 `CircularRingRenderer()` 并删掉两条私有 import（公开源码无覆盖层时可独立编译；覆盖层那份工厂保持真实现 + E60 分支）。
+
+**行为口径**：第一人称自动巡航恒速（`walkSpeed = 1.56`，频谱不改进度）；频谱只经 `gains()` 调制雨丝 / 雨速 / 涟漪 / 风摆；切歌（`songId` 变化，3 s 去重）与上下键 / 手机竖滑共用 `WeatherCursor`（单向推进；确认键无动作；触摸由宿主 `setOnTouchListener { _, _ -> true }` 吞掉）；页面不监听方向键；到头无淡入淡出，直接回起点继续；`localStorage['qingcheng-quality-v1'] = {"quality":"high","scale":1}` 于 `onPageStarted` 注入；未改 `mediaPlaybackRequiresUserGesture`。
+
+**测试**：`WeatherCursorTest`（顺序循环）、`QingchengAssetDiffGateTest`（差异 ⊆ 9 改 + 3 新 + 7 排除，且 `docs/mountain-climb/` 冻结）；另按全量单测发现同步 3 处既有门禁：`StarrySkyTest` 硬计数 33 → 34、`ForestCabinThemeWiringTest` 名册计数 33 → 34、`UpstreamOriginalsHygieneTest` 白名单加 `assets/qingcheng/`（所有者 2026-12-18 已确认该页为公开代码、无授权限制）。
+
+**验证**：
+- `node --check` 10 个页面 JS 全过；`assets/qingcheng/` 96 文件 / 2,282,480 B；`git status --porcelain docs/mountain-climb` 为空。
+- 无覆盖层编译（临时移开 `~/.gradle/init.d` 壳 + `lofi.city=false` / `highway.enabled=false`）：`:app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon -Pkotlin.compiler.execution.strategy=in-process` BUILD SUCCESSFUL（修复主工厂私有引用后）。
+- `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug --no-daemon -Pkotlin.compiler.execution.strategy=in-process`：**BUILD SUCCESSFUL in 43m 13s**，单测 **4115 例 / 0 失败 / 1 跳过**，`lintDebug` 通过。
+- `py scripts/check_doc_parity.py` 与 `py scripts/sync_private_overlay.py --check` 退出码 0；本节与 `CHANGELOG.md` 已同步到 `feat/e51-private`（本地提交，未 push / tag / Release）。
+- ⛔ 未操作设备：A4–A15 / A17 真机验收（出画、天气渐变、按键 / 竖滑、页面自报帧率、三次进出内存回归、连播 30 min）**待所有者真机观察**；电视端按裁决 ① 预期黑屏占位。

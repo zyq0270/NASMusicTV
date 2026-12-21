@@ -1,0 +1,93 @@
+.first-person-canvas {
+  touch-action: none;
+  cursor: grab;
+}
+
+.first-person-canvas:active {
+  cursor: grabbing;
+}
+
+.first-person-canvas.first-person-looking {
+  cursor: none;
+}
+
+.first-person-overlay {
+  --first-person-safe-left: max(env(safe-area-inset-left, 0px), var(--toy-safe-left, 0px));
+  --first-person-safe-right: max(env(safe-area-inset-right, 0px), var(--toy-safe-right, 0px));
+  --first-person-safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--toy-safe-bottom, 0px));
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #fff1dc;
+}
+
+.first-person-overlay [hidden] {
+  display: none;
+}
+
+.first-person-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fff1dcc9;
+  box-shadow: 0 0 4px #16120fbb;
+}
+
+.first-person-prompt {
+  position: absolute;
+  top: calc(50% + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border: 1px solid #ffffff35;
+  border-radius: 10px;
+  background: #292720eb;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.first-person-help {
+  position: absolute;
+  right: max(16px, calc(var(--first-person-safe-right) + 10px));
+  bottom: max(56px, calc(var(--first-person-safe-bottom) + 40px));
+  font-size: 12px;
+  text-shadow: 0 1px 5px #201710, 0 1px 2px #171310;
+}
+
+.first-person-pad {
+  position: absolute;
+  left: max(20px, calc(var(--first-person-safe-left) + 12px));
+  bottom: max(74px, calc(var(--first-person-safe-bottom) + 62px));
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 88px;
+  height: 88px;
+  border: 1px solid #ffffff67;
+  border-radius: 50%;
+  background: #29272058;
+  touch-action: none;
+  pointer-events: auto;
+  user-select: none;
+}
+
+.first-person-pad span {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #ffffff77;
+  border-radius: 50%;
+  background: #ffffff3b;
+  pointer-events: none;
+}
+
+@media (max-width: 480px) {
+  .first-person-help { display: none; }
+}

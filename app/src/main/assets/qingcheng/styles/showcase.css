@@ -1,0 +1,4 @@
+#tools, .trail-walk-actions, #trail-journal,
+.first-person-pad, .first-person-crosshair, .first-person-help,
+#trail-walk-hint, #trail-follow, #trail-follow-note, #trail-orientation,
+#stage::after { display:none !important; }

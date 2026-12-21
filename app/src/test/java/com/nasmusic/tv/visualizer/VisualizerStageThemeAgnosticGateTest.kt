@@ -51,6 +51,8 @@ class VisualizerStageThemeAgnosticGateTest {
         // E50「千里江山」的设色版切换（上下键 / 上下滑）—— 与叠加层家具无关；
         // 且既有门禁 `QianliColorVersionSwitchTest` 直接断言舞台源码含这个常量。
         "QIANLI_SCROLL",
+        // E60「雨后青城山」的天气切换（上下键 / 竖滑）与右下 env 标签显示条件 —— 与叠加层家具无关。
+        "QINGCHENG_TRAIL",
     )
 
     /** 老的三处硬编码标识符：改造后必须**全部消失**。 */
