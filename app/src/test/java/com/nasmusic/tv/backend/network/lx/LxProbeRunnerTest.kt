@@ -55,7 +55,8 @@ class LxProbeRunnerTest {
     private class FakeInspector(
         private val answers: Map<String, LxL3> = emptyMap(),
     ) : LxUrlInspector() {
-        override fun inspect(url: String): LxL3 = answers[url] ?: LxL3.Ok(206, "audio/mpeg", "MP3")
+        override fun inspect(url: String, budgetMs: Long): LxL3 =
+            answers[url] ?: LxL3.Ok(206, "audio/mpeg", "MP3")
     }
 
     private fun loaded(vararg pairs: Pair<String, List<String>>): LxScriptInfo.Loaded =

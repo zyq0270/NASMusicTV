@@ -289,8 +289,13 @@ class SecondRoundFixGateTest {
         val r = region(src, "private val readyPoll", "private val audioPump")
         val injectCall = r.indexOf("evaluateJavascript(BRIDGE_JS)")
         val markInjected = r.indexOf("injected = true")
+        // P3（2026-12-21 复审）：注入成功后轮询降到 READY_KEEPALIVE_MS（终身 10Hz 在低算力
+        // 电视上是可量化的开销）。本判据要守的是「Runnable 自行 postDelayed、不依赖
+        // evaluateJavascript 回调」这个时序不变式，而非具体周期常量 ⇒ 改为同时要求两个周期
+        // 都出现在自调度表达式里（旧样本依旧判负）。
         return injectCall >= 0 && markInjected > injectCall &&
-            r.contains("handler.postDelayed(this, READY_POLL_MS)") &&
+            r.contains("handler.postDelayed(this,") &&
+            r.contains("READY_POLL_MS") && r.contains("READY_KEEPALIVE_MS") &&
             src.contains("private val fadeInRetry") && src.contains("override fun onAttachedToWindow()")
     }
 

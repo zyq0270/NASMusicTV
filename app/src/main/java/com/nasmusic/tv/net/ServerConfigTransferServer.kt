@@ -17,7 +17,8 @@ import java.io.IOException
  * 确认后才发起连接（本服务只负责传输，不代替用户做连接决策）。
  *
  * 模式与 [PlaylistUploadServer] / [LocalInputServer] 一致：
- * - 主端口 18085（见 [LocalServerPorts]，各服务端口互不重叠；被占时构造期改用专属备用端口）
+  * - 主端口 18085（见 [LocalServerPorts]，各服务端口互不重叠；被占时在 startServer 真正
+ *   bind 的那一刻改用专属备用端口，不是构造期探测）
  * - [LocalServerAuth] 一次性 token 鉴权（二维码 URL 携带 ?t=，页面种 Cookie）
  * - POST 定长分块读取 + 64KB 上限（防同网段谎报 Content-Length OOM）
  *
@@ -27,10 +28,7 @@ import java.io.IOException
 class ServerConfigTransferServer(
     private val context: Context,
     private val onConfigReceived: (backendType: String, baseUrl: String, username: String, password: String, displayName: String) -> Unit,
-    private val port: Int = LocalServerPorts.firstBindablePort(
-        LocalServerPorts.SERVER_CONFIG_TRANSFER,
-        LocalServerPorts.SERVER_CONFIG_TRANSFER_FALLBACK
-    )
+    port: Int = LocalServerPorts.SERVER_CONFIG_TRANSFER
 ) : NanoHTTPD(port) {
 
     companion object {
@@ -45,19 +43,34 @@ class ServerConfigTransferServer(
         private const val MAX_BODY_BYTES = 64L * 1024
     }
 
+    /** P4（2026-12-21 复审）：实际监听端口，由 [startServer] 在真正 bind 时修正 */
+    private var boundPort: Int = port
+
     /** P1-1 同款：一次性鉴权 token（随二维码下发，重启即更换） */
     private val authToken = LocalServerAuth.newToken()
 
-    /** 带 token 的二维码 URL（手机浏览器打开后种 Cookie） */
-    fun buildUrl(ip: String): String = "http://$ip:$port/?t=$authToken"
+    /** 带 token 的二维码 URL（手机浏览器打开后种 Cookie）。必须在 [startServer] 成功后调用 */
+    fun buildUrl(ip: String): String = "http://$ip:$boundPort/?t=$authToken"
 
-    fun startServer(): Boolean = try {
-        start(SOCKET_READ_TIMEOUT, false)
-        AppLog.i(TAG, "started on port $port")
-        true
-    } catch (e: IOException) {
-        AppLog.e(TAG, "start failed on port $port", e)
-        false
+    fun startServer(): Boolean {
+        // P4：与 [ModelTransferServer] 同口径 —— 候选端口在真正 bind 时才判定，
+        // 不把探测结果在构造期冻结（NanoHTTPD 2.3.1 的 myPort 是 private final）。
+        setServerSocketFactory(
+            LocalServerPorts.bindAtStartServerSocketFactory(
+                DEFAULT_PORT,
+                LocalServerPorts.SERVER_CONFIG_TRANSFER_FALLBACK,
+            )
+        )
+        return try {
+            start(SOCKET_READ_TIMEOUT, false)
+            listeningPort.takeIf { it > 0 }?.let { boundPort = it }
+            AppLog.i(TAG, "started on port $boundPort")
+            true
+        } catch (e: IOException) {
+            AppLog.e(TAG, "start failed on port $boundPort", e)
+            runCatching { stop() }
+            false
+        }
     }
 
     fun stopServer() {

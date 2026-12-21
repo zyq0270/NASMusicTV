@@ -357,6 +357,9 @@ class PlaylistImportViewModel(
                     if (!isCurrentEnrich(token, playlistId)) return
                     val previousDone = lastEmittedDone.get()
                     if (done < previousDone) return
+                    // S2（2026-12-21 复审）：同一进度不重发。旧写法 `done == previousDone`
+                    // 时 CAS 仍会成功并写 StateFlow ⇒ 并发场景下同一值反复触发重组。
+                    if (done == previousDone && !force) return
                     val now = System.currentTimeMillis()
                     if (!force) {
                         val last = lastEmitMs.get()

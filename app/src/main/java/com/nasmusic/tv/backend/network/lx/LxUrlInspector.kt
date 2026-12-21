@@ -19,21 +19,39 @@ internal open class LxUrlInspector(
     private val client: OkHttpClient = defaultClient(),
 ) {
 
-    /** `open` 只为单测注入假 L3（T21 要求「不打网络」），线上只有一个实现 */
-    open fun inspect(url: String): LxL3 = try {
+    /** `open` 只为单测注入假 L3（T21 要求「不打网络」），线上只有一个实现
+     *
+     * P1（2026-12-21 复审）：`inspect()` 是**阻塞**函数，调用侧的 `withTimeoutOrNull`
+     * 切不断它（与 `MetingApiService` N04 同一课）。N2 改成逐跳手跟后，最坏 6 跳 ×
+     * (3s connect + 3s read) ⇒ 名义 3s 的 L3 预算可以被打到 ~18s。
+     * 现在由本函数自己限时：预算按跳递减，每跳 `call.timeout()` 只给剩余预算，
+     * 剩余不足 [MIN_HOP_MS] 直接判超时（与 `fetchPlayUrl(requestUrl, deadlineMs)` 同口径）。
+     *
+     * @param budgetMs 本次探测（**含全部重定向跳**）的总预算
+     */
+    open fun inspect(url: String, budgetMs: Long = BUDGET_MS): LxL3 = try {
         // N2（2026-12-20 全量复审）：⛔ 不能交给 OkHttp 自动跟随重定向 —— 脚本给的直链
         // 302 到 127.0.0.1 / 169.254.169.254 / 内网时，终址不受守卫，照样会带 Range 发
         // 请求并读回前 8 字节（出站守卫被重定向绕过）。改为 followRedirects(false) 逐跳解析
         // Location，每跳（含终址）过 NetAddressGuard 后才发请求。
+        val deadlineMs = System.currentTimeMillis() + budgetMs.coerceAtLeast(1L)
         var target = url
         var hops = 0
         var verdict: LxL3? = null
         while (verdict == null) {
+            // P1：预算递减到不够一跳就不再发请求，让调用方尽快拿到「存疑/超时」而不是干等
+            val remainingMs = deadlineMs - System.currentTimeMillis()
+            if (remainingMs < MIN_HOP_MS) {
+                return LxL3.Error(LxFailReason.TIMEOUT, "L3 预算 ${budgetMs}ms 已用尽（$hops 跳）")
+            }
             NetAddressGuard.rejectReasonForPlayback(target)?.let { reason ->
                 return LxL3.Error(LxFailReason.BAD_URL, "出站地址被拒绝：$reason")
             }
             val request = Request.Builder().url(target).header("Range", "bytes=0-511").build()
-            val next: String? = client.newCall(request).execute().use { response ->
+            val call = client.newCall(request)
+            // P1：call 级超时 = 剩余预算（覆盖 connect + read + 读体），跨跳共享同一份预算
+            call.timeout().timeout(remainingMs, TimeUnit.MILLISECONDS)
+            val next: String? = call.execute().use { response ->
                 if (response.isRedirect) {
                     val location = response.header("Location")
                     if (location.isNullOrBlank()) {
@@ -74,6 +92,12 @@ internal open class LxUrlInspector(
         const val TIMEOUT_MS = 3_000L
         /** 逐跳守卫的最大重定向跳数（对齐常见浏览器的 5 跳） */
         const val MAX_REDIRECTS = 5
+
+        /** P1：单次探测总预算（含全部跳），与 `LxBudgets.l3Ms` 默认值对齐 */
+        const val BUDGET_MS = 3_000L
+
+        /** P1：剩余预算不足这么多就不再发起新的一跳（避免 0ms 超时无意义打点） */
+        const val MIN_HOP_MS = 150L
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .dispatcher(com.nasmusic.tv.backend.BackendRegistry.sharedDispatcher)
             .connectionPool(com.nasmusic.tv.backend.BackendRegistry.sharedConnectionPool)

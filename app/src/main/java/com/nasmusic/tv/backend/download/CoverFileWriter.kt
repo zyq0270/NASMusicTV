@@ -5,6 +5,7 @@ import com.nasmusic.tv.backend.network.NetworkMusicManager
 import com.nasmusic.tv.backend.local.ItunesCoverSearcher
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.util.AppLog
+import com.nasmusic.tv.util.rethrowIfCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -114,11 +115,16 @@ class CoverFileWriter(
         try {
             network.searchCoverUrl(song.title, song.artist)?.let { return it }
         } catch (e: Exception) {
+            // P2（2026-12-21 复审）：C22 口径 —— 必须先把取消信号原样重抛。
+            // N1/M4 之后 `searchCoverUrl` 是**主动抛 CancellationException** 来取消在途请求的，
+            // 在这里吞掉会让「清空下载」后的封面链继续打 iTunes、继续 fetchBytes。
+            e.rethrowIfCancellation()
             AppLog.w(TAG, "network cover failed: ${e.message}")
         }
         try {
             itunes.searchTrack(song.title, song.artist)?.let { return it }
         } catch (e: Exception) {
+            e.rethrowIfCancellation()
             AppLog.w(TAG, "itunes cover failed: ${e.message}")
         }
         return null
@@ -132,5 +138,5 @@ class CoverFileWriter(
             if (!resp.isSuccessful) return@runCatching null
             resp.body?.bytes()
         }
-    }.getOrNull()
+    }.onFailure { it.rethrowIfCancellation() }.getOrNull()
 }

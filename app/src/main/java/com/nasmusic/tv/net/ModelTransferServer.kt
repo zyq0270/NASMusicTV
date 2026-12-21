@@ -15,7 +15,8 @@ import java.io.IOException
  *
  * 提供 HTTP 接口，允许手机扫码后通过浏览器上传模型文件到 TV。
  * 架构与 [BackupTransferServer] 一致：NanoHTTPD 单线程，主端口 18083
- * （见 [LocalServerPorts]，各服务端口互不重叠；主端口被占时构造期改用专属备用端口）。
+ * （见 [LocalServerPorts]，各服务端口互不重叠；主端口被占时在 startServer 真正 bind
+ * 的那一刻改用专属备用端口，不是构造期探测）。
  *
  * 端点：
  * - GET  /         → 上传页面 HTML
@@ -26,10 +27,7 @@ class ModelTransferServer(
     private val context: Context,
     private val modelFile: File,
     private val onModelUploaded: () -> Unit,
-    port: Int = LocalServerPorts.firstBindablePort(
-        LocalServerPorts.MODEL_TRANSFER,
-        LocalServerPorts.MODEL_TRANSFER_FALLBACK
-    )
+    port: Int = LocalServerPorts.MODEL_TRANSFER
 ) : NanoHTTPD(port) {
 
     companion object {
@@ -67,22 +65,36 @@ class ModelTransferServer(
         }
     }
 
-    /** 实际监听端口（构造期已按候选端口探测，可能不是主端口） */
-    private val boundPort: Int = port
+    /** 实际监听端口（P4：由 [startServer] 在真正 bind 时按候选端口确定，可能不是主端口） */
+    private var boundPort: Int = port
 
     /** P1-1：一次性鉴权 token，随二维码 URL 下发（server 重启即更换） */
     private val authToken = LocalServerAuth.newToken()
 
-    /** P1-1：带 token 的二维码 URL（手机浏览器打开后种 Cookie） */
+    /** P1-1：带 token 的二维码 URL（手机浏览器打开后种 Cookie）。必须在 [startServer] 成功后调用 */
     fun buildUrl(ip: String): String = "http://$ip:$boundPort/?t=$authToken"
 
     fun startServer(): Boolean {
+        // P4（2026-12-21 复审）：端口候选推迟到**真正 bind 那一刻**判定。
+        // 旧写法在构造期探测（firstBindablePort），探测与 start 之间隔着整个对话框存活期，
+        // 端口被别人抢走就直接启动失败；NanoHTTPD 2.3.1 的 myPort 是 private final、无 setPort，
+        // 所以用接管 bind 的 ServerSocketFactory 实现候选重试（见 [LocalServerPorts]）。
+        setServerSocketFactory(
+            LocalServerPorts.bindAtStartServerSocketFactory(
+                LocalServerPorts.MODEL_TRANSFER,
+                LocalServerPorts.MODEL_TRANSFER_FALLBACK,
+            )
+        )
         return try {
             start(SOCKET_READ_TIMEOUT, false)
+            // 实际端口以 NanoHTTPD 回读为准（工厂可能选中备用段）
+            listeningPort.takeIf { it > 0 }?.let { boundPort = it }
             AppLog.i(TAG, "Started on port $boundPort")
             true
         } catch (e: IOException) {
             AppLog.e(TAG, "Failed to start on port $boundPort", e)
+            // bind 失败时 start() 已经 create() 了一个 socket，不 stop 会漏文件描述符
+            runCatching { stop() }
             false
         }
     }

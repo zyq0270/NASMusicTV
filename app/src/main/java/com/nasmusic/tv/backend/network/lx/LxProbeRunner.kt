@@ -263,7 +263,10 @@ internal class LxProbeRunner(
 
     private suspend fun runL3(url: String): LxL3 =
         try {
-            withTimeoutOrNull(budgets.l3Ms) { inspector.inspect(url) }
+            // P1（2026-12-21 复审）：真正的封顶在 inspect() 内部（阻塞调用，协程超时切不断）。
+            // 预算传给 inspect，外层 withTimeoutOrNull 只兑「实现忘记限时」，
+            // 并加 [L3_GRACE_MS] 宽限，避免「刚好在预算内拿到的真结论」被调度抖动当成超时。
+            withTimeoutOrNull(budgets.l3Ms + L3_GRACE_MS) { inspector.inspect(url, budgets.l3Ms) }
                 ?: LxL3.Error(LxFailReason.TIMEOUT, null)
         } catch (c: kotlinx.coroutines.CancellationException) {
             throw c
@@ -319,6 +322,13 @@ internal class LxProbeRunner(
 
     private companion object {
         const val TAG = "LxProbeRunner"
+
+        /**
+         * P1（2026-12-21 复审）：外层 `withTimeoutOrNull` 相对 inspect 预算的宽限。
+         * `inspect()` 阻塞在 OkHttp 上，协程超时只能在它返回后生效；不加宽限则
+         * 「刚好在预算内拿到的真结论」会被调度抖动当成 TIMEOUT 丢掉。
+         */
+        const val L3_GRACE_MS = 300L
 
         /** 批量筛选的唯一探针：`kg` 是唯一对未授权用户开放的平台（§2.2.1） */
         const val SWEEP_SOURCE = "kg"

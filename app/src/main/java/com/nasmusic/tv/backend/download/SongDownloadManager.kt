@@ -222,7 +222,7 @@ class SongDownloadManager(
         // 尚未 send 的任务可能绕过排空；这里丢弃旧世代，避免它领到取消后的新世代继续下载。
         if (req.enqueueGeneration != cancelGeneration) {
             AppLog.w(TAG, "drop stale queued task: ${song.title}, enqueueGen=${req.enqueueGeneration}, currentGen=$cancelGeneration")
-            return DownloadResult.Failure("已取消")
+            return DownloadResult.Cancelled
         }
         // C08：领的是**入队世代**，不是执行瞬间的最新世代；
         // 若 cancelAll 落在校验之后，isCancelRequested() 会立即失配并按取消处理。
@@ -263,6 +263,9 @@ class SongDownloadManager(
             } catch (e: StorageFullException) {
                 onNotify(context.getString(R.string.download_storage_full))
                 DownloadResult.StorageFull
+            } catch (e: DownloadCancelledException) {
+                // S4：取消专用异常 → Cancelled（不进重试、不计失败）
+                DownloadResult.Cancelled
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -313,10 +316,11 @@ class SongDownloadManager(
             }
 
             // P1-5：cancelAll 已置位 → 不再重试，直接落 FAILED
-            if (isCancelRequested()) {
+            if (result is DownloadResult.Cancelled || isCancelRequested()) {
                 repo.updateStatus(key, DownloadStatus.FAILED, 0, "已取消")
                 _downloadStates.update { it - key }
-                return result
+                // S4：无论取消在解析前、下载中还是落库后被认出，对外统一返回 Cancelled
+                return DownloadResult.Cancelled
             }
 
             // 可重试失败：从 reason 中提取 HTTP 状态码，404/403 等不重试
@@ -483,6 +487,14 @@ class SongDownloadManager(
                     .onFailure { AppLog.w(TAG, "onReverted hook failed: ${it.message}", it) }
             }
             _downloadStates.update { it - key }
+            // S3（2026-12-21 复审）：与 delete()/clearAll() 同口径回收空目录。
+            // 旧实现只删文件 ⇒ 「清空下载」后磁盘上会留一批空的 歌手/专辑 目录。
+            runCatching {
+                val albumDir = p.finalFile.parentFile
+                val artistDir = albumDir?.parentFile
+                if (albumDir != null && albumDir.exists() && albumDir.listFiles()?.isEmpty() == true) albumDir.delete()
+                if (artistDir != null && artistDir.exists() && artistDir.listFiles()?.isEmpty() == true) artistDir.delete()
+            }
         }
 
         try {
@@ -527,13 +539,13 @@ class SongDownloadManager(
             // 落库段之后，clearAll() 只做一次 getCompleted() 快照，无法覆盖后续写入。
             if (isCancelRequested()) {
                 dropCancelledCompletion("after rename", record, undoLocalSongs = false)
-                return DownloadResult.Failure("已取消")
+                return DownloadResult.Cancelled
             }
             repo.upsert(record)
             // M1：repo.upsert 走 Dispatchers.IO，是与 cancelAll 的物理并行窗口。
             if (isCancelRequested()) {
                 dropCancelledCompletion("after download db upsert", record, undoLocalSongs = false)
-                return DownloadResult.Failure("已取消")
+                return DownloadResult.Cancelled
             }
             completed = record
         } catch (e: Exception) {
@@ -560,7 +572,7 @@ class SongDownloadManager(
         // 此时不仅要删文件/下载库/内存状态，还要回滚刚写入的 local_songs 条目。
         if (isCancelRequested()) {
             dropCancelledCompletion("after local_songs upsert", done, undoLocalSongs = true)
-            return DownloadResult.Failure("已取消")
+            return DownloadResult.Cancelled
         }
 
         _downloadStates.update {
@@ -919,5 +931,12 @@ sealed interface DownloadResult {
     data object StorageFull : DownloadResult
     data object Disabled : DownloadResult
     data object NotDownloadable : DownloadResult
+    /**
+     * S4（2026-12-21 复审）：用户取消是**独立结论**，不是失败。
+     *
+     * 旧实现用 `Failure("已取消")` 返回：调用侧无法区分「网络断了」与「用户清了下载」，
+     * 且与循环内「取消落 FAILED + 清内存态」的口径也不一致。
+     */
+    data object Cancelled : DownloadResult
     data class Failure(val reason: String?) : DownloadResult
 }

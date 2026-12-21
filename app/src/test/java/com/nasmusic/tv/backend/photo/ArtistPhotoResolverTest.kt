@@ -109,7 +109,7 @@ class ArtistPhotoResolverTest {
         backend: BackendAdapter? = null,
         portrait: (String, String?) -> ArtistPortraitRef? = { _, _ -> null },
         kugou: (String) -> String? = { null },
-        kugouCalls: MutableList<String> = mutableListOf(),
+        kugouCalls: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf()),
         neteaseAvatar: String? = null,
         deezerImage: String? = null,
     ): ArtistPhotoResolver {
@@ -341,8 +341,15 @@ class ArtistPhotoResolverTest {
         private val throwOnPhotos: Boolean = false,
     ) : BackendAdapter {
 
-        /** 每次写真端点调用的 (artistId, artistName)，用于断言「id 有没有配错人」。 */
-        val photoCalls = mutableListOf<Pair<String?, String>>()
+        /**
+         * 每次写真端点调用的 (artistId, artistName)，用于断言「id 有没有配错人」。
+         *
+         * ⚠️ 必须是**线程安全**列表：合唱 / 多艺人曲目走并发解析（Dispatchers.IO），
+         * 普通 ArrayList 的 `add` 是「读-改-写」，两个线程同时追加会**丢更新**
+         * ⇒ `assertEquals(2, photoCalls.size)` 偶发实际只有 1（2026-12-21 全量跑命中一次，
+         * 单跑三次全绿 ⇒ 负载相关的 flaky，不是产品代码问题）。
+         */
+        val photoCalls = java.util.Collections.synchronizedList(mutableListOf<Pair<String?, String>>())
 
         override val backendType: String get() = "fake"
         override val serverName: String get() = "fake"

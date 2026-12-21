@@ -133,6 +133,9 @@ internal class ForestCabinWebView(
         handler.removeCallbacks(fadeInRetry)
         handler.removeCallbacks(audioPump)
         handler.removeCallbacks(fadeInFallback)
+        // P3（2026-12-21 复审）：⛔ 先 cancel 在途淡入再置 alpha —— 旧实现只写 alpha = 0f，
+        // PropertyAnimator 仍在跑，下一帧又被拉回不透明，重载期间露出残影。
+        cancelFadeAnimation()
         alpha = 0f
         if (started) {
             handler.post(readyPoll)
@@ -174,6 +177,8 @@ internal class ForestCabinWebView(
         handler.removeCallbacks(fadeInRetry)
         handler.removeCallbacks(audioPump)
         handler.removeCallbacks(fadeInFallback)
+        // P3：同 resetForPageLoad —— stop 后不得留一个还在改 alpha 的动画。
+        cancelFadeAnimation()
         // 审查 H4：摘离时暂停页面 JS/渲染（destroy 由渲染器在脱离组合后主线程延后执行）
         try {
             onPause()
@@ -221,13 +226,20 @@ internal class ForestCabinWebView(
                     injected = false
                 }
             }
-            handler.postDelayed(this, READY_POLL_MS)
+            // P3（2026-12-21 复审）：M12 去掉「注入成功即停止轮询」后，100ms 轮询变成终身 10Hz
+            // —— 与 100ms 的 audioPump 叠加就是每秒约 20 次 evaluateJavascript 往返，低算力电视上
+            // 是可量化的额外开销。注入成功后降到 READY_KEEPALIVE_MS，只做「页面被回收/重载」的
+            // 看门狗；一旦回读失败会置 injected=false，下一轮自动降回快轮询重注入。
+            handler.postDelayed(this, if (injected) READY_KEEPALIVE_MS else READY_POLL_MS)
         }
     }
 
     /** 首帧就绪后淡入；未 attach 时限次短间隔重试，最坏仍有 READY 超时兜底。 */
     private fun fadeIn() {
         if (!started) return
+        // P3：已全透明就直接返回 —— keepalive 每轮都会调 fadeIn，
+        // 旧实现相当于把同一个 alpha(1f) 动画反复重启。
+        if (alpha >= FULLY_OPAQUE) return
         if (isAttachedToWindow) {
             animate().alpha(1f).setDuration(FADE_MS).start()
             return
@@ -239,6 +251,14 @@ internal class ForestCabinWebView(
     }
 
     private val fadeInRetry = Runnable { fadeIn() }
+
+    /**
+     * P3：取消在途淡入动画。
+     * 视图尚未启动过动画时 `animate()` 只是创建一个未关联的 ViewPropertyAnimator，cancel 无副作用。
+     */
+    private fun cancelFadeAnimation() {
+        runCatching { animate().cancel() }
+    }
     private val fadeInFallback = Runnable { fadeIn() }
 
     override fun onAttachedToWindow() {
@@ -293,6 +313,10 @@ internal class ForestCabinWebView(
     companion object {
         private const val TAG = "ForestCabinWeb"
         private const val READY_POLL_MS = 100L
+        /** P3：注入成功后的看门狗周期（页面被系统回收/重载的检测），不再是 10Hz。 */
+        private const val READY_KEEPALIVE_MS = 2_000L
+        /** P3：alpha 达到该值即视为淡入完成，不再重启动画。 */
+        private const val FULLY_OPAQUE = 0.999f
         /** L5：未 attach 时最多重试 10 次 × 100ms。 */
         private const val FADE_RETRY_MAX = 10
         private const val FADE_RETRY_MS = 100L

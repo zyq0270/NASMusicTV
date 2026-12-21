@@ -251,6 +251,15 @@ class PlaylistParserTest {
         // 属于标题内部空格，误拆会把 `Say  Hello` 变成「歌名 Say / 歌手 Hello」。
         assertEquals("Say  Hello" to "", p.splitLine("Say  Hello"))
         assertEquals("Let  It  Be" to "", p.splitLine("Let  It  Be"))
+        // S1（2026-12-21 复审）：M6 只堵住了「首个候选左侧是单词」，`Let it  Be` / `Stand By  Me`
+        // 这类左侧多词的英文标题仍被误拆 ⇒ 纯 ASCII 行现在只认「左侧含逗号」这一个强信号。
+        assertEquals("Let it  Be" to "", p.splitLine("Let it  Be"))
+        assertEquals("Stand By  Me" to "", p.splitLine("Stand By  Me"))
+        assertEquals("Bohemian Rhapsody  Queen" to "", p.splitLine("Bohemian Rhapsody  Queen"))
+        // 含 CJK 仍照旧切（中文「歌名  歌手」是主路径，不受 S1 收紧影响）
+        assertEquals("光辉岁月  Beyond".substringBefore("  ") to "Beyond", p.splitLine("光辉岁月  Beyond"))
+        // 纯 ASCII 但左侧带逗号：仍是「歌名, 副标题  歌手」形态，按双空格切
+        assertEquals("Hello, World" to "Artist", p.splitLine("Hello, World  Artist"))
     }
 
     @Test

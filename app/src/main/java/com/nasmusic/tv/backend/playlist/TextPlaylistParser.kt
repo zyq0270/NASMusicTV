@@ -7,6 +7,8 @@ package com.nasmusic.tv.backend.playlist
  * 行级格式：`[序号] [title] [分隔符 artist]`
  * - 分隔符按优先级取第一个匹配：Tab > " - " > " — " > " – " > " -- " > " :: " > 冒号(带前后空格) > 连续 ≥2 空白(半角/全角) > 逗号(带前后空格, title>8字符)
  * - 连续 ≥2 个空白（如 `Stand By Me  梅艳芳`）作为分隔符，兼容「歌名  歌手」自编 txt；单个空格不切分，避免误拆英文歌名
+ * - 纯 ASCII 行只在**左侧含逗号**时才按双空格切（`Hello, World  Artist`）；`Let it  Be` 这类
+ *   手滑双空间的英文标题不切（S1，2026-12-21 复审）
  * - 单短横 `-`（无空格环绕）不作为分隔符，避免误识别 `U2-1`
  * - 只切第一个分隔符，右侧整体作为 artist（artist 可为空）
  * - 注释：`#`/`//` 开头；空行跳过；编号 `1.` `1、` `1)` `①` `（1）` 剥离
@@ -121,17 +123,18 @@ class TextPlaylistParser : PlaylistParser, PlaylistNameProvider {
         // 放在符号分隔符之后、逗号之前：既让 `Hello, World  Artist` 正确按空白切，
         // 又保留 `海阔天空 - Beyond` 的符号优先；单个空格不切分（`Stand By Me` 不拆）。
         // M6（2026-12-20 审查）：两侧都是纯 ASCII 时不再无条件切 —— 英文排版习惯里 `Say  Hello`
-        // 的双空格属于标题内部空格。判定改成「更像歌名  歌手」的两条路径：
-        //   a) 任一侧含 CJK（`Hello, World  Artist` / `Stand By Me  梅艳芳`）；
-        //   b) 纯 ASCII 但右侧是单个词、左侧是多词或含逗号（`Hello, World  Artist`）——
-        //      `Say  Hello`（左侧单词）与 `Let  It  Be`（首个候选左侧单词）都不切。
-        val multiSpace = Regex("[ \\u3000]{2,}").find(s)
+        // 的双空格属于标题内部空格。
+        // S1（2026-12-21 复审）：M6 的「左侧含空格」分支误切英文歌名（`Let it  Be` →
+        // title=Let it / artist=Be、`Stand By  Me` 同理），而本项目曲库里英文标题极多。
+        // 纯 ASCII 行只保留一个强信号：**左侧含逗号**（`Hello, World  Artist`）。
+        // 中文「歌名  歌手」（任一侧含 CJK）仍是主路径，不受影响。
+        val multiSpace = MULTI_SPACE.find(s)
         if (multiSpace != null) {
             val left = s.substring(0, multiSpace.range.first).trim()
             val right = s.substring(multiSpace.range.last + 1).trim()
             if (left.isNotEmpty() && right.isNotEmpty()) {
                 val cjk = containsCjk(left) || containsCjk(right)
-                val asciiPair = !right.contains(' ') && (left.contains(' ') || left.contains(','))
+                val asciiPair = !right.contains(' ') && left.contains(',')
                 if (cjk || asciiPair) {
                     return multiSpace.range.first to multiSpace.value.length
                 }
@@ -145,6 +148,9 @@ class TextPlaylistParser : PlaylistParser, PlaylistNameProvider {
         }
         return null
     }
+
+    /** S1：「歌名  歌手」的双空格分隔（预编译，避免每行重编译正则）。 */
+    private val MULTI_SPACE = Regex("[ \\u3000]{2,}")
 
     /** M6：是否含 CJK / 日文假名 / 韩文 —— 用于判断「歌名  歌手」空白分隔是否成立。 */
     private fun containsCjk(s: String): Boolean = s.any { ch ->

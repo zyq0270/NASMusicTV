@@ -1,5 +1,6 @@
 package com.nasmusic.tv.net
 
+import fi.iki.elonen.NanoHTTPD
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -58,21 +59,56 @@ object LocalServerPorts {
     )
 
     /**
-     * 构造期就确定端口的服务（直接继承 NanoHTTPD、无法在 start 失败后重试）使用：
-     * 先探测候选端口，返回第一个能 bind 的；全部被占时返回主端口（由 start 报失败）。
+     * P4（2026-12-21 复审）：给**直接继承 NanoHTTPD** 的服务用（[ModelTransferServer] /
+     * [ServerConfigTransferServer]）的端口容错工厂。
+     *
+     * ## 为什么不用「构造期先探测端口」
+     *
+     * nanohttpd 2.3.1 的 `myPort` 是 `private final int`，也**没有** `setPort()`
+     * （只有 `getListeningPort()` / `setServerSocketFactory()`）⇒ 继承式服务一旦在构造时
+     * 定下端口，`start()` 失败就再无退路。旧实现用 [firstBindablePort] 在**构造期**试绑选端口，
+     * 而真正 bind 发生在之后的 `startServer()`：中间隔着整个对话框存活期（TOCTOU），
+     * 期间端口被别的进程抢走就直接启动失败，且与另外 4 个「start 时逐候选重试」的服务行为不一致。
+     *
+     * ## 做法
+     *
+     * [NanoHTTPD.start] 先调 `getServerSocketFactory().create()` 拿 socket，再由监听线程
+     * `socket.bind(InetSocketAddress(myPort))`。我们交一个**接管 bind 的 ServerSocket**：
+     * 忽略请求的 myPort，按候选顺序试绑第一个成功的端口。于是候选端口的判定被推迟到
+     * **真正 bind 的那一刻**，TOCTOU 窗口从「整个对话框生命周期」缩到微秒级。
+     * 实际端口由 `getListeningPort()` 读回。
      */
-    fun firstBindablePort(primary: Int, fallback: List<Int>): Int {
-        for (candidate in candidatePorts(primary, fallback)) {
-            try {
-                ServerSocket().use { socket ->
-                    socket.reuseAddress = true
-                    socket.bind(InetSocketAddress(candidate))
+    internal fun bindAtStartServerSocketFactory(primary: Int, fallback: List<Int>): NanoHTTPD.ServerSocketFactory {
+        val candidates = candidatePorts(primary, fallback)
+        return NanoHTTPD.ServerSocketFactory { RetryingBindServerSocket(candidates) }
+    }
+
+    /**
+     * 按候选顺序在 [bind] 时试绑的服务端 socket（见 [bindAtStartServerSocketFactory]）。
+     *
+     * ⚠️ 故意忽略调用方传入的 `endpoint`：NanoHTTPD 会用构造期定死的 myPort 调 bind，
+     * 端口选择权必须留在本类。hostname 统一取通配（与旧实现 `NanoHTTPD(port)` 行为一致）。
+     */
+    internal class RetryingBindServerSocket(
+        private val candidates: List<Int>,
+    ) : ServerSocket() {
+
+        /** 最终成功绑定的端口（未成功时为 -1） */
+        var boundPort: Int = -1
+            private set
+
+        override fun bind(endpoint: java.net.SocketAddress?, backlog: Int) {
+            var lastError: IOException? = null
+            for (candidate in candidates) {
+                try {
+                    super.bind(InetSocketAddress(candidate), backlog)
+                    boundPort = candidate
+                    return
+                } catch (e: IOException) {
+                    lastError = e
                 }
-                return candidate
-            } catch (_: IOException) {
-                // 端口被占，试下一个
             }
+            throw lastError ?: IOException("no candidate port bindable: $candidates")
         }
-        return primary
     }
 }

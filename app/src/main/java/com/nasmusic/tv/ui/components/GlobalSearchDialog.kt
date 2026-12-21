@@ -118,7 +118,14 @@ fun GlobalSearchDialog(
             historyItems = history,
             onHistorySelect = { q ->
                 showTvInput = false
-                onSubmit(q)
+                // P5（2026-12-21 复审）：与 onConfirm 同口径写回 query。
+                // 旧实现只 onSubmit(q) ⇒ 退回搜索弹层后输入行还是空的/旧词，
+                // 用户以为没选上，再按一次 OK 又走一轮空提交。
+                val picked = q.trim()
+                if (picked.isNotEmpty()) {
+                    query = picked
+                    onSubmit(picked)
+                }
             },
         )
         return

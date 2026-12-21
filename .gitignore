@@ -182,3 +182,6 @@ memory/
 .jadx/
 
 
+
+# Loomy 技能缓存目录（本机生成，不入仓）
+.loomy-skill-*/
