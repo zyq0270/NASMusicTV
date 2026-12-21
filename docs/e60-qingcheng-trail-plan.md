@@ -13,7 +13,7 @@
 > ① 按 E54「生态星球」模式处理（WebView 路线照做，电视端不做兼容）—— §2.4
 > ② 巡航到头循环 —— §5.6
 > ③ 天气按**顺序推进**，不用哈希 —— §6.2
-> ④ **零交互**：只要歌词/歌名叠加，**不要「拾景」按钮**，全程只有**上下键**能切天气 —— §7.5
+> ④ **页内无鼠标/触摸操作**：不要「拾景」按钮，歌名/歌词由舞台叠加；**按键交互与 E51「像素城市」/ E52「旷野公路」同款** —— 上下键切天气（不是"零交互"，第五轮 ⑭ 订正措辞）—— §7.5 / §6.4
 > ⑤ **公开效果**（内容是公开代码，无授权限制），不设编译期开关 —— §7.2
 > **第五轮追加裁决（2026-12-21，所有者拍板）**：
 > ⑥ 档位**保持 `Tier.ULTRA`，不降到 ADV** —— §2.4 / §7.2-⑨
@@ -25,6 +25,10 @@
 > ⑫ **不需要浏览器直开**：不写 `file://` 兜底与页面方向键监听 —— §6.4 / §7.6
 > ⑬ ⭐ **`docs/mountain-climb/` 完全冻结**，只作对照基准；所有页面改造落在
 >    `app/src/main/assets/qingcheng/` 那份拷贝上（可改造后使用）—— §7.1 / §7.8 / 附录 H
+> ⑭ 天气标签放**右下**，与 E51「像素城市」/ E52「旷野公路」同款（`EnvLabelBadge`）；**歌名左下、歌词上方** —— §6.4 / §7.9-④
+> ⑮ ⚠️ 措辞订正：本效果**不是「零交互」** —— 触摸/拖拽无效，但**上下键与手机竖滑都能切天气**，
+>    交互模型与 E51/E52 **完全同款**（上键下一档、下键同向前进、确认键无动作）—— §6.4 / §7.5 / §9-A13·A15·A17
+>    ⇒ 连带：手机竖滑由「可选」升为 **A17 必测**；且 §7.9 的接线需先登记舞台主题常量白名单（见 §7.9-⓪ 与 §7.2-⑱）
 > **内容源**：`docs/mountain-climb/`（B 站 Toy `mountain_climb` 的整站离线副本）—— 裁决 ⑬：
 > **本轮起它是对照基准，⛔ 不再改动**；运行时改造只在 `assets/qingcheng/` 的拷贝上做（§7.8）。
 > **同类先例**：`docs/archive/灯塔频谱效果开发方案.md`（E57，同样是「频谱驱动 + 时间轴」，但走原生 GLES）
@@ -42,7 +46,7 @@
 2. **四件事**（第五轮按裁决 ⑧⑨ 重排）：① **自动巡航按原型原样**——恒定 `walkSpeed=1.56`、`lookDown` 俯仰、`glance` 远眺，
    ⛔ **不再被频谱调制**（原「频谱→步速/俯仰/节拍呼吸」已废止）；② **切歌即换天气**（雨后 → 晴天 → 山雾 → 细雨顺序推进，4.5 s 渐变）；
    ③ 频谱只做**环境调制**——雨丝密度（`drizzle`）、落水涟漪（`showers` 的 rings）、风摆（`wind`），⛔ 不做独立 HUD；
-   ④ **全程零交互** —— 页面里不留任何按钮，只有上下键切天气，歌词与歌名由舞台叠加（裁决 ⑪：APK 里根本不存在玩具模式）。
+   ④ **页内无鼠标/触摸操作** —— 页面里不留任何按钮，**按键交互与 E51/E52 同款**（上下键 / 手机竖滑切天气，确认键无动作），歌名在左下、歌词在上方、天气标签在右下（§6.4）；裁决 ⑪：APK 里根本不存在玩具模式。
 3. **代价**：应用侧新增 1 个渲染器类 + 1 个枚举值 + **两份** factory 分支（main + 覆盖层，见附录 G-1）+ **舞台 4 处接线**
    （§7.9：View 型 `onFrame` 推送 / 上下键 → `requestEnvSwitch()` / 首帧前 `renderCtx.songId` 同步 / **④ 天气标签 + `renderFps()`（裁决 ⑦ 已转必做）**）；
    页面侧改造集中在 **`assets/qingcheng/` 那一份**：2 个新文件（桥接 / 频谱）+ 5 处小改（循环 1 行、音频守卫 1 行、去玩具模式与直开兜底）。
@@ -69,7 +73,7 @@
 | R3 | **切换歌曲时自动切换天气** | `ctx.songId` 变化 → 天气预设推进，见 §6 |
 | R4 | 巡航走到头**无感循环**（第五轮：去掉淡入淡出） | `stopTour()` → `startTour()` 一行，见 §5.6 |
 | R5 | 天气与歌的绑定按**顺序推进** | 固定轮转游标，不哈希，见 §6.2 |
-| R6 | **零交互**：要歌词/歌名，不要「拾景」按钮，只有上下键切天气；**APK 内不含玩具模式** | 打包即展演形态，见 §7.5 |
+| R6 | 页内**不放任何按钮**（不要「拾景」），要歌词/歌名叠加；**按键交互与 E51/E52 一致**（上下键切天气）；APK 内不含玩具模式 | 打包即展演形态，见 §7.5 / §6.4 |
 | R7 | **公开效果**，不是私有 | 不设编译期开关，见 §7.2 |
 | R8 | 效果**不自带音源**（App 负责放音乐） | 打包排除 7 项 + `runtime.js:25` 一行守卫，见 §8.2 |
 | R9 | ⭐ **`docs/mountain-climb/` 冻结作对照**，改造只落在 APK 那份 | 见 §7.8 / §7.1 / 附录 H |
@@ -416,28 +420,51 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 - ⛔ **v1 不做**雾白遮罩/闪白过场：4.5 s 的颜色+雾变化已经足够"看得出换了"，加遮罩反而打断"走路"的连续性。
 - 边界：若切歌发生在天气渐变中途，**从当前值继续插值**（`start={...values}` 已经这么做了），不跳回。
 
-### 6.4 标签与上下键切换（第五轮按裁决 ⑦⑫ 重写）
+### 6.4 标签与按键交互（第五轮按裁决 ⑦⑫⑭ 重写）
 
-- **上下键唯一通路**：舞台把上下键路由到 `requestEnvSwitch()` → 渲染器 `cursor.advance()` → `evalJs("Qingcheng.setWeather(key)")`。
-  ⚠️ 公开分支舞台**没有**这条路由（`Key.DirectionUp/Down` 只处理 磁带 / 歌词舞台 / 千里江山）⇒ 必须按 §7.9-③ 补。
-  页面自己**绝不监听**方向键 —— 遥控器焦点必须留给 Compose（否则返回键 / 切效果全失效）。
-- ⛔ **浏览器直开的兜底监听已删除**（裁决 ⑫）：不再写 `ArrowUp`/`ArrowDown` → `weather.cycle()` 那 4 行，
-  页面也不再需要 `attach 过就停用` 的判断；附录 A-1 末尾那几行同步作废。
-  同理 `Qingcheng.cycleWeather()` 从契约删除（§4.2）—— 它原本只为"无宿主"服务。
-- 上下键**都前进一档**（`WeatherCursor` 单向游标，4 档循环）；要反向需加 `retreat()`，v1 不做。
+#### 按键交互口径 —— **与 E51「像素城市」/ E52「旷野公路」完全同款**（裁决 ⑭）
+
+⛔ 本效果**不叫"零交互"**：触摸/拖拽零操作，但**按键是有效果的**，交互模型直接对齐既有两套：
+
+| 输入 | E51 像素城市 | E52 旷野公路 | **E60 雨后青城山** |
+|---|---|---|---|
+| 遥控器**上键** | `lofiCityCursor.requestSwitch()`（切城） | `requestEnvSwitch()`（切景色） | `requestEnvSwitch()` → **下一档天气** |
+| 遥控器**下键** | 同上（也前进） | 同上（也前进） | **同向、都前进一档**（单向游标，4 档循环） |
+| 手机**竖滑** | 同块内 `lofiCityCursor.requestSwitch()` | 同块内 `…requestEnvSwitch()` | 同块内加一条（⛔ 不许新开第二个 detector，见 §7.9-③） |
+| 确认键（Enter/Center） | 无动作 | 无动作 | **无动作**（E56 磁带走带除外） |
+| 触摸 / 拖拽 / 摇杆 | 原生 GLES 自管 | 原生 GLES 自管 | ⛔ 全部无效（宿主吞触摸 + 页面不注册） |
+
+- 唯一通路：舞台路由 → 渲染器 `requestEnvSwitch()` → `cursor.advance()` → `evalJs("Qingcheng.setWeather(key)")`。
+  ⚠️ 公开分支舞台**没有**这条路由（`Key.DirectionUp/Down` 只处理 磁带 / 歌词舞台 / 千里江山）⇒ 按 §7.9-③ 补。
+- 页面自己**绝不监听**方向键 —— 遥控器焦点必须留给 Compose（否则返回键 / 切效果全失效）。
+- ⛔ **浏览器直开的兜底监听已删除**（裁决 ⑫）：不写 `ArrowUp`/`ArrowDown` → `weather.cycle()`，
+  也不要"attach 过就停用"的判断；`Qingcheng.cycleWeather()` 同步从契约删除（§4.2）。
+- 上下键都前进一档：要反向需给 `WeatherCursor` 加 `retreat()`，v1 不做（E52 同样是单向）。
 - 手动与自动**共用一个游标**（§6.2）：手动切到 `fog`，下一首歌自动走 `rain`。
 
-- ⭐ **天气标签现在进画面**（裁决 ⑦，原「v1 标签不进画面」作废）：
-  `currentEnvLabel()` 返回 `'雨后'` / `'晴天'` / `'山雾'` / `'细雨'`，舞台按 §7.9-④ 渲染角标。
-  ⚠️ 公开分支的舞台**没有** `EnvLabelBadge`（它只在私有覆盖层、且只对 `HIGHWAY` 显示）⇒ **必须在 main 新增这个 `Text`**，
-  不是在覆盖层改。标签值有两个来源，二选一（推荐 a）：
-  - **a（推荐）**：渲染器自己维护 —— `setWeather(key)` 时把中文标签存进 `envLabel`，`currentEnvLabel()` 直接返回，
-    ⛔ 不需要 JS 回读，零额外轮询（`LABELS` 见 §7.7）。
-  - **b**：500 ms 轮询 `Qingcheng.envLabel()`（页面从 `#trail-weather` 的 `title`「当前天气 · 雨后」读，`weather.js:22`）
-    —— 多一次 evalJs 且首帧前有空窗，只在怀疑 Kotlin/JS 游标不同步时用作排查手段。
-  验收项从「可选」升为 **A15 必测**（§9），并入 M3（§11）。
-- ⭐ **`renderFps()` 同样转必做**（裁决 ⑦）：舞台按 §7.9-④ 优先采用渲染器上报的真实帧率。
-  理由见 `VisualizerRenderer.kt:46-56` 的原话 —— View 型有独立渲染循环，Choreographer 口径会显示「59 fps 但画面很卡」的假数。
+#### 画面叠加层布局（裁决 ⑦⑭：与 E51/E52 同位）
+
+| 元素 | 位置 | 出处 | E60 怎么办 |
+|---|---|---|---|
+| **歌词** | **上方** | 舞台 `LyricTopBar`（`furniture.lyricTopBar != false`，`VisualizerStage.kt:783`） | 默认即开，⛔ 不覆写 `furniture` |
+| **歌名 + 艺术家** | **左下** | 舞台 `SongInfo`（`:873`，`furniture.songInfo != false`） | 默认即开，⛔ 不覆写 |
+| **天气标签** | **右下** | E52 的 `EnvLabelBadge`（覆盖层 `:1321-1337`，`theme == HIGHWAY` 时 `:1066` 渲染） | ⭐ **复用同一个 composable**，把显示条件扩成 `HIGHWAY \|\| QINGCHENG_TRAIL`（§7.9-④） |
+
+⚠️ **别照 E51 的 `LofiCityCard` 做**：那是独立文件（`ui/components/LofiCityCard.kt:53`）的**多行卡片**，
+自带 `CityRegistry`、250 ms 轮询 `cursor.cityId` 与过场显隐 —— E60 只是**一个档名**（雨后/晴天/山雾/细雨），
+用 E52 的单行 `EnvLabelBadge` 才是同款；两者的**共性**是方位（`Alignment.BottomEnd`）、
+只在对应主题显示、低频轮询、空串不渲染。E60 按这套来。
+
+- 样式参数**一律沿用 E52，不要自创**：`12.sp` / `Color(0xFFE8E8E8)` / `maxLines=1` /
+  底色 `Color.Black.copy(alpha = 0.45f)` / `CornerRadius(6.dp)` / `padding(horizontal = 8.dp, vertical = 3.dp)`；
+  外边距 `align(BottomEnd)` + TV `bottom=12.dp, end=20.dp`，手机 `bottom = bottomStripPx + 12.dp, end = 20.dp`。
+- 标签值来源（推荐 a）：渲染器自己维护 —— `setWeather(key)` 时写 `envLabel`，`currentEnvLabel()` 直接返回。
+  这正是 E52 的做法（`HighwayRenderer.kt:120 override fun currentEnvLabel() = HighwayGlHolder.lastEnvLabel`），
+  舞台用**现成的 2 Hz 轮询**取（覆盖层 `:343-354`），⛔ 不需要额外 evalJs。
+  - b（仅排障）：轮询 `Qingcheng.envLabel()`，页面从 `#trail-weather` 的 `title`「当前天气 · 雨后」读（`weather.js:22`）
+    —— 多一次 evalJs 且首帧前有空窗，只在怀疑 Kotlin/JS 游标不同步时用。
+- ⭐ **`renderFps()` 同样必做**（裁决 ⑦）：舞台优先采用渲染器上报的真实帧率。
+  依据 `VisualizerRenderer.kt:46-56` —— View 型有独立渲染循环，Choreographer 口径会显示「59 fps 但画面很卡」的假数。
 
 ---
 
@@ -474,7 +501,7 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 `host.js` 里的 `ArrowUp/ArrowDown` 兜底、`weather.cycle()`。
 
 
-### 7.2 应用侧（9 个文件，含 1 个单测 + 舞台 + 覆盖层工厂；⑪ 是两份）
+### 7.2 应用侧（**11 处**，含 2 个单测 + 舞台 + 覆盖层工厂 + assets 拷贝；⑪ 是两份）
 
 | # | 文件 | 改动 |
 |---|---|---|
@@ -487,6 +514,7 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 | ⑮ | `app/src/test/java/com/nasmusic/tv/data/model/VisualizerThemeTest.kt`（**漏掉则门禁必红**） | 7 处硬编码断言各 +1 —— ✅ **第四轮按当前源码逐行实测**（E59 已入仓；括号即测试里的行号）：`:82 entries.size` **33 → 34**；`:93 selectable.size` **30 → 31**；`:94 selectable.distinct().size` **30 → 31**；`:126 off.size` **29 → 30**；`:127 on.size` **30 → 31**；`:137 labels.distinct().size` **33 → 34**；`:145 names.distinct().size` **33 → 34**。三处 `lofiInList + highwayInList + arcadeInList` 开关补项**保持不动**。（⚠️ 第三轮写的 off **28**、on **29**、labels **32**、names **32** 是 **E59 入仓前**的旧值，照抄必红 —— 附录 G-2）|
 | ⑯ | `app/src/main/java/com/nasmusic/tv/ui/components/VisualizerStage.kt` | **补舞台接线（§7.9）**：View 型 `onFrame` 推送 + `renderCtx.songId` 同步 + 上下键 → `requestEnvSwitch()`（可选：`renderFps()` 优先 / env 标签）。⚠️ 公开分支**必须改**；本机带 E51 的构建被覆盖层遮蔽（§7.9 末）。✅ 第四轮实测插入点：`photoWall?.onFrame(frame())` 在 **:303**、`key(active) {` 在 **:611**、`Key.DirectionUp` / `Key.DirectionDown` 在 **:469** / **:484**（§7.9 已按裁决 ⑦ 扩为 **4 处**） |
 | ⑰ | `app/src/test/java/.../QingchengAssetDiffGateTest.kt`（**新增，第五轮**） | 断言 `assets/qingcheng/` 相对 `docs/mountain-climb/` 的差异 ⊆ **§7.1 的 9 处 + 3 个新增文件 + 7 个排除项**；并断言 `docs/mountain-climb/` 未被改动（裁决 ⑬ 的冻结契约）。⛔ 取代第四轮 G-9 的"逐字节一致"建议（那条已作废） |
+| ⑱ | `app/src/test/java/com/nasmusic/tv/visualizer/VisualizerStageThemeAgnosticGateTest.kt`（**第五轮新增，漏则必红**） | 把 `QINGCHENG_TRAIL` 加进 `ALLOWED_THEME_CONSTANTS`（`:46-54`）并登记理由 —— §7.9 的 ③④ 要在舞台源码里写这个常量，而该门禁要求"舞台里的主题常量 ⊆ 白名单"；测试树不被覆盖层遮蔽 ⇒ **两分支共用同一份**，要同步。详见 §7.9-⓪ |
 
 > **公开效果**（裁决 ⑤）：⛔ **不设** `qingcheng.enabled` 这类编译期开关 —— 效果随包发布、直接进选择器。
 > 内容来源见 §10 注：**公开代码、无授权限制**，因此不需要分发开关或水印。
@@ -551,7 +579,7 @@ docs/mountain-climb/               ← ⛔ 冻结对照基准（裁决 ⑬，git
 | 偏离 | E54 的做法 | E60 必须改成 | 原因 |
 |---|---|---|---|
 | 首帧兜底 | 无（黑屏就算了） | **加**：占位层（黑底 + `正在准备山路…`）从 `createView` 起盖在 WebView 上，`Qingcheng.ready()` 首次 `true` 才 `GONE`；3 s 未撤 ⇒ `AppLog.w`（裁决 ① 要求，电视端不留纯空白） | 裁决 ① 要求补一条 E54 没有的首帧兜底（§2.4：电视端不留纯空白） |
-| 触摸拦截 | 无（E54 靠 `isClickable=false`） | **加** `setOnTouchListener { _, _ -> true }` （或在 FrameLayout 层吞）—— 裁决 ④⑪ 的"零交互"由此实现，⛔ 不需要改页面事件注册（§7.5） | 裁决 ④⑪ 的零交互由此实现；⛔ 不靠改页面事件注册（`controls` 实例不在 window 上，注入拿不到，见 §7.5 N1） |
+| 触摸拦截 | 无（E54 靠 `isClickable=false`） | **加** `setOnTouchListener { _, _ -> true }`（或在 FrameLayout 层吞） | 裁决 ④⑪ 的「触摸/拖拽零操作」由此实现；⛔ 改页面事件注册不可行 —— `controls` 实例不在 window 上，注入拿不到（§7.5 N1）。注意 ⛔ 挡不住 `keydown`，见同节 |
 
 ### 7.5 展演形态：APK 里的唯一形态（裁决 ④⑪⑫ 重写）
 
@@ -1428,7 +1456,28 @@ diff -rq docs/mountain-climb app/src/main/assets/qingcheng \
 
 > **为什么必须改**：§2.2 已核实 —— 公开分支（`main`）的舞台**没有** View 型 `onFrame` 推送、没有 `requestEnvSwitch` 路由、没有 env 标签 UI、也不读 `renderFps()`；
 > 那四样只在私有覆盖层（`app/src/e51-overlay/.../VisualizerStage.kt`）。E60 是公开效果 ⇒ 不补这几处，R3（切歌换天气）与 R4（上下键）会**静默失效**（不报错、不崩）。
-> 改动都很小、只影响 `QINGCHENG_TRAIL`，其余主题行为不变。⚠️ 第五轮按裁决 ⑦ 把 ④ 从"可选"升为必做 ⇒ 本节的"3 处"在第四轮之前是笔误级的低估，**按 4 处施工**。
+> 改动都很小、只影响 `QINGCHENG_TRAIL`，其余主题行为不变。⚠️ 第五轮按裁决 ⑦ 把 ④ 从"可选"升为必做 ⇒ 本节按 **4 处**施工；⛔ 并且**先做下面的 ⓪**，否则 ③④ 一落地单测就红。
+#### ⓪ ⛔ **前置门禁**：把 `QINGCHENG_TRAIL` 登记进「舞台主题无关」白名单（第五轮新发现，**漏了必红**）
+
+`app/src/test/java/com/nasmusic/tv/visualizer/VisualizerStageThemeAgnosticGateTest.kt` 判据 2 规定：
+舞台源码里出现的**主题枚举常量**必须 ⊆ `ALLOWED_THEME_CONSTANTS`（`:46-54`，当前只有
+`PHOTO_WALL` / `LYRICS_STAGE` / `QIANLI_SCROLL` 三个）。抽取式是 `\bVisualizerTheme\.([A-Z][A-Z0-9_]*)`，
+**只对去注释后的代码生效**（`stripComments`）⇒
+
+- ⛔ ③④ 要在舞台写 `theme == VisualizerTheme.QINGCHENG_TRAIL`（代码，不是注释）⇒ **该门禁立刻判红**；
+- ✅ 因此**必须先把 `QINGCHENG_TRAIL` 加进白名单**并登记理由，形态照现有三条：
+
+```kotlin
+        // E60「雨后青城山」的天气切换（上下键 / 竖滑）与右下 env 标签显示条件 —— 与叠加层家具无关。
+        "QINGCHENG_TRAIL",
+```
+
+- ⚠️ 这个测试在**测试树**里，而测试树**不被覆盖层遮蔽** ⇒ main 与私有分支**共用同一份**，改一处两分支都要同步。
+- 🔎 顺带说明为什么 E51/E52 不受这条约束：它们的舞台接线写在**覆盖层那份** `VisualizerStage.kt`，
+  而该门禁读的是 `app/src/main/java/.../VisualizerStage.kt`（`:66-79` 的 `mainSourceRoot()`）⇒ 扫不到。
+  **E60 是公开效果，接线必须进 main 树，所以必须登记白名单** —— 这是 E60 相对 E51/E52 独有的第 5 个改动文件。
+
+
 
 #### ① 每帧把 `onFrame(frame, ctx)` 推给 View 型渲染器（`VisualizerStage.kt:300-303`，实测 `photoWall?.onFrame(frame())` 在 :303）
 
@@ -1485,22 +1534,109 @@ diff -rq docs/mountain-climb app/src/main/assets/qingcheng \
 ```
 - 上下键**都前进一档**（`WeatherCursor` 单向，4 档循环）；方向无差别 —— 见 §6.4。
 - ⚠️ `Key.DirectionUp` 对其它主题本来恒 `true`（消费），`DirectionDown` 本来 `false`（不消费）—— 上面的写法保持这两个语义不变。
-- 手机竖滑（原 538/542 的 `else if (!applyLyricsStageMode(±1)) …`）**可选**同样加一条，不属 A15 验收。
+- ⭐ **手机竖滑也要加**（裁决 ⑭：与 E51/E52 同款，不再是"可选"）。实测 main 的竖向 detector 在 `:530`，
+  块体是 `when { totalDrag < -threshold -> …; totalDrag > threshold -> … }`（`:537-546`），
+  插入点是两行 `else if (!applyLyricsStageMode(±1)) …` 的**右侧表达式**：
 
-#### ④ ⭐ **必做**（裁决 ⑦）：`renderFps()` 优先 + 右下角 env 天气标签
+```kotlin
+                        when {
+                            totalDrag < -threshold -> {
+                                if (cassette != null) cassette.moveFocus(-1)
+                                else if (!applyLyricsStageMode(+1)) {
+                                    applyQianliColorVersion(+1)
+                                    // E60：上滑 = 下一档天气（与 E52 同形态）
+                                    if (theme == VisualizerTheme.QINGCHENG_TRAIL) {
+                                        (activeRenderer.value?.renderer ?: swapper.current)?.requestEnvSwitch()
+                                    }
+                                }
+                            }
+                            totalDrag > threshold -> { /* 同构，下滑同样 advance（单向游标，§6.4） */ }
+                        }
+```
 
-- **帧率徽章**：原 :292 行 `if (showFps && fpsMeter.onFrame(ns)) fpsValue.floatValue = fpsMeter.fps` 换成
-  ```kotlin
+⛔ **三条窗口硬约束**（实测数字，越界就把既有门禁改红）：
+
+| 约束 | 实测 | 结论 |
+|---|---|---|
+| `LyricsStageManualSwitchTest:120` 正则 `detectVerticalDragGestures\([\s\S]{0,1200}?applyLyricsStageMode` | main 当前距离 **615**，余量 **585** | E60 代码**必须插在 `applyLyricsStageMode` 之后**（上面形态即如此）⇒ 距离不变，安全 |
+| `LyricsStageManualSwitchTest` 上/下键断言 `Key.DirectionUp[\s\S]{0,400}?applyLyricsStageMode` | 上键当前 **359**，⚠️ **余量仅 41 字符**；下键 287，余量 113 | ⛔ **绝不可**在上键分支的 `applyLyricsStageMode(+1)` **之前**插任何东西（哪怕一句注释都会顶破 400）⇒ 只能像 §7.9-③ 那样插在 `else {` 块内 |
+| 私有分支 `HighwayEnvManualSwitchGateTest:255` 断言全文 `detectVerticalDragGestures(` **出现次数 = 1**；`LofiCityManualSwitchGateTest:104` 用 `lastIndexOf` 定位 | main 现在也只有 1 处（`:530`） | ⛔ **不许新开第二个竖向 detector**，必须复用 `:530` 这块（覆盖层 `:640-641` 的注释也钉死了这条） |
+
+- ⚠️ 顺带：`QianliColorVersionSwitchTest:216-236` 也读同一份舞台源码，但它对竖滑只断言 `contains`（无窗口）⇒ 不受影响。
+
+#### ④ ⭐ **必做**（裁决 ⑦⑭）：`renderFps()` 优先 + 右下 env 天气标签（照 E52 抄，4 个锚点）
+
+⛔ 第四轮本节写着「不属 A15 验收项；v1 可以不做」—— **该结论已作废**（裁决 ⑦），正文一并重写。
+公开分支的 `VisualizerStage.kt` 这**四样全都没有**（只在私有覆盖层）， ⇒ 是**在 main 新增**，不是改覆盖层。
+
+**(1) 帧率优先用渲染器上报值**（把 `:292` 那行换掉）
+
+```kotlin
                 if (showFps) {
                     val rf = (activeRenderer.value?.renderer ?: swapper.current)?.renderFps() ?: 0f
                     if (rf > 0f) fpsValue.floatValue = rf
                     else if (fpsMeter.onFrame(ns)) fpsValue.floatValue = fpsMeter.fps
                 }
-  ```
-  （照抄覆盖层 :313-322 的优先口径；不改的话 `renderFps()` 只是"覆写了但没人读"，A4 的"徽章真实帧率"不成立。）
-- **env 标签**：公开分支没有 `EnvLabelBadge`。要显示就在 `Box` 里加一个 500 ms 轮询的 `Text`
-  （`envLabelState` 同覆盖层 :249-250 / :341-346 的写法，`if (theme == QINGCHENG_TRAIL)` 显示）。
-  ⛔ 不属 A15 验收项；v1 可以不做，A6/A14 用 logcat 的 `envLabel` 核对。
+```
+
+照抄覆盖层 `:315-324` 的口径。⛔ 不接就等于"覆写了 `renderFps()` 但没人读"，A4 的"徽章显示真实帧率"不成立。
+
+**(2) 标签状态容器**（新增，对应覆盖层 `:251`）
+
+```kotlin
+    val envLabelState = remember { mutableStateOf("") }
+    val envLabelNs = remember { longArrayOf(0L) }
+```
+
+**(3) 2 Hz 轮询写回**（放进 `withFrameNanos` 里，对应覆盖层 `:341-354`）
+
+```kotlin
+                // env 标签 —— 2 Hz 刷新（换歌/按键才变，每帧读会白重组）；与 showFps 无关，是常驻信息
+                if (ns - envLabelNs[0] >= 500_000_000L) {
+                    envLabelNs[0] = ns
+                    val lbl = (activeRenderer.value?.renderer ?: swapper.current)
+                        ?.currentEnvLabel().orEmpty()
+                    if (lbl != envLabelState.value) {
+                        envLabelState.value = lbl
+                        android.util.Log.i("VisualizerStage", "env label badge = \"" + lbl + "\"")
+                    }
+                }
+```
+
+**(4) 渲染 + 显示条件**（对应覆盖层 `:1063-1080`）
+
+```kotlin
+        if (theme == VisualizerTheme.HIGHWAY || theme == VisualizerTheme.QINGCHENG_TRAIL) {
+            EnvLabelBadge(
+                label = envLabelState.value,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)                     // ⭐ 右下（裁决 ⑭：与 E51/E52 同位）
+                    .padding(
+                        bottom = if (isTV) 12.dp
+                                 else with(density) { (bottomStripPx + 12.dp.toPx()).toDp() },
+                        end = 20.dp
+                    )
+            )
+        }
+```
+
+**(5) composable 本体**——直接从覆盖层 `:1321-1337` 搬，**一个参数都不要改**：
+`Text(12.sp, Color(0xFFE8E8E8), maxLines=1)` + `drawBehind { drawRoundRect(Color.Black.copy(alpha=.45f), CornerRadius(6.dp.toPx())) }`
++ `padding(horizontal=8.dp, vertical=3.dp)`，首行 `if (label.isEmpty()) return`（⇒ 空串自动不占位）。
+
+**布局总账**（进画面后右下不能和别的东西叠）：
+
+| 元素 | 位置 | 来源 |
+|---|---|---|
+| 歌词 | **上方** | `LyricTopBar`（`:783`，`furniture.lyricTopBar != false`） |
+| 歌名 + 艺术家 | **左下** | `SongInfo`（`:873`，`furniture.songInfo != false`） |
+| 天气档名 | **右下** | `EnvLabelBadge`（本小节） |
+| 帧率（默认关） | 右上 | `FpsBadge`（`:292` 那块，`showFps` 控制） |
+
+⇒ E60 **不覆写 `furniture`**（歌词/歌名用舞台默认），右下这个位置本来也空着（只有 E52 用），互不打架。
+
+⚠️ 前提：**先做 ⓪ 的白名单登记**，否则 (4) 里的 `VisualizerTheme.QINGCHENG_TRAIL` 会让 `VisualizerStageThemeAgnosticGateTest` 判红。
+
 
 #### ⚠️ 本机带 E51 的构建会被覆盖层遮蔽
 
@@ -1510,7 +1646,7 @@ diff -rq docs/mountain-climb app/src/main/assets/qingcheng \
 （⚠️ 覆盖层那份 2026-12-21 被扁平化改动重生成过，行号整体比第三轮记的 +2 —— 以上为当前实测值。）
 缺的是 **③ 的 E60 分支**（那里 `requestEnvSwitch()` 只对 `HIGHWAY` 开）以及 **④ 的 env 标签显示条件**（`:1065` 只对 `HIGHWAY`）。
 ⇒ 要在**本机带 E51 的包**里验 E60 的上下键：在覆盖层同样加一段（仅本机、不入仓）；
-或者用 `--Plofi.city=false` 做一次公开形态构建来验（`assembleRelease` 默认值见 AGENTS.md）。
+或者用 `--Plofi.city=false` 做一次公开形态构建来验（`assembleRelease` 默认值见 AGENTS.md）。⚠️ 第五轮 ④ 转必做 ⇒ 覆盖层 `:1065` 的显示条件也要同样放开成 `HIGHWAY || QINGCHENG_TRAIL`，否则本机包看不到天气标签。
 ⛔ 别把 main 的改动当作 `sync_private_overlay.py` 的同步任务 —— 那个脚本只管 E51/E52 源（私有 → 覆盖层）。
 
 ---
@@ -1668,10 +1804,10 @@ ctx.audio = N.sound ? N.sound(ctx, status) : null;
 | A10 | 画质起手档 | logcat 确认页面读到 `high`（§8.1 的 localStorage 注入生效）；跑不动时能自适应降档（`mode` 仍为 auto） |
 | A11 | 电视（WebView = Chrome 39）进入 E60 | 按裁决 ① **不额外兼容**（与 E54 一致，预期黑屏）；⛔ 但未出画时必须显示**黑底 + `正在准备山路…` 占位层**（§7.4 偏离 2） |
 | A12 | 巡航走到 260 | ⛔ 原「0.45 s 淡出 → 回起点 → 0.45 s 淡入」**作废**（裁决 ⑩）⇒ 改测：**无 `#trail-fade` 节点、无 CSS 遮罩**，到头后**继续从起点行进**（`touring` 类不消失）、连续循环 3 圈不卡死；⚠️ 瞬移本身**允许存在**，但需记录观感（§5.6） |
-| A13 | 点击画面 / 长按 / 拖拽 | 巡航与视角都不变（宿主 `setOnTouchListener` 吞触摸，§7.4 偏离 3）。⭐ **必须额外测遥控器确认键（DPad center）**：不得因 `keydown → stopTour` 打断巡航（§7.5 新发现漏洞） |
+| A13 | 点击画面 / 长按 / 拖拽 | 巡航与视角都不变（宿主 `setOnTouchListener` 吞触摸，§7.4 偏离 3）。⭐ 必须**同时测遥控器确认键（Enter/Center）与返回键**：确认键不得因 `walker.js:142` 的 `keydown → stopTour` 打断巡航（§7.5 N1）；返回键仍要能退出（焦点须留给 Compose，禁焦三件套） |
 | A14 | 上下键 | 切到下一档天气，4.5 s 渐变；与自动推进共游标（手动切 `fog` 后换歌应到 `rain`）；页面不监听方向键（§6.4） |
 | A15 | 叠加层 | ⭐ **必做**（裁决 ⑦）：歌名 + 歌词条 + **右下角天气标签**三者可见；⛔ 页面里不存在拾景按钮、右下操作栏、设置与画质按钮 |
-| A16 | **新增**（裁决 ⑥⑬）：APK 内音频 | 页面**全程无声**且不建 `AudioContext`（守卫生效、无 `TypeError`）；副本双击**有声**（冻结基准未被动过） |
+| A17 | 手机竖滑（上滑 / 下滑） | ⭐ **第五轮转必测**（裁决 ⑭：与 E51/E52 同款）：上滑 = 下一档天气，下滑同样前进一档（单向游标）；⛔ 必须复用 `:530` 那个竖向 detector（私有分支 `HighwayEnvManualSwitchGateTest:255` 钉死数量=1）；并确认三条窗口约束未越界（§7.9-③ 实测余量表） |
 
 
 ## 十、风险与回退
@@ -2150,11 +2286,32 @@ class WeatherCursorTest {
 - §7.9 四条接线的必要性不变（View 分支 `:605-622` 一次都不更新 `renderCtx`），裁决 ⑦ 只是把第 ④ 条从可选提为必做。
 - `check_doc_parity.py` 白名单仍只 7 项上游衍生件 ⇒ `assets/` 在 `app/` 下，不受 docs parity 影响。
 
-### 仍需所有者拍板（本轮**没动**）
+### 所有者随后追答（2026-12-21 本轮内，已落地为裁决 ⑭⑮）
 
-| # | 事项 | 建议 |
+| # | 所有者答复 | 编号 | 落地 |
+|---|---|---|---|
+| 1 | A12 瞬移「**先实现再看**」 | — | §5.6 保持裁决 ⑩ 的一行实现；A12 只验「无遮罩节点 + 继续行进 + 3 圈不卡死」，瞬移观感**列为真机待观察**（⛔ 不写成"已验收无问题"） |
+| 2 | 天气标签**右下**，与 E51 像素城市 / E52 旷野公路一致；**歌名左下、歌词上方** | ⑭ | §6.4 新增「画面叠加层布局」表 + §7.9-④ 给出 5 个施工锚点：复用 `EnvLabelBadge`（覆盖层 `:1321-1337` 原样搬，参数一个不改）、`align(BottomEnd)`、TV `bottom=12/end=20`、手机 `bottomStripPx+12/end=20`、2 Hz 轮询仅变化时更新 |
+| 3 | **不算"零交互"** —— 上下键还能切天气，方式与 E51/E52 一致 | ⑭⑮ | 全文措辞订正（§0/§1.1-R6/§7.4/§7.5/附录 H）；§6.4 新增「按键交互口径」对照表：上键=下一档、下键**同向前进**、竖滑同款、确认键无动作、触摸拖拽无效；A17 竖滑由"可选"升为**必测** |
+
+⚠️ 答复 2 有一处要分清的细节（已写进 §6.4）：**E51 用的不是 `EnvLabelBadge`**，它是独立的
+`ui/components/LofiCityCard.kt:53` 多行卡片（自带 `CityRegistry`、250 ms 轮询、过场显隐）。
+E60 只有一个档名，所以对齐 **E52 的单行 `EnvLabelBadge`**；"与 E51 一致"体现在**方位与模式**
+（右下 `BottomEnd`、只在对应主题显示、低频轮询、空串不渲染），⛔ 不是照搬那个卡片组件。
+
+### 本轮再核出的三个实施级硬约束（第五轮追答后新发现）
+
+| # | 发现 | 依据 | 影响 |
+|---|---|---|---|
+| N4 | 🔴 **§7.9 的接线会让 `VisualizerStageThemeAgnosticGateTest` 判红** —— 该门禁要求舞台主题常量 ⊆ `ALLOWED_THEME_CONSTANTS`（现仅 3 个），而 ③④ 必须写 `VisualizerTheme.QINGCHENG_TRAIL` | `VisualizerStageThemeAgnosticGateTest.kt:26-28 / :46-54 / :84-89`（抽取式 `\|去注释后\|`，代码里算、注释里不算） | 新增 §7.9-⓪ 前置步骤与 §7.2-⑱；⚠️ 测试树不被覆盖层遮蔽 ⇒ **两分支同一份，必须同步**；这也使 E60 比 E51/E52 **多一个改动文件**（那两套的接线在覆盖层，扫不到） |
+| N5 | 🟠 **上键分支的窗口余量只有 41 字符** | `LyricsStageManualSwitchTest` 正则 `Key\.DirectionUp[\s\S]{0,400}?applyLyricsStageMode`，main 实测距离 **359**/400 | ⛔ 上键新代码只能插在 `applyLyricsStageMode(+1)` **之后**（`else {` 块内），前面连一行注释都加不下 |
+| N6 | 🟠 **竖滑不许开第二个 detector** | 私有分支 `HighwayEnvManualSwitchGateTest:255` 断言 `detectVerticalDragGestures(` 计数 = 1；`LofiCityManualSwitchGateTest:104` 用 `lastIndexOf` 定位；main 现仅 `:530` 一处 | E60 竖滑必须复用 `:530` 块；竖滑→`applyLyricsStageMode` 距离实测 615（窗口 1200，余量 585），按 §7.9-③ 形态插入后不变 |
+
+| # | 真机待观察（⛔ 未观察到问题也记为「待观察」，不写「已验收」） | 判据 / 回退 |
 |---|---|---|
-| 1 | A12 的瞬移观感：真机上"到终点直接跳回起点"是否可接受？ | 先按裁决 ⑩ 实现并**实测记录**；刺眼再回退第四轮淡入淡出（`31e47b1` 里有完整代码） |
-| 2 | 天气标签位置与样式（右下角是否与歌词/歌名叠加层打架） | 建议右下、复用 `EnvLabelBadge` 的扁平化样式；等 §7.9-④ 上机后定 |
-| 3 | 是否给 E60 补 `docs/visualizer-effects-list.md` 的"零交互"标注 | 建议补一句，避免用户以为可选操作 |
+| 1 | A12 瞬移观感：跳到起点那一下是否刺眼 | 先按裁决 ⑩ 实现并实测记录；不可接受则回退第四轮淡入淡出（代码在 `31e47b1`，代价是加回 `#trail-fade` + `walk.css` 一处 + 三态状态机） |
+| 2 | 传送瞬间水面反射有无一帧陈旧画面 | `capture` 缓存链不在 `world.revision` 上（§5.6）；有则补一个 `onRewind?.()` 回调即可，仍不需要 fade 层 |
+| 3 | 电视端（Chrome 39）实际表现 | 按裁决 ① 不额外兼容，但占位层必须常驻、不得纯空白（A11） |
+| 4 | 首帧耗时是否落在 1.5–3 s | 超 4 s 需挂导入遮罩；看 logcat `first frame` 与 `Qingcheng.ready()`（§8.4 / A4） |
+| 5 | 触摸被吞后手机端返回/切效果是否仍正常 | 禁焦三件套 + Compose 焦点；`setOnTouchListener` 只作用于 WebView（§7.4 偏离 3） |
 
