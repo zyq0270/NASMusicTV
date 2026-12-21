@@ -20,10 +20,18 @@
       'src/effects/spectrum.js','src/effects/runtime.js'
     ]);
     const T=window.THREE,seed=TrailScene.seed();
-    const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});
+    // Off-screen MSAA is used; the default framebuffer only receives the fullscreen grade.
+    const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false});
     renderer.outputColorSpace=T.SRGBColorSpace;
     renderer.toneMapping=T.NoToneMapping;
     renderer.shadowMap.enabled=true; renderer.shadowMap.type=T.PCFShadowMap; renderer.shadowMap.autoUpdate=false;
+    {
+      const gl=renderer.getContext();
+      const dbg=gl.getExtension('WEBGL_debug_renderer_info');
+      const gpu=dbg?gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+      console.info('Qingcheng gpu='+gpu+' cores='+(navigator.hardwareConcurrency||0)+
+        ' memory='+(navigator.deviceMemory||0)+' touch='+!!TrailScreen.touch);
+    }
     const {scene,world,materialSettings}=await TrailScene.create(T,seed,(done,total)=>loader.update('scene',done,total));
     const camera=new T.PerspectiveCamera(62,1,.10,160);
     const light=createTrailDaylight(T,scene,renderer);
@@ -51,6 +59,13 @@
       post?.resize();
       adaptive.reset();
     }
+    function applyPostQuality() {
+      if(!post)return;
+      const bloom=Boolean(TrailQuality.profiles[prefs.quality].bloom);
+      const current=post.getSettings();
+      if(current.enabled?.bloom===bloom)return;
+      post.setSettings({...current,enabled:{...current.enabled,bloom}});
+    }
     function applyQuality() {
       world.setQuality(prefs.quality);
       distantShadows.setQuality(prefs.quality);
@@ -60,6 +75,9 @@
       light.update(camera.position,world.station,true);
       capture?.invalidate();
       resize();
+      if(post)applyPostQuality();
+      console.info('Qingcheng profile='+prefs.quality+' mode='+prefs.mode+
+        ' buffer='+renderer.domElement.width+'x'+renderer.domElement.height);
     }
     applyQuality();
     window.addEventListener('resize',resize);
@@ -78,6 +96,7 @@
       beginSceneRender:metrics?.beginMainScene,endSceneRender:metrics?.endMainScene
     });
     applyFog();
+    applyPostQuality();
     window.TrailSettings?.mount({seed,prefs,walker,route:world.route,waterEnabled:Boolean(world.water),change:resize});
     document.getElementById('tools').hidden=false;
     const initialStream=world.update(camera,0);
@@ -93,7 +112,7 @@
       return distantShadows.update(camera.position,streamed,force);
     }
     function render(timestamp) {
-      if(!frameDue(timestamp,prefs.mode==='ultra'))return;
+      if(!frameDue(timestamp,TrailQuality.profiles[prefs.quality].maxFps))return;
       const monitoring=metrics?.isOpen();
       const cpu=monitoring?performance.now():0,dt=Math.max(0,(timestamp-lastTime)/1000);
       lastTime=timestamp;totalTime+=Math.min(dt,.1);

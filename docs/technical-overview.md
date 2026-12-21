@@ -30796,3 +30796,23 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug --no-daemon -Pkotlin.compiler.execution.strategy=in-process`：**BUILD SUCCESSFUL in 43m 13s**，单测 **4115 例 / 0 失败 / 1 跳过**，`lintDebug` 通过。
 - `py scripts/check_doc_parity.py` 与 `py scripts/sync_private_overlay.py --check` 退出码 0；本节与 `CHANGELOG.md` 已同步到 `feat/e51-private`（本地提交，未 push / tag / Release）。
 - ⛔ 未操作设备：A4–A15 / A17 真机验收（出画、天气渐变、按键 / 竖滑、页面自报帧率、三次进出内存回归、连播 30 min）**待所有者真机观察**；电视端按裁决 ① 预期黑屏占位。
+
+### 10.477 E60「雨后青城山」手机性能优化 —— 恢复自动适配 + 触屏激进低档（v2.40.4 同版本补丁，2026-12-22，版本号不升；所有者指示无新功能不改版本号）
+
+**起因**：所有者真机反馈 E60 在手机上约 15fps，要求优化到 30fps；先出方案，所有者选定「直接做激进低档」。
+
+**根因**：`QingchengTrailRenderer.onPageStarted` 注入 `{"quality":"high","scale":1}`，但 `quality.js` 的 `read()` 把保存的 `quality` 当作模式（`levels.includes(saved?.quality) ? saved.quality : 'auto'`）⇒ `mode='high'`；自适应降档只在 `mode === 'auto'` 时运行，因此**从未生效**，手机被钉在 `high` 档（约 369 万像素 / 4× MSAA / 6 级 Bloom / 水面反射 .65@30Hz / 阴影 2048）。
+
+**落点（4 文件，+41 / −14）**：
+- `QingchengTrailRenderer.kt`：`localStorage` 注入改 `{"quality":"auto","scale":1}`（`mode` 保持 `auto`，`quality` 由页面 `startingLevel()` 决定）。
+- `src/app/quality.js`：触屏 `startingLevel()` 起手 `low`；`low` 档调为 `pixelRatio .86 / maxPixels 720000 / samples 0 / nearShadow 768 / farShadow 1024 / waterScale .25 / waterInterval 1/10 / groundCover .37 / particles .40 / maxFps 30 / bloom false`；四档加 `maxFps`（low/medium 30、high 60、ultra 0 不锁帧）与 `bloom`；`createFrameLimiter` 按当前档位 `maxFps` 取间隔；触屏与桌面/电视同样自适应升降档 —— headroom 按当前档上限判定（30→≥27、60→≥55，持续 6 个 2 s 窗升一档），掉帧降档后 `ceiling` 记住失败档（本次会话不再反复重试），高配手机可自动升到 `medium`/`high`；电视等非触屏设备按核心数/内存取起手档后走同一套升降档规则（当前测试电视因 Chrome 39 不兼容仍预期黑屏占位，其他可运行 E60 的高性能电视同样自适应升档）。
+- `src/app/walk.js`：WebGLRenderer `antialias:false`（离屏 MSAA 独立控制）；新增 `applyPostQuality()` 经 `post.getSettings()/setSettings()` 按档位开关 post Bloom（不改 vendor / `config/process.json`）；启动打印 `Qingcheng gpu=… cores=… memory=… touch=…`、换档打印 `Qingcheng profile=… mode=… buffer=WxH`；渲染循环按当前档位 `maxFps` 限速。
+- `QingchengAssetDiffGateTest.kt`：`ALLOWED_MODIFIED` 加 `src/app/quality.js`（相对冻结基准 `docs/mountain-climb/` 的差异清单仍 ⊆ 允许集）。
+
+**未改**：`vendor/`、`config/process.json`、`stream.js`、`docs/mountain-climb/`（冻结）、效果注册与交互（自动巡航、天气循环 / 手动切档、频谱增益、右下天气标签）；方案文档 `docs/e60-qingcheng-trail-plan.md` 订正 §7.1-⑩、§8.1、§9-A10 并追加附录 I。
+
+**验证**：
+- `node --check` `quality.js` / `walk.js` 全过；`py scripts/kotlin_comment_balance.py` 退出 0。
+- `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug "-Plofi.city=true" --no-daemon "-Pkotlin.compiler.execution.strategy=in-process"`：**BUILD SUCCESSFUL in 1h 30s**，单测 **4115 例 / 0 失败 / 1 跳过**（`QingchengAssetDiffGateTest` 2 例、`WeatherCursorTest` 5 例通过），`lintDebug` 通过。
+- 本节与 `CHANGELOG.md` / 方案文档已同步到 `feat/e51-private`（本地提交，未 push / tag / Release）。
+- ⛔ 未操作设备：手机巡航 ≥30 s 真实帧率（`renderFps()` 徽章 / logcat `Qingcheng gpu=…`、`profile=low mode=auto`）**待所有者真机观察**；若仍不足 30fps，下一步考虑关闭 HDR 或进一步降分辨率 / 反射频率。

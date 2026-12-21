@@ -6,6 +6,7 @@
 > （那四样只在私有覆盖层 `app/src/e51-overlay/.../VisualizerStage.kt`）⇒ **「舞台一行都不用改」不成立**，
 > 新增 §7.9「舞台接线（main 必须补 3 处）」；同时订正枚举插入位置、单测计数、effects-list 口径、画质强制方式等（逐条见附录 F）。
 > ⛔ **第五轮（2026-12-21，所有者 7 条裁决落地，逐条见附录 H）**：档位保持 ULTRA ⑥；§7.9-④ 天气标签 + `renderFps()` **转必做** ⑦；> 巡航**改由原型恒速、不再被频谱驱动** ⑧；频谱改驱**雨丝/涟漪/风摆** ⑨；到头循环**去掉淡入淡出、改一行** ⑩；> **APK 内不含玩具模式、不支持浏览器直开** ⑪⑫；⭐ **`docs/mountain-climb/` 完全冻结作对照，改造只落在 `assets/qingcheng/`** ⑬。（连带：§4.1 契约瘦身为 4 个标量、`bars`/`pulse`/`beat`/`bpm` 删除、§7.5 双形态作废、§1.2 与 §9 多条作废或改写。）
+> ⭐ **2026-12-22 性能追补（手机 30fps，所有者裁定「直接做激进低档」）**：宿主改注入 `{"quality":"auto","scale":1}` 恢复自动适配；触屏设备起手 `low`（约 72 万像素 / 关 MSAA / 关 Bloom / 阴影 768·1024 / 水面反射 0.25@10Hz / 帧率上限 30），之后按实测帧率自适应升降档（平滑保持当前档上限即试探升一档；升档后掉帧则降回并记住该档失败，不再反复重试）；默认帧缓冲 `antialias:false`。详见 §8.1 与附录 I。
 > ⚠️ **第四轮修订要点**（2026-12-21，逐条见附录 G）：① §7.2-⑪ **漏了覆盖层那份工厂** —— 漏了本机 `lofi.city=true` 直接编译不过；
 > ② §7.2-⑮ 的 7 处单测基线里 **4 处是 E59 入仓前的旧值**；③ §7.2-⑭ 的 effects-list 口径已过期（文件实测已是 33 套、ADV 21、E58/E59 都在）；
 > ④ 全流程缺 **docs 两分支一致性（`check_doc_parity.py`）** 这一步；⑤ 体积数字整体过期一轮（副本 12-21 又改过），已按当前副本重测。
@@ -471,7 +472,7 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 
 ## 七、改动清单
 
-### 7.1 页面侧（9 处，**全部落在 `app/src/main/assets/qingcheng/`**）
+### 7.1 页面侧（10 处，**全部落在 `app/src/main/assets/qingcheng/`**；⑩ 为 2026-12-22 性能追补）
 
 > ⭐ **裁决 ⑬（第五轮）**：`docs/mountain-climb/` **完全冻结**，只作对照基准；下表所有"文件"路径都相对
 > `app/src/main/assets/qingcheng/`。改造方式 = 先原样拷贝（§7.8），再在那份拷贝上改。
@@ -489,6 +490,7 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 | ⑦ | `src/app/walk.js:20-22` + `:86` + `:101` | ①删掉音频 7 项模块名（§8.2）；②`TrailNature.create` 前注入 `spectrum`；③首帧后**无条件** `walker.startTour()`（裁决 ⑪：无 `?showcase=1` 判定） | 中。漏 ① 会 404 噪声 |
 | ⑧ | `src/ui/weather.js:4` | 取不到 `#stage .trail-walk-actions` 时直接 `return`（展演形态没有操作栏） | 低。**漏了启动即白屏** |
 | ⑨ | `index.html` + `styles/showcase.css`（**新增**） | `index.html`：加 2 个 `<script>`（host.js / spectrum.js，排在 `src/app/quality.js` 之后、`walker.js` 之前）+ 1 个 `<link>`（showcase.css）。`showcase.css`：隐藏 `#tools` / `.trail-walk-actions` / `#trail-journal` / `#trail-walk-hint` / `#trail-follow` | 低 |
+| ⑩ | `src/app/quality.js` + `src/app/walk.js`（**2026-12-22 性能追补**） | `quality.js`：`startingLevel()` 触屏起手 `low`；`low` 档 720000 px / `samples 0` / `bloom:false` / `maxFps:30` / 水面 `.25@1/10`；`medium`/`high` 加 `maxFps:30`/`60`；`ultra` 不锁帧（`maxFps:0`）；帧限速器按当前档位取 `maxFps`；触屏同样自适应升降档（headroom 按当前档 `maxFps` 判定：30→≥27、60→≥55；降档后 `ceiling` 记住该档失败，不再反复重试）。`walk.js`：`antialias:false`、按档位开关 post Bloom、启动日志打印 GPU/档位/缓冲尺寸 | 低。仅配置与限速；改动文件已加入 `QingchengAssetDiffGateTest` 的 `ALLOWED_MODIFIED` |
 
 ⛔ **模块加载顺序有硬依赖**（`src/app/modules.js` 的 `scripts` 数组）：`spectrum.js` 必须排在
 `src/effects/runtime.js` 之前，否则 `TrailNature.spectrum` 未定义 ⇒ 页面白屏。
@@ -513,7 +515,7 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 | ⑭ | `docs/visualizer-effects-list.md` | ✅ **第四轮实测**：该文档**已经是 33 套**（`:7` `共 33 个效果`、BASIC 9 / **ADV 21** / ULTRA 3，且 **E58 在 `:53`、E59 在 `:54`**）⇒ 落地只需**给 ULTRA 段加 E60 一行**：总数 `33 → 34`、ULTRA `3 → 4`、**BASIC / ADV 不动**（E60 是 ULTRA，不进 ADV 段）。「门控的三个特殊项」`:128`「其余 **30** 套恒在列表里」按 34 重算（34 − 照片墙 − E51 − E52 ⇒ **31 套恒在**）。⚠️ 顺带修该文件**自身的旧口径矛盾**：`:59`「公开版可选 = 29 套」与 `:64`「公开版可选 = 31 套（= 33 − E51 − E52）」冲突、`:60`「31 套 / ADV 19 套」与 `:11`/`:30`「ADV 21 套」冲突（E58/E59 入仓时只更新了表头与行，没更新注）|
 | ⑮ | `app/src/test/java/com/nasmusic/tv/data/model/VisualizerThemeTest.kt`（**漏掉则门禁必红**） | 7 处硬编码断言各 +1 —— ✅ **第四轮按当前源码逐行实测**（E59 已入仓；括号即测试里的行号）：`:82 entries.size` **33 → 34**；`:93 selectable.size` **30 → 31**；`:94 selectable.distinct().size` **30 → 31**；`:126 off.size` **29 → 30**；`:127 on.size` **30 → 31**；`:137 labels.distinct().size` **33 → 34**；`:145 names.distinct().size` **33 → 34**。三处 `lofiInList + highwayInList + arcadeInList` 开关补项**保持不动**。（⚠️ 第三轮写的 off **28**、on **29**、labels **32**、names **32** 是 **E59 入仓前**的旧值，照抄必红 —— 附录 G-2）|
 | ⑯ | `app/src/main/java/com/nasmusic/tv/ui/components/VisualizerStage.kt` | **补舞台接线（§7.9）**：View 型 `onFrame` 推送 + `renderCtx.songId` 同步 + 上下键 → `requestEnvSwitch()`（可选：`renderFps()` 优先 / env 标签）。⚠️ 公开分支**必须改**；本机带 E51 的构建被覆盖层遮蔽（§7.9 末）。✅ 第四轮实测插入点：`photoWall?.onFrame(frame())` 在 **:303**、`key(active) {` 在 **:611**、`Key.DirectionUp` / `Key.DirectionDown` 在 **:469** / **:484**（§7.9 已按裁决 ⑦ 扩为 **4 处**） |
-| ⑰ | `app/src/test/java/.../QingchengAssetDiffGateTest.kt`（**新增，第五轮**） | 断言 `assets/qingcheng/` 相对 `docs/mountain-climb/` 的差异 ⊆ **§7.1 的 9 处 + 3 个新增文件 + 7 个排除项**；并断言 `docs/mountain-climb/` 未被改动（裁决 ⑬ 的冻结契约）。⛔ 取代第四轮 G-9 的"逐字节一致"建议（那条已作废） |
+| ⑰ | `app/src/test/java/.../QingchengAssetDiffGateTest.kt`（**新增，第五轮**） | 断言 `assets/qingcheng/` 相对 `docs/mountain-climb/` 的差异 ⊆ **§7.1 的 10 处 + 3 个新增文件 + 7 个排除项**（`src/app/quality.js` 于 2026-12-22 加入 `ALLOWED_MODIFIED`）；并断言 `docs/mountain-climb/` 未被改动（裁决 ⑬ 的冻结契约）。⛔ 取代第四轮 G-9 的"逐字节一致"建议（那条已作废） |
 | ⑱ | `app/src/test/java/com/nasmusic/tv/visualizer/VisualizerStageThemeAgnosticGateTest.kt`（**第五轮新增，漏则必红**） | 把 `QINGCHENG_TRAIL` 加进 `ALLOWED_THEME_CONSTANTS`（`:46-54`）并登记理由 —— §7.9 的 ③④ 要在舞台源码里写这个常量，而该门禁要求"舞台里的主题常量 ⊆ 白名单"；测试树不被覆盖层遮蔽 ⇒ **两分支共用同一份**，要同步。详见 §7.9-⓪ |
 
 > **落地补充（2026-12-21，全量单测与无覆盖层编译发现的 4 处漏项，方案未列）**：
@@ -552,7 +554,7 @@ docs/mountain-climb/               ← ⛔ 冻结对照基准（裁决 ⑬，git
 - 入口路径 `$ASSET_BASE/qingcheng/index.html`（**无查询参数** —— 裁决 ⑪ 已废 `?showcase=1`），
   与 E41/E54 同一套 `shouldInterceptRequest` 实现。v1 先各写各的，不动 E41 已验收代码（`EcoGlobeRenderer.kt:41-46` 同类取舍）。
 - ⭐ **两份不一致是设计意图**：任何"assets 与 docs 副本应当逐字节相同"的断言都是错的（附录 G-9 的该建议已作废）。
-  正确做法是 §7.2-⑰ 的**差异清单**：`diff -rq` 出来的差异必须 ⊆ §7.1 的 9 处 + §8.2 的 7 个排除项。
+  正确做法是 §7.2-⑰ 的**差异清单**：`diff -rq` 出来的差异必须 ⊆ §7.1 的 10 处 + §8.2 的 7 个排除项。
 
 
 ### 7.4 渲染器实现细则（照抄 E54，逐条可对账）
@@ -1659,35 +1661,56 @@ diff -rq docs/mountain-climb app/src/main/assets/qingcheng \
 
 ## 八、性能与降级
 
-### 8.1 画质映射（第五轮：改 `localStorage` 强制，裁决 ⑫）
+### 8.1 画质映射（第五轮：改 `localStorage` 强制，裁决 ⑫；2026-12-22：改注入 `auto` + 触屏激进低档）
 
 > 档位是 ULTRA（裁决 ⑥）⇒ App 里只在 `HIGH` 画质档出现。⚠️ MEDIUM/LOW 下选择器**看不到**本效果，
 > 这是所有者 2026-12-21 明确保留的现状（"不要降到 ADV"），⛔ 别再当缺陷提。
 
 ⛔ 原方案靠 `if(window.TrailShowcase) prefs.quality='high'` —— 第五轮该全局已废（裁决 ⑪⑫，无 showcase 判定链）。
-✅ 改成**宿主导入 `localStorage`**，页面自己的读取逻辑一行都不用改：
+✅ 改成**宿主导入 `localStorage`**（⚠️ 2026-12-22 订正：注入值必须是 `"auto"`，不是 `"high"`）：
 
 ```kotlin
 // QingchengTrailRenderer：onPageStarted 里、页面 quality.js 执行之前
 override fun onPageStarted(view: WebView, url: String, art: Bitmap?) {
     super.onPageStarted(view, url, art)
-    // quality.js:25 的 key、:54 的读取格式（JSON {quality, scale}）
+    // quality.js:25 的 key、:58-63 的读取格式（JSON {quality, scale}）
     view.evaluateJavascript(
-        """localStorage.setItem('qingcheng-quality-v1','{"quality":"high","scale":1}');""", null)
+        """localStorage.setItem('qingcheng-quality-v1','{"quality":"auto","scale":1}');""", null)
 }
 ```
 
-- ⛔ **写 `quality`，别写 `mode`**：`quality.js:95` 的自适应降档只在 `mode === 'auto'` 时跑；
-  把 mode 钉死就**没有**自适应了。上面这条只钉起手档，页面跑不动仍会自己往下调（`quality.js:110-120`）。
-- ⚠️ 必须在 `onPageStarted`（⛔ 不是 `onPageFinished`）：`walk.js:39` 的 `TrailQuality.read()` 在页面加载早期就跑，
+- ⛔ **写 `"auto"`**：`quality.js` 的 `read()` 把保存的 `quality` **当作模式** ——
+  `levels.includes(saved?.quality) ? saved.quality : 'auto'`。写 `"high"` 会让 `mode='high'`，
+  而自适应降档只在 `mode === 'auto'` 时运行 ⇒ **自动降档完全失效**（2026-12-22 实测确认，手机因此被钉在 high）。
+  写 `"auto"` 后 `mode='auto'`、`quality=startingLevel()`，自适应照常运行。
+- ⚠️ 必须在 `onPageStarted`（⛔ 不是 `onPageFinished`）：`walk.js` 的 `TrailQuality.read()` 在页面加载早期就跑，
   晚了这轮就不生效。且依赖 §7.4 的偏离项 `domStorageEnabled = true`（否则setItem 静默失败）。
 - ⚠️ 时序兜底：`onPageStarted` 早于脚本执行是 Android WebView 的既有行为，但**跨大版本不完全保证** ⇒
   M1 用 logcat 打一次 `quality.js` 实际读到的档位来确认（§12.1），别只看画面。
+  （2026-12-22 已在 `walk.js` 加启动日志 `Qingcheng gpu=…` 与每次换档的 `Qingcheng profile=… mode=… buffer=WxH`。）
 
 | `VisualQuality` | 页面 `profiles` | 说明 |
 |---|---|---|
-| HIGH | `high` | `pixelRatio 1.55`，`samples 4`，水面 1/30 s —— **E60 恒为此档** |
+| HIGH | 自动适配（`auto`） | 手机等触屏设备 `startingLevel()` 起手为 `low`（约 72 万像素 / 关 MSAA / 关 Bloom / 30fps 上限）；电视等非触屏设备按核心数/内存取 `low`/`medium`/`high`；**手机与电视同款自适应升降档** —— 平滑保持当前档上限（30→≥27、60→≥55）持续 6 个 2 s 窗则升一档，掉到 <28fps 两窗（或 <18fps 一窗）则降一档并把失败档记入 `ceiling`（本次会话不再反复重试该档）。⚠️ 当前测试电视（WebView = Chrome 39）按裁决 ① 预期黑屏占位，这是该电视无法运行 E60 的兼容问题；其他可运行 E60 的高性能电视同样会按实测帧率自动升档 |
 | MEDIUM / LOW | 不出现 | ULTRA 档已把它们挡在选择器外（§7.2） |
+
+**触屏激进低档（2026-12-22，所有者裁定）**：
+
+| 参数 | `low`（触屏起手） | `medium` | `high` |
+|---|---|---|---|
+| `pixelRatio` / `maxPixels` | .86 / 720,000 | 1.2 / 1,440,000 | 1.55 / 3,686,400 |
+| `samples`（离屏 MSAA） | 0 | 2 | 4 |
+| `nearShadow` / `farShadow` | 768 / 1024 | 1536 / 1536 | 2048 / 2048 |
+| 水面反射 `waterScale` / `waterInterval` | .25 / 0.1 s | .48 / 1/30 s | .65 / 1/30 s |
+| `groundCover` / `particles` | .37 / .40 | .70 / .72 | 1 / 1 |
+| `maxFps` | 30 | 30 | 60 |
+| `bloom` | 关 | 开 | 开 |
+
+- `ultra` = `high` + `maxPixels: Infinity`、`waterInterval: 0`、`maxFps: 0`（不锁帧）。
+- 帧限速器 `createFrameLimiter()` 每次调用按当前档位 `maxFps` 取间隔；`maxFps <= 0` 不锁帧。
+- 默认帧缓冲改 `antialias:false`（离屏 MSAA 由 `samples` 独立控制，默认帧缓冲只收全屏调色）。
+- post Bloom 由 `walk.js` 按当前档位 `profiles[...].bloom` 经 `post.getSettings()/setSettings()` 开关，
+  ⛔ 不改 vendor 与 `config/process.json`。
 
 
 ### 8.2 音频：打包排除 + 一行守卫（裁决 ⑥ + 第五轮落实方式）
@@ -1807,7 +1830,7 @@ ctx.audio = N.sound ? N.sound(ctx, status) : null;
 | A7 | 同一首歌切走再切回 | 按裁决③**顺序游标**再推进一档（after→clear→fog）；"确定性"指相同切换序列得相同档位，不是同曲绑同档 |
 | A8 | 暂停 30 s 再播 | ⛔ 不再测"步速回升"（裁决 ⑧）⇒ 改测：失联 800 ms 后四个 gain **平滑回落到 1.0**（§5.5），巡航**不停**、不抽搐 |
 | A9 | 切到别的效果再切回 | WebView 已销毁重建；无内存泄漏（`dumpmem` 前后差 < 30 MB） |
-| A10 | 画质起手档 | logcat 确认页面读到 `high`（§8.1 的 localStorage 注入生效）；跑不动时能自适应降档（`mode` 仍为 auto） |
+| A10 | 画质起手档 | logcat 确认 `Qingcheng profile=low mode=auto`（§8.1 的 localStorage 注入生效，触屏起手低档）；自动适配启用（`mode` 为 auto）：高配机巡航约 12 s 后升 `medium`、再约 12 s 升 `high`；升档后掉帧则降回并不再反复重试；手机巡航 ≥30 s 真实帧率 ≥30（⛔ 待真机观察） |
 | A11 | 电视（WebView = Chrome 39）进入 E60 | 按裁决 ① **不额外兼容**（与 E54 一致，预期黑屏）；⛔ 但未出画时必须显示**黑底 + `正在准备山路…` 占位层**（§7.4 偏离 2） |
 | A12 | 巡航走到 260 | ⛔ 原「0.45 s 淡出 → 回起点 → 0.45 s 淡入」**作废**（裁决 ⑩）⇒ 改测：**无 `#trail-fade` 节点、无 CSS 遮罩**，到头后**继续从起点行进**（`touring` 类不消失）、连续循环 3 圈不卡死；⚠️ 瞬移本身**允许存在**，但需记录观感（§5.6） |
 | A13 | 点击画面 / 长按 / 拖拽 | 巡航与视角都不变（宿主 `setOnTouchListener` 吞触摸，§7.4 偏离 3）。⭐ 必须**同时测遥控器确认键（Enter/Center）与返回键**：确认键不得因 `walker.js:142` 的 `keydown → stopTour` 打断巡航（§7.5 N1）；返回键仍要能退出（焦点须留给 Compose，禁焦三件套） |
@@ -2320,4 +2343,27 @@ E60 只有一个档名，所以对齐 **E52 的单行 `EnvLabelBadge`**；"与 E
 | 3 | 电视端（Chrome 39）实际表现 | 按裁决 ① 不额外兼容，但占位层必须常驻、不得纯空白（A11） |
 | 4 | 首帧耗时是否落在 1.5–3 s | 超 4 s 需挂导入遮罩；看 logcat `first frame` 与 `Qingcheng.ready()`（§8.4 / A4） |
 | 5 | 触摸被吞后手机端返回/切效果是否仍正常 | 禁焦三件套 + Compose 焦点；`setOnTouchListener` 只作用于 WebView（§7.4 偏离 3） |
+
+---
+
+## 附录 I：2026-12-22 手机 30fps 性能追补（所有者裁定「直接做激进低档」）
+
+**起因**：所有者真机反馈 E60 在手机上约 15fps，要求优化到 30fps；先出方案，所有者选定「直接做激进低档」。
+
+**根因**：宿主 `onPageStarted` 注入的是 `{"quality":"high","scale":1}`，而 `quality.js` 的 `read()` 把保存的 `quality`
+当成模式（`levels.includes(saved?.quality) ? saved.quality : 'auto'`）⇒ `mode='high'`，自适应降档（仅在 `mode==='auto'` 时运行）
+**从未生效**，手机被钉在 `high` 档（主目标约 369 万像素 / 4× MSAA / 6 级 Bloom / 水面反射 .65@30Hz / 阴影 2048）。
+
+**改动**（4 个文件）：
+
+| 文件 | 改动 |
+|---|---|
+| `QingchengTrailRenderer.kt` | `localStorage` 注入改 `{"quality":"auto","scale":1}` |
+| `src/app/quality.js` | 触屏 `startingLevel()` 起手 `low`；`low` 档调为激进低档（`waterScale .25` / `waterInterval 1/10` / `maxFps 30` / `bloom:false`）；四档加 `maxFps`（low/medium 30、high 60、ultra 0 不锁帧）与 `bloom`；帧限速器按当前档位取 `maxFps`；自适应升档不再排除触屏，headroom 按当前档上限判定（30→≥27、60→≥55），降档后 `ceiling` 记住失败档不再反复重试（高配硬件会升到更清晰档位） |
+| `src/app/walk.js` | `antialias:false`；按档位经 `post.getSettings()/setSettings()` 开关 Bloom；启动打印 `Qingcheng gpu=…` 与换档 `Qingcheng profile=… mode=… buffer=WxH` |
+| `QingchengAssetDiffGateTest.kt` | `ALLOWED_MODIFIED` 加 `src/app/quality.js` |
+
+**未改**：`vendor/`、`config/process.json`、`stream.js`、`docs/mountain-climb/`（冻结）、效果注册表与交互（巡航、天气循环/手动切档、频谱增益、右下天气标签均保持）。
+
+**真机待观察**：手机巡航 ≥30 s 的真实帧率（`renderFps()` 徽章 / logcat `Qingcheng gpu=…`、`profile=low`）、高配机是否在平滑保持上限后自动升到 `medium`/`high`、升档失败后是否稳定回退且不再反复重试；电视与手机同款自适应，当前测试电视（Chrome 39）按裁决 ① 仍预期黑屏占位，其他可运行 E60 的电视同样按实测帧率升档；是否仍不足 30fps 需进一步降档（关闭 HDR 等）；⛔ 代理未操作设备。
 

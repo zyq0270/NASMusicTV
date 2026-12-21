@@ -124,9 +124,10 @@ internal class QingchengTrailRenderer(context: Context) : VisualizerRenderer {
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, art: Bitmap?) {
                     super.onPageStarted(view, url, art)
-                    // quality.js:25 的 key、:54 的读取格式（JSON {quality, scale}）
+                    // quality.js:25 的 key、:54 的读取格式（JSON {quality, scale}）。
+                    // ⚠️ 必须写 auto（quality.js 把保存的 quality 当模式；写 "high" 会关闭自动适配）
                     view?.evaluateJavascript(
-                        """localStorage.setItem('qingcheng-quality-v1','{"quality":"high","scale":1}');""",
+                        """localStorage.setItem('qingcheng-quality-v1','{"quality":"auto","scale":1}');""",
                         null
                     )
                 }

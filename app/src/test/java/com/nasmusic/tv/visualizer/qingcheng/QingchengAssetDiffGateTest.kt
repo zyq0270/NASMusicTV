@@ -59,6 +59,7 @@ class QingchengAssetDiffGateTest {
     private val ALLOWED_MODIFIED = setOf(
         "index.html",
         "src/app/walk.js",
+        "src/app/quality.js",
         "src/effects/atmosphere/weather.js",
         "src/effects/rain/drizzle.js",
         "src/effects/rain/showers.js",
