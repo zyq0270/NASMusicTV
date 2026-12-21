@@ -1,10 +1,13 @@
 # E60「雨后青城山」频谱效果开发方案
 
 > **状态**：开发方案，未实施；**已细化到可开发层次**（逐文件施工图 §7.6–§7.9、里程碑 §11、调试 §12、回滚 §13、单测附录 C）
-> **日期**：2026-12-18（裁定同日）；**第三轮审阅修订**（2026-12-18，见附录 F）
+> **日期**：2026-12-18（裁定同日）；**第三轮**（2026-12-18，附录 F）、**第四轮**（2026-12-21，附录 G）审阅修订
 > ⚠️ **第三轮修订要点**：公开分支 `VisualizerStage.kt` **并没有** View 型 `onFrame` / `requestEnvSwitch` / `currentEnvLabel` / `renderFps` 接线
 > （那四样只在私有覆盖层 `app/src/e51-overlay/.../VisualizerStage.kt`）⇒ **「舞台一行都不用改」不成立**，
 > 新增 §7.9「舞台接线（main 必须补 3 处）」；同时订正枚举插入位置、单测计数、effects-list 口径、画质强制方式等（逐条见附录 F）。
+> ⚠️ **第四轮修订要点**（2026-12-21，逐条见附录 G）：① §7.2-⑪ **漏了覆盖层那份工厂** —— 漏了本机 `lofi.city=true` 直接编译不过；
+> ② §7.2-⑮ 的 7 处单测基线里 **4 处是 E59 入仓前的旧值**；③ §7.2-⑭ 的 effects-list 口径已过期（文件实测已是 33 套、ADV 21、E58/E59 都在）；
+> ④ 全流程缺 **docs 两分支一致性（`check_doc_parity.py`）** 这一步；⑤ 体积数字整体过期一轮（副本 12-21 又改过），已按当前副本重测。
 > **裁决**（所有者 2026-12-18，五条全部已定）：
 > ① 按 E54「生态星球」模式处理（WebView 路线照做，电视端不做兼容）—— §2.4
 > ② 巡航到头循环 —— §5.6
@@ -90,13 +93,14 @@
 > - `VisualizerStage.kt:301` 的 `photoWall?.onFrame(frame())` 是**照片墙控制器**的专用调用（只传 `AudioFrame`），**不是** `VisualizerRenderer.onFrame(frame, ctx)`；
 > - `grep -n "requestEnvSwitch\|currentEnvLabel" app/src/main/java` ⇒ 只有接口声明，**零调用点**；
 > - `grep -n "renderFps" app/src/main/java/.../VisualizerStage.kt` ⇒ **零命中**；
-> - 私有覆盖层 `app/src/e51-overlay/ovl/app/src/main/java/.../VisualizerStage.kt:366-370` 才有 `swapper.current?.takeIf { it.isViewBased }?.onFrame(fNow, renderCtx)`、`:561/584/649` 的 `requestEnvSwitch()`、`:249/341-346/1065` 的 env 标签、`:320-322` 的 `renderFps()` 优先。
+> - 私有覆盖层 `app/src/e51-overlay/ovl/app/src/main/java/.../VisualizerStage.kt:372` 才有 `swapper.current?.takeIf { it.isViewBased }?.onFrame(fNow, renderCtx)`、`:563/586/651` 的 `requestEnvSwitch()`、`:251/346-348/1066` 的 env 标签、`:315-324` 的 `renderFps()` 优先。
 > ⇒ **E60 是公开效果（裁决 ⑤）⇒ 必须在公开分支的 `VisualizerStage.kt` 补接线（§7.9），否则切歌换天气、上下键切天气、首帧标签全部静默失效。**
 
 ### 2.3 内容侧已经验证过的事
 
-- 整站 100 个文件（入口 + 99 个资源，约 2.26 MB）抓取完整，与源站 **SHA-256 97/99 逐字节一致**（2 个是本地改造）。
-  ⚠️ M1 会删掉 7 个音频文件（§8.2）⇒ 落地后是 **93 个**。
+- 整站 100 个文件（入口 + 99 个资源）抓取完整，与源站 **SHA-256 97/99 逐字节一致**（2 个 JS 是本地改造）。
+  当前副本实测（2026-12-21 重测，含 12-21 的三处本地改造）：100 文件 **2,361,845 B（2.25 MB）**；
+  ⚠️ M1 会删掉 7 个音频文件（§8.2）⇒ 落地后 **93 个 / 2,278,767 B（2.17 MB）**。口径详见 §8.5。
 - `file://` 双击可直接跑：`file:` 下自动跳过 B 站 SDK，并改用 `config/process-offline.js`（`walk.js:72`）。
 - 天气 4 档、自动巡航、长按行走可用（所有者 2026-12-18 回复「可以用，没问题」）；
   画质三档只做了静态核对（`profiles` 表），**未逐档真机实测** ⇒ 见 §9 A10。
@@ -432,18 +436,18 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 ⛔ 模块加载顺序有依赖（`modules.js` 的 `scripts` 数组），新文件必须排在 `src/effects/runtime.js` 之前，
 否则 `TrailNature.spectrum` 未定义 ⇒ 页面白屏。**建议挂在 `src/effects/batch.js` 之后**（同属 effects 层）。
 
-### 7.2 应用侧（8 个文件，含 1 个单测 + 舞台）
+### 7.2 应用侧（9 个文件，含 1 个单测 + 舞台 + 覆盖层工厂；⑪ 是两份）
 
 | # | 文件 | 改动 |
 |---|---|---|
 | ⑨ | `app/src/main/java/com/nasmusic/tv/data/model/AppSettings.kt` | 枚举**末尾**（`FOREST_CABIN(...)` 之后、`;` 之前）加 `QINGCHENG_TRAIL(R.string.visualizer_theme_qingcheng, "雨后青城山", Tier.ULTRA, "60", needsParticleBudget = false)`。⚠️ **不是**接在 `RAIN_ON_GLASS` 之后 —— E59 `FOREST_CABIN` 已经占在 `"59"` 上，现在 `RAIN_ON_GLASS` 后面紧跟的就是它 |
 | ⑩ | `app/src/main/res/values/strings.xml` + `values-en/strings.xml` | `visualizer_theme_qingcheng` |
-| ⑪ | `.../visualizer/VisualizerRendererFactory.kt` | `when (theme)` 里**最后一个分支**（`FOREST_CABIN -> ForestCabinRenderer(context)`）之后加 `QINGCHENG_TRAIL -> QingchengTrailRenderer(context)`（单行；记得给上一行补逗号、补 import） |
+| ⑪ | `.../visualizer/VisualizerRendererFactory.kt` **＋ 覆盖层同名那份** `app/src/e51-overlay/ovl/app/src/main/java/com/nasmusic/tv/visualizer/VisualizerRendererFactory.kt` | `when (theme)` 里**最后一个分支**（`FOREST_CABIN -> ForestCabinRenderer(context)`）之后加 `QINGCHENG_TRAIL -> QingchengTrailRenderer(context)`（单行；记得给上一行补逗号、补 import）。⛔ **两份都要加**：`lofi.city=true` 时覆盖层那份**遮蔽**仓库那份，漏了就 `when` 不穷尽 ⇒ **本机编译失败、CI 却能过**（`sync_private_overlay.py` 头部警告的正是这种分叉；main 工厂 `ECO_GLOBE` 注释也写了这条）。实测两份现在**只差 `:151` 一行注释**，且都已含 `FOREST_CABIN` ⇒ 照 E59 先例（`ForestCabinThemeWiringTest.主工厂与覆盖层工厂都有分支`）同步 |
 | ⑫ | `.../visualizer/qingcheng/QingchengTrailRenderer.kt`（**新增**） | 仿 `EcoGlobeRenderer`：WebView + 虚拟资产域 + 100 ms tick + `onFrame` |
 | ⑬ | `app/src/main/assets/qingcheng/**`（**新增**） | `docs/mountain-climb/` 的拷贝（**排除** `_source/`、`README.md`） |
-| ⑭ | `docs/visualizer-effects-list.md` | ⚠️ 该文档**当前只写到 31 套**（缺 E58「午夜窗雨」/ E59「林溪木屋」两行，枚举已是 33）⇒ 落地时一次补齐：加 E58 / E59 / E60 三行，总数 `31 → 34`，ADV `19 → 21`，ULTRA `3 → 4`，「门控的三个特殊项」里「其余 28 套恒在列表里」按 34 项重算（34 − 照片墙 = 33，其中 3 套受编译期开关 ⇒ **30 套恒在**） |
-| ⑮ | `app/src/test/java/com/nasmusic/tv/data/model/VisualizerThemeTest.kt`（**漏掉则门禁必红**） | 7 处硬编码断言各 +1 —— ⚠️ **当前实测基线**（E59 已入仓）：`entries.size` **33 → 34**；`selectable.size` 与 `selectable.distinct().size` 的基线 **30 → 31**；`off.size` **28 → 29**；`on.size` **29 → 30**；`labels.distinct().size` **32 → 33**；`names.distinct().size` **32 → 33**。三处 `lofiInList + highwayInList + arcadeInList` 开关补项**保持不动** |
-| ⑯ | `app/src/main/java/com/nasmusic/tv/ui/components/VisualizerStage.kt` | **补舞台接线（§7.9）**：View 型 `onFrame` 推送 + `renderCtx.songId` 同步 + 上下键 → `requestEnvSwitch()`（可选：`renderFps()` 优先 / env 标签）。⚠️ 公开分支**必须改**；本机带 E51 的构建被覆盖层遮蔽（§7.9 末） |
+| ⑭ | `docs/visualizer-effects-list.md` | ✅ **第四轮实测**：该文档**已经是 33 套**（`:7` `共 33 个效果`、BASIC 9 / **ADV 21** / ULTRA 3，且 **E58 在 `:53`、E59 在 `:54`**）⇒ 落地只需**给 ULTRA 段加 E60 一行**：总数 `33 → 34`、ULTRA `3 → 4`、**BASIC / ADV 不动**（E60 是 ULTRA，不进 ADV 段）。「门控的三个特殊项」`:128`「其余 **30** 套恒在列表里」按 34 重算（34 − 照片墙 − E51 − E52 ⇒ **31 套恒在**）。⚠️ 顺带修该文件**自身的旧口径矛盾**：`:59`「公开版可选 = 29 套」与 `:64`「公开版可选 = 31 套（= 33 − E51 − E52）」冲突、`:60`「31 套 / ADV 19 套」与 `:11`/`:30`「ADV 21 套」冲突（E58/E59 入仓时只更新了表头与行，没更新注）|
+| ⑮ | `app/src/test/java/com/nasmusic/tv/data/model/VisualizerThemeTest.kt`（**漏掉则门禁必红**） | 7 处硬编码断言各 +1 —— ✅ **第四轮按当前源码逐行实测**（E59 已入仓；括号即测试里的行号）：`:82 entries.size` **33 → 34**；`:93 selectable.size` **30 → 31**；`:94 selectable.distinct().size` **30 → 31**；`:126 off.size` **29 → 30**；`:127 on.size` **30 → 31**；`:137 labels.distinct().size` **33 → 34**；`:145 names.distinct().size` **33 → 34**。三处 `lofiInList + highwayInList + arcadeInList` 开关补项**保持不动**。（⚠️ 第三轮写的 off **28**、on **29**、labels **32**、names **32** 是 **E59 入仓前**的旧值，照抄必红 —— 附录 G-2）|
+| ⑯ | `app/src/main/java/com/nasmusic/tv/ui/components/VisualizerStage.kt` | **补舞台接线（§7.9）**：View 型 `onFrame` 推送 + `renderCtx.songId` 同步 + 上下键 → `requestEnvSwitch()`（可选：`renderFps()` 优先 / env 标签）。⚠️ 公开分支**必须改**；本机带 E51 的构建被覆盖层遮蔽（§7.9 末）。✅ 第四轮实测插入点：`photoWall?.onFrame(frame())` 在 **:303**、`key(active) {` 在 **:611**、`Key.DirectionUp` / `Key.DirectionDown` 在 **:469** / **:484** |
 
 > **公开效果**（裁决 ⑤）：⛔ **不设** `qingcheng.enabled` 这类编译期开关 —— 效果随包发布、直接进选择器。
 > 内容来源见 §10 注：**公开代码、无授权限制**，因此不需要分发开关或水印。
@@ -494,9 +498,12 @@ app/src/main/assets/qingcheng/
 
 **两处必须偏离 E54**（照抄会坏）：
 
+> ⚠️ 第四轮：§10.5 代码块（`:1069`）还多写了一行 `mediaPlaybackRequiresUserGesture = false` —— E54 / E41 / E59 **都没有**这条，
+> 且 M1 已把页面音源删光（`<audio>` 也没有）⇒ **无必要**，建议删掉；要保留就得把本表改成「三处偏离」。
+
 | 偏离 | E54 的做法 | E60 必须改成 | 原因 |
 |---|---|---|---|
-| DOM Storage | `domStorageEnabled = false`（:113） | **`true`** | 页面用 `localStorage` 存画质（`src/app/quality.js:25`）、竖屏偏好（`src/app/entry.js:13`，`orientationKey` 在 :6）、以及玩具模式的拾景进度（`src/ui/trail-journal.js:201`）。关掉后写入抛异常；展演模式虽不建拾景册，但画质与偏好仍要落盘 |
+| DOM Storage | `domStorageEnabled = false`（:113） | **`true`** | 页面有 **10+ 处** `localStorage`：画质档（`src/app/quality.js:54` 读 / `:63` 写，key 在 `:25`）、竖屏偏好（`src/app/entry.js:13` / `:69`，`orientationKey` 在 `:6`）、特效设置（`src/ui/effects-settings.js:40/81`）、帧率勾选（`src/ui/fps-display.js:54/60`）、拾景进度（`src/ui/trail-journal.js:201/237`）。⚠️ 第四轮订正：**这些调用全在 `try/catch` 里 ⇒ 关掉不会崩、不会白屏**，真实代价是「画质档 / 竖屏偏好 / 拾景进度每次进效果都复位」—— 理由仍然成立，但别写成抛异常 |
 | 首帧兜底 | 无（黑屏就算了） | **加**：占位层（黑底 + `正在准备山路…`，⚠️ 不是图片封面）从 `createView` 起就盖在 WebView 上，`Qingcheng.ready()` 首次 `true` 才 `GONE`；3 s 仍未撤 ⇒ `AppLog.w` 告警（§7.7 `onPageFinished`） | 页面在旧 WebView 上是**空白**而不是黑屏，用户会以为 App 挂了；E54 的黑屏至少还能看出"是个效果" |
 
 ### 7.5 展演模式：零交互（裁决 ④）
@@ -1334,7 +1341,7 @@ rsync -a --exclude '_source' --exclude 'README.md' \
 # robocopy docs\mountain-climb app\src\main\assets\qingcheng /E /XD _source /XF README.md
 ```
 
-打包后校验（应为 **93 个文件 / ≈2.18 MB**）：
+打包后校验（第四轮实测应为 **93 个文件 / 2,278,767 B ≈ 2.17 MB**）：
 
 ```bash
 find app/src/main/assets/qingcheng -type f | wc -l
@@ -1344,11 +1351,18 @@ du -sh app/src/main/assets/qingcheng
 | 检查 | 期望 |
 |---|---|
 | 文件数 | 93（入口 + 92 资源；音频 7 项已排除） |
-| 体积 | ≈ 2.18 MB（进 APK 后 0.75 MB，见 §8.5） |
+| 体积 | **2,278,767 B（2.17 MB）** 原始 / 进 APK ≈ **0.76 MB**（zipfile 实打包 795,766 B，见 §8.5） |
 | 入口路径 | `qingcheng/index.html` |
 | 不含 | `_source/`、`README.md` |
 
 ⛔ `loadUrl` 拼的是 `$ASSET_BASE/qingcheng/index.html?showcase=1` —— 少一层目录就是 404 白屏，
+`onReceivedError` 会打 `page/resource error ... url=...`，照着 URL 反推即可。
+
+⚠️ **第四轮补：两份副本会漂移**。`assets/qingcheng/` 是 `docs/mountain-climb/` 的第二份拷贝，
+而附录 A-1 / A-2 的页面代码在 M1 之后还会继续在 `docs/mountain-climb/` 里改（真机调试也在那边改）
+⇒ 落地时加一条 E59 同款断言（`ForestCabinThemeWiringTest.原型 HTML 原样内置且渲染器走 WebView` 的先例）：
+比对 `docs/mountain-climb/index.html` 与 `assets/qingcheng/index.html` 逐字节一致；
+⛔ 不要出现「只改了 assets 那份」的单向漂移。
 `onReceivedError` 会打 `page/resource error ... url=...`，照着 URL 反推即可。
 
 ---
@@ -1359,7 +1373,7 @@ du -sh app/src/main/assets/qingcheng
 > 那四样只在私有覆盖层（`app/src/e51-overlay/.../VisualizerStage.kt`）。E60 是公开效果 ⇒ 不补这几处，R3（切歌换天气）与 R4（上下键）会**静默失效**（不报错、不崩）。
 > 改动都很小、只影响 `QINGCHENG_TRAIL`，其余主题行为不变。
 
-#### ① 每帧把 `onFrame(frame, ctx)` 推给 View 型渲染器（`VisualizerStage.kt:298-302`）
+#### ① 每帧把 `onFrame(frame, ctx)` 推给 View 型渲染器（`VisualizerStage.kt:300-303`，实测 `photoWall?.onFrame(frame())` 在 :303）
 
 **before**
 ```kotlin
@@ -1380,7 +1394,7 @@ du -sh app/src/main/assets/qingcheng
                 // 其余 View 型渲染器的 onFrame 是默认空实现 ⇒ 零影响。
                 swapper.current?.takeIf { it.isViewBased }?.onFrame(fNow, renderCtx)
 ```
-⚠️ 必须复用同一个 `fNow`，⛔ 不要再调一次 `frame()`（否则与 Canvas 路径不是同一帧，覆盖层 :367-370 的注释同款）。
+⚠️ 必须复用同一个 `fNow`，⛔ 不要再调一次 `frame()`（否则与 Canvas 路径不是同一帧，覆盖层 `:372` 同款写法与注释）。
 
 #### ② View 分支同步 `songId`（`VisualizerStage.kt:609` 附近，`key(active) {` 之后、`AndroidView(` 之前）
 
@@ -1390,7 +1404,7 @@ du -sh app/src/main/assets/qingcheng
                 LaunchedEffect(song?.id) { renderCtx.songId = song?.id }
 ```
 
-#### ③ 上下键 → `requestEnvSwitch()`（`VisualizerStage.kt:467-489`）
+#### ③ 上下键 → `requestEnvSwitch()`（`VisualizerStage.kt:469` / `:484`，实测 `Key.DirectionUp` 在 :469、`Key.DirectionDown` 在 :484）
 
 **上键**（`Key.DirectionUp`，原 467-479）—— 在 `else` 分支里加两行（**必须在** `cassette` / `applyLyricsStageMode` 之后）：
 ```kotlin
@@ -1418,7 +1432,7 @@ du -sh app/src/main/assets/qingcheng
 
 #### ④ 可选（非阻塞）：`renderFps()` 优先 + 右下角 env 标签
 
-- **帧率徽章**：原 290 行 `if (showFps && fpsMeter.onFrame(ns)) fpsValue.floatValue = fpsMeter.fps` 换成
+- **帧率徽章**：原 :292 行 `if (showFps && fpsMeter.onFrame(ns)) fpsValue.floatValue = fpsMeter.fps` 换成
   ```kotlin
                 if (showFps) {
                     val rf = (activeRenderer.value?.renderer ?: swapper.current)?.renderFps() ?: 0f
@@ -1434,7 +1448,9 @@ du -sh app/src/main/assets/qingcheng
 #### ⚠️ 本机带 E51 的构建会被覆盖层遮蔽
 
 `lofi.city=true` 时 `app/src/e51-overlay/ovl/app/src/main/java/.../VisualizerStage.kt` 会**遮蔽仓库同名文件**（gitignored，属私有分支产物）。
-覆盖层里 **① ② 已就绪**（`:370` 的 `onFrame` 推送、`:727-729` 的 `songId` 同步），**④ 的 `renderFps` 优先也已就绪**（`:320-322`）；
+覆盖层里 **① ② 已就绪**（`:372` 的 `onFrame` 推送、`:727-730` 的 `songId` 同步），**④ 的 `renderFps` 优先也已就绪**（`:315-324`）；
+缺的是 **③ 的 E60 分支**（那里 `requestEnvSwitch()` 在 `:563` / `:586` / `:651`，且只对 `HIGHWAY` 开）以及 **④ 的 env 标签显示条件**（`:251` `envLabelState`、`:346-348` 取值、`:1066` `EnvLabelBadge` 只对 `HIGHWAY`）。
+（⚠️ 覆盖层那份 2026-12-21 被扁平化改动重生成过，行号整体比第三轮记的 +2 —— 以上为当前实测值。）
 缺的是 **③ 的 E60 分支**（那里 `requestEnvSwitch()` 只对 `HIGHWAY` 开）以及 **④ 的 env 标签显示条件**（`:1065` 只对 `HIGHWAY`）。
 ⇒ 要在**本机带 E51 的包**里验 E60 的上下键：在覆盖层同样加一段（仅本机、不入仓）；
 或者用 `--Plofi.city=false` 做一次公开形态构建来验（`assembleRelease` 默认值见 AGENTS.md）。
@@ -1470,7 +1486,7 @@ if(window.TrailShowcase)prefs.quality='high';   // 展演模式起手高画质�
 - **物理删除**：`src/audio/**`（6 个）+ `assets/footsteps.js`，副本 100 → **93 文件**（§7.6-音频）。
 - **零 `AudioContext`**：`runtime.js:25` 只留一个 `{update,drop,chime,dispose}` 空壳顶住 3 处调用，
   不建音频节点、不占音频焦点、不与 ExoPlayer 抢设备。
-- **省下**：83,269 B 原始 / **48,959 B 进 APK**（≈ 压缩总量 5.9%，§8.5）；其中 61,637 B 是那段脚步录音。（2026-12-18 对当前副本实测；原文 61,829 B / 40 KB 为抓取时旧值）
+- **省下**：**83,078 B** 原始 / zlib **48,946 B** 进 APK（≈ 压缩总量 6.2%，§8.5）；其中 61,637 B 是那段脚步录音。（✅ 第四轮按 2026-12-21 副本重测：`src/audio/**` 6 个 JS = 21,441 B + `assets/footsteps.js` 61,637 B = 83,078 B。第三轮写的 83,269 B 与同行 61,637 B 不自洽，是 12-21 改造前的旧值）
 - ⛔ **代价**：`docs/mountain-climb/` 双击直开变成**静音**（同一份副本）。要听声音得从源站重抓音频目录。
 - ⭐ 将来要做「纯场景模式」：把 6 个模块与音源放回、`runtime.js` 换回 `N.sound(...)`、`walk.js` 列表加回 7 项。
 
@@ -1485,7 +1501,7 @@ if(window.TrailShowcase)prefs.quality='high';   // 展演模式起手高画质�
 
 | 项 | 预估 | 备注 |
 |---|---|---|
-| 资源体积 | 2.20 MB 原始 / **0.75 MB 进 APK** | 音频已删；实测口径见 §8.5 |
+| 资源体积 | 2.17 MB 原始 / **≈0.76 MB 进 APK** | 音频已删；实测口径见 §8.5（第四轮重测） |
 | WebView 常驻 | +120–200 MB | 与 E41/E54 同量级；⛔ 切效果必须 `destroy()`（幂等） |
 | 首帧 | 1.5–3 s | 待真机实测；超过 4 s 必须挂导入遮罩 |
 
@@ -1498,13 +1514,13 @@ if(window.TrailShowcase)prefs.quality='high';   // 展演模式起手高画质�
 
 | 项 | 原始 | 进 APK（deflate） | 压缩率 |
 |---|---|---|---|
-| **93 个资源合计** | 2,285,191 B（2.18 MB） | **784,753 B（0.75 MB）** | **34.3%** |
+| **93 个资源合计** | **2,278,767 B（2.17 MB）** | **784,250 B（0.75 MB）** | **34.4%** |
 
 占比最大的三个文件（其余 90 个合计约 177 KB）：
 
 | 文件 | 原始 | 进 APK |
 |---|---|---|
-| `assets/trail-lettering.js`（山路题字字形数据） | 1,019,244 | 403,973 |
+| `assets/trail-lettering.js`（山路题字字形数据） | 1,019,242 | 403,967 |
 | `vendor/three.min.js` | 747,318 | 185,367 |
 | `vendor/generic/post-processing/post-processing.js` | 45,380 | 14,211 |
 
@@ -1517,6 +1533,8 @@ if(window.TrailShowcase)prefs.quality='high';   // 展演模式起手高画质�
 | Kotlin 新类（`QingchengTrailRenderer` + `WeatherCursor`，≈450 行） | ≈ 20 KB | 按 E54（403 行）量级估，未编译 |
 | `strings` 2 条 | < 1 KB | |
 | **合计** | **≈ 0.78 MB** | 相对现网 release（57 MB）约 **+1.4%** |
+
+> ⚠️ **第四轮重测说明**：上表是**逐文件 `zlib.compress(data, 6)`** 的和；按 `zipfile`（ZIP_DEFLATED）把 93 个文件实打包得 **795,766 B（0.76 MB）**，差额 ≈11.5 KB 即下面的 zip 条目头开销 ⇒ 两个口径都对，对外报**增量取 ≈0.76–0.78 MB** 更稳。旧版数字（2,285,191 / 784,753 / 83,269）是 2026-12-18 抓的副本，副本在 12-21（`0ffdb2d`）又改过 3 个文件，故整体差 6.4 KB。
 
 对照既有 WebView 型效果（同口径 deflate 6 实测）：
 
@@ -1592,11 +1610,11 @@ if(window.TrailShowcase)prefs.quality='high';   // 展演模式起手高画质�
 
 | 里程碑 | 内容 | 完成判据（DoD） | 验收 |
 |---|---|---|---|
-| **M0 资源** | 打包 `assets/qingcheng/` | 93 文件 / ≈2.18 MB | — |
-| **M1 页面** | §7.6 全部（toy / showcase / host / spectrum / weather / ui-weather / runtime / 音频删除 / walker / walk / index.html） | `node --check` 全过；双击 3 s 出画、自动走、无按钮；`?showcase=1` 行为一致 | A1 A2 A3 A10 A12 A13 |
-| **M2 宿主骨架** | ⑨–⑫（enum / strings / factory / renderer）、**⑯（舞台接线 §7.9-①② —— 缺了 M3 整段静默失效）**、⑮（`VisualizerThemeTest` 计数） | 效果出现在 ULTRA 档；进效果 4 s 出画；`Qingcheng.fps()` 非零（徽章真实帧率需 §7.9-④，可选）；`testDebugUnitTest` 全绿 | A4 A11 A15 |
+| **M0 资源** | 打包 `assets/qingcheng/`（§7.8） | **93 文件 / 2,278,767 B（2.17 MB）**；与副本逐字节一致 | — |
+| **M1 页面** | §7.6 全部（toy / showcase / host / spectrum / weather / ui-weather / runtime / 音频删除 / walker / walk / index.html） | `node --check` 全过；双击 3 s 出画、自动走、无按钮；`?showcase=1` 行为一致；⚠️ 改完**必须同步 `docs/mountain-climb/README.md`**（附录 G-10） | A1 A2 A3 A10 A12 A13 |
+| **M2 宿主骨架** | ⑨–⑫（enum / strings / **⑪ 两份工厂：main + 覆盖层** / renderer）、**⑯（舞台接线 §7.9-①② —— 缺了 M3 整段静默失效）**、⑮（`VisualizerThemeTest` 计数，基线见 ⑮ 实测值） | 效果出现在 ULTRA 档；进效果 4 s 出画；`Qingcheng.fps()` 非零（徽章真实帧率需 §7.9-④，可选）；`testDebugUnitTest` 全绿；**`--Plofi.city=true` 也能编过**（验证覆盖层工厂分支没漏） | A4 A11 A15 |
 | **M3 联动** | 频谱→巡航、`songId`→天气、上下键 | 步速随能量变化；切歌必换天气；手动与自动共游标 | A5 A6 A7 A8 A14 |
-| **M4 收尾** | §5.3 的 bars→uniform、日志清理、内存回归 | 三次进出无泄漏；连播 30 min 无掉帧 | A9 |
+| **M4 收尾** | §5.3 的 bars→uniform、日志清理、内存回归、**⑭（effects-list 名册）+ 文档同步私有分支过 parity** | 三次进出无泄漏；连播 30 min 无掉帧；`check_doc_parity.py` 绿 | A9 |
 
 验证命令：
 
@@ -1607,6 +1625,10 @@ for f in src/app/showcase.js src/platform/host.js src/effects/spectrum.js; do no
 # M2/M3/M4
 ./gradlew.bat assembleDebug testDebugUnitTest lintDebug --no-daemon \
   -Pkotlin.compiler.execution.strategy=in-process
+
+# M4（文档改完，本机必跑 —— DocParityGateTest 会调它）
+python scripts/check_doc_parity.py            # 退出码 1 = 两分支 docs 不一致
+python scripts/sync_private_overlay.py --check # 覆盖层漂移门禁（PrivateOverlayDriftGateTest 同款）
 ```
 
 ⛔ 本机必须 `--no-daemon` + Kotlin in-process（AGENTS.md 有记，守护进程会 `AccessDeniedException`）。
@@ -1675,10 +1697,11 @@ adb -s 192.168.0.114:5555 logcat -s Qingcheng:* AndroidRuntime:E chromium:*
 
 | 层级 | 操作 | 影响面 |
 |---|---|---|
-| 只撤效果入口 | 删枚举项 + factory 分支 | 用户看不到 E60，资源仍占 0.75 MB |
-| 撤资源 | 删 `app/src/main/assets/qingcheng/` | APK 减 0.75 MB |
+| 只撤效果入口 | 删枚举项 + **两份** factory 分支（main + `app/src/e51-overlay/ovl/…`）+ 中英 strings + 名册行 + ⑮ 计数还原 | 用户看不到 E60，资源仍占 0.76 MB |
+| 撤资源 | 删 `app/src/main/assets/qingcheng/` | APK 减 ≈0.76 MB |
 | 撤页面改造 | `git checkout docs/mountain-climb/src/...` | 只影响离线副本，不影响已发版 |
-| 全撤 | 上面三条 + 删 `visualizer/qingcheng/` | 回到 E60 之前 |
+| 全撤 | 上面三条 + 撤文档 + 删 `visualizer/qingcheng/` | 回到 E60 之前 |
+| 撤文档 | 还原 `docs/visualizer-effects-list.md` / `docs/technical-overview.md` / 本方案，**并覆盖到 `feat/e51-private`** | 漏同步 ⇒ 本机 `DocParityGateTest` 判红 |
 
 ⛔ 回滚**不要**动 `docs/mountain-climb/` 的其余文件：它是独立副本，App 只是拷贝了一份。
 
@@ -1917,3 +1940,47 @@ class WeatherCursorTest {
 - 覆盖层遮蔽是**本机事实**：带 E51 的包要用 §7.9-③ 得在覆盖层手工加一段（不入仓），或做一次 `--Plofi.city=false` 的公开形态构建验证。
 - 公开分支舞台的 `renderFps()` / env 标签属「可选 ④」—— 不做的话 A4 的「徽章真实帧率」与 §6.4 的「右下角标签」都只是 logcat 级证据。
 - 单测基线会随下一次新增效果再次 +1 —— 落地前先 `grep -n "entries.size" VisualizerThemeTest.kt` 现看现值，⛔ 别照抄本附录的数字。
+
+---
+
+## 附录 G：第四轮审阅记录（2026-12-21）
+
+第四轮按「**当前工作树的副本 + 当前 `main` 源码（`31e47b1`）+ 当前覆盖层文件**」三方重核 ——
+第三轮之后副本在 12-21 又被改过（`0ffdb2d` 才把 `docs/mountain-climb/` 整体入仓），
+且扁平化改版（`082e2be`）重生成过覆盖层，所以这一轮主要抓**数字与行号的时效性**、以及**漏掉的第二处文件**。
+本轮改了 14 处。
+
+| # | 级别 | 问题（实测依据） | 处置 |
+|---|---|---|---|
+| 1 | 🔴 | **§7.2-⑪ 只改了一份工厂**。`app/src/e51-overlay/ovl/app/src/main/java/com/nasmusic/tv/visualizer/VisualizerRendererFactory.kt` 与 main 那份**同名遮蔽**（`diff` 实测现在只差 `:151` 一行注释，两边都已含 `FOREST_CABIN` 分支）⇒ 漏了覆盖层那份，`lofi.city=true` 的本机构建 `when` 不穷尽、**直接编译失败**，而 CI（无覆盖层）能过 —— 正是 `sync_private_overlay.py` 头部与 main 工厂 `ECO_GLOBE` 注释警告过的分叉 | ⑪ 改为「两份都加」；§7.2 标题 8 → **9 个文件**；M2 内容/DoD 加「`--Plofi.city=true` 也能编过」；§13 回滚首行加「两份工厂」 |
+| 2 | 🔴 | **§7.2-⑮ 的 7 项基线有 4 项是 E59 入仓前的旧值**。实测 `VisualizerThemeTest.kt`：`:82 = 33`✓ / `:93 = 30`✓ / `:94 = 30`✓ / `:126 off = 29`（原写 28）/ `:127 on = 30`（原写 29）/ `:137 labels = 33`（原写 32）/ `:145 names = 33`（原写 32）⇒ 照抄这四项会**改错常量、门禁必红** | ⑮ 逐项给出「源码行号 + 实测现值 → 目标值」；附录 F 的历史数字按惯例不改写 |
+| 3 | 🔴 | **§7.2-⑭ 的名册口径已过期**：实测 `docs/visualizer-effects-list.md` 已是 `共 33 个效果`、BASIC 9 / **ADV 21** / ULTRA 3，**E58（`:53`）/ E59（`:54`）两行都在**（第三轮写「只到 31 套、缺 E58/E59 两行、ADV 19→21」已不成立）；且 E60 选的是 **ULTRA**，不该动 ADV | ⑭ 重写：只给 ULTRA 段加一行，`33 → 34`、ULTRA `3 → 4`、BASIC/ADV 不动、恒在 `30 → 31`；并列出该文件自身的旧注矛盾（`:59` 29 套 vs `:64` 31 套、`:60` ADV 19 vs `:11/30` ADV 21）一并修 |
+| 4 | 🟠 | **全流程缺 docs 两分支一致性这一步**。`scripts/check_doc_parity.py` 逐字节比对 `main` ↔ `feat/e51-private` 的整个 `docs/` 树（实测当前 ✅ 零差异，白名单只有 7 项 E51/E52 上游衍生件），而本方案、`visualizer-effects-list.md`、`technical-overview.md` 全在 `docs/` 下 ⇒ 只在 main 改就会**本机判红**（`DocParityGateTest`） | M4 内容加「文档同步私有分支过 parity」、DoD 加「`check_doc_parity.py` 绿」、§11 验证命令补两条脚本、§13 新增「撤文档」一行 |
+| 5 | 🟠 | **两份副本无一致性门禁**：§7.8 用 rsync 把 `docs/mountain-climb/` 拷成 `app/src/main/assets/qingcheng/`，而附录 A-1/A-2 的页面代码 M1 后还会继续在副本里改 ⇒ 真机调试很容易只改一边，形成静默漂移（E59 为此留了「原型 HTML 与 assets 逐字节一致」的单测先例） | §7.8 末尾加「两份副本会漂移」注与门禁建议；M0 DoD 加「与副本逐字节一致」 |
+| 6 | 🟡 | §7.4 写「**两处**必须偏离 E54」，但 §10.5 代码块（`:1069`）多写了一行 `mediaPlaybackRequiresUserGesture = false` —— 实测 E54 / E41（`WorldGlobeRenderer`）/ E59（`ForestCabinWebView`）**都没有**这条，且 M1 已删光页面音源 ⇒ 无必要，且与本表自相矛盾 | §7.4 加 ⚠️ 注：建议删该行，否则偏离表要记成三处 |
+| 7 | 🟡 | §7.4 DOM Storage 的理由是「关掉后**写入抛异常**」—— 实测副本 10+ 处 `localStorage`（`quality.js:54/63`、`entry.js:13/69`、`effects-settings.js:40/81`、`fps-display.js:54/60`、`trail-journal.js:201/237`）**全部包在 `try/catch` 里** ⇒ 不会抛给上层、不会白屏；真实代价是画质档 / 竖屏偏好 / 拾景进度每次复位 | 该行按实测改写（结论不变，理由修正），并把 key 位置 `:25`、`entry.js:6` 补进去 |
+| 8 | 🟡 | **体积数字整体过期一轮**（副本 12-21 又改过）：实测 100 文件 **2,361,845 B**、音频 7 项 **83,078 B**、去音频 **2,278,767 B**、逐文件 deflate **784,250 B**、zipfile 实打包 **795,766 B**、`trail-lettering.js` **1,019,242 / 403,967**。且第三轮的「音频 83,269 B（footsteps 61,637 B）」与另 6 个 JS 实测 21,441 B **不自洽**（61,637 + 21,441 = 83,078）。§8.4 的「2.20 MB」还与 §8.5 的「2.18 MB」互斥（附录 E-9 只修了附录 D 那行） | §2.2 / §7.8 / §8.2 / §8.4 / §8.5 / M0 六处按实测更新，并注明测量时间与差异来源；`three.min.js 747,318 / 185,367`、`post-processing 45,380 / 14,211` 两行新旧一致，未动 |
+| 9 | 🟢 | 引用行号漂移（结论不变）：main 舞台 `photoWall?.onFrame(frame())` 实测 **:303**（原写 298-302）、`fpsMeter.onFrame` **:292**（原写 290）、View 分支 `key(active) {` 在 **:611**、`Key.DirectionUp/Down` 在 **:469 / :484**；覆盖层舞台被扁平化重生成后整体 +2：`:366-370`→**:372**、`:561,584,649`→**:563,586,651**、`:249,341-346,1065`→**:251,346-348,1066**、`:320-322`→**:315-324**、`:727-729`→**:727-730** | §7.9 与 §2.2 就地订正；附录 F 的历史记录保留原值 |
+| 10 | 🟡 | **副本 README 会被 M1 改成过期文档**：`docs/mountain-climb/README.md:81` 现在明写「自动游览走到终点**会停下，不会循环**，这是原版行为」，而 §5.6 / §11.1 第 3 条要把它改成**淡出 → 回起点 → 淡入、连圈**（玩具模式与展演模式同一条代码路径）；`:46` 起的「本副本的改造 = 3 个文件」与 `:93` 的「99/99 一致、改造后仅 2 个 JS 不同」也会随 §7.1 的 8 处改动全部失效 | M1 行的 DoD 加「同步 README」；落地时把改造清单从 3 条续写到实际条数 |
+
+### 第四轮复核通过（**原样可落地，不用再改**）
+
+- **页面侧锚点全中**：`toy.js:14`（正是 `location.protocol==='file:'||/^(localhost|127\.0\.0\.1|\[::1\])$/` 那行，① 加 `appassets.androidplatform.net` 就改这里）、
+  `weather.js:22`（`duration=4.5` 与 §6.2 的「每档 4.5 s」一致）/ `:24-30`（`weatherMenu` 回调即 `set/cycle/label` 的抽取点）、`ui/weather.js:4,38`、
+  `walk.js:20-22`（**正好**是音频 7 项所在的清单行）、`:39 TrailQuality.read()`、`:86 TrailNature.create`、`:101 walker.update(dt)`、
+  `runtime.js:25 ctx.audio` / `:27-29` 五件套、`walker.js:145-147`（`if(touring)` / `mouseWalk.move(...)` / `station>=260`）与 `:159` 返回 `{controls,access,…}` ⇒ §5.6 循环改写拿得到 `controls`。
+- **§7.5-A13 成立**：`vendor/generic/first-person/first-person.js` 确有 `setEnabled(active, { keepPointerLock = false })`，且 `:331` 的 `pointerdown` 首句就是 `if (!enabled || event.button !== 0 || drag) return;` ⇒ `controls.setEnabled(false)` 确实能禁掉拖拽转视角。
+- **副本是好的**：90 个 JS（不含 `_source/`）逐个 `node --check` **0 失败**；93 文件构成为 83 js + 7 css + 1 html + 2 json，与 §7.8 / `mimeOf` 口径一致。
+- **E54 抄写面全中**：`internal class :58`、`isViewBased :62`、`TICK_MS :68`、`EMA_ALPHA :71`、`FPS_POLL_MS :74`、WebView 段 `:107-114`、禁焦 `:115-121`、`spectrumFrame()` `:333`；`SpectrumContract.BAR_COUNT = 64` ⇒ §10.5 的 16×4 折叠合法。
+- **§7.9 三条接线的必要性复核通过**：main 舞台 `renderCtx.update(...)` 只在两个 Canvas 块（`:658` / `:716`，`song?.id` 作为末参在 `:662` / `:720`），**View 分支（`:605-622`）一次都不更新 ctx** ⇒ ①② 必需；
+  `requestEnvSwitch` / `currentEnvLabel` / `renderFps` / `EnvLabelBadge` 在 main 舞台 **0 命中** ⇒ ③ 必需、④ 确为可选。
+  ⚠️ 顺带确认：`onFrame` 里只做切歌判定、音频仍走 100 ms tick ⇒ **不存在 60 fps 双推 `evaluateJavascript`**。
+- **枚举与门禁**：`FOREST_CABIN` 是最后一个枚举项、`"60"` 未被占用 ✓；`ParticleBudgetGateTest.parseFactoryMapping` 要求「每主题恰好一条 `VisualizerTheme.X -> …Renderer(`」⇒ ⑪ 的单行写法合法 ✓；`EffectFurnitureGateTest` 用假 Context 逐主题建渲染器 ⇒ 渲染器**构造里别碰 WebView**（E54 先例：都在 `createView` 里建）✓。
+- **构建命令**：`--no-daemon` + `in-process` 与 AGENTS.md 一致（AGENTS.md 7 处 `--no-daemon`）✓。
+
+### 仍需所有者拍板（本轮**没动**，属设计取舍）
+
+1. **E60 = `Tier.ULTRA`** ⇒ `supports()` 要求 `allowFramebuffer`，只有 HIGH 档为真 —— 中低端（MEDIUM / LOW）**在选择器里根本看不到这套**，与 E41 / E54 / E57 同病。
+   而 §8.1 又是「页面内部恒置 `prefs.quality='high'`」（与 App 档位脱钩）⇒ 若想「手机 / 中档也能选」，得降到 ADV 并让页面按 App 档位降档。**当前方案是自洽的，只是覆盖面窄**。
+2. **§7.9-④（画面上的天气标签）与 `renderFps()` 优先仍标「可选」** —— 不做的后果：A4「徽章真实帧率」与 A6「切天气有反馈」只剩 logcat 证据，真机上「按了上下键但画面没变化」会很难判断是没生效还是渐变没看出来。建议 M3 顺手做掉。
+3. **上下键单向**（`WeatherCursor` 无 `retreat()`）、`setTo()` 无调用者 —— 附录 F 已记，v1 保持。
