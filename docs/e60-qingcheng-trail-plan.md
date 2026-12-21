@@ -5,16 +5,28 @@
 > ⚠️ **第三轮修订要点**：公开分支 `VisualizerStage.kt` **并没有** View 型 `onFrame` / `requestEnvSwitch` / `currentEnvLabel` / `renderFps` 接线
 > （那四样只在私有覆盖层 `app/src/e51-overlay/.../VisualizerStage.kt`）⇒ **「舞台一行都不用改」不成立**，
 > 新增 §7.9「舞台接线（main 必须补 3 处）」；同时订正枚举插入位置、单测计数、effects-list 口径、画质强制方式等（逐条见附录 F）。
+> ⛔ **第五轮（2026-12-21，所有者 7 条裁决落地，逐条见附录 H）**：档位保持 ULTRA ⑥；§7.9-④ 天气标签 + `renderFps()` **转必做** ⑦；> 巡航**改由原型恒速、不再被频谱驱动** ⑧；频谱改驱**雨丝/涟漪/风摆** ⑨；到头循环**去掉淡入淡出、改一行** ⑩；> **APK 内不含玩具模式、不支持浏览器直开** ⑪⑫；⭐ **`docs/mountain-climb/` 完全冻结作对照，改造只落在 `assets/qingcheng/`** ⑬。（连带：§4.1 契约瘦身为 4 个标量、`bars`/`pulse`/`beat`/`bpm` 删除、§7.5 双形态作废、§1.2 与 §9 多条作废或改写。）
 > ⚠️ **第四轮修订要点**（2026-12-21，逐条见附录 G）：① §7.2-⑪ **漏了覆盖层那份工厂** —— 漏了本机 `lofi.city=true` 直接编译不过；
 > ② §7.2-⑮ 的 7 处单测基线里 **4 处是 E59 入仓前的旧值**；③ §7.2-⑭ 的 effects-list 口径已过期（文件实测已是 33 套、ADV 21、E58/E59 都在）；
 > ④ 全流程缺 **docs 两分支一致性（`check_doc_parity.py`）** 这一步；⑤ 体积数字整体过期一轮（副本 12-21 又改过），已按当前副本重测。
-> **裁决**（所有者 2026-12-18，五条全部已定）：
+> **裁决**（所有者 2026-12-18 五条 + **2026-12-21 第五轮 ⑥–⑬**，共八条已定）：
 > ① 按 E54「生态星球」模式处理（WebView 路线照做，电视端不做兼容）—— §2.4
 > ② 巡航到头循环 —— §5.6
 > ③ 天气按**顺序推进**，不用哈希 —— §6.2
 > ④ **零交互**：只要歌词/歌名叠加，**不要「拾景」按钮**，全程只有**上下键**能切天气 —— §7.5
 > ⑤ **公开效果**（内容是公开代码，无授权限制），不设编译期开关 —— §7.2
-> **内容源**：`docs/mountain-climb/`（B 站 Toy `mountain_climb` 的整站离线副本，已按本方案前置改造）
+> **第五轮追加裁决（2026-12-21，所有者拍板）**：
+> ⑥ 档位**保持 `Tier.ULTRA`，不降到 ADV** —— §2.4 / §7.2-⑨
+> ⑦ §7.9-④ 的**天气标签 + `renderFps()` 优先转为必做**（原「可选」作废）—— §6.4 / §7.9-④ / M3
+> ⑧ **自动巡航不由频谱驱动**，按原型恒速巡航（`walkSpeed=1.56`）—— §5.1 废止，见 §5.2
+> ⑨ 频谱改驱**雨丝 / 涟漪 / 风摆**等场景元素（原 §5.3 升为频谱唯一落点）—— §5.3
+> ⑩ 到头**无感循环**：去掉淡出→复位→淡入整套遮罩，改 `stopTour()`→`startTour()` **一行**—— §5.6
+> ⑪ **APK 内不含玩具模式**：打包即展演形态，不做 `?showcase=1` 双形态开关 —— §7.5
+> ⑫ **不需要浏览器直开**：不写 `file://` 兜底与页面方向键监听 —— §6.4 / §7.6
+> ⑬ ⭐ **`docs/mountain-climb/` 完全冻结**，只作对照基准；所有页面改造落在
+>    `app/src/main/assets/qingcheng/` 那份拷贝上（可改造后使用）—— §7.1 / §7.8 / 附录 H
+> **内容源**：`docs/mountain-climb/`（B 站 Toy `mountain_climb` 的整站离线副本）—— 裁决 ⑬：
+> **本轮起它是对照基准，⛔ 不再改动**；运行时改造只在 `assets/qingcheng/` 的拷贝上做（§7.8）。
 > **同类先例**：`docs/archive/灯塔频谱效果开发方案.md`（E57，同样是「频谱驱动 + 时间轴」，但走原生 GLES）
 > **编号**：`"60"` —— ⚠️ **`"59"` 已被同日另一份方案《E59 林溪木屋 · forest cabin》占用**
 > （`docs/archive/森林溪畔小木屋-频谱效果开发方案.md`，枚举 `FOREST_CABIN`）⇒ 本效果顺延到 `"60"`，两者不可同时用 59。
@@ -24,13 +36,21 @@
 
 ## 〇、结论摘要（先看这段）
 
-1. **效果形态**：不做新渲染管线。把 `docs/mountain-climb/` 这套已经能离线跑的三维山路场景，用 **WebView 型渲染器**（同 E41「世界」/ E54「生态地球」的路子：WebView + 虚拟资产域 + 100 ms 音频桥）挂进舞台；频谱与切歌由宿主推进去，页面只负责表现。
-2. **四件事**：① 频谱驱动**自动巡航**（步速、俯仰、呼吸感）；② **切歌即换天气**（雨后 → 晴天 → 山雾 → 细雨**顺序推进**，4.5 s 渐变）；③ 频谱条不做独立 HUD，而是"长在"场景里（雨丝密度、竹叶摆动、水面涟漪）；④ **全程零交互** —— 页面里不留任何按钮，只保留上下键切天气，歌词与歌名由舞台叠加。
-3. **代价**：应用侧新增 1 个渲染器类 + 1 个枚举值 + 1 个 factory 分支 + **舞台 3 处接线**（§7.9：View 型 `onFrame` 推送 / 上下键 → `requestEnvSwitch()` / 首帧前 `renderCtx.songId` 同步）；
-   页面侧 3 个新文件（桥接 / 频谱 / 展演模式）+ 4 处改动（含巡航循环的淡入淡出）。
+1. **效果形态**：不做新渲染管线。把 `docs/mountain-climb/` 这套已能离线跑的三维山路场景**拷进 `assets/qingcheng/` 后改造**
+   （裁决 ⑬：副本冻结、改动只落在 APK 那份），用 **WebView 型渲染器**（同 E41「世界」/ E54「生态地球」：WebView + 虚拟资产域 + 100 ms 音频桥）
+   挂进舞台；频谱与切歌由宿主推进去，页面只负责表现。
+2. **四件事**（第五轮按裁决 ⑧⑨ 重排）：① **自动巡航按原型原样**——恒定 `walkSpeed=1.56`、`lookDown` 俯仰、`glance` 远眺，
+   ⛔ **不再被频谱调制**（原「频谱→步速/俯仰/节拍呼吸」已废止）；② **切歌即换天气**（雨后 → 晴天 → 山雾 → 细雨顺序推进，4.5 s 渐变）；
+   ③ 频谱只做**环境调制**——雨丝密度（`drizzle`）、落水涟漪（`showers` 的 rings）、风摆（`wind`），⛔ 不做独立 HUD；
+   ④ **全程零交互** —— 页面里不留任何按钮，只有上下键切天气，歌词与歌名由舞台叠加（裁决 ⑪：APK 里根本不存在玩具模式）。
+3. **代价**：应用侧新增 1 个渲染器类 + 1 个枚举值 + **两份** factory 分支（main + 覆盖层，见附录 G-1）+ **舞台 4 处接线**
+   （§7.9：View 型 `onFrame` 推送 / 上下键 → `requestEnvSwitch()` / 首帧前 `renderCtx.songId` 同步 / **④ 天气标签 + `renderFps()`（裁决 ⑦ 已转必做）**）；
+   页面侧改造集中在 **`assets/qingcheng/` 那一份**：2 个新文件（桥接 / 频谱）+ 5 处小改（循环 1 行、音频守卫 1 行、去玩具模式与直开兜底）。
    ⚠️ **「舞台一行都不用改」是第二轮及之前的误判**：`onFrame(frame, ctx)` 这条 View 型旁路在**公开分支的 `VisualizerStage.kt` 里并不存在**（只有私有覆盖层有）—— 见 §2.2 与 §7.9。
    APK 增量 **≈ +0.78 MB（+1.4%）**，实测见 §8.5。
-4. **效果不带音源**（裁决 ⑥）：音乐由 App 播放，页面只做视觉 ⇒ **7 个音频文件直接从副本删除**（`src/audio/**` + `assets/footsteps.js`），不留开关（§8.2）。
+4. **效果不带音源**（裁决 ⑥ + 第五轮落实方式改为 ⑬ 配套）：音乐由 App 播放，页面只做视觉 ⇒ 打包时**排除** `src/audio/**`（6 个）
+   与 `assets/footsteps.js`，并在 `src/effects/runtime.js:25` 给 `N.sound(...)` 加**一行守卫**（实测无守卫必崩，见 §8.2）。
+   原先的「双声叠加」风险从根上消失，**没有非技术风险了**（内容为公开代码，无授权限制，§10 注）。
    原先的「双声叠加」风险从根上消失，**没有非技术风险了**（内容为公开代码，无授权限制，§10 注）。
 5. ⛔ **设备红线（先看 §2.4）**：电视的系统 WebView 是 **Chrome 39**，页面 83 个模块里 50 个用了 `?.` / `??` ⇒ 电视上脚本根本解析不了。
    **已裁定按 E54 模式处理**：照做 WebView 效果、档位 ULTRA、电视端不额外兼容（E54 同样黑屏，先例在 `EcoGlobeRenderer.kt:55-56`），
@@ -45,21 +65,25 @@
 | # | 要求 | 落点 |
 |---|---|---|
 | R1 | 增加一个新的可视化效果 | 新增 `VisualizerTheme.QINGCHENG_TRAIL`（E60），WebView 型 |
-| R2 | **用频谱内容进行自动巡航** | 频谱 → 巡航步速 / 俯仰 / 节拍呼吸，见 §5 |
+| R2 | ~~用频谱内容进行自动巡航~~ **第五轮改为**：巡航按原型恒速，频谱只调制场景元素 | 巡航见 §5.1（已废止调制）；频谱落点见 §5.3 |
 | R3 | **切换歌曲时自动切换天气** | `ctx.songId` 变化 → 天气预设推进，见 §6 |
-| R4 | 巡航走到头要循环（2026-12-18 追加裁定） | 淡出 → 回起点 → 淡入，见 §5.6 |
+| R4 | 巡航走到头**无感循环**（第五轮：去掉淡入淡出） | `stopTour()` → `startTour()` 一行，见 §5.6 |
 | R5 | 天气与歌的绑定按**顺序推进** | 固定轮转游标，不哈希，见 §6.2 |
-| R6 | **零交互**：要歌词/歌名，不要「拾景」按钮，只有上下键切天气 | 展演模式（`?showcase=1`），见 §7.5 |
+| R6 | **零交互**：要歌词/歌名，不要「拾景」按钮，只有上下键切天气；**APK 内不含玩具模式** | 打包即展演形态，见 §7.5 |
 | R7 | **公开效果**，不是私有 | 不设编译期开关，见 §7.2 |
-| R8 | 效果**不自带音源**（App 负责放音乐） | 音频 7 项直接删除，不留开关，见 §8.2 |
+| R8 | 效果**不自带音源**（App 负责放音乐） | 打包排除 7 项 + `runtime.js:25` 一行守卫，见 §8.2 |
+| R9 | ⭐ **`docs/mountain-climb/` 冻结作对照**，改造只落在 APK 那份 | 见 §7.8 / §7.1 / 附录 H |
 
 ### 1.2 非目标（明确不做）
 
-- ⛔ **不做**独立的全屏频谱柱/环形 HUD。理由：这个效果的卖点是"走在山里"，柱状图会把它拉回"频谱播放器"的观感；频谱只做**环境调制**（§5.3）。
+- ⛔ **不做**独立的全屏频谱柱/环形 HUD。理由：卖点是"走在山里"，柱状图会把它拉回"频谱播放器"的观感；频谱只做**环境调制**（§5.3）。
 - ⛔ **不做**整套环境切换（场景 / 地形 / skin 全换）。那是 E52 的语义，E60 只换天气这一维，避免和 E52 抢定位。
-- ⛔ **不打包** `docs/mountain-climb/_source/` 与 `README.md` 进 APK（它们是参考物与说明，不是运行时资源）。
+- ⛔ **不打包** `_source/` 与 `README.md`（参考物与说明）。⛔ 第五轮追加：**不改 `docs/mountain-climb/` 任何文件**（裁决 ⑬）
+  ⇒ 该目录恒等于对照基准，运行时差异只存在于 `assets/qingcheng/`（差异清单见 §7.1）。
 - ⛔ **不引入**新的音频分析层。频谱只读 `playerManager.spectrumRepository.frame`（既有唯一写入口）。
 - ⛔ **不做**任何页面内交互（拾景、放叶、摇铃、长按行走、拖拽环顾一律停用）。这个效果是**看**的，不是**玩**的。
+- ⛔ **不支持浏览器直开**（裁决 ⑫）：不写 `file://` 分支、不写页面自身的 `ArrowUp/ArrowDown` 监听；
+  遥控器按键一律由 Compose 舞台路由（§6.4）。同理 ⛔ **APK 内不含玩具模式**（裁决 ⑪）：不做 `?showcase=1` 双形态开关。
 - ⛔ **不带音源**：`src/audio/**`（6 个）与 `assets/footsteps.js` **直接删除**，全程不建 `AudioContext`（§8.2）。
 
 ---
@@ -140,23 +164,23 @@ E41/E54 是「黑屏」，E60 是「脚本根本不执行」，**更早失败**�
 │ VisualizerStage                                │
 │   └ onFrame(frame: AudioFrame, ctx: RenderContext)  ← 同帧推送（§7.9-① 需补接线）│
 │        └ QingchengTrailRenderer                │
-│             ├ 100 ms tick → Qingcheng.setAudio({…})   （频谱/律动）
-│             ├ songId 变化 → Qingcheng.setWeather(key) （切歌换天气）
-│             ├ 500 ms 轮询 → Qingcheng.fps()/ready()/envLabel()/version
-│             └ 上下键 → requestEnvSwitch() → setWeather(cursor.advance())（§7.9-③）
+│             ├ 100 ms tick → Qingcheng.setAudio({…})   （频谱 → 雨丝/涟漪/风，§5.2）│
+│             ├ songId 变化 → Qingcheng.setWeather(key) （切歌换天气）│
+│             ├ 500 ms 轮询 → Qingcheng.fps()/ready()/envLabel()/version│
+│             └ 上下键 → requestEnvSwitch() → setWeather(cursor.advance())（§7.9-③）│
 └───────────────────┬────────────────────────────┘
                     │ evaluateJavascript（字符串，无 JS 接口对象）
 ┌───────────────────▼────────────────────────────┐
 │ WebView  https://appassets.androidplatform.net │
-│   /qingcheng/index.html?showcase=1             │
+│   /qingcheng/index.html      ← 无参数（裁决⑪） │
 │     window.Qingcheng  ← 新增桥接模块            │
 │       ├ setAudio(p)      → TrailNature.spectrum │
-│       ├ setWeather(k)    → weather.set(k)       │
-│       ├ setMode(m)       → touchWalk 的 tour    │
-│       ├ cycleWeather()   → 手动推进（仅浏览器直开：无宿主时页面自己听方向键）
+│       ├ setWeather(k)    → 点 #weather-options 按钮（§7.6-③）│
+│       ├ setTour(on)      → 点「自动游览」/ stopTour │
 │       ├ fps()            → 500 ms 滑窗          │
 │       └ envLabel()       → '山雾'               │
 │   场景：three.js 山路（既有 83 个模块，零重写）  │
+│   ⛔ 无 cycleWeather / setMode / state（裁决 ⑧⑪⑫）│
 └────────────────────────────────────────────────┘
 ```
 
@@ -168,21 +192,17 @@ E41/E54 是「黑屏」，E60 是「脚本根本不执行」，**更早失败**�
 
 ### 4.1 下行：`Qingcheng.setAudio(p)`
 
-每 100 ms 一次，`p` 为扁平对象（沿用 E41 `WorldGlobe.setAudio` / E54 `EcoGlobe.setAudio` 的 `{energy,bass,mid,treble,beat}` 形状，便于共用调试工具）：
+每 100 ms 一次，`p` 为扁平对象（沿用 E41 / E54 的 `{energy,bass,mid,treble}` 形状，便于共用调试工具）。⚠️ **第五轮按裁决 ⑧⑨ 瘦身为 4 个标量**：`pulse` / `beat` / `bpm` / `bars` 已无消费者，整列删除（附录 G-9 的"只收不用"至此彻底清掉）。
 
 | 字段 | 类型 | 来源 | 用途 |
 |---|---|---|---|
-| `energy` | 0..1 | `frame.energy`（EMA α=0.35） | 巡航步速主驱动 |
-| `bass` | 0..1 | `frame.bass`（EMA） | 节拍下沉、脚步重音 |
-| `mid` | 0..1 | `frame.mid`（EMA） | 竹叶/树叶摆动幅度 |
-| `treble` | 0..1 | `frame.treble`（EMA） | 水面高光、雨丝亮度 |
-| `pulse` | 0..1 | `frame.pulse` | 一次性呼吸脉冲（衰减包络） |
-| `beat` | 0/1 | `frame.beat` | 单帧命中，用于脚步落点 |
-| `bpm` | 0..240 | `frame.bpm` | 巡航"步频"参考（0=未稳定，退回 40） |
-| `bars` | `int[16]` 0..255 | `spectrum[64]` 每 4 段取均值再 ×255（§7.7 `sendAudio`） | 细粒度频谱（v1 页面只收不用，M4 才接 §5.3） |
+| `energy` | 0..1 | `frame.energy`（EMA α=0.35） | 雨丝下落速度 `rainSpeed`（§5.2） |
+| `bass` | 0..1 | `frame.bass`（EMA） | 落水涟漪强度 `ringGain`（§5.2） |
+| `mid` | 0..1 | `frame.mid`（EMA） | 竹叶 / 阔叶风摆 `windGain`（§5.2） |
+| `treble` | 0..1 | `frame.treble`（EMA） | 雨丝密度与亮度 `rainGain`（§5.2） |
 | `seq` | int | 帧序号 | 丢弃乱序（WebView 慢时的迟到包） |
 
-**体积**：16 个浮点 + 8 个标量 ≈ 220 B / 100 ms ≈ 2.2 KB/s，`evaluateJavascript` 完全吃得下。
+**体积**：5 个标量 ≈ 90 B / 100 ms ≈ 0.9 KB/s（原 16 浮点 + 8 标量 ≈ 220 B 已随 `bars` 删除而省掉）。⛔ 不要直传 `spectrum[64]`：JSON 体积翻数倍，而裁决 ⑨ 之后页面一个频段都不用。
 ⛔ **不要**直传 `spectrum[64]`：JSON 体积翻 4 倍，而页面只用到 16 段。
 
 **兜底（照抄 `EcoGlobeRenderer` 的 C44 教训）**：交 JS 前一律 `safeUnit()` —— `isFinite` 检查 + `coerceIn(0,1)`。
@@ -193,9 +213,9 @@ E41/E54 是「黑屏」，E60 是「脚本根本不执行」，**更早失败**�
 | 调用 | 参数 | 语义 |
 |---|---|---|
 | `Qingcheng.setWeather(k)` | `k ∈ {after, clear, fog, rain}` | 切天气；非法值忽略，保持当前 |
-| `Qingcheng.cycleWeather()` | — | 页面侧推进一档；**App 内宿主实际走 `setWeather(cursor.advance())`（§7.7）**，本函数仅浏览器直开/调试用（§6.4） |
-| `Qingcheng.setMode(m)` | `m ∈ {tour, walk, idle}` | `tour` 自动巡航 / `walk` 手动长按 / `idle` 停 |
-| `Qingcheng.setQuality(q)` | `q ∈ {low, medium, high}` | **v1 不实现**（附录 A-1 没有这个函数，宿主也不调）。画质由页面自己在展演模式下置 `prefs.quality='high'`（§8.1）；留给 v2 的手动降档 |
+| `Qingcheng.setTour(on)` | `true` / `false` | 启停自动巡航。APK 里 `onEnter` 后即 `true` 且全程恒 `true`（裁决 ⑧⑪：无手动模式）；保留 `false` 只为 §10 失联降级用 |
+| ~~`Qingcheng.cycleWeather()`~~ | — | ⛔ **裁决 ⑫ 删除**：原本只服务"浏览器直开"，App 内宿主走 `setWeather(cursor.advance())` |
+| ~~`Qingcheng.setMode(m)`~~ / ~~`setQuality(q)`~~ | — | ⛔ **删除**：无 `walk`/`idle` 手动语义（裁决 ⑧⑪）；画质改由宿主在 `onPageStarted` 写 `localStorage["qingcheng-quality-v1"]` 强制 high（§8.1） |
 
 ### 4.3 上行：页面回报
 
@@ -203,149 +223,143 @@ E41/E54 是「黑屏」，E60 是「脚本根本不执行」，**更早失败**�
 |---|---|---|
 | `Qingcheng.fps()` | 数字（500 ms 滑窗，无帧时为 0） | `renderFps()` |
 | `Qingcheng.envLabel()` | 字符串，如 `'山雾'` | `currentEnvLabel()` |
-| `Qingcheng.ready()` | `true/false` | 首帧是否已出（宿主导入遮罩用） |
+| ~~`Qingcheng.state()`~~ | — | ⛔ 裁决 ⑫ 删除（原本给浏览器 Console 手测用）；调试改看 logcat（§12.1） |
 | `Qingcheng.state()` | `{weather, fps, ready, seq}` | 调试快照（§12.2），宿主不调用 |
 
 ### 4.4 版本与兼容
 
-`window.Qingcheng.version = 1`（host.js 无条件创建该对象，无宿主时只是 `attach` 未调用、全空转）。宿主进页后在 500 ms 轮询里取
+`window.Qingcheng.version = 1`（host.js 无条件创建 —— 虽然裁决 ⑫ 不再支持浏览器直开，但桥接模块仍独立成文件，便于 §7.6 与场景代码隔离）。宿主进页后在 500 ms 轮询里取
 `(window.Qingcheng&&Qingcheng.version)||0`（§7.7 `poll()` 的 `apiVersion`）：
 `version !== 1`（脚本加载失败 / 旧资源）⇒ **不推任何音频**，只显示场景（降级为"能看不能动"），并在 `AppLog.w` 记一条 —— 避免旧资源配新宿主时静默错位。
 ⚠️ 这个握手**只在 `poll()` 里做一次就够**（不需要在 `onPageFinished` 里单独 `evaluateJavascript`）：`poll()` 由 100 ms tick 驱动、`documentReady` 之后才跑。
 
 ---
 
-## 五、频谱驱动的自动巡航
+## 五、巡航与频谱的作用边界（第五轮重写）
 
-### 5.1 映射表
+> **裁决 ⑧**：自动巡航**不由频谱驱动**，按原型原样跑。
+> **裁决 ⑨**：频谱改驱**雨丝 / 落水涟漪 / 风摆**——原 §5.3「频谱条长在场景里」升为唯一落点。
+> **裁决 ⑩**：到头**无感循环**，⛔ 去掉淡出→复位→淡入整套遮罩，改**一行**。
+> 三条合起来，本章比第四轮**减掉约一半代码**：无 `mod` 参数、无 fade 层、无 wrap 状态机。
 
-| 观感 | 驱动量 | 公式（`e` 为 0.35 s 一阶低通后的值） | 钳制 |
-|---|---|---|---|
-| 步速（倍率） | `energy` | `speed = 0.60 + 0.80 * e` | `[0.60, 1.40]` |
-| 推进量 | `energy` | `station += walkSpeed * speed * dt`（原为 `walkSpeed*dt`） | 见 §5.2 限幅 |
-| 身体下沉 | `bass` | `pitchBias = -0.045 * bass` | `[-0.05, 0]` |
-| 视线抬升 | `treble` | `pitchBias += 0.10 * treble` | `[-0.05, 0.12]` |
-| 呼吸脉冲 | `pulse` | `breath = pulse`（快起慢落，页面自带） | `[0,1]` |
-| 雨丝亮度 | `treble`（v1；M4 换 `bars[12..15]` 均值） | `rainGain = 0.75 + 0.5 * treble` | `[0.75, 1.25]` |
-| 风/叶摆 | `mid` | `windGain = 0.7 + 0.6 * mid` | `[0.7, 1.3]` |
+### 5.1 巡航按原型原样（⛔ 不再被频谱调制）
 
-> 基线是 `walkSpeed = 1.56`（`src/player/walker.js:3`），`e=0.5` 时 `speed=1.0`，
-> 即"中等响度 = 原速 1.56"，安静时慢到 0.6×、高潮时快 1.4× —— 这是刻意的：**巡航节奏要跟音乐走**。
-
-⚠️ **v1（M1–M3）真正被消费的只有 `speed` 与 `pitchBias`**（`walker.move` 读这两个字段）：
-`windGain` / `rainGain` 在附录 A-2 里算出来但**没有任何消费者**，`pulse` 也只在宿主侧算了 EMA、页面侧没接（`breath` 未实现）。
-三者都属 **M4（§5.3）** 的范围 —— 在 M4 之前它们只是"算而不用"，⛔ 不要在 M1–M3 的验收里找它们的可见效果。
-同理 `bars[16]` 在 v1 只收不用（§4.1 已注明）。
-
-### 5.2 平滑与钳制
-
-**两级平滑，都按「包」而不是按「帧」**（宿主 100 ms 发一次 ⇒ 页面 `push()` 也是 100 ms 一次）：
-
-```js
-// ① 宿主侧（Kotlin，§7.7）：每 100 ms 一包，EMA α = 0.35
-eEnergy = ema(eEnergy, frame.energy)          // ema(old,v) = old + (v-old)*0.35
-
-// ② 页面侧（附录 A-2 push()）：再走一次一阶低通
-//    α = 1 - exp(-0.1 / 0.35) ≈ 0.25（0.1 s = 宿主发包间隔）
-e += (p.energy - e) * 0.25;
-```
-
-- ⛔ 页面侧**不要**写成 `e += (target - e) * (1 - Math.exp(-dt / 0.35))` 再把 `dt` 当帧间隔喂：
-  那段衰减是**每包一次**、包间隔固定 0.1 s，用帧 dt 会变成"每帧衰减 0.25"⇒ 实际时间常数被缩短 6 倍（一帧一次 ≈ 60 Hz）。
-- ⛔ **不要**直接用 `frame.bass` 当幅度：它是峰值跟随归一化后的值，**每个鼓点恒为 1.0**（`AudioFrame.kt:36-44` 的原话）。
-  需要鼓点强弱差异时用 `bassRaw`；本方案只需要"有/没有"，用 `bass` 即可。
-- ⛔ **不要**用 `spectrum`（显示通道，已 gamma）驱动律动 —— 强弱差异会被压扁（`AudioFrame.kt:11-14` 的铁律）。
-- 步速再做一次**变化率限幅**：`|Δspeed| ≤ 0.9 / s`，防止切歌瞬间 `energy` 跳变把镜头甩出去（附录 A-2 已实现）。
-- `pitchBias = -0.045*bass + 0.10*treble` 的值域天然落在 `[-0.045, 0.10] ⊂ [-0.05, 0.12]`（`bass/treble` 已由宿主 `safeUnit` 归一到 0..1）⇒ 页面侧**不需要**再钳一次。
-
-### 5.3 频谱条"长在场景里"
-
-不做 HUD，按三层分配 16 段：
-
-| 段 | 频段 | 表现 |
+| 量 | 原型真值 | 依据（副本行号 = APK 那份行号，改动前一致） |
 |---|---|---|
-| `bars[0..5]` | 低频 | 溪流水面法线扰动幅度（`world.water` 已有 `surface-optics`） |
-| `bars[6..11]` | 中频 | 竹叶/阔叶摆动相位抖动（`effects/wind/foliage.js`） |
-| `bars[12..15]` | 高频 | 细雨雨丝的亮度与密度（`effects/rain/drizzle.js`） |
+| 步速 | 恒 `walkSpeed = 1.56`（station/s） | `src/player/walker.js:3` |
+| 推进 | `station += walkSpeed * dt`，⛔ 不乘任何系数 | `walker.js:81` |
+| 上限钳位 | `station = Math.min(station, 260)` | `walker.js:82` |
+| 俯仰 / 远眺 | `incline − lookDown − .21*log − touring?.31*cataract` | `walker.js:100-103` |
+| 终点语义 | `station 260` = **正好 10 段**（每段 `length=26`） | `walker.js:147`、`src/world/route/spline.js:3` |
 
-实现上**不新增粒子系统**，只把已有 uniform 乘一个系数 —— 零新增 draw call（§8.3）。
+⛔ **随裁决 ⑧ 一并作废**（照旧方案写就是多余代码）：
 
-### 5.4 没有"接管"这一层（裁决 ④）
+- `mouseWalk.move(step, 1, false, mod)` 的第 4 参 `mod` —— 签名不动，保持 `move(Math.min(maxDelta,dt))`（§7.6-D 作废）
+- `speed` 的变化率限幅 `|Δspeed| ≤ 0.9/s`、`pitchBias` 的钳制区间 —— 都随 §5.1 废止
+- 附录 A-2 的 `speed()` / `pitch()` 两个出口 —— 删掉，只留 `gains()`
+- `bpm` 退回 40 的"步频"逻辑、`pulse` 呼吸脉冲 —— 无消费者，从契约删除（§4.1）
 
-原版是 `手动 > 自动巡航 > 频谱调制` 三层。**效果里删掉最上面那层**：
+⚠️ 顺带订正一个**本轮被反复误述的事实**：原型自己**不会**循环。`walker.js:147` 是 `if(station>=260)stopTour()`，
+无参调用使 `stopTour` 里 `event?.target?.closest?.(...)` 短路为假 ⇒ 走到头 `touring=false` **停住**；
+副本 `README.md:81` 也是同口径（"走到终点会停下，不会循环，这是原版行为"）。
+⇒ 循环是**本效果新增的行为**（裁决 ⑩），落地见 §5.6；"按原型巡航"与"到头循环"并不冲突，但别把它当成原型自带。
+
+### 5.2 频谱落点：雨丝 / 涟漪 / 风摆
+
+四个落点全是**每帧重算的现成表达式**，乘一个系数即可，零新增粒子系统、零新增 draw call（§8.3）：
+
+| 元素 | 文件:行 | 原型表达式 | 改为 | 驱动源 |
+|---|---|---|---|---|
+| 细雨密度与亮度 | `src/effects/rain/drizzle.js:48` | `strength.value=weather.rain*weather.exposure*settings.rainfall` | `… * g.rain`，`[0.75,1.25]` | `treble` |
+| 雨丝下落速度 | `src/effects/rain/drizzle.js:51` | `clock.value=time` | `clock.value=time*g.rainSpeed`，`[0.9,1.3]` | `energy` |
+| 落水涟漪强度 | `src/effects/rain/showers.js:33` | `const fade=visibility(p,15)*ctx.weather.drip` | `… * g.ring`，`[0.7,1.4]` | `bass` |
+| 风摆（竹叶/阔叶） | `src/effects/runtime.js:55` | `wind.update(t,settings.wind*ctx.weather.wind)` | `… * g.wind`，`[0.7,1.3]` | `mid` |
+
+> 雨丝本就有开关兜底：`drizzle.js:49` 的 `mesh.visible = strength.value > .003` ⇒ 乘完系数后**不需要**额外判空。
+> 涟漪另有两个上游开关：`showers.js:28` 的 `v.rings` / `v.drips && v.volume`（来自 `effects-settings.js:6`），
+> 关掉时乘任何系数都无意义 —— 属正常降级，不是 bug。
+
+⛔ **覆盖顺序是这里最容易静默失效的地方**：`weather.values.{rain,drip,wind}` 每帧都会被 `weather.update()`
+（`runtime.js:54`）用天气插值结果**整体重写**（`weather.js:38-40` 的 `for(const k of fields)values[k]=Gorge.mix(...)`）。
+⇒ 四个 gain 必须在 `weather.update(t)` **之后**、`wind.update` / `drizzle.draw` / `showers` **之前**读取；
+`runtime.js:54` 之后（`prepare()` 内）取一次 `N.spectrum.gains()` 存进局部 `g` 是唯一正确落点。
+⛔ **绝不能**在 `Qingcheng.setAudio()` 回调里直接写 `weather.values.rain *= …` ——
+那样写进去的值下一帧就被覆盖，表现为「频谱毫无反应」而**不报任何错**，是最难查的一类哑 bug。
+
+✅ 因此职责切分是：`TrailNature.spectrum`（新增）只在 `push(p)` 里做 EMA + 钳制并**只暴露 `gains()`**，
+页面自身从不写 `weather.values`；`runtime.js` 每帧读一次。这样天气系统与频谱调制**互不拥有状态**。
+
+（原 §5.3「按 16 段分配 bars」的方案随 `bars` 删除一并作废：裁决 ⑨ 只要雨丝 / 涟漪 / 风摆三类，不需要细粒度频谱。）
+
+### 5.3 平滑与钳制
+
+两级平滑的口径不变（宿主每 100 ms 一包 EMA α=0.35，页面 `push()` 再走一次一阶低通 α≈0.25），
+三条禁令仍然有效：
+
+- ⛔ 页面侧不要写成按**帧 dt** 衰减（`e += (t-e)*(1-Math.exp(-dt/0.35))`）：那段衰减是**每包一次**、包间隔固定 0.1 s，
+  按帧算等于把时间常数缩短约 6 倍（一帧一次 ≈ 60 Hz）。
+- ⛔ 不要直接用 `frame.bass` 当幅度：它是峰值跟随归一化值，**每个鼓点恒为 1.0**（`AudioFrame.kt:36-44`）。
+  本方案只需要"有 / 没有"强弱，用 `bass` 即可；要强弱层次再引 `bassRaw`。
+- ⛔ 不要用 `spectrum`（显示通道，已 gamma）驱动调制：强弱差异会被压扁（`AudioFrame.kt:11-14`）。
+
+钳制：四个 gain 全部在**页面侧** `push()` 内钳到各自区间（宿主 `safeUnit()` 只保证入参 0..1），
+`gains()` 返回前再兜一次 `Math.max`，避免 `weather.exposure`（`weather.js:52` 的屋檐遮蔽衰减）把雨丝压到 0 时整片消失。
+
+### 5.4 没有"接管"这一层（裁决 ④⑪）
+
+原版是 `手动 > 自动巡航 > 频谱` 三层。APK 那份**只有自动巡航**：
 
 | 输入 | 行为 |
 |---|---|
-| 点击 / 长按 / 拖拽 / 摇杆 | ⛔ **全部无效**（不挂 `stopTour`、不挂 `touchWalk` 手势） |
-| 上下键 | 切天气（§6.4） |
+| 点击 / 长按 / 拖拽 / 摇杆 | ⛔ 全部无效（宿主 `setOnTouchListener` 吞触摸，见 §7.4） |
+| 上下键 | 切天气（§6.4，经 Compose 舞台路由） |
 | 其余按键 | 无效 |
-| `setMode('idle')` | 宿主切走 / 暂停 → 停巡航（渲染由宿主 detach 时自然停） |
+| `setTour(false)` | 仅 §5.5 失联降级时用 |
 
-⛔ 这不是"简化"，是**效果形态**：电视上遥控器随手一按就会落到页面上，
-原版「一碰就停」在效果里等于"画面突然站住不动"，必须掐掉。
+⛔ 这不是"简化"，是**效果形态**：电视上遥控器随手一按就会落到页面，原版"一碰就停"等于"画面突然站住不动"。
 
-### 5.5 静音 / 暂停 / 无音频
+### 5.5 失联 / 暂停降级
 
 | 状态 | 表现 |
 |---|---|
-| App 暂停 | 宿主不再推 `setAudio` → 页面 800 ms 无包即判定"失联"，`e` 衰减到基线 `0.5`，巡航保持常速（**不能停**，否则用户以为卡死） |
-| 全曲静音（`energy≈0`） | 步速落到 0.60×，画面变慢但不静止 |
-| 页面被单独打开（浏览器双击） | 无宿主 → `window.Qingcheng` 虽存在但 `attach` 未调用、全空转 → 走原逻辑（恒速 1.56、手动切天气），**行为与现在完全一致** |
+| App 暂停 / 宿主不再推包 | 页面 800 ms 无包判定失联 ⇒ 四个 gain 平滑回落到 1.0（雨丝/涟漪/风摆回到原值），**巡航照常推进**（⛔ 不能停，否则用户以为卡死） |
+| 全曲静音（`energy≈0`） | 四个 gain 落在各自区间下端（雨丝变稀、涟漪变弱），画面变安静但不停 |
+| `setAudio` 抛错 / `version` 不匹配 | 不推音频（§4.4），只剩"巡航 + 切歌换天气"，画面仍是完整效果 |
 
-⭐ 最后一条是硬要求：**同一个 `index.html` 既要能在 App 里被驱动，也要能双击单独看**。桥接模块必须在"没有宿主"时完全隐身。
+⛔ 原「页面被单独双击打开也照常工作」这一行**已删除**（裁决 ⑫）：APK 外的浏览器直开不再是支持范围，
+对照验收请直接用 `docs/mountain-climb/` 那份冻结副本（§7.8）。
 
-### 5.6 到头循环（所有者 2026-12-18 裁定）
+### 5.6 到头无感循环（裁决 ⑩：一行）
 
-现行为走到 `station 260` 直接停下（`src/player/walker.js:147`）。改为**淡出 → 回起点 → 淡入**的循环：
-
-| 阶段 | 时长 | 动作 |
-|---|---|---|
-| 淡出 | 0.45 s | `#trail-fade` 透明度 0→1（底色固定雾色 `#94aba3`，与 `scene.js` 的 `FogExp2(0x94aba3)` 同值） |
-| 跳转 | 1 帧 | `place(0)` 复位相机 + `station=0; offset=0` + `capture.invalidate()` |
-| 淡入 | 0.45 s | 透明度 1→0；⚠️ **推进仍冻结**（§7.6-D 的 `if(wrap===0)mouseWalk.move(...)` 把 `wrap=1/2` 两段都挡掉），淡入结束 `wrap=0` 才恢复巡航 |
+改在 **`app/src/main/assets/qingcheng/src/player/walker.js`**（⛔ 不改 `docs/mountain-climb/`，裁决 ⑬）：
 
 ```js
-// walker.js：把 update(dt) 里的 if(station>=260)stopTour(); 换掉
-const TOUR_END = 260, WRAP_FADE = 0.45;
-let wrap = 0, fade = 0;                       // 0=无 1=淡出 2=淡入
-
-// 淡出层：插在 canvas 之后、.first-person-overlay 之前 ⇒ 只压画面，不压 UI
-const fadeEl = document.createElement('div');
-fadeEl.id = 'trail-fade';
-canvas.after(fadeEl);
-
-function stepWrap(dt) {
-  if (wrap === 1) {
-    fade = Math.min(1, fade + dt / WRAP_FADE);
-    if (fade >= 1) { place(0); station = 0; offset = 0; onRewind?.(); wrap = 2; }
-  } else if (wrap === 2) {
-    fade = Math.max(0, fade - dt / WRAP_FADE);
-    if (fade <= 0) wrap = 0;
-  }
-  fadeEl.style.opacity = fade.toFixed(3);
-}
+// before（原型 :147）
+if(station>=260)stopTour();
+// after（无感循环）
+if(station>=260)startTour();
 ```
 
-```css
-/* styles/walk.css 追加：#stage 已是 position:absolute inset:0 */
-#trail-fade { position:absolute; inset:0; pointer-events:none; opacity:0; background:#94aba3; }
-```
+`startTour()`（`:133-140`）本身已完成复位 —— `touchWalk.stop()` → `place(0)` → `station=0;offset=0` →
+`touring=true` → `mouseWalk.move(0)` → `controls.syncFromCamera()` → `classList.add('touring')`。
+⇒ **`touring` 全程不被关闭**，下一帧照常推进，不需要任何额外状态机。
 
-⚠️ 上面只是示意。**落地代码以 §7.6-C 为准**（多了 `rewind()` 与淡出期间的推进冻结）。
+随之**整块作废**（第四轮 §5.6 / §7.6-C、D 里这些都不要再写）：
 
-⚠️ `capture`（水面反射缓存）**不在 walker 里**，是 `walk.js:32` 的局部变量 ⇒ walker 只回调 `onRewind?.()`，
-由 `walk.js` 接成 `() => capture?.invalidate()`，别在 walker 里直接摸 `capture`。
+- `#trail-fade` DOM 节点、`canvas.after(fadeEl)`
+- `styles/walk.css` 追加的 `#trail-fade{…}` 规则（⇒ **§7.1 少一个 CSS 改动**）
+- `wrap` / `fade` / `WRAP_FADE` 三态与 `stepWrap(dt)` 整段
+- `update()` 里 `if(wrap===0)` 的推进冻结、`stopTour()` 里的 fade 复位
+- `rewind()` 新函数（`place(0)` + 归零 `station/offset`）—— `startTour()` 已经全做了
 
-⛔ **不能硬跳**：起点与终点隔着整条路线，硬切就是瞬移。
-⛔ **不要复用 `jumpToSection(0)`**：它内部先 `touchWalk.stop()` 再 `stopTour()`（`walker.js:153-158`），会把巡航自己关掉。
-✅ 在 walker 内部新增 `rewind()`（只做 `place(0)` + 归零 `station/offset`），`touring` 保持不变。
+✅ **仍要确认的一件事**（原方案靠 `onRewind` 回调处理，现在回调没了）：传送后水面反射缓存 `capture` 的陈旧帧。
+`capture` 是 `walk.js:32` 的局部变量，walker 摸不到。流式重建由 `world.revision` 变更自动触发
+（`runtime.js:52` 的 `if(syncedRevision!==world.revision)sync()`，第四轮已核实），**反射缓存不在**这条链上。
+⇒ M1 自测时盯一次「绕回起点的第一帧水面」；若有一帧陈旧反射，最小改法是
+`if(station>=260){startTour();onRewind?.();}` 并只保留 `onRewind` 这一个回调（仍**不需要** fade 层）。
 
-两个副作用已经有人兜：
-
-- **流式重建**：传送会让 `world.update()` 走一次 revision 变更，`src/effects/runtime.js:52`（`prepare()` 里 `if(syncedRevision!==world.revision)sync();`）会自动 `sync()` 新地块。
-- **音频**：App 内页面音频**已删除**（§8.2），循环传送不会爆音；即便将来恢复音频，`sound.js:56` 的 `jumped`（位移² > 4）也会触发 `mixer.silence()`。
-
-淡入淡出用的 `#trail-fade` 是新增节点（`#stage` 内、`pointer-events:none`）。每帧只写一次 `opacity` 字符串、不读布局，开销可忽略；`wrap===0` 时写的是常量 `0.000`，浏览器不会再合成。
+⚠️ 观感如实记录（别写进对外宣传）：起点与终点隔着整条路线，硬跳是**一次可见瞬移**。
+裁决 ⑩ 用「零 DOM / 零 CSS / 零状态机 / 少一个文件改动」换掉它。若真机上太刺眼，回退路径就是第四轮的淡入淡出（在 git 历史里，`31e47b1`）。
 
 ---
 
@@ -402,39 +416,63 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 - ⛔ **v1 不做**雾白遮罩/闪白过场：4.5 s 的颜色+雾变化已经足够"看得出换了"，加遮罩反而打断"走路"的连续性。
 - 边界：若切歌发生在天气渐变中途，**从当前值继续插值**（`start={...values}` 已经这么做了），不跳回。
 
-### 6.4 标签与上下键切换
+### 6.4 标签与上下键切换（第五轮按裁决 ⑦⑫ 重写）
 
-- **电视 / App 内**：舞台把上下键路由到 `requestEnvSwitch()` → 渲染器 `cursor.advance()` → `evalJs("Qingcheng.setWeather(key)")`。
-  ⚠️ **公开分支舞台现在没有这条路由**（`Key.DirectionUp/Down` 只处理 磁带 / 歌词舞台 / 千里江山）⇒ 必须按 §7.9-③ 补；
-  页面自己**不监听**方向键（有宿主时）—— 遥控器焦点必须留给 Compose（否则返回键/切效果全失效）。
-- **浏览器直开**（`attach` 从未被调用）：页面兜底监听 `ArrowUp` / `ArrowDown` → `weather.cycle()`（附录 A-1 末尾那 4 行）。
-  一旦宿主 `attach` 过就立刻停用，避免和 Compose 抢键。
-- 上下键**都前进一档**（`WeatherCursor` 是单向游标，4 档循环）；方向无差别 —— 要反向就得给游标加 `retreat()`，v1 不做。
+- **上下键唯一通路**：舞台把上下键路由到 `requestEnvSwitch()` → 渲染器 `cursor.advance()` → `evalJs("Qingcheng.setWeather(key)")`。
+  ⚠️ 公开分支舞台**没有**这条路由（`Key.DirectionUp/Down` 只处理 磁带 / 歌词舞台 / 千里江山）⇒ 必须按 §7.9-③ 补。
+  页面自己**绝不监听**方向键 —— 遥控器焦点必须留给 Compose（否则返回键 / 切效果全失效）。
+- ⛔ **浏览器直开的兜底监听已删除**（裁决 ⑫）：不再写 `ArrowUp`/`ArrowDown` → `weather.cycle()` 那 4 行，
+  页面也不再需要 `attach 过就停用` 的判断；附录 A-1 末尾那几行同步作废。
+  同理 `Qingcheng.cycleWeather()` 从契约删除（§4.2）—— 它原本只为"无宿主"服务。
+- 上下键**都前进一档**（`WeatherCursor` 单向游标，4 档循环）；要反向需加 `retreat()`，v1 不做。
 - 手动与自动**共用一个游标**（§6.2）：手动切到 `fog`，下一首歌自动走 `rain`。
-- `currentEnvLabel()` 返回 `'雨后'` / `'晴天'` / `'山雾'` / `'细雨'`。⚠️ **公开分支的舞台没有渲染这个标签的 UI**
-  （`EnvLabelBadge` 只在私有覆盖层、且只对 `HIGHWAY` 显示）⇒ **v1 标签不进画面**；
-  `currentEnvLabel()` 只作为 logcat / 验收探针（A6 / A14 用 `Qingcheng.envLabel()` 或 `VisualizerStage` 日志核对）。
-  要在画面上显示，按 §7.9-④ 在舞台加一个 `Text`（可选，非 A15 验收项）。
+
+- ⭐ **天气标签现在进画面**（裁决 ⑦，原「v1 标签不进画面」作废）：
+  `currentEnvLabel()` 返回 `'雨后'` / `'晴天'` / `'山雾'` / `'细雨'`，舞台按 §7.9-④ 渲染角标。
+  ⚠️ 公开分支的舞台**没有** `EnvLabelBadge`（它只在私有覆盖层、且只对 `HIGHWAY` 显示）⇒ **必须在 main 新增这个 `Text`**，
+  不是在覆盖层改。标签值有两个来源，二选一（推荐 a）：
+  - **a（推荐）**：渲染器自己维护 —— `setWeather(key)` 时把中文标签存进 `envLabel`，`currentEnvLabel()` 直接返回，
+    ⛔ 不需要 JS 回读，零额外轮询（`LABELS` 见 §7.7）。
+  - **b**：500 ms 轮询 `Qingcheng.envLabel()`（页面从 `#trail-weather` 的 `title`「当前天气 · 雨后」读，`weather.js:22`）
+    —— 多一次 evalJs 且首帧前有空窗，只在怀疑 Kotlin/JS 游标不同步时用作排查手段。
+  验收项从「可选」升为 **A15 必测**（§9），并入 M3（§11）。
+- ⭐ **`renderFps()` 同样转必做**（裁决 ⑦）：舞台按 §7.9-④ 优先采用渲染器上报的真实帧率。
+  理由见 `VisualizerRenderer.kt:46-56` 的原话 —— View 型有独立渲染循环，Choreographer 口径会显示「59 fps 但画面很卡」的假数。
 
 ---
 
+
 ## 七、改动清单
 
-### 7.1 页面侧（8 处，全部在 `docs/mountain-climb/`）
+### 7.1 页面侧（9 处，**全部落在 `app/src/main/assets/qingcheng/`**）
+
+> ⭐ **裁决 ⑬（第五轮）**：`docs/mountain-climb/` **完全冻结**，只作对照基准；下表所有"文件"路径都相对
+> `app/src/main/assets/qingcheng/`。改造方式 = 先原样拷贝（§7.8），再在那份拷贝上改。
+> 好处：对照物永在、diff 即改造清单；代价：⚠️ 两份**必然不一致** ⇒ 第四轮附录 G-9 提的"逐字节一致断言"
+> **作废**，改为**差异清单断言**（§7.2-⑰）。
 
 | # | 文件 | 改动 | 风险 |
 |---|---|---|---|
-| ① | `src/platform/toy.js:14` | 跳过名单加 `appassets.androidplatform.net` | 低。只多一个 host 判断 |
-| ② | `src/platform/host.js`（**新增**） | `window.Qingcheng` 桥接；对象**无条件创建**（version=1），无宿主时 `attach` 未调用、全部方法空转 | 低。纯新增文件 |
-| ③ | `src/effects/spectrum.js`（**新增**） | `TrailNature.spectrum(ctx)`：吃 `setAudio` 的包，输出 `{speed, pitchBias, windGain, rainGain}` | 中。需要 `Gorge.smooth` / `clamp` |
-| ④ | `src/effects/atmosphere/weather.js:24-30` | 把设 `goal` 的闭包抽成 `set(key)` / `cycle()` / `label()`，并 `return {values, update, set, cycle, label}` | 中。`weatherMenu` 的 UI 回调改为调 `set` |
-| ⑤ | `src/player/walker.js:80-89` | `move(dt, follow, scenic, mod)` 增加第 4 参：`station += walkSpeed*mod.speed*dt`，俯仰加 `mod.pitchBias`；另导出 `setMode`（`tour` / `walk` / `idle` 三态）与 §5.6 的 `rewind()` + `onRewind` 回调 | 中。改签名，调用点三处：`walker.js:137`（`startTour`）、`walker.js:146`（`update` 的 touring 分支）、`touch-walk.js:173`（`path.move(dt,follow,mode==='tour')`，3 参 ⇒ `mod` 缺省 `null` ⇒ 玩具模式不受影响） |
-| ⑥ | `src/app/walk.js:20-22` + `:86` + `:101`；`src/effects/runtime.js:25,27-29` | ①删掉音频 7 项（§7.6-音频）；②注入 `spectrum/weather/walker`；③渲染循环加 `Qingcheng.frame()`；④展演模式不建五件套、`ctx.audio` 换成空壳 | 低。`entry.js` 的 `#models` 分支不受影响 |
-| ⑦ | `src/app/showcase.js`（**新增**）+ `index.html` 挂一行 `<script>` | 读 `location.search` 的 `?showcase=1` → `<body class="trail-showcase">` + `window.TrailShowcase=true`。必须在 `TrailNature.create()` 之前执行（§7.5） | 低。纯新增文件 |
-| ⑧ | `src/ui/weather.js:4` | 取不到 `#stage .trail-walk-actions` 时直接 `return`（展演模式没有操作栏） | 低。漏了启动即白屏 |
+| ① | `src/platform/toy.js:14` | 跳过名单加 `appassets.androidplatform.net`（与既有 `file:`/`localhost` 并列） | 低。多一个 host 判断 |
+| ② | `src/platform/host.js`（**新增**） | `window.Qingcheng` 桥接：`setAudio` / `setWeather` / `setTour` / `ready` / `fps` / `envLabel` / `version=1`。⛔ 无 `cycleWeather`/`setMode`/`state`（§4.2–4.3） | 低。纯新增 |
+| ③ | `src/effects/spectrum.js`（**新增**） | `TrailNature.spectrum(ctx)`：EMA + 钳制，⛔ **只导出 `gains()`**（返回 `{rain, rainSpeed, ring, wind}`）—— `speed`/`pitchBias` 随裁决 ⑧ 删除 | 中 |
+| ④ | `src/effects/atmosphere/weather.js:24-30` | 把设 `goal` 的闭包抽成 `set(key)`（+ `label()`），`return {values, update, set, label}`。⛔ 不需要 `cycle()`（裁决 ⑫） | 中。**必须同时保留 `values` 字段名** |
+| ⑤ | `src/player/walker.js:147` | ⭐ **仅一行**：`stopTour()` → `startTour()`（§5.6）。⛔ **不改** `move()` 签名、不加 `mod` 参数（裁决 ⑧） | 低 |
+| ⑥ | `src/effects/runtime.js:25` + `:54` | `:25` 加**音频守卫** `ctx.audio=N.sound?N.sound(ctx,status):null;`（配合 §8.2 排除音源）；`:54` 之后取 `const g=N.spectrum?N.spectrum.gains():ONE`；把 4 个 gain 乘进 §5.2 的 `wind.update` / `drizzle` / `showers` 表达式 | 中。顺序见 §5.2 警告 |
+| ⑦ | `src/app/walk.js:20-22` + `:86` + `:101` | ①删掉音频 7 项模块名（§8.2）；②`TrailNature.create` 前注入 `spectrum`；③首帧后**无条件** `walker.startTour()`（裁决 ⑪：无 `?showcase=1` 判定） | 中。漏 ① 会 404 噪声 |
+| ⑧ | `src/ui/weather.js:4` | 取不到 `#stage .trail-walk-actions` 时直接 `return`（展演形态没有操作栏） | 低。**漏了启动即白屏** |
+| ⑨ | `index.html` + `styles/showcase.css`（**新增**） | `index.html`：加 2 个 `<script>`（host.js / spectrum.js，排在 `src/app/quality.js` 之后、`walker.js` 之前）+ 1 个 `<link>`（showcase.css）。`showcase.css`：隐藏 `#tools` / `.trail-walk-actions` / `#trail-journal` / `#trail-walk-hint` / `#trail-follow` | 低 |
 
-⛔ 模块加载顺序有依赖（`modules.js` 的 `scripts` 数组），新文件必须排在 `src/effects/runtime.js` 之前，
-否则 `TrailNature.spectrum` 未定义 ⇒ 页面白屏。**建议挂在 `src/effects/batch.js` 之后**（同属 effects 层）。
+⛔ **模块加载顺序有硬依赖**（`src/app/modules.js` 的 `scripts` 数组）：`spectrum.js` 必须排在
+`src/effects/runtime.js` 之前，否则 `TrailNature.spectrum` 未定义 ⇒ 页面白屏。
+`index.html` 里的 `<script>` 只负责"文件在场"，真正按序加载由 `modules.js` / `walk.js:20-22` 的数组决定 ——
+⚠️ 两处都要加，只加一处会出现「404 + 未定义」或「加载了但顺序错」。（`walk.js:85` 的 `loadLocalScripts(['src/app/walk.js'])` 是另一条链。）
+
+⛔ **随裁决 ⑧⑩⑫ 作废的原页面改动**（第四轮 §7.6 里这些不要再实现）：
+`walker.move()` 的 `mod` 第 4 参、`#trail-fade` DOM 与 `walk.css` 追加规则、`wrap`/`fade`/`stepWrap` 状态机、
+`rewind()` 新函数、`showcase.js` 整个文件（改 ⑨ 的 CSS + 无条件 startTour）、
+`host.js` 里的 `ArrowUp/ArrowDown` 兜底、`weather.cycle()`。
+
 
 ### 7.2 应用侧（9 个文件，含 1 个单测 + 舞台 + 覆盖层工厂；⑪ 是两份）
 
@@ -444,10 +482,11 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 | ⑩ | `app/src/main/res/values/strings.xml` + `values-en/strings.xml` | `visualizer_theme_qingcheng` |
 | ⑪ | `.../visualizer/VisualizerRendererFactory.kt` **＋ 覆盖层同名那份** `app/src/e51-overlay/ovl/app/src/main/java/com/nasmusic/tv/visualizer/VisualizerRendererFactory.kt` | `when (theme)` 里**最后一个分支**（`FOREST_CABIN -> ForestCabinRenderer(context)`）之后加 `QINGCHENG_TRAIL -> QingchengTrailRenderer(context)`（单行；记得给上一行补逗号、补 import）。⛔ **两份都要加**：`lofi.city=true` 时覆盖层那份**遮蔽**仓库那份，漏了就 `when` 不穷尽 ⇒ **本机编译失败、CI 却能过**（`sync_private_overlay.py` 头部警告的正是这种分叉；main 工厂 `ECO_GLOBE` 注释也写了这条）。实测两份现在**只差 `:151` 一行注释**，且都已含 `FOREST_CABIN` ⇒ 照 E59 先例（`ForestCabinThemeWiringTest.主工厂与覆盖层工厂都有分支`）同步 |
 | ⑫ | `.../visualizer/qingcheng/QingchengTrailRenderer.kt`（**新增**） | 仿 `EcoGlobeRenderer`：WebView + 虚拟资产域 + 100 ms tick + `onFrame` |
-| ⑬ | `app/src/main/assets/qingcheng/**`（**新增**） | `docs/mountain-climb/` 的拷贝（**排除** `_source/`、`README.md`） |
+| ⑬ | `app/src/main/assets/qingcheng/**`（**新增**） | `docs/mountain-climb/` 的**原样拷贝**（排除 `_source/`、`README.md`），然后**只在这份拷贝上**实施 §7.1 的 9 处改造（裁决 ⑬）⇒ 两目录**有意不一致**，差异清单见 ⑰ |
 | ⑭ | `docs/visualizer-effects-list.md` | ✅ **第四轮实测**：该文档**已经是 33 套**（`:7` `共 33 个效果`、BASIC 9 / **ADV 21** / ULTRA 3，且 **E58 在 `:53`、E59 在 `:54`**）⇒ 落地只需**给 ULTRA 段加 E60 一行**：总数 `33 → 34`、ULTRA `3 → 4`、**BASIC / ADV 不动**（E60 是 ULTRA，不进 ADV 段）。「门控的三个特殊项」`:128`「其余 **30** 套恒在列表里」按 34 重算（34 − 照片墙 − E51 − E52 ⇒ **31 套恒在**）。⚠️ 顺带修该文件**自身的旧口径矛盾**：`:59`「公开版可选 = 29 套」与 `:64`「公开版可选 = 31 套（= 33 − E51 − E52）」冲突、`:60`「31 套 / ADV 19 套」与 `:11`/`:30`「ADV 21 套」冲突（E58/E59 入仓时只更新了表头与行，没更新注）|
 | ⑮ | `app/src/test/java/com/nasmusic/tv/data/model/VisualizerThemeTest.kt`（**漏掉则门禁必红**） | 7 处硬编码断言各 +1 —— ✅ **第四轮按当前源码逐行实测**（E59 已入仓；括号即测试里的行号）：`:82 entries.size` **33 → 34**；`:93 selectable.size` **30 → 31**；`:94 selectable.distinct().size` **30 → 31**；`:126 off.size` **29 → 30**；`:127 on.size` **30 → 31**；`:137 labels.distinct().size` **33 → 34**；`:145 names.distinct().size` **33 → 34**。三处 `lofiInList + highwayInList + arcadeInList` 开关补项**保持不动**。（⚠️ 第三轮写的 off **28**、on **29**、labels **32**、names **32** 是 **E59 入仓前**的旧值，照抄必红 —— 附录 G-2）|
-| ⑯ | `app/src/main/java/com/nasmusic/tv/ui/components/VisualizerStage.kt` | **补舞台接线（§7.9）**：View 型 `onFrame` 推送 + `renderCtx.songId` 同步 + 上下键 → `requestEnvSwitch()`（可选：`renderFps()` 优先 / env 标签）。⚠️ 公开分支**必须改**；本机带 E51 的构建被覆盖层遮蔽（§7.9 末）。✅ 第四轮实测插入点：`photoWall?.onFrame(frame())` 在 **:303**、`key(active) {` 在 **:611**、`Key.DirectionUp` / `Key.DirectionDown` 在 **:469** / **:484** |
+| ⑯ | `app/src/main/java/com/nasmusic/tv/ui/components/VisualizerStage.kt` | **补舞台接线（§7.9）**：View 型 `onFrame` 推送 + `renderCtx.songId` 同步 + 上下键 → `requestEnvSwitch()`（可选：`renderFps()` 优先 / env 标签）。⚠️ 公开分支**必须改**；本机带 E51 的构建被覆盖层遮蔽（§7.9 末）。✅ 第四轮实测插入点：`photoWall?.onFrame(frame())` 在 **:303**、`key(active) {` 在 **:611**、`Key.DirectionUp` / `Key.DirectionDown` 在 **:469** / **:484**（§7.9 已按裁决 ⑦ 扩为 **4 处**） |
+| ⑰ | `app/src/test/java/.../QingchengAssetDiffGateTest.kt`（**新增，第五轮**） | 断言 `assets/qingcheng/` 相对 `docs/mountain-climb/` 的差异 ⊆ **§7.1 的 9 处 + 3 个新增文件 + 7 个排除项**；并断言 `docs/mountain-climb/` 未被改动（裁决 ⑬ 的冻结契约）。⛔ 取代第四轮 G-9 的"逐字节一致"建议（那条已作废） |
 
 > **公开效果**（裁决 ⑤）：⛔ **不设** `qingcheng.enabled` 这类编译期开关 —— 效果随包发布、直接进选择器。
 > 内容来源见 §10 注：**公开代码、无授权限制**，因此不需要分发开关或水印。
@@ -462,17 +501,25 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 ### 7.3 资源落位
 
 ```
-app/src/main/assets/qingcheng/
-├── index.html            ← 入口（已是本地化版本，无强制跳转）
+app/src/main/assets/qingcheng/     ← 运行时真身（可改造，§7.1）
+├── index.html            ← 加了 2 个 <script> + 1 个 <link>（§7.1-⑨）
 ├── config/               ← process.json / process-offline.js / toy.json
-├── src/  styles/  vendor/  assets/   ← 共 92 个资源（音频 7 项已删，§8.2）
+├── src/  styles/  vendor/  assets/   ← 92 个资源（音频 7 项已排除，§8.2）
+│   └── platform/host.js  effects/spectrum.js  （新增）
+│   └── styles/showcase.css                    （新增）
+
+docs/mountain-climb/               ← ⛔ 冻结对照基准（裁决 ⑬，git 已跟踪，一个文件都不动）
 ```
 
-- ⛔ **不要**带 `_source/`（含 B 站壳页与原始入口，纯参考物）与 `README.md`。
-- ⛔ **不要**用 `file://` 加载：`shouldInterceptRequest` 只服务虚拟域；`file://` 还会触发 Android 的
-  `setAllowFileAccess` 安全告警。
-- 入口路径 `$ASSET_BASE/qingcheng/index.html`，与 E41/E54 同一套 `shouldInterceptRequest` 实现（可抽公共基类，
-  但**v1 先各写各的**，避免动到 E41 已验收的代码 —— 见 `EcoGlobeRenderer.kt:41-46` 的同类取舍）。
+- ⛔ **不要**带 `_source/`（含 B 站壳页与原始入口，纯参考物）与 `README.md` 进 assets。
+- ⛔ **不要用 `file://` 加载**：`shouldInterceptRequest` 只服务虚拟域；`file://` 还会触发 `setAllowFileAccess` 安全告警。
+  ⚠️ 连带结论（裁决 ⑫）：既然 APK 不走 `file://`，§7.1-① 的 `toy.js:14` 跳过名单里**虚拟资产域是必需项**，
+  原来那句 `file:` 判断只是"顺带复用"，⛔ 不要为它写任何新逻辑。
+- 入口路径 `$ASSET_BASE/qingcheng/index.html`（**无查询参数** —— 裁决 ⑪ 已废 `?showcase=1`），
+  与 E41/E54 同一套 `shouldInterceptRequest` 实现。v1 先各写各的，不动 E41 已验收代码（`EcoGlobeRenderer.kt:41-46` 同类取舍）。
+- ⭐ **两份不一致是设计意图**：任何"assets 与 docs 副本应当逐字节相同"的断言都是错的（附录 G-9 的该建议已作废）。
+  正确做法是 §7.2-⑰ 的**差异清单**：`diff -rq` 出来的差异必须 ⊆ §7.1 的 9 处 + §8.2 的 7 个排除项。
+
 
 ### 7.4 渲染器实现细则（照抄 E54，逐条可对账）
 
@@ -492,93 +539,101 @@ app/src/main/assets/qingcheng/
 | 10 | WebChromeClient 转发 console，**ERROR 恒 `AppLog.e`** | 207-228 | 同 |
 | 11 | `onViewDetached` ⛔ **不用** `wv.post`（C42：已 detach 的 view 会永久泄漏），改主线程 Handler | 272-282 | 同 |
 | 12 | `destroyWebView` 幂等（摘父容器 + destroy） | 295-304 | 同 |
-| 13 | `renderFps() = lastFps` | 312 | 同。⛔ 不覆写 = 徽章显示 59 fps 但画面很卡。⚠️ 公开分支舞台目前**不读** `renderFps()`（§2.2 舞台缺口）⇒ 覆写了也只是"准备好了"，徽章要真实还得按 §7.9-④ 加 6 行 |
+| 13 | `renderFps() = lastFps` | 312 | ⭐ **必做**（裁决 ⑦）：覆写 + 按 §7.9-④ 让舞台优先采用它。⛔ 不覆写 = 徽章显示 59 fps 但画面很卡（`VisualizerRenderer.kt:46-56` 记的 E52 真机教训） |
 | 14 | `tick` 用 try/finally 重排程（N10：一次异常就永久停摆） | 316-329 | 同 |
 | 15 | `ema()` / `safeUnit()` NaN 免疫（C44：NaN 进 gson 会抛异常打死整条链） | 356-363 | 同 |
 
-**两处必须偏离 E54**（照抄会坏）：
+**三处必须偏离 E54**（照抄会坏）：
 
-> ⚠️ 第四轮：§10.5 代码块（`:1069`）还多写了一行 `mediaPlaybackRequiresUserGesture = false` —— E54 / E41 / E59 **都没有**这条，
+> ✅ 第四轮那条「代码块里多写了 `mediaPlaybackRequiresUserGesture = false`」的疑问，> 第五轮按裁决 ⑥⑬ 一并定案：**删掉这行**（E54 / E41 / E59 都没有，且音源已排除、页面无 `<audio>`），> 第三处偏离改用下面这条 `setVolume`。
 > 且 M1 已把页面音源删光（`<audio>` 也没有）⇒ **无必要**，建议删掉；要保留就得把本表改成「三处偏离」。
 
 | 偏离 | E54 的做法 | E60 必须改成 | 原因 |
 |---|---|---|---|
-| DOM Storage | `domStorageEnabled = false`（:113） | **`true`** | 页面有 **10+ 处** `localStorage`：画质档（`src/app/quality.js:54` 读 / `:63` 写，key 在 `:25`）、竖屏偏好（`src/app/entry.js:13` / `:69`，`orientationKey` 在 `:6`）、特效设置（`src/ui/effects-settings.js:40/81`）、帧率勾选（`src/ui/fps-display.js:54/60`）、拾景进度（`src/ui/trail-journal.js:201/237`）。⚠️ 第四轮订正：**这些调用全在 `try/catch` 里 ⇒ 关掉不会崩、不会白屏**，真实代价是「画质档 / 竖屏偏好 / 拾景进度每次进效果都复位」—— 理由仍然成立，但别写成抛异常 |
-| 首帧兜底 | 无（黑屏就算了） | **加**：占位层（黑底 + `正在准备山路…`，⚠️ 不是图片封面）从 `createView` 起就盖在 WebView 上，`Qingcheng.ready()` 首次 `true` 才 `GONE`；3 s 仍未撤 ⇒ `AppLog.w` 告警（§7.7 `onPageFinished`） | 页面在旧 WebView 上是**空白**而不是黑屏，用户会以为 App 挂了；E54 的黑屏至少还能看出"是个效果" |
+| 首帧兜底 | 无（黑屏就算了） | **加**：占位层（黑底 + `正在准备山路…`）从 `createView` 起盖在 WebView 上，`Qingcheng.ready()` 首次 `true` 才 `GONE`；3 s 未撤 ⇒ `AppLog.w`（裁决 ① 要求，电视端不留纯空白） | 裁决 ① 要求补一条 E54 没有的首帧兜底（§2.4：电视端不留纯空白） |
+| 触摸拦截 | 无（E54 靠 `isClickable=false`） | **加** `setOnTouchListener { _, _ -> true }` （或在 FrameLayout 层吞）—— 裁决 ④⑪ 的"零交互"由此实现，⛔ 不需要改页面事件注册（§7.5） | 裁决 ④⑪ 的零交互由此实现；⛔ 不靠改页面事件注册（`controls` 实例不在 window 上，注入拿不到，见 §7.5 N1） |
 
-### 7.5 展演模式：零交互（裁决 ④）
+### 7.5 展演形态：APK 里的唯一形态（裁决 ④⑪⑫ 重写）
 
-宿主用 **`?showcase=1`** 打开页面 ⇒ 页面切到"展演模式"。**同一份资源、两种形态**：
+⛔ **不再有"两种形态"**。原方案的 `?showcase=1` + `showcase.js` + `window.TrailShowcase` 判定链**整体作废**：
+APK 内的页面**天生就是展演形态**（裁决 ⑪「apk 中不要玩具模式」），玩具形态只存在于冻结副本 `docs/mountain-climb/`（裁决 ⑬）。
 
-| | 玩具模式（双击直开） | 展演模式（`?showcase=1`） |
+| | 冻结副本（`docs/mountain-climb/`，仅对照） | APK 内（`assets/qingcheng/`） |
 |---|---|---|
-| 巡航 | 手动点「自动游览」 | **进入即自动巡航** |
-| 点击 / 长按 / 拖拽 / 摇杆 | 有效（原版玩法） | ⛔ 全部无效 |
-| 上下键 | 有效 | 有效 —— **唯一允许的操作**（§6.4） |
-| 拾景册 | 有 | ⛔ 不创建 |
-| 右下操作栏 / 设置 / 画质 / 竖屏按钮 | 有 | **不显示** —— 它们仍会建进 `#tools`（`entry.js` 的竖屏按钮、`quality.js` 的 `#trail-quality`），由 `body.trail-showcase #tools{display:none}` 整体隐藏（⛔ 不用逐个删 DOM） |
-| 长按提示、准星、摇杆 | 有 | **不显示** —— vendor 的 `.first-person-overlay` 子节点（`pad` / `crosshair` / `help`）照建，由 `.touring` 规则 + §7.5 的 CSS 隐藏 |
+| 用途 | 人工比对观感、回归参照 | 实际运行 |
+| 巡航 | 手动点「自动游览」 | **首帧后无条件 `startTour()`** |
+| 点击 / 长按 / 拖拽 / 摇杆 | 有效（原版玩法） | ⛔ 无效（宿主吞触摸，§7.4 偏离 3） |
+| 上下键 | 页面自己听 | **只有舞台路由**（§6.4） |
+| UI（操作栏 / 设置 / 画质 / 拾景 / 准星 / 摇杆 / 提示） | 全显示 | ⛔ 全部不显示（`showcase.css`） |
+| 音源 | 保留（对照用） | ⛔ 排除 7 项 + 守卫（§8.2） |
 
-**要停用的五组东西**（都在 `TrailNature.create` 里组装，`src/effects/runtime.js:27-28`）：
+**要停用的五组东西**（都在 `src/effects/runtime.js:27-28` 组装）：
 
 | 模块 | 位置 | 为什么必须停 |
 |---|---|---|
-| `trailJournal` | `runtime.js:27` | 就是「拾景」按钮本体 |
+| `trailJournal` | `runtime.js:27` | 就是「拾景」按钮本体（裁决 ④ 明确不要） |
 | `mountainLetters` | `:27` | 会弹「轻触木牌，读一封山信」——在教用户去点 |
 | `creekLeaf` | `:27` | 「轻点溪面，放一叶随水」同上 |
 | `trailGuide` | `:28` | 引导提示文字同上 |
 | `trailMoments` | `:28` | 触摸交互点，同上 |
 
-做法：`const showcase = window.TrailShowcase === true;` 时**不创建**这五个，
-并把 `prepare()` 里的三处调用改成可选链（`runtime.js:58-60` → `letters?.update(t)` 等）。
-⛔ **不要"创建了但隐藏"** —— 它们会继续跑 `update()` 并在屏幕角落弹提示，等于白做。
+✅ **第五轮的停法是「不创建」**（⛔ 不要"创建了但隐藏"—— 它们会继续跑 `update()` 并在角落弹提示，等于白做）：
+`runtime.js:27-28` 那五个 `N.xxx(ctx,...)` 调用直接删掉，并把 `prepare()` 里的三处消费改成可选链
+（`letters?.update(t)` / `moments?.update(t)` / `guide?.update(...)`，`:58-60`）—— 这是 §7.1-⑥ 的一部分。
+⚠️ `drift` 被 `guide` 与 `world.interact`（`:30`）双重引用 ⇒ 删 `drift` 时**必须同时删** `:29-30` 的 `world.interact` 赋值，
+否则 `world.interact?.()` 调到已销毁对象。
 
-**CSS 收口**（`styles/walk.css` 追加，比逐个删 DOM 更稳）：
+**CSS 收口**（⭐ 新增 `styles/showcase.css`，⛔ 不要写进 `walk.css` —— 那会让 diff 多出无关改动）：
 
 ```css
-body.trail-showcase #tools,
-body.trail-showcase .trail-walk-actions,
-body.trail-showcase #trail-journal,
-body.trail-showcase .first-person-pad,
-body.trail-showcase .first-person-crosshair,
-body.trail-showcase .first-person-help,
-body.trail-showcase #trail-walk-hint,
-body.trail-showcase.touring #stage::after { display:none !important; }
+#tools, .trail-walk-actions, #trail-journal,
+.first-person-pad, .first-person-crosshair, .first-person-help,
+#trail-walk-hint, #trail-follow, #trail-follow-note, #trail-orientation,
+#stage::after { display:none !important; }
 ```
 
-> `.first-person-help` 是**额外兜底**：`.touring .first-person-help{display:none}`（`styles/walk.css:71`）本来够用，
-> 但 `walk.css:73` 那条 `.controls-used #view.first-person-looking + .first-person-overlay .first-person-help{display:block}` 权重更高 ⇒
-> 显式列进 `body.trail-showcase` 名单更稳。
+- 不再需要 `body.trail-showcase` 前缀（无第二种形态）⇒ 选择器更简单，也不会因 body class 未挂上而失效。
+- ⚠️ `.first-person-help` 必须显式列出：`walk.css:73` 那条 `.controls-used …  .first-person-help{display:block}` 权重更高。
+- `#stage::after` 是「正在连走 · 轻触停止」提示（`walk.css:72` 同源）—— "轻触停止"在效果里不成立，必须关。
 
-最后一条是原版的「正在连走 · 轻触停止」提示（`styles/walk.css:72`）——
-展演模式里"轻触停止"已经不成立，必须关掉。
+**两个"不处理就白屏"的地方**（⛔ 漏一个启动即黑，第五轮实测仍在）：
 
-**自动巡航怎么起**：`walk.js` 在 `TrailNature.create()` 之后调 `walker.startTour()`（与 §7.1-⑥ 注入引用同一处）。
-⛔ 不要等用户点「自动游览」——那个按钮在展演模式下不存在。
-
-**两个"不创建就崩"的地方**（必须先处理，否则启动即白屏）：
-
-| 位置 | 现状 | 展演模式要改成 |
+| 位置 | 现状 | 要改成 |
 |---|---|---|
-| `src/ui/weather.js:4` | `document.querySelector('#stage .trail-walk-actions')` 直接 `dock.append(...)` | 取不到 `dock` 就 **直接 return**（只保留 `set/cycle/label` 的导出） |
-| `src/player/walker.js:141-142` | `document.addEventListener('pointerdown', stopTour, true)` / `keydown` 无条件注册 | 展演模式下**不注册**这两行 |
+| `src/ui/weather.js:4` | `document.querySelector('#stage .trail-walk-actions')` 后**无条件** `dock.append(...)` | 取不到 `dock` 就 `return`（§7.1-⑧） |
+| `src/player/walker.js:141-142` | `document.addEventListener('pointerdown', stopTour, true)` / `keydown` 无条件注册 | ⛔ **不必改** —— 宿主 `setOnTouchListener` 已吞掉触摸，事件根本进不来；<br>但**键盘**事件不受 touch 拦截影响 ⇒ 仍建议删掉 `keydown` 那行（遥控器按键会以 keydown 落到页面，一按就停巡航） |
 
-**巡航驱动**：展演模式下**不创建** `createTrailTouchWalk`（它只负责手势与操作栏 UI），
-`update(dt)` 直接走 `mouseWalk.move(dt, 1, false, mod)`。
-`createTrailAccess` 保留（它只是个隐藏的空壳，`walker.access` 还要往外传）。
-这比"注册了事件再判断"彻底 —— 遥控器怎么按都不会落进页面。
+> ⚠️ 第二行是本轮新发现的**漏洞**：`setOnTouchListener` 只挡触摸，**挡不住 `keydown`**。
+> 电视遥控器方向键确认键（DPad center）会同时产生 key 事件 ⇒ `walker.js:142` 的 `keydown → stopTour` 会把巡航打断。
+> ✅ 处置二选一：(a) 在 assets 那份删 `:142` 那行；(b) 保留 §7.9-③ 的路由并在删行后回归验证。
+> ⛔ 不要指望 `controls.setEnabled(false)` —— 那是 vendor 的 API，`controls` 实例不在 `window` 上（§2.1 只暴露工厂），注入拿不到。
+
+**自动巡航怎么起**：`walk.js` 在 `TrailNature.create()` 之后无条件 `walker.startTour()`（§7.1-⑦）。
+`createTrailTouchWalk`（`walker.js:124`）在 APK 那份里**不再创建** —— 它只负责手势与操作栏；
+`walker.js:148` 的 `else if(!touchWalk.update(...))controls.update(dt)` 分支要改成 `else controls.update(dt)`。
+`createTrailAccess` 保留（`walker.access` 还要往外传，且 `weather.js` 的 `toggle.onclick` 用到它）。
 
 **歌词与歌名**：由舞台叠加（`EffectFurniture` 默认 `lyricTopBar = true` + `songInfo = true`），
-E60 **不覆写 `furniture`**。页面侧不再画左下角「拾景」按钮，两者不会打架（这正是删它的第二个理由）。
+E60 **不覆写 `furniture`**。页面不再画左下角「拾景」，两者不打架。
 
-**上下键谁管**：展演模式下遥控器方向键由**舞台**接管 → `requestEnvSwitch()`（§6.4），
-⚠️ 这条路由**在公开分支舞台上还不存在**，必须按 **§7.9-③** 补 `Key.DirectionUp/Down` 两个分支；
-页面**不监听**方向键（有宿主时），否则会与 Compose 抢焦点。
-只有玩具模式（双击直开、没有舞台 —— 判据是 `Qingcheng.attach` 从未被调用）才由页面自己听 `ArrowUp` / `ArrowDown`（附录 A-1 末尾）。
 
----
+### 7.6 页面侧施工图（逐文件 before / after）—— ⚠️ 读前必看下面的速查表
 
-### 7.6 页面侧施工图（逐文件 before / after）
+> ⛔ **第五轮已改判的施工图（2026-12-21）** —— 下面这些子块**保留原文只为可追溯**，实际落地以 §5 / §7.1 / §7.5 为准：
+>
+> | 子块 | 第五轮结论 |
+> |---|---|
+> | `src/app/showcase.js`（新增） | ⛔ **整块作废**（裁决 ⑪⑫）—— 无 `?showcase=1`、无 `window.TrailShowcase`；改 `styles/showcase.css` + 无条件 `startTour()` |
+> | `walker.js` 的 `move(dt, follow, scenic, mod)` 第 4 参 | ⛔ **作废**（裁决 ⑧）—— 巡航恒速，签名不动 |
+> | `walker.js` 的 `wrap` / `fade` / `stepWrap` / `rewind()` / `#trail-fade` / `walk.css` 追加 | ⛔ **整块作废**（裁决 ⑩）—— 改 `stopTour()`→`startTour()` **一行**（§5.6） |
+> | `host.js` 末尾的 `ArrowUp`/`ArrowDown` 兜底 4 行 | ⛔ **作废**（裁决 ⑫） |
+> | `Qingcheng.cycleWeather()` / `setMode()` / `state()` / `setQuality()` | ⛔ **从契约删除**（§4.2–4.3） |
+> | `spectrum.js` 的 `speed()` / `pitch()` | ⛔ **删除**，只留 `gains()`（§5.2） |
+> | `weather.js` 的 `cycle()` | ⛔ 不需要，只抽 `set()` / `label()`（§7.1-④） |
+> | `sendAudio` 的 16 段 `bars` 聚合 | ⛔ **删除**（§4.1 已瘦身） |
+> | 音频「整段删除」 | ✅ 保留，但落实方式改为**打包排除 + `runtime.js:25` 一行守卫**（§8.2） |
+> | 所有"改 `docs/mountain-climb/`"的路径 | ⚠️ 一律改成改 `app/src/main/assets/qingcheng/`（裁决 ⑬） |
+
 
 > 行号基于当前 `docs/mountain-climb/` 副本。改完**先双击 `index.html` 自测**（§9 A1–A3）再接宿主，
 > 页面坏着去调宿主，排查成本翻倍。
@@ -595,7 +650,7 @@ if(location.protocol==='file:'||/^(localhost|127\.0\.0\.1|\[::1\]|appassets\.and
 ```
 ⛔ 漏了这条，页面会真的去拉 `s1.hdslb.com/toy-sdk.js`（§7.4-⑦ 的 warn 就是它）。
 
-#### `src/app/showcase.js`（新增）
+#### `src/app/showcase.js`（新增）  —— ⛔ **第五轮整块作废**（裁决 ⑪⑫，见上方速查表）
 
 ```js
 // 展演模式开关：?showcase=1
@@ -617,7 +672,7 @@ if(location.protocol==='file:'||/^(localhost|127\.0\.0\.1|\[::1\]|appassets\.and
 - `frame()` 同时承担"首帧已出"标记（`ready`），供宿主的 3 s 兜底用。
 - `attach()` 被调用过 ⇒ `attached=true` ⇒ 页面**不再监听** `ArrowUp`/`ArrowDown`（方向键归 Compose）；只有从没 `attach` 过的浏览器直开才由页面自己切天气（§6.4）。
 
-#### `src/effects/spectrum.js`（新增）
+#### `src/effects/spectrum.js`（新增）  —— ⚠️ 第五轮：只留 `gains()`，`speed()`/`pitch()` 作废（裁决 ⑧）
 
 完整代码见 **附录 A-2**。三个要点：
 
@@ -625,7 +680,7 @@ if(location.protocol==='file:'||/^(localhost|127\.0\.0\.1|\[::1\]|appassets\.and
 - 宿主失联 800 ms 后 `e` 衰减回 0.5（常速）—— ⛔ 不能停，否则用户以为卡死。
 - **挂载位置**：`walk.js` 的 `loadLocalScripts([...])` 里、`'src/effects/runtime.js'` **之前**。
 
-#### `src/effects/atmosphere/weather.js:20-30` —— 导出 set / cycle / label
+#### `src/effects/atmosphere/weather.js:20-30` —— 导出 set / cycle / label  —— ⚠️ 第五轮：只抽 `set()`/`label()`，`cycle()` 作废（裁决 ⑫）
 
 **before**
 ```js
@@ -706,7 +761,7 @@ const spectrum=N.spectrum(ctx);
 
 ⛔ **不要"创建了但隐藏"**：这五个模块会继续 `update()` 并在屏幕角落弹「轻触木牌…」，等于白做（§7.5）。
 
-#### 音频：整段删除（裁决 ⑥）
+#### 音频：整段删除（裁决 ⑥）  —— ✅ 仍删，但加 `runtime.js:25` 守卫（§8.2）
 
 效果只做视觉、音乐由 App 播放 ⇒ **7 个音频文件直接从副本删掉**，不留开关、不留条件分支。
 
@@ -761,7 +816,7 @@ ctx.audio={update(){},drop(){},chime(){},dispose(){}};
 
 ⛔ `assets/trail-lettering.js` **不是音频**（是题字字形数据），别跟着删 —— 它占压缩总量的 51%。
 
-#### `src/player/walker.js` —— 速度/俯仰调制、循环、setMode
+#### `src/player/walker.js` —— 速度/俯仰调制、循环、setMode  —— ⛔ 第五轮：调制与 fade 全废，只留 `:147` 一行（§5.6）
 
 七处锚点，逐个改。
 
@@ -898,7 +953,7 @@ const prefs=TrailQuality.read();
 if(window.TrailShowcase)prefs.quality='high';   // ⛔ 只改 quality，别动 mode（'auto' 才保留自适应降档）
 ```
 
-#### `index.html` —— 两个 `<script>`
+#### `index.html` —— 两个 `<script>`  —— ⚠️ 第五轮：2 个 `<script>` + 1 个 `<link>`（§7.1-⑨）
 
 在 `<script src="src/app/modules.js"></script>` 之后插两行：
 ```html
@@ -908,7 +963,7 @@ if(window.TrailShowcase)prefs.quality='high';   // ⛔ 只改 quality，别动 m
 顺序硬要求：`showcase.js` 必须在 `entry.js` 之前（它决定 `window.TrailShowcase`），
 `host.js` 必须在 `walk.js` 跑起来之前（否则 `Qingcheng.attach` 无处可调）。
 
-#### ⑪ 页面侧完工自检
+#### ⑪ 页面侧完工自检  —— ⚠️ 第五轮判据见 §11.1
 
 ```bash
 cd docs/mountain-climb
@@ -1023,10 +1078,10 @@ internal class QingchengTrailRenderer(context: Context) : VisualizerRenderer {
     private var envLabel = "雨后"
 
     private var eEnergy = 0f; private var eBass = 0f; private var eMid = 0f
-    private var eTreble = 0f; private var eBeat = 0f; private var eBpm = 0f
-    private var ePulse = 0f
+    private var eTreble = 0f            // ⛔ 第五轮（裁决 ⑧⑨）：eBeat / eBpm / ePulse 全删，无消费者
+    // （原 eBeat / eBpm / ePulse 三个字段随 §4.1 契约瘦身一并删除）
     private var seq = 0                       // 音频包序号（单调递增；页面靠它丢乱序包）
-    private var lastBars = IntArray(16)
+    // ⛔ 第五轮删除 lastBars：§4.1 已不含 bars（裁决 ⑨ 只要 4 个标量 gain）
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -1217,15 +1272,15 @@ internal class QingchengTrailRenderer(context: Context) : VisualizerRenderer {
             eBass = ema(eBass, f.bass)
             eMid = ema(eMid, f.mid)
             eTreble = ema(eTreble, f.treble)
-            ePulse = ema(ePulse, f.pulse)
-            eBeat = if (f.beat) 1f else eBeat * 0.80f
-            eBpm = if (f.bpm.isFinite()) f.bpm.coerceIn(0f, 240f) else 0f
-            for (i in 0 until 16) {
-                var s = 0f
-                for (k in 0 until 4) s += safeUnit(f.spectrum[i * 4 + k])
-                lastBars[i] = ((s / 4f) * 255f).toInt()
-            }
-            sendAudio()
+            // ⛔ 第五轮删除（裁决 ⑧⑨）：ePulse / eBeat / eBpm 已无消费者
+            // ⛔ 16 段 bars 聚合一并删除（§4.1 契约已不含 bars）⇒ lastBars 字段也删
+            // 原实现（勿再写）：ePulse=ema(ePulse,f.pulse); eBeat=if(f.beat)1f else eBeat*0.80f;
+            //   eBpm=if(f.bpm.isFinite()) f.bpm.coerceIn(0f,240f) else 0f;
+            //   for (i in 0 until 16) { var s = 0f
+            //     for (k in 0 until 4) s += safeUnit(f.spectrum[i * 4 + k])
+            //     lastBars[i] = ((s / 4f) * 255f).toInt() }
+            // 保留的只有 energy / bass / mid / treble 四个 EMA（§5.2 的四个 gain 各用一个）
+            sendAudio()   // ⚠️ 上一段全是注释，这一行才是真正调用（勿随 bars 一起删掉）
         }
         poll()
     }
@@ -1239,8 +1294,7 @@ internal class QingchengTrailRenderer(context: Context) : VisualizerRenderer {
         val p = mapOf(
             "energy" to safeUnit(eEnergy), "bass" to safeUnit(eBass),
             "mid" to safeUnit(eMid), "treble" to safeUnit(eTreble),
-            "beat" to safeUnit(eBeat), "pulse" to safeUnit(ePulse),
-            "bpm" to eBpm, "bars" to lastBars.toList(), "seq" to ++seq
+            "seq" to ++seq            // ⛔ 第五轮：beat / pulse / bpm / bars 已随 §4.1 契约瘦身删除
         )
         evalJs("Qingcheng.setAudio(${gson.toJson(p)})")
     }
@@ -1259,7 +1313,7 @@ internal class QingchengTrailRenderer(context: Context) : VisualizerRenderer {
     }
 ```
 
-⛔ `bars` 传 `IntArray.toList()`（0..255）：JSON 比 float 短，且页面 `bars[i]/255` 还原即可。
+⛔ 第五轮（裁决 ⑧⑨）：原「传 bars 数组」的口径作废 —— 页面只用 4 个标量 gain，⛔ 不要再发 beat / pulse / bpm / bars。
 ⛔ `seq` 必须是**单调递增**（页面靠它丢乱序包）；不要用 `SystemClock` 当 seq。
 
 **切歌检测 + 轮询 + 常量表**
@@ -1330,48 +1384,51 @@ internal class QingchengTrailRenderer(context: Context) : VisualizerRenderer {
 下一首歌继续往下走，不会原地重复（§6.2 最后一条）。
 ⚠️ `envLabel` 先在本地乐观更新、再由 500 ms 轮询对齐页面真值 —— 页面是唯一真值来源。
 
-### 7.8 资源打包
+### 7.8 资源打包（第五轮按裁决 ⑬ 反转流程）
+
+⛔ **顺序反过来了**：第四轮是"先改 `docs/mountain-climb/`，再拷进 assets"；第五轮是
+**"先原样拷贝 → 冻结副本 → 只在 assets 那份上改"**。这样副本永远是原始对照物，diff 就是改造清单。
 
 ```bash
+# ① 原样拷贝（先建目录；_source 与 README 不进包）
 mkdir -p app/src/main/assets/qingcheng
-# Git Bash / MSYS：
 rsync -a --exclude '_source' --exclude 'README.md' \
   docs/mountain-climb/ app/src/main/assets/qingcheng/
 # 或 Windows 原生：
 # robocopy docs\mountain-climb app\src\main\assets\qingcheng /E /XD _source /XF README.md
+
+# ② 排除音源 7 项（§8.2）—— 在 assets 那份里删，⛔ 不碰副本
+cd app/src/main/assets/qingcheng && rm -rf src/audio assets/footsteps.js
+
+# ③ 此后所有页面改动（§7.1 的 9 处）只落在 app/src/main/assets/qingcheng/
+#    docs/mountain-climb/ 从此只读；若有人改了它 ⇒ 视为对照基准被污染，需回滚
 ```
 
-打包后校验（第四轮实测应为 **93 个文件 / 2,278,767 B ≈ 2.17 MB**）：
+打包后校验：
+
+| 检查 | 期望（第五轮实测口径） |
+|---|---|
+| 文件数 | **96**：副本 `docs/mountain-climb/` 共 103 个文件 ⇒ 排除 `_source/`(2) + `README.md`(1) = 100，再排除音源 7 = 93，加新增 3（host.js / spectrum.js / showcase.css）= **96** |
+| 原始体积 | **93 个拷贝件 2,278,767 B（2.17 MB）** + 新增 3 文件 ≈ 5 KB（§8.5） |
+| 入口路径 | `qingcheng/index.html`（⛔ 无 `?showcase=1`，裁决 ⑪） |
+| 不含 | `_source/`、`README.md`、`src/audio/**`、`assets/footsteps.js` |
+| 与副本差异 | 必须 ⊆ §7.1 的 9 处 + 3 个新增文件 + 7 个排除项（§7.2-⑰ 断言） |
 
 ```bash
-find app/src/main/assets/qingcheng -type f | wc -l
-du -sh app/src/main/assets/qingcheng
+# 差异清单（人读）：副本 vs APK 那份
+diff -rq docs/mountain-climb app/src/main/assets/qingcheng \
+  | grep -v '^Only in docs/mountain-climb: \(_source\|README.md\)$'
 ```
 
-| 检查 | 期望 |
-|---|---|
-| 文件数 | 93（入口 + 92 资源；音频 7 项已排除） |
-| 体积 | **2,278,767 B（2.17 MB）** 原始 / 进 APK ≈ **0.76 MB**（zipfile 实打包 795,766 B，见 §8.5） |
-| 入口路径 | `qingcheng/index.html` |
-| 不含 | `_source/`、`README.md` |
-
-⛔ `loadUrl` 拼的是 `$ASSET_BASE/qingcheng/index.html?showcase=1` —— 少一层目录就是 404 白屏，
+⛔ `loadUrl` 拼的是 `$ASSET_BASE/qingcheng/index.html` —— 少一层目录就是 404 白屏，
 `onReceivedError` 会打 `page/resource error ... url=...`，照着 URL 反推即可。
 
-⚠️ **第四轮补：两份副本会漂移**。`assets/qingcheng/` 是 `docs/mountain-climb/` 的第二份拷贝，
-而附录 A-1 / A-2 的页面代码在 M1 之后还会继续在 `docs/mountain-climb/` 里改（真机调试也在那边改）
-⇒ 落地时加一条 E59 同款断言（`ForestCabinThemeWiringTest.原型 HTML 原样内置且渲染器走 WebView` 的先例）：
-比对 `docs/mountain-climb/index.html` 与 `assets/qingcheng/index.html` 逐字节一致；
-⛔ 不要出现「只改了 assets 那份」的单向漂移。
-`onReceivedError` 会打 `page/resource error ... url=...`，照着 URL 反推即可。
 
----
-
-### 7.9 舞台接线（公开分支 `VisualizerStage.kt` 必须补 3 处）
+### 7.9 舞台接线（公开分支 `VisualizerStage.kt` 必须补 **4 处**，裁决 ⑦ 后 ④ 不再是可选）
 
 > **为什么必须改**：§2.2 已核实 —— 公开分支（`main`）的舞台**没有** View 型 `onFrame` 推送、没有 `requestEnvSwitch` 路由、没有 env 标签 UI、也不读 `renderFps()`；
 > 那四样只在私有覆盖层（`app/src/e51-overlay/.../VisualizerStage.kt`）。E60 是公开效果 ⇒ 不补这几处，R3（切歌换天气）与 R4（上下键）会**静默失效**（不报错、不崩）。
-> 改动都很小、只影响 `QINGCHENG_TRAIL`，其余主题行为不变。
+> 改动都很小、只影响 `QINGCHENG_TRAIL`，其余主题行为不变。⚠️ 第五轮按裁决 ⑦ 把 ④ 从"可选"升为必做 ⇒ 本节的"3 处"在第四轮之前是笔误级的低估，**按 4 处施工**。
 
 #### ① 每帧把 `onFrame(frame, ctx)` 推给 View 型渲染器（`VisualizerStage.kt:300-303`，实测 `photoWall?.onFrame(frame())` 在 :303）
 
@@ -1430,7 +1487,7 @@ du -sh app/src/main/assets/qingcheng
 - ⚠️ `Key.DirectionUp` 对其它主题本来恒 `true`（消费），`DirectionDown` 本来 `false`（不消费）—— 上面的写法保持这两个语义不变。
 - 手机竖滑（原 538/542 的 `else if (!applyLyricsStageMode(±1)) …`）**可选**同样加一条，不属 A15 验收。
 
-#### ④ 可选（非阻塞）：`renderFps()` 优先 + 右下角 env 标签
+#### ④ ⭐ **必做**（裁决 ⑦）：`renderFps()` 优先 + 右下角 env 天气标签
 
 - **帧率徽章**：原 :292 行 `if (showFps && fpsMeter.onFrame(ns)) fpsValue.floatValue = fpsMeter.fps` 换成
   ```kotlin
@@ -1449,7 +1506,7 @@ du -sh app/src/main/assets/qingcheng
 
 `lofi.city=true` 时 `app/src/e51-overlay/ovl/app/src/main/java/.../VisualizerStage.kt` 会**遮蔽仓库同名文件**（gitignored，属私有分支产物）。
 覆盖层里 **① ② 已就绪**（`:372` 的 `onFrame` 推送、`:727-730` 的 `songId` 同步），**④ 的 `renderFps` 优先也已就绪**（`:315-324`）；
-缺的是 **③ 的 E60 分支**（那里 `requestEnvSwitch()` 在 `:563` / `:586` / `:651`，且只对 `HIGHWAY` 开）以及 **④ 的 env 标签显示条件**（`:251` `envLabelState`、`:346-348` 取值、`:1066` `EnvLabelBadge` 只对 `HIGHWAY`）。
+缺的是 **③ 的 E60 分支**（那里 `requestEnvSwitch()` 只对 `HIGHWAY` 开）与 **④ 的 env 标签显示条件**（`:1066` 只对 `HIGHWAY`）—— ⚠️ 第五轮 ④ 转必做后，覆盖层那两处也要一并改，否则本机带 E51 的包看不到天气标签。
 （⚠️ 覆盖层那份 2026-12-21 被扁平化改动重生成过，行号整体比第三轮记的 +2 —— 以上为当前实测值。）
 缺的是 **③ 的 E60 分支**（那里 `requestEnvSwitch()` 只对 `HIGHWAY` 开）以及 **④ 的 env 标签显示条件**（`:1065` 只对 `HIGHWAY`）。
 ⇒ 要在**本机带 E51 的包**里验 E60 的上下键：在覆盖层同样加一段（仅本机、不入仓）；
@@ -1460,40 +1517,68 @@ du -sh app/src/main/assets/qingcheng
 
 ## 八、性能与降级
 
-### 8.1 画质映射
+### 8.1 画质映射（第五轮：改 `localStorage` 强制，裁决 ⑫）
 
-> 档位是 ULTRA（§7.2）⇒ App 里只会在 `HIGH` 画质档出现；`MEDIUM` / `LOW` 仅用于浏览器直开与 A10 回归。
-> ⚠️ **宿主并不调 `Qingcheng.setQuality()`**（附录 A-1 没有这个函数，§4.2 已改口）——
-> 画质是页面**自己**在展演模式下起手置 `high` 的：
+> 档位是 ULTRA（裁决 ⑥）⇒ App 里只在 `HIGH` 画质档出现。⚠️ MEDIUM/LOW 下选择器**看不到**本效果，
+> 这是所有者 2026-12-21 明确保留的现状（"不要降到 ADV"），⛔ 别再当缺陷提。
 
-```js
-// src/app/walk.js:39 之后（prefs 读出来、mount 之前）
-const prefs=TrailQuality.read();
-if(window.TrailShowcase)prefs.quality='high';   // 展演模式起手高画质；mode 仍为 'auto' ⇒ 自适应降档照常工作
+⛔ 原方案靠 `if(window.TrailShowcase) prefs.quality='high'` —— 第五轮该全局已废（裁决 ⑪⑫，无 showcase 判定链）。
+✅ 改成**宿主导入 `localStorage`**，页面自己的读取逻辑一行都不用改：
+
+```kotlin
+// QingchengTrailRenderer：onPageStarted 里、页面 quality.js 执行之前
+override fun onPageStarted(view: WebView, url: String, art: Bitmap?) {
+    super.onPageStarted(view, url, art)
+    // quality.js:25 的 key、:54 的读取格式（JSON {quality, scale}）
+    view.evaluateJavascript(
+        """localStorage.setItem('qingcheng-quality-v1','{"quality":"high","scale":1}');""", null)
+}
 ```
+
+- ⛔ **写 `quality`，别写 `mode`**：`quality.js:95` 的自适应降档只在 `mode === 'auto'` 时跑；
+  把 mode 钉死就**没有**自适应了。上面这条只钉起手档，页面跑不动仍会自己往下调（`quality.js:110-120`）。
+- ⚠️ 必须在 `onPageStarted`（⛔ 不是 `onPageFinished`）：`walk.js:39` 的 `TrailQuality.read()` 在页面加载早期就跑，
+  晚了这轮就不生效。且依赖 §7.4 的偏离项 `domStorageEnabled = true`（否则setItem 静默失败）。
+- ⚠️ 时序兜底：`onPageStarted` 早于脚本执行是 Android WebView 的既有行为，但**跨大版本不完全保证** ⇒
+  M1 用 logcat 打一次 `quality.js` 实际读到的档位来确认（§12.1），别只看画面。
 
 | `VisualQuality` | 页面 `profiles` | 说明 |
 |---|---|---|
-| HIGH | `high` | `pixelRatio 1.55`，`samples 4`，水面 1/30 s |
-| MEDIUM | `medium` | `pixelRatio 1.2`，`samples 2` |
-| LOW | `low` | `pixelRatio .86`，`samples 0`（关 MSAA），水面 1/15 s，粒子 40% |
+| HIGH | `high` | `pixelRatio 1.55`，`samples 4`，水面 1/30 s —— **E60 恒为此档** |
+| MEDIUM / LOW | 不出现 | ULTRA 档已把它们挡在选择器外（§7.2） |
 
-- ⛔ 别让 `prefs.mode` 变成 `'high'`：`TrailQuality.mount` 的 `sample()` 只在 `mode === 'auto'` 时跑（`quality.js:95`）⇒ 把 mode 也钉死就**没有**自适应降档了。只改 `prefs.quality`。
-- 页面自己的自适应降档（`TrailQuality.mount`，`walk.js:40`）保留 —— 起手 `high`、跑不动就自己往下调（`quality.js:110-120` 的 slowWindows / fastWindows 窗口）。
 
-### 8.2 音频：整段删除（裁决 ⑥）
+### 8.2 音频：打包排除 + 一行守卫（裁决 ⑥ + 第五轮落实方式）
 
-- **物理删除**：`src/audio/**`（6 个）+ `assets/footsteps.js`，副本 100 → **93 文件**（§7.6-音频）。
-- **零 `AudioContext`**：`runtime.js:25` 只留一个 `{update,drop,chime,dispose}` 空壳顶住 3 处调用，
-  不建音频节点、不占音频焦点、不与 ExoPlayer 抢设备。
-- **省下**：**83,078 B** 原始 / zlib **48,946 B** 进 APK（≈ 压缩总量 6.2%，§8.5）；其中 61,637 B 是那段脚步录音。（✅ 第四轮按 2026-12-21 副本重测：`src/audio/**` 6 个 JS = 21,441 B + `assets/footsteps.js` 61,637 B = 83,078 B。第三轮写的 83,269 B 与同行 61,637 B 不自洽，是 12-21 改造前的旧值）
-- ⛔ **代价**：`docs/mountain-climb/` 双击直开变成**静音**（同一份副本）。要听声音得从源站重抓音频目录。
-- ⭐ 将来要做「纯场景模式」：把 6 个模块与音源放回、`runtime.js` 换回 `N.sound(...)`、`walk.js` 列表加回 7 项。
+- **排除范围**：`src/audio/**`（6 个）+ `assets/footsteps.js` = **7 个文件 / 83,078 B**，只在
+  `app/src/main/assets/qingcheng/` 里删（§7.8 第 ② 步）。
+- ⛔ **第五轮实测的硬约束**：`src/effects/runtime.js:25` 是 `ctx.audio=N.sound(ctx,status);` ——
+  **无条件调用、无可选链**。7 个音频模块只往 `TrailNature.*` 挂函数（`sound`/`mixer`/`forestSound`/
+  `instruments`/`music`/`stride`/`footstepsMp3`，实测**不定义任何 window 全局、也无别处引用**）。
+  ⇒ 直接删文件而不加守卫 ⇒ `N.sound` 是 `undefined` ⇒ `TypeError` ⇒ `TrailNature.create()` 抛出 ⇒
+  **整棵特效树不建、页面白屏**。（第四轮 G-6 提的"10+ 处 localStorage 都有 try/catch"是另一回事，这条是真崩。）
+- ✅ **必须同时加守卫**（§7.1-⑥，这是 APK 那份唯一必需的"删除配套"改动）：
+
+```js
+// assets/qingcheng/src/effects/runtime.js:25
+ctx.audio = N.sound ? N.sound(ctx, status) : null;
+// 并把它 3 处消费改可选链：:74 ctx.audio?.update(local,t)、:93 ctx.audio?.dispose()
+//                showers.js:35 audio.drop(...) → audio?.drop(...)
+```
+
+  ⛔ `shouldInterceptRequest` 对缺失路径返回 **200 + 空 body**（不是 null），所以"模块没加载"表现为
+  **静默无定义**而非 404 报错 —— 这正是上面那条守卫存在的理由：没有它，故障是白屏而不是可读的错误。
+- **省下**：83,078 B 原始 / zlib **48,946 B** 进 APK（≈ 压缩总量 6.2%，§8.5）；其中 61,637 B 是那段脚步录音。
+- ⭐ **第五轮反而多了一个好处**（裁决 ⑬ 的副产品）：`docs/mountain-climb/` 冻结 ⇒ **音源在副本里完好保留**，
+  对照时双击副本仍能听到原版脚步与配乐。⛔ 第四轮那条"代价：副本双击变静音"**已不成立**，特此订正。
+- 零 `AudioContext`：APK 内页面不建音频节点、不占音频焦点、不与 ExoPlayer 抢设备（App 负责放音乐）。
+  双保险：`WebView.setVolume(0f)` 可作为 §10 的降级开关（非 v1 必需，守卫到位后用不到）。
+
 
 ### 8.3 每帧成本
 
-- 新增开销：1 次 `evaluateJavascript`/100 ms（≈220 B）+ 每帧 1 次数组读取 + 若干 uniform 赋值。
-- ⛔ **零新增 draw call**：所有频谱表现都挂在既有材质 uniform 上（§5.3）。
+- 新增开销：1 次 `evaluateJavascript`/100 ms（**≈90 B**，§4.1 瘦身后；原 ≈220 B）+ 每帧 4 次乘法 + 既有 uniform 赋值。
+- ⛔ **零新增 draw call**：四个 gain 全部乘在既有表达式上（§5.2 的 drizzle / showers / wind 三处），不新增粒子系统、不加 pass。
 - WebView 侧：与 E54 一样**只**设 `setBackgroundColor(BLACK)` + `javaScriptEnabled` + `allowFileAccess=false` + `LOAD_NO_CACHE` + 禁焦三件套 + `isLongClickable=false`（§7.7 `createView`）。
   ⚠️ E54 **没有** `setLayerType(LAYER_TYPE_HARDWARE)`、也没关缩放/滚动条 —— ⛔ 不要凭印象加；`docs/technical-overview.md` §10.215 已证伪过「换 layerType 能让电视上屏」。
 
@@ -1510,13 +1595,13 @@ if(window.TrailShowcase)prefs.quality='high';   // 展演模式起手高画质�
 ### 8.5 APK 体积增量（实测，2026-12-18）
 
 **口径**：`assets/` 不进 `res/`、也不参与资源压缩；AGP 默认 `noCompress` 名单**不含** `js/html/css/json`
-⇒ 这 **93** 个文件（音频已删，§8.2）全部以 deflate 打进 APK。用 `zlib.compress(data, 6)` 逐文件实测（与 aapt2 默认档位同量级）：
+⇒ 这 **96** 个文件（100 − 音源 7 + 新增 3：`platform/host.js`、`effects/spectrum.js`、`styles/showcase.css`）全部以 deflate 打进 APK。用 `zlib.compress(data, 6)` 逐文件实测（与 aapt2 默认档位同量级）：
 
 | 项 | 原始 | 进 APK（deflate） | 压缩率 |
 |---|---|---|---|
-| **93 个资源合计** | **2,278,767 B（2.17 MB）** | **784,250 B（0.75 MB）** | **34.4%** |
+| **96 个资源合计** | 2,278,767 B + 新增 3 文件 ≈ **2.28 MB** | **784,250 B + ≈2 KB ≈ 0.75 MB** | **34.4%** |
 
-占比最大的三个文件（其余 90 个合计约 177 KB）：
+占比最大的三个文件（其余 93 个合计约 182 KB）：
 
 | 文件 | 原始 | 进 APK |
 |---|---|---|
@@ -1529,7 +1614,7 @@ if(window.TrailShowcase)prefs.quality='high';   // 展演模式起手高画质�
 | 组成 | 估算 | 说明 |
 |---|---|---|
 | assets | **0.75 MB** | 实测（上表） |
-| zip 条目头 | ≈ 8 KB | 93 个条目 × ~90 B |
+| zip 条目头 | ≈ 8 KB | 96 个条目 × ~90 B |
 | Kotlin 新类（`QingchengTrailRenderer` + `WeatherCursor`，≈450 行） | ≈ 20 KB | 按 E54（403 行）量级估，未编译 |
 | `strings` 2 条 | < 1 KB | |
 | **合计** | **≈ 0.78 MB** | 相对现网 release（57 MB）约 **+1.4%** |
@@ -1567,23 +1652,27 @@ if(window.TrailShowcase)prefs.quality='high';   // 展演模式起手高画质�
 
 | # | 用例 | 通过条件 |
 |---|---|---|
-| A1 | 双击 `docs/mountain-climb/index.html`（断网） | 3 s 内出画；不跳转；无外部请求 |
-| A2 | 浏览器直开：切 4 档天气 | 每档 4.5 s 内完成，无闪断 |
-| A3 | 浏览器直开：自动游览 | 走完全程 260，无穿模、无卡死 |
-| A4 | App 内进入 E60 | ≤ 4 s 出画；`Qingcheng.fps()`（页面自报）> 0；`renderFps()` 同值（⚠️ 徽章要显示真值得按 §7.9-④ 接上，否则徽章仍是 Choreographer 口径） |
-| A5 | 播放一首歌 | 步速随 `energy` 变化（±30% 以上可感知） |
-| A6 | 切歌 3 次 | 每次天气都变；`currentEnvLabel()` 与 `Qingcheng.envLabel()` 一致（logcat / 调试核对 —— 公开分支没有画面标签，§6.4） |
-| A7 | 同一首歌切走再切回 | 按裁决③的**顺序游标**再推进一档（A→B→A 得 after→clear→fog）；⛔ **不会**回到原档——"确定性"指相同切换序列得相同档位（§6.2），不是同一首歌绑定同一档 |
-| A8 | 暂停 30 s 再播 | 巡航不停、不抽搐；`energy` 恢复后步速回升 |
-| A9 | 切到别的效果再切回 | WebView 已销毁重建；无内存泄漏（`dumpsys meminfo` 前后差 < 30 MB） |
-| A10 | 页面直开：手动选 `low` 档 | 帧率 ≥ 24；不触发 WebGL context lost（效果内不可选 LOW，见 §7.2） |
-| A11 | 电视（WebView = Chrome 39）进入 E60 | 按 §2.4 已裁定**不额外兼容**（与 E54 一致，预期空白/黑屏）；⛔ 但未出画时必须显示**黑底 + `正在准备山路…` 占位文字**（§7.7 `cover`，从 `createView` 起常驻、`ready()` 才撤，不是图片封面），**不允许纯空白** |
-| A12 | 巡航走到终点 260 | 0.45 s 淡出 → 回起点 → 0.45 s 淡入；无瞬移、无黑帧、无爆音；连续循环 3 圈画面正常 |
-| A13 | 展演模式：点击画面 / 长按 / 拖拽 / 摇杆 | 巡航与视角都不变（⛔ 不允许「站住不动」） |
-| A14 | 展演模式：上下键 | 切到下一档天气，4.5 s 渐变；与自动推进共游标（手动切到 `fog` 后换歌应到 `rain`） |
-| A15 | 展演模式：叠加层 | 歌名 + 歌词条可见；⛔ 页面里不存在「拾景」按钮、右下操作栏、设置与画质按钮 |
+| # | 用例 | 通过条件 |
+|---|---|---|
+| **对照基准**（裁决 ⑫⑬：以下 A1–A3 是**冻结副本**的行为基准，不是 APK 验收项） | | |
+| A1 | 双击 `docs/mountain-climb/index.html`（断网） | 3 s 内出画；不跳转；无外部请求 —— 作为"APK 观感应当一致"的参照 |
+| A2 | 副本：切 4 档天气 | 每档 4.5 s 内完成，无闪断 |
+| A3 | 副本：自动游览 | 走到 260 **停下**（原型行为，README:81 同口径）⇒ 与 A12 的"循环"是**本效果新增**，别误当原型自带 |
+| **APK 内** | | |
+| A4 | App 内进入 E60 | ≤ 4 s 出画；`Qingcheng.fps()` > 0；⭐ **徽章显示的就是这个值**（裁决 ⑦ ⇒ §7.9-④ 必做，⛔ 不再是 Choreographer 假数） |
+| A5 | 播放一首歌 | ⛔ ~~步速随 energy 变化~~（裁决 ⑧ 已废止）⇒ 改测：**雨丝密度随 `treble`、涟漪强度随 `bass`、风摆随 `mid`、雨速随 `energy`** 有可感知变化（±20% 以上），而**巡航速度恒定不变** |
+| A6 | 切歌 3 次 | 每次天气都变；⭐ **画面右下角显示中文档名**（雨后/晴天/山雾/细雨，裁决 ⑦），且与 `currentEnvLabel()` 一致 |
+| A7 | 同一首歌切走再切回 | 按裁决③**顺序游标**再推进一档（after→clear→fog）；"确定性"指相同切换序列得相同档位，不是同曲绑同档 |
+| A8 | 暂停 30 s 再播 | ⛔ 不再测"步速回升"（裁决 ⑧）⇒ 改测：失联 800 ms 后四个 gain **平滑回落到 1.0**（§5.5），巡航**不停**、不抽搐 |
+| A9 | 切到别的效果再切回 | WebView 已销毁重建；无内存泄漏（`dumpmem` 前后差 < 30 MB） |
+| A10 | 画质起手档 | logcat 确认页面读到 `high`（§8.1 的 localStorage 注入生效）；跑不动时能自适应降档（`mode` 仍为 auto） |
+| A11 | 电视（WebView = Chrome 39）进入 E60 | 按裁决 ① **不额外兼容**（与 E54 一致，预期黑屏）；⛔ 但未出画时必须显示**黑底 + `正在准备山路…` 占位层**（§7.4 偏离 2） |
+| A12 | 巡航走到 260 | ⛔ 原「0.45 s 淡出 → 回起点 → 0.45 s 淡入」**作废**（裁决 ⑩）⇒ 改测：**无 `#trail-fade` 节点、无 CSS 遮罩**，到头后**继续从起点行进**（`touring` 类不消失）、连续循环 3 圈不卡死；⚠️ 瞬移本身**允许存在**，但需记录观感（§5.6） |
+| A13 | 点击画面 / 长按 / 拖拽 | 巡航与视角都不变（宿主 `setOnTouchListener` 吞触摸，§7.4 偏离 3）。⭐ **必须额外测遥控器确认键（DPad center）**：不得因 `keydown → stopTour` 打断巡航（§7.5 新发现漏洞） |
+| A14 | 上下键 | 切到下一档天气，4.5 s 渐变；与自动推进共游标（手动切 `fog` 后换歌应到 `rain`）；页面不监听方向键（§6.4） |
+| A15 | 叠加层 | ⭐ **必做**（裁决 ⑦）：歌名 + 歌词条 + **右下角天气标签**三者可见；⛔ 页面里不存在拾景按钮、右下操作栏、设置与画质按钮 |
+| A16 | **新增**（裁决 ⑥⑬）：APK 内音频 | 页面**全程无声**且不建 `AudioContext`（守卫生效、无 `TypeError`）；副本双击**有声**（冻结基准未被动过） |
 
----
 
 ## 十、风险与回退
 
@@ -1604,49 +1693,65 @@ if(window.TrailShowcase)prefs.quality='high';   // 展演模式起手高画质�
 
 ---
 
-## 十一、实施顺序（4 个里程碑）
+## 十一、实施顺序（4 个里程碑，第五轮重排）
 
-> 顺序不能换：**页面侧先于宿主**。页面没跑通就接 WebView，报错会在两层之间来回跳。
+> 顺序仍是**页面侧先于宿主**，但 ⭐ 第五轮 M0 变成"拷贝并冻结"、M1 的落点从副本改到 `assets/qingcheng/`（裁决 ⑬）。
 
 | 里程碑 | 内容 | 完成判据（DoD） | 验收 |
 |---|---|---|---|
-| **M0 资源** | 打包 `assets/qingcheng/`（§7.8） | **93 文件 / 2,278,767 B（2.17 MB）**；与副本逐字节一致 | — |
-| **M1 页面** | §7.6 全部（toy / showcase / host / spectrum / weather / ui-weather / runtime / 音频删除 / walker / walk / index.html） | `node --check` 全过；双击 3 s 出画、自动走、无按钮；`?showcase=1` 行为一致；⚠️ 改完**必须同步 `docs/mountain-climb/README.md`**（附录 G-10） | A1 A2 A3 A10 A12 A13 |
-| **M2 宿主骨架** | ⑨–⑫（enum / strings / **⑪ 两份工厂：main + 覆盖层** / renderer）、**⑯（舞台接线 §7.9-①② —— 缺了 M3 整段静默失效）**、⑮（`VisualizerThemeTest` 计数，基线见 ⑮ 实测值） | 效果出现在 ULTRA 档；进效果 4 s 出画；`Qingcheng.fps()` 非零（徽章真实帧率需 §7.9-④，可选）；`testDebugUnitTest` 全绿；**`--Plofi.city=true` 也能编过**（验证覆盖层工厂分支没漏） | A4 A11 A15 |
-| **M3 联动** | 频谱→巡航、`songId`→天气、上下键 | 步速随能量变化；切歌必换天气；手动与自动共游标 | A5 A6 A7 A8 A14 |
-| **M4 收尾** | §5.3 的 bars→uniform、日志清理、内存回归、**⑭（effects-list 名册）+ 文档同步私有分支过 parity** | 三次进出无泄漏；连播 30 min 无掉帧；`check_doc_parity.py` 绿 | A9 |
+| **M0 资源** | 原样拷贝 → 排除音源 7 项 → **冻结副本**（§7.8 三步） | `assets/qingcheng/` = **93 文件 / 2,278,767 B**；`docs/mountain-climb/` 仍 103 文件未动（`git status` 干净） | — |
+| **M1 页面** | §7.1 的 9 处，全在 `assets/qingcheng/`（toy / host / spectrum / weather / runtime / walker 一行 / walk / ui-weather / index.html+css） | `node --check` 全过；⛔ 不再有 `showcase.js`、`fade`、`mod` 参数；循环靠 `startTour()`；守卫防 `N.sound` 崩 | A1 A2 A3 A10 A12 A16 |
+| **M2 宿主骨架** | ⑨–⑬（enum / strings / **⑪ 两份工厂** / renderer / assets）、**⑯（舞台接线 §7.9-①②③）**、⑮（单测计数）、⑰（差异清单断言） | 效果出现在 **ULTRA 档**（裁决 ⑥）；进效果 4 s 出画；`Qingcheng.fps()` 非零；`testDebugUnitTest` 全绿 | A4 A11 A15 |
+| **M3 联动** | `songId`→天气、上下键、频谱→**雨丝/涟漪/风摆**（⛔ 不是巡航）、**§7.9-④ 天气标签 + `renderFps()` 必做**（裁决 ⑦） | 切歌必换天气且**右下角有中文标签**；徽章显示页面自报帧率；雨丝/涟漪随频谱变化而**步速恒定**；手动与自动共游标 | A5 A6 A7 A8 A14 |
+| **M4 收尾** | 日志清理、内存回归、⑭（effects-list 名册）、文档同步私有分支过 parity | 三次进出无泄漏；连播 30 min 无掉帧；`check_doc_parity.py` 与 `sync_private_overlay.py --check` 双绿 | A9 A13 |
 
 验证命令：
 
 ```bash
-# M1（docs/mountain-climb 下）
-for f in src/app/showcase.js src/platform/host.js src/effects/spectrum.js; do node --check "$f" || exit 1; done
+# M1（注意目录是 assets，不是 docs/mountain-climb！裁决 ⑬）
+cd app/src/main/assets/qingcheng
+for f in src/platform/host.js src/effects/spectrum.js src/player/walker.js src/effects/runtime.js; do
+  node --check "$f" || exit 1
+done
+# 副本必须保持未被改动（应为空输出）
+git status --porcelain docs/mountain-climb
 
 # M2/M3/M4
 ./gradlew.bat assembleDebug testDebugUnitTest lintDebug --no-daemon \
-  -Pkotlin.compiler.execution.strategy=in-process
+  "-Pkotlin.compiler.execution.strategy=in-process"
 
 # M4（文档改完，本机必跑 —— DocParityGateTest 会调它）
-python scripts/check_doc_parity.py            # 退出码 1 = 两分支 docs 不一致
-python scripts/sync_private_overlay.py --check # 覆盖层漂移门禁（PrivateOverlayDriftGateTest 同款）
+python scripts/check_doc_parity.py
+python scripts/sync_private_overlay.py --check
 ```
 
 ⛔ 本机必须 `--no-daemon` + Kotlin in-process（AGENTS.md 有记，守护进程会 `AccessDeniedException`）。
+⚠️ `-P` 参数在 PowerShell 下需加引号（上面的写法已加），cmd 下可不加。
 
-### 11.1 M1 的浏览器自测清单（不装 App 也能验）
+### 11.1 M1 自测清单（第五轮：改在 assets 那份上验）
+
+⛔ **不能用双击 `index.html` 自测了**（裁决 ⑫⑬）：`assets/qingcheng/index.html` 依赖虚拟资产域，
+`file://` 下 §7.1-① 的跳过名单不覆盖它、且展演 CSS 与无条件 `startTour()` 都要跑起来才像样。
+✅ 两条可行路径：
+
+| 方式 | 命令 / 操作 | 说明 |
+|---|---|---|
+| a（推荐） | 直接在 App 里进 E60 看 | 最真实；`adb logcat -s Qingcheng:*` 同步看报错（§12.1） |
+| b | `python -m http.server 8000 --directory app/src/main/assets/qingcheng` 然后开 `http://127.0.0.1:8000/` | ⚠️ 只能验「语法 + 渲染 + 循环」；`toy.js:14` 的跳过名单**不含 localhost 之外的 127 判定细节**，且**展演 UI 是无条件的**所以能一并看到 |
 
 | # | 操作 | 期望 |
 |---|---|---|
-| 1 | 双击 `index.html` | 3 s 出画；不跳转；DevTools 无外域请求 |
-| 2 | 点右下「自动游览」 | 开始走；点画面**停住**（玩具模式保留原玩法） |
-| 3 | 走到终点 | 淡出 → 回起点 → 淡入，连 3 圈正常 |
-| 4 | 加 `?showcase=1` | 无任何按钮；**进入即走**；点击/拖拽都不停 |
-| 5 | `?showcase=1` 下按 ↑ / ↓ | 4 档轮转，每档 4.5 s 渐变 |
-| 6 | Console | 无 `Uncaught`；`Qingcheng.version === 1` |
+| 1 | 进效果（或方式 b 打开） | 3 s 出画；画面里**没有任何按钮**（§7.1-⑨ 的 CSS 生效） |
+| 2 | **进入即自动行走**，无需任何点击 | 首帧后 `body` 上有 `touring` 类（`walker.js:139`） |
+| 3 | 点击 / 拖拽画面 | 不停、不转视角（App 内靠宿主吞触摸；方式 b 下**允许**被拖，不作为判据） |
+| 4 | 走到 260 | ⛔ 无淡入淡出、无 `#trail-fade` 节点；直接回起点继续走（`touring` 不消失）；连 3 圈正常 |
+| 5 | DevTools Console | 无 `Uncaught`；`Qingcheng.version === 1`；⛔ 无 `N.sound is not a function`（§8.2 守卫生效） |
+| 6 | 推频谱包（App 内播放音乐） | 雨丝 / 涟漪 / 风摆有起伏，**步速恒定 1.56** |
 
-> 第 4 条是 M1 最容易翻车处：`weatherMenu` 取不到 dock、`stopTour` 已注册 —— 两处都白屏（§7.5）。
+> 第 4、5 条是 M1 最容易翻车处：漏 `startTour()` 改写 → 到头就站住；漏守卫 → 白屏且只有一条 TypeError。
 
 ---
+
 
 ## 十二、调试与日志
 
@@ -1707,7 +1812,15 @@ adb -s 192.168.0.114:5555 logcat -s Qingcheng:* AndroidRuntime:E chromium:*
 
 ---
 
-## 附录 A：页面侧最小骨架
+## 附录 A：页面侧最小骨架 —— ⚠️ 第五轮部分作废，读前先看下面的口径
+
+> ⛔ **第五轮（裁决 ⑧⑩⑫）对本附录的改判**，落地时以 §5 / §7.1 / §7.6 速查表为准：
+> - **A-1 `host.js`**：⛔ 删除末尾的 `ArrowUp`/`ArrowDown` 兜底监听与 `cycleWeather()`（裁决 ⑫）；
+>   `setMode` / `state` 一并从契约去掉（§4.2–4.3）。
+> - **A-2 `spectrum.js`**：⛔ `speed()` / `pitch()` 两个出口作废（裁决 ⑧）⇒ **只保留 `gains()`**，
+>   返回 `{rain, rainSpeed, ring, wind}`（§5.2），且必须在 `runtime.js` 的 `weather.update()` **之后**读（覆盖顺序警告见 §5.2）。
+> - 步速变化率限幅 `|Δspeed| ≤ 0.9/s` 那段随 `speed()` 一起删。
+
 
 ### A-1 `src/platform/host.js`
 
@@ -1778,7 +1891,10 @@ adb -s 192.168.0.114:5555 logcat -s Qingcheng:* AndroidRuntime:E chromium:*
 > ⚠️ **v1 消费面**：`walker.move` 只读 `s.speed` 与 `s.pitchBias`；`s.windGain` / `s.rainGain` 要等 **M4（§5.3）** 才接进材质 uniform（现在算出来没人用）。
 > `push()` 的 `e` 只认 `p.energy`（不认 `pulse` / `bars`）—— `pulse` 的 EMA 在宿主侧算，但页面侧 v1 没接（§5.1 的注）。
 
-## 附录 B：裁决记录（五条全部已定）
+## 附录 B：裁决记录（①–⑤ 2026-12-18；⑥–⑬ 2026-12-21 第五轮）
+
+> ⚠️ 本附录正文原先只列 ①–⑤，第五轮已把 ⑥–⑬ 补在顶部裁决段（第 11–26 行）；两处若有出入，**以顶部裁决段为准**。
+
 
 | # | 议题 | 裁定 | 落点 |
 |---|---|---|---|
@@ -1912,7 +2028,7 @@ class WeatherCursorTest {
 | 3 | 🟠 | 枚举插入点写「`RAIN_ON_GLASS` 之后、枚举结尾 `;` 之前」—— 实际 `RAIN_ON_GLASS` 后面紧跟 **E59 `FOREST_CABIN`**（枚举最后一个成员），照写会插到 E59 前面且文案与位置不符 | §7.2 ⑨、§7.7 均改为「`FOREST_CABIN(...)` 之后、`;` 之前」；factory 分支同理改「`FOREST_CABIN` 那行之后」 |
 | 4 | 🟠 | `docs/visualizer-effects-list.md` **只写到 31 套**（缺 E58「午夜窗雨」/ E59「林溪木屋」两行，枚举已是 33）⇒ 按原方案「31 → 32」改完仍然对不上 | §7.2 ⑭ 改为「一次补齐 E58/E59/E60 三行：总数 31 → 34、ADV 19 → 21、ULTRA 3 → 4；『其余 28 套』重算为 30 套」 |
 | 5 | 🟠 | §8.1 写「宿主通过 `setQuality()` 强制」，但 §4.2 说 v1 不用、附录 A-1 也没有这个函数 —— 两处互斥，且实际没有任何地方把画质钉到 high | §8.1 改写：**页面自己**在 `walk.js` 的 `TrailQuality.read()` 之后置 `prefs.quality='high'`（新增 §7.6-d），`mode` 保持 `'auto'` 以保留自适应降档；§4.2 标「v1 不实现」 |
-| 6 | 🟠 | §4.4 规定的 `version` 握手在 §7.7 代码里**根本没实现**（`sendAudio` 无条件推） | §7.7 增 `apiVersion` / `versionWarned` 字段，`poll()` 里取 `(window.Qingcheng&&Qingcheng.version)||0`，`sendAudio()` 加 `if (apiVersion != 1) return`；§4.4 注明「只在 poll 里问一次」 |
+| 6 | 🟠 | §4.4 规定的 `version` 握手在 §7.7 代码里**根本没实现**（`sendAudio` 无条件推） | §7.7 增 `apiVersion` / `versionWarned` 字段，`poll()` 里取 `(window.Qingcheng&&Qingcheng.version)\|\|0`，`sendAudio()` 加 `if (apiVersion != 1) return`；§4.4 注明「只在 poll 里问一次」 |
 | 7 | 🟠 | `poll()` 里 `envLabel` 直接赋值：`Qingcheng` 不存在时 `evaluateJavascript` 回 `"null"` ⇒ 标签被刷成字符串 `"null"` | 改为白名单 `if (s in LABELS.values()) envLabel = s`；§12.3 补对应行 |
 | 8 | 🟡 | 三处写「静态封面」，但 §7.7 的 `createView` 只放了一个 `TextView("正在准备山路…")`（没有封面位图） | 统一改为「**黑底 + 占位文字**（不是图片封面）」：§7.4、§7.4 末、§9-A11、§10 风险表 |
 | 9 | 🟡 | §8.3 写「`setLayerType(LAYER_TYPE_HARDWARE)`、禁用滚动条/长按选择/缩放（同 E54）」—— E54 并没有这些；且 §10 自己说 `setLayerType` 已被证伪 | 改为如实列 §7.7 实际设的六项，并注明 ⛔ 不要凭印象加 |
@@ -1923,7 +2039,7 @@ class WeatherCursorTest {
 | 14 | 🟡 | 行号偏差：`runtime.js:45`（实为 :52）、`draw()` 66（实为 78）、`dispose()` 91（实为 92）、`walker.js` touchWalk 123（实为 124）、§7.1-⑤ 调用点漏 `walker.js:146`、`entry.js:6`（localStorage 在 :13）、`trail-journal.js:198`（实为 201） | 逐处订正 |
 | 15 | 🟡 | §7.5 表写操作栏/摇杆等「⛔ 不创建」—— 实际它们**照建**（`entry.js` 的竖屏按钮、`quality.js` 的 `#trail-quality`、vendor 的 pad/crosshair），只是被 CSS 隐藏 | 表改「不显示（建了但隐藏）」；CSS 名单补 `.first-person-help`（`:73` 那条权重更高，显式列更稳） |
 | 16 | 🟡 | A-1 的 `frame()` 首帧就参与 fps 计算：`now - 0` 被当成一个 500 ms 窗口 ⇒ 首个读数恒被拉低（≈0.8 fps） | 首帧只立锚点（`if (!fpsAt) { fpsAt = now; frames = 0; return; }`） |
-| 17 | 🟡 | `onFrame` / `requestEnvSwitch` 在页面**未就绪**时也会 `cursor.advance()` + 改 `envLabel`，但 `evalJs` 是空操作 ⇒ 标签与页面错位 | 两处加 `if (webView == null || !documentReady) return` 门控；`onFrame` 同样门控 |
+| 17 | 🟡 | `onFrame` / `requestEnvSwitch` 在页面**未就绪**时也会 `cursor.advance()` + 改 `envLabel`，但 `evalJs` 是空操作 ⇒ 标签与页面错位 | 两处加 `if (webView == null \|\| !documentReady) return` 门控；`onFrame` 同样门控 |
 
 **本轮核对过、确认无误的**：
 
@@ -1984,3 +2100,61 @@ class WeatherCursorTest {
    而 §8.1 又是「页面内部恒置 `prefs.quality='high'`」（与 App 档位脱钩）⇒ 若想「手机 / 中档也能选」，得降到 ADV 并让页面按 App 档位降档。**当前方案是自洽的，只是覆盖面窄**。
 2. **§7.9-④（画面上的天气标签）与 `renderFps()` 优先仍标「可选」** —— 不做的后果：A4「徽章真实帧率」与 A6「切天气有反馈」只剩 logcat 证据，真机上「按了上下键但画面没变化」会很难判断是没生效还是渐变没看出来。建议 M3 顺手做掉。
 3. **上下键单向**（`WeatherCursor` 无 `retreat()`）、`setTo()` 无调用者 —— 附录 F 已记，v1 保持。
+
+---
+
+## 附录 H：第五轮裁决落地记录（2026-12-21）
+
+所有者给出 7 条裁决，本轮全部落进正文。与前四轮不同，**这一轮主要是"删需求、减代码"** ——
+净效果是页面侧改动从 8 处收敛到 9 处但每处更小、频谱链路砍掉一半、循环从三态状态机缩成一行。
+
+| # | 所有者裁决 | 编号 | 落点 | 连带作废 / 实测依据 |
+|---|---|---|---|---|
+| 1 | 不要降到 ADV | ⑥ | §7.2 档位注、§9-A10 前言 | 保持 `Tier.ULTRA` ⇒ MEDIUM/LOW 画质下选择器**看不到**本效果（与 E41/E54/E57 同现状），本轮起记为**明确保留**而非缺陷 |
+| 2 | 天气标签 + `renderFps()` 要做，不是可选 | ⑦ | §6.4 重写、§7.9 标题与 ④ 小节、§11-M3、A4/A6/A15 | 原「v1 标签不进画面」作废。⚠️ 公开分支舞台**没有** `EnvLabelBadge`（只在私有覆盖层且只对 `HIGHWAY`）⇒ 是**在 main 新增**，不是改覆盖层 |
+| 3 | 自动巡航不用频谱驱动，按原型巡航 | ⑧ | §5.1 重写、§3 架构图、§4.1/§4.2、附录 A-2 | 废止：`move(dt,follow,scenic,mod)` 第 4 参、`speed`/`pitchBias` 映射、`\|Δspeed\|≤0.9/s` 限幅、`bpm` 步频、`pulse` 呼吸。巡航恒 `walkSpeed=1.56`（`walker.js:3`） |
+| 4 | 频谱改驱雨丝、涟漪等 | ⑨ | §5.2（新写，4 个落点全带 `文件:行` 实测依据） | 落点：`drizzle.js:48/51`（雨丝密度/速度）、`showers.js:33`（涟漪）、`runtime.js:55`（风摆）。⭐ 关键警告：`weather.values.*` 每帧被 `weather.update()` 重写（`weather.js:38-40`）⇒ gain 只能在 `runtime.js:54` **之后**读，写在 `setAudio` 里会**静默失效** |
+| 5 | 到头无感循环，不需要淡入淡出，按原型来 | ⑩ | §5.6 重写为**一行** | `if(station>=260)stopTour()` → `startTour()`（`startTour` 已含 `place(0)`+归零，`walker.js:133-140`）。整块作废：`#trail-fade`、`walk.css` 追加、`wrap`/`fade`/`stepWrap`、`rewind()`。**并订正一个事实**：原型本身不循环（`walker.js:82/147`、副本 `README.md:81`）⇒ 循环是新增行为 |
+| 6 | APK 中不要玩具模式 | ⑪ | §7.5 重写为"唯一形态" | 废止 `?showcase=1` + `showcase.js` + `window.TrailShowcase` 判定链；改 `styles/showcase.css`（无 body class 前缀）+ `walk.js` 无条件 `startTour()` |
+| 7 | APK 代码中不需要浏览器直开 | ⑫ | §1.2、§5.5、§6.4、§4.2/§4.3、§11.1 | 废止页面方向键兜底、`cycleWeather()`、`state()`；⛔ M1 自测**不再**用双击 `index.html`（改为 App 内或 localhost 静态服务） |
+| 8 | 不需要修改现有 html 原型，只作对照 | ⑬ | 顶部裁决、§7.1 表头、§7.3、§7.8 流程反转 | ⭐ **改造落点从 `docs/mountain-climb/` 迁到 `app/src/main/assets/qingcheng/`**；打包顺序改为"原样拷贝 → 排除音源 → 只改 assets 那份"。⇒ 附录 G-9 提的"两副本逐字节一致断言"**作废**，改为 §7.2-⑰ 的**差异清单断言** |
+
+### 本轮新发现（三个此前未记录的坑）
+
+| # | 发现 | 依据 |
+|---|---|---|
+| N1 | 🟠 **`setOnTouchListener` 挡不住 `keydown`** —— 遥控器确认键会以 key 事件落到页面，`walker.js:142` 的 `keydown → stopTour` 会打断巡航 | 原方案靠 `controls.setEnabled(false)`，但实测 `controls` 实例**不在 `window` 上**（页面只暴露工厂：`createTrailWalker` / `TrailNature` 等），注入拿不到 ⇒ 改为删该行或在 assets 那份处理（§7.5） |
+| N2 | 🟠 **画质强制方式随裁决 ⑫ 失效** —— `window.TrailShowcase` 已废 ⇒ §8.1 改为宿主在 `onPageStarted` 写 `localStorage['qingcheng-quality-v1']`，页面 `quality.js:54` 自己读，零页面改动 | `quality.js:25`（key）/ `:54`（读）/ `:95`（`mode==='auto'` 才自适应） |
+| N3 | 🟡 **排除音源必须配守卫，否则白屏** —— `runtime.js:25` 无条件 `N.sound(...)`；7 个音频模块只挂 `TrailNature.*`、不定义任何 window 全局、无别处引用 ⇒ 缺文件表现为**静默无定义**（`shouldInterceptRequest` 返 200 空 body），不是 404 | 逐文件静态扫描实测；落实见 §8.2 + §7.1-⑥ |
+
+### 口径变化一览
+
+| 项 | 第四轮 | **第五轮** |
+|---|---|---|
+| 页面侧改动落点 | `docs/mountain-climb/`（8 处） | `app/src/main/assets/qingcheng/`（9 处），副本**冻结** |
+| 频谱消费方 | 巡航步速 + 俯仰（v1）＋ 场景（M4） | **只有**雨丝 / 涟漪 / 风摆 |
+| `setAudio` 契约 | 16 浮点 + 8 标量（含 `bars`） | **4 个 EMA 标量 + `seq`**（≈90 B/包） |
+| 到头循环 | 0.45 s 淡出 → `rewind()` → 0.45 s 淡入 | `startTour()` **一行**，无遮罩 |
+| 舞台接线 | 3 处必做 + 1 处可选 | **4 处全部必做** |
+| 音源 | 从副本删除（副本会变静音） | 只在 assets 那份排除 ⇒ **副本仍有声** |
+| 打包文件数 | 93 | **96**（93 + 新增 host.js / spectrum.js / showcase.css） |
+| 自测方式 | 双击 `index.html` + `?showcase=1` | App 内进入，或 `http.server` 指向 assets（§11.1） |
+
+### 第五轮复核通过（**照做即可，不用再动**）
+
+- §5.2 四个 gain 落点的**文件:行全部实测命中**；`drizzle.js:49` 的 `mesh.visible` 与 `showers.js:28` 的 `v.rings/v.drips` 开关链也确认存在。
+- 冻结副本完好：90 个 JS 逐个 `node --check` **0 失败**；对外只有 `s1.hdslb.com`（SDK，§7.1-① 处理）与 2 个视频链接文本。
+- 页面侧 DOM 出口经实测确认可用于对照排查：`#weather-options button[value=…]`（`weather.js:25-33` 真走 `select`）、
+  `#trail-weather` 的 `title`（`:22`）、`body.classList` 的 `touring`（`walker.js:131/139`）——
+  ⚠️ 但 v1 **不用**这套注入点击（我们改的是 assets 那份，直接抽 `set()` 更干净）；此处仅记录为排障手段。
+- §7.9 四条接线的必要性不变（View 分支 `:605-622` 一次都不更新 `renderCtx`），裁决 ⑦ 只是把第 ④ 条从可选提为必做。
+- `check_doc_parity.py` 白名单仍只 7 项上游衍生件 ⇒ `assets/` 在 `app/` 下，不受 docs parity 影响。
+
+### 仍需所有者拍板（本轮**没动**）
+
+| # | 事项 | 建议 |
+|---|---|---|
+| 1 | A12 的瞬移观感：真机上"到终点直接跳回起点"是否可接受？ | 先按裁决 ⑩ 实现并**实测记录**；刺眼再回退第四轮淡入淡出（`31e47b1` 里有完整代码） |
+| 2 | 天气标签位置与样式（右下角是否与歌词/歌名叠加层打架） | 建议右下、复用 `EnvLabelBadge` 的扁平化样式；等 §7.9-④ 上机后定 |
+| 3 | 是否给 E60 补 `docs/visualizer-effects-list.md` 的"零交互"标注 | 建议补一句，避免用户以为可选操作 |
+
