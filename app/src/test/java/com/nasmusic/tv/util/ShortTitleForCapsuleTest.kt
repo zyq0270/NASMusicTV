@@ -82,4 +82,12 @@ class ShortTitleForCapsuleTest {
         val womanTechnologist = "\uD83D\uDC69\uD83C\uDFFD\u200D\uD83D\uDCBB"
         assertEquals("$womanTechnologist…", shortTitleForCapsule("${womanTechnologist}xyz", maxChars = 1))
     }
+
+    /** 桌面小组件标题上限回归（2026-12-22）：默认 6 字不变，maxChars = 12 时不截 ≤12 字。 */
+    @Test
+    fun `小组件标题上限回归 默认 6 字与 12 字上限`() {
+        assertEquals("说好的幸福呢…", shortTitleForCapsule("说好的幸福呢-周杰伦"))
+        assertEquals("说好的幸福呢-周杰伦", shortTitleForCapsule("说好的幸福呢-周杰伦", maxChars = 12))
+        assertEquals(12 + 1, shortTitleForCapsule("一二三四五六七八九十百千万亿", maxChars = 12).length)
+    }
 }

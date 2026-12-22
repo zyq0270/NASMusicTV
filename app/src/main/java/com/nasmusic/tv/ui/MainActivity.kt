@@ -48,6 +48,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.tv.material3.Text
 import com.nasmusic.tv.NasMusicApp
 import com.nasmusic.tv.R
+import com.nasmusic.tv.appwidget.EXTRA_WIDGET_OPEN
+import com.nasmusic.tv.appwidget.WIDGET_OPEN_QUEUE
 import com.nasmusic.tv.player.PlaybackService
 import com.nasmusic.tv.player.startPlaybackServiceSafely
 import com.nasmusic.tv.ui.components.AppRoot
@@ -275,6 +277,9 @@ class MainActivity : ComponentActivity() {
                 com.nasmusic.tv.util.PermissionHelper.getLocalMusicPermissions()
             )
         }
+
+        // 桌面小组件点整卡 / 队列入口：冷启动时在首帧前按 extra 落页
+        consumeWidgetOpenIntent(intent)
 
         setContent {
             val settings by viewModel.appSettings.collectAsState(initial = com.nasmusic.tv.data.model.AppSettings())
@@ -562,6 +567,24 @@ class MainActivity : ComponentActivity() {
             onNetworkLost = { viewModel.onNetworkLost() }
         )
         networkMonitor.register()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeWidgetOpenIntent(intent)
+    }
+
+    private fun consumeWidgetOpenIntent(intent: Intent?) {
+        val target = intent?.getStringExtra(EXTRA_WIDGET_OPEN) ?: return
+        intent.removeExtra(EXTRA_WIDGET_OPEN) // 消费掉，旋转 / 重建不重复跳
+        val app = application as NasMusicApp
+        val state = app.playerManager.playerState.value
+        val screen = when (target) {
+            WIDGET_OPEN_QUEUE -> if (state.queue.isNotEmpty()) Screen.Queue else Screen.Home
+            else -> if (state.currentSong != null) Screen.NowPlaying else Screen.Home
+        }
+        viewModel.navVM.navigateTo(screen)
     }
 
     /**

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface1">#FFFFFF</color>
+    <color name="widget_surface2">#E7ECF3</color>
+    <color name="widget_hairline">#AAB9CC</color>
+    <color name="widget_text_primary">#0F172A</color>
+    <color name="widget_text_secondary">#475569</color>
+    <color name="widget_primary">#0F766E</color>
+    <!-- 94% alpha（0xF0）：2×2 信息带 -->
+    <color name="widget_band">#F0FFFFFF</color>
+    <!-- on-media 固定色（2×2 封面图上的收藏；不随主题） -->
+    <color name="widget_on_media_icon">#E8EDF5</color>
+    <color name="widget_primary_on_media">#2DD4BF</color>
+</resources>

@@ -279,8 +279,9 @@ android {
         //    频谱驱动雨丝/涟漪/风摆 + 天气循环/手动切档 + 右下角天气标签）；公开工厂 LOFI_CITY/HIGHWAY
         //    回落兜底，无覆盖层时可独立编译。
         // ⚠️ 2026-12-22 所有者指示：E60 手机性能调整（恢复自动适配 + 触屏流畅档）不升版本号，沿用 v2.40.4（无新功能）。
-        versionCode = 244
-        versionName = "2.40.4"
+        // ⭐ v2.40.5：手机桌面小组件三规格（2×2 / 4×2 / 4×4，方案 docs/phone-widget-plan.md）。
+        versionCode = 245
+        versionName = "2.40.5"
 
         // 洛雪宿主的引擎测试依赖 native 库，只能在设备上跑（见文件末尾 androidTestImplementation 注释）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

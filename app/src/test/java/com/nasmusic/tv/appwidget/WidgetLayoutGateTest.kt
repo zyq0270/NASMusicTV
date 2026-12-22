@@ -1,0 +1,126 @@
+package com.nasmusic.tv.appwidget
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * 小组件布局与资源的静态门禁（纯资源解析，不需要 Android 运行时）。
+ *
+ * 口径来源：docs/phone-widget-plan.md §7.10 / 附录 D。
+ */
+class WidgetLayoutGateTest {
+    private val layouts = listOf(
+        "widget_music_2x2.xml",
+        "widget_remote_4x2.xml",
+        "widget_music_4x4.xml",
+    )
+
+    private fun repoFile(path: String): File =
+        File(path).let { if (it.isFile) it else File("../$path") }
+
+    private fun text(path: String): String {
+        val file = repoFile(path)
+        assertTrue("missing ${file.path}", file.isFile)
+        return file.readText()
+    }
+
+    private fun rootTag(xml: String): String {
+        val body = if (xml.trimStart().startsWith("<?xml")) xml.substringAfter("?>") else xml
+        return body.substringBefore(">")
+    }
+
+    private fun colors(resDir: String): Map<String, String> {
+        val xml = text("app/src/main/res/$resDir/colors_widget.xml")
+        return Regex("<color\\s+name=\"([^\"]+)\"\\s*>([^<]+)</color>")
+            .findAll(xml)
+            .associate { it.groupValues[1] to it.groupValues[2].trim() }
+    }
+
+    private fun dimens(path: String): Map<String, String> {
+        val xml = text(path)
+        return Regex("<dimen\\s+name=\"([^\"]+)\"\\s*>([^<]+)</dimen>")
+            .findAll(xml)
+            .associate { it.groupValues[1] to it.groupValues[2].trim() }
+    }
+
+    @Test
+    fun `widget layouts use framework background id and match parent root`() {
+        for (name in layouts) {
+            val xml = text("app/src/main/res/layout/$name")
+            val root = rootTag(xml)
+
+            assertTrue("$name root missing @android:id/background", root.contains("android:id=\"@android:id/background\""))
+            assertTrue("$name root width", root.contains("android:layout_width=\"match_parent\""))
+            assertTrue("$name root height", root.contains("android:layout_height=\"match_parent\""))
+            assertTrue("$name missing clipToOutline", xml.contains("android:clipToOutline=\"true\""))
+            assertTrue(
+                "$name missing app_widget_background",
+                xml.contains("android:background=\"@drawable/app_widget_background\""),
+            )
+        }
+    }
+
+    @Test
+    fun `widget layouts contain no hardcoded colors and no platform media icons`() {
+        for (name in layouts) {
+            val xml = text("app/src/main/res/layout/$name")
+
+            assertFalse("$name has a literal hex color", Regex("#[0-9A-Fa-f]{3,8}").containsMatchIn(xml))
+            assertFalse("$name uses @android:drawable/ic_media", xml.contains("@android:drawable/ic_media"))
+            assertFalse("$name uses btn_star_big", xml.contains("btn_star_big"))
+        }
+    }
+
+    @Test
+    fun `2x2 layout exposes the collapsible cover area`() {
+        val xml = text("app/src/main/res/layout/widget_music_2x2.xml")
+
+        assertTrue("2x2 missing widget22_cover_area", xml.contains("@+id/widget22_cover_area"))
+    }
+
+    @Test
+    fun `widget background drawables reference dimen and color resources`() {
+        val background = text("app/src/main/res/drawable/app_widget_background.xml")
+        assertTrue("app_widget_background missing widget_radius", background.contains("@dimen/widget_radius"))
+        assertTrue("app_widget_background missing widget_surface1", background.contains("@color/widget_surface1"))
+
+        val cover = text("app/src/main/res/drawable/bg_widget_cover.xml")
+        assertTrue("bg_widget_cover missing widget_inner_radius", cover.contains("@dimen/widget_inner_radius"))
+        assertTrue("bg_widget_cover missing widget_surface2", cover.contains("@color/widget_surface2"))
+        assertTrue("bg_widget_cover missing widget_hairline", cover.contains("@color/widget_hairline"))
+        assertTrue("bg_widget_cover missing 1dp stroke", cover.contains("android:width=\"1dp\""))
+    }
+
+    @Test
+    fun `day and night widget color tables expose the same widget prefixed keys`() {
+        val light = colors("values")
+        val dark = colors("values-night")
+
+        assertTrue("values colors_widget has no colors", light.isNotEmpty())
+        assertEquals("day and night color keys diverge", light.keys, dark.keys)
+        (light.keys + dark.keys).forEach {
+            assertTrue("color $it is not widget_ prefixed", it.startsWith("widget_"))
+        }
+        assertNotEquals(
+            "widget_surface1 must differ between day and night",
+            light["widget_surface1"],
+            dark["widget_surface1"],
+        )
+        assertEquals("#FFFFFF", light["widget_surface1"])
+    }
+
+    @Test
+    fun `widget radius dimens fall back to fixed dp before API 31`() {
+        val base = dimens("app/src/main/res/values/dimens_widget.xml")
+        assertEquals("16dp", base["widget_radius"])
+        assertEquals("8dp", base["widget_inner_radius"])
+
+        val v31 = dimens("app/src/main/res/values-v31/dimens_widget.xml")
+        assertEquals("@android:dimen/system_app_widget_background_radius", v31["widget_radius"])
+        assertEquals("@android:dimen/system_app_widget_inner_radius", v31["widget_inner_radius"])
+    }
+}

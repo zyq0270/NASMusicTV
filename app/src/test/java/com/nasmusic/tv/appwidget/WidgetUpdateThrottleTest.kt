@@ -56,4 +56,77 @@ class WidgetUpdateThrottleTest {
         runCurrent()
         assertEquals(1, updates.get())
     }
+
+    // ---- progress-only 路径（附录 E.8 / E.9 新增） ----
+
+    @Test
+    fun progressOnlyRequestRunsProgressUpdaterNotFullUpdater() = runTest {
+        var full = 0
+        var progress = 0
+        val throttle = WidgetUpdateThrottle(
+            null,
+            backgroundScope,
+            intervalMs = 800L,
+            progressUpdater = { progress++ },
+        ) { full++ }
+
+        throttle.requestProgressUpdate()
+        advanceTimeBy(800L)
+        runCurrent()
+
+        assertEquals(1, progress)
+        assertEquals(0, full)
+    }
+
+    @Test
+    fun fullRequestInTheSameWindowWinsOverProgress() = runTest {
+        var full = 0
+        var progress = 0
+        val throttle = WidgetUpdateThrottle(
+            null,
+            backgroundScope,
+            intervalMs = 800L,
+            progressUpdater = { progress++ },
+        ) { full++ }
+
+        throttle.requestProgressUpdate()
+        throttle.requestUpdate()
+        advanceTimeBy(800L)
+        runCurrent()
+
+        assertEquals(1, full)
+        assertEquals(0, progress)
+    }
+
+    @Test
+    fun fullRequestFirstAlsoWinsOverLaterProgressRequest() = runTest {
+        var full = 0
+        var progress = 0
+        val throttle = WidgetUpdateThrottle(
+            null,
+            backgroundScope,
+            intervalMs = 800L,
+            progressUpdater = { progress++ },
+        ) { full++ }
+
+        throttle.requestUpdate()
+        throttle.requestProgressUpdate()
+        advanceTimeBy(800L)
+        runCurrent()
+
+        assertEquals(1, full)
+        assertEquals(0, progress)
+    }
+
+    @Test
+    fun progressRequestWithoutProgressUpdaterIsANoOp() = runTest {
+        var full = 0
+        val throttle = WidgetUpdateThrottle(null, backgroundScope, intervalMs = 800L) { full++ }
+
+        throttle.requestProgressUpdate()
+        advanceTimeBy(800L)
+        runCurrent()
+
+        assertEquals(0, full)
+    }
 }

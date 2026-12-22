@@ -1,5 +1,7 @@
 package com.nasmusic.tv.player
 
+import android.content.Context
+import android.os.PowerManager
 import com.nasmusic.tv.NasMusicApp
 import com.nasmusic.tv.data.model.NetworkFavoriteItem
 import com.nasmusic.tv.data.model.PlayMode
@@ -37,7 +39,11 @@ class ExternalPlaybackController(
     private var playModeInitialized = false
     var onPlayModeChanged: ((PlayMode) -> Unit)? = null
 
-    private val widgetThrottle = com.nasmusic.tv.appwidget.WidgetUpdateThrottle(app, scope)
+    private val widgetThrottle = com.nasmusic.tv.appwidget.WidgetUpdateThrottle(
+        app,
+        scope,
+        progressUpdater = { com.nasmusic.tv.appwidget.RemotePlaybackWidget.updateProgressOnly(app) },
+    )
 
     init {
         scope.launch {
@@ -51,6 +57,17 @@ class ExternalPlaybackController(
             val favorites = runCatching { adapter.getFavorites() }.getOrNull() ?: return@launch
             _nasFavoriteIds.value = favorites.mapTo(mutableSetOf()) { it.id }
             nasFavoritesLoaded = true
+        }
+        scope.launch {
+            runCatching { com.nasmusic.tv.appwidget.MusicWidgetRenderer.refreshAnyWidget(app) }
+            val progressFlow = runCatching<StateFlow<Long>?> { app.playerManager.progress }
+                .getOrNull() ?: return@launch
+            progressFlow.collect {
+                // 每 tick 只读缓存标志（零 Binder IPC）：TV / 未放组件用户不产生额外开销，
+                // 之后才添加组件时由 onUpdate → noteWidgetPresent() 置位。
+                if (!com.nasmusic.tv.appwidget.MusicWidgetRenderer.anyWidgetPlacedCached()) return@collect
+                if (app.playerManager.isPlaying.value && isScreenInteractive()) requestWidgetProgressUpdate()
+            }
         }
     }
 
@@ -183,5 +200,12 @@ class ExternalPlaybackController(
 
     fun requestWidgetUpdate() {
         widgetThrottle.requestUpdate()
+    }
+
+    fun requestWidgetProgressUpdate() = widgetThrottle.requestProgressUpdate()
+
+    private fun isScreenInteractive(): Boolean {
+        val pm = app.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+        return pm.isInteractive
     }
 }

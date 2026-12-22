@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface1">#162032</color>
+    <color name="widget_surface2">#1E2D42</color>
+    <color name="widget_hairline">#3A4F6B</color>
+    <color name="widget_text_primary">#E8EDF5</color>
+    <color name="widget_text_secondary">#8899B0</color>
+    <color name="widget_primary">#2DD4BF</color>
+    <color name="widget_band">#F0162032</color>
+    <color name="widget_on_media_icon">#E8EDF5</color>
+    <color name="widget_primary_on_media">#2DD4BF</color>
+</resources>
