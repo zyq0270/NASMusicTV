@@ -1,8 +1,8 @@
 # NASMusicTV 手机桌面小组件开发方案（2×2 / 4×2 / 4×4）
 
-> **状态**：设计定稿（方案 + 可交互原型），**未实施**；本文件是施工依据，实施时按 §8 里程碑推进。
+> **状态**：设计定稿 + **已完成一轮全文复审（附录 G）**，可照文件开工；仍未实施，实施时按 §8 里程碑推进。
 > **目标版本**：**v2.40.5 / versionCode 245**（本轮为新增功能，落地**必须**升版本号；对齐方式见 §8.5；基线 v2.40.4 / 244）
-> **日期**：2026-12-22（同日按「原型风格对齐 v2.40 扁平化 FINAL-SPEC」修订：控件透明无底无框、主操作主色图标、容器 hairline、无阴影/无渐变、无处不缩放）
+> **日期**：2026-12-22　·　**三轮同日修订**：① 风格对齐 v2.40 扁平化 FINAL-SPEC；② 补到可开发级（§4.6 图标表 / §8.5 版本号 / 附录 D・E）；③ **全文复审（订正 14 项，逐条见附录 G）**
 > **代码基线**：`main` @ `75f4fed`（v2.40.4）
 > **配套原型**：`docs/phone-widgets/index.html`（浏览器直接打开，可切换规格 / 状态 / 主题 / 品牌 / 热区）
 > **范围**：Android **手机桌面**（`widgetCategory="home_screen"`）的标准 AppWidget（`RemoteViews`）；不含锁屏组件、负一屏专属卡片、平板专属布局、车机、电视。
@@ -152,10 +152,10 @@
 | `app/src/main/java/com/nasmusic/tv/appwidget/RemotePlaybackWidget.kt` | 只有 4×2：动作常量 6 个（`TOGGLE_PLAY / PREVIOUS / NEXT / TOGGLE_MODE / CYCLE_SLEEP_TIMER / TOGGLE_FAVORITE`）；`WidgetUpdateThrottle`（800ms，`@Synchronized`，最多一个在飞）；`updateAll()` 只认 `RemotePlaybackWidgetProvider` 的 ids |
 | `RemotePlaybackWidgetProvider.kt` | 唯一 receiver；`onReceive` 经 `ExternalPlaybackController.handleExternalAction` 后 `requestWidgetUpdate()`；manifest 中 `exported="false"`，只注册 `APPWIDGET_UPDATE` |
 | `WidgetState.kt` | `WidgetSnapshot(title, subtitle, isPlaying, isFavorite, playMode, hasQueue)`；纯函数 `snapshot(...)` |
-| `app/src/main/res/layout/widget_remote_4x2.xml` | 黑底 `LinearLayout`：标题、副标题、一行 6 个控件（上一首/播放/下一首/模式文字/定时/收藏）；系统图标（`@android:drawable/ic_media_*`） |
+| `app/src/main/res/layout/widget_remote_4x2.xml` | 黑底（`@android:color/black`）`LinearLayout`，根 padding 12dp：标题（16sp 粗）、副标题（`#B3FFFFFF`）、一行 6 个控件（上一首/播放/下一首/模式文字/定时/收藏，全 `layout_weight`，行高 48dp）；图标用系统资源 `@android:drawable/ic_media_previous/play/next`、`ic_lock_idle_alarm`（定时）、`btn_star_big_off`（收藏，**星形**）；文案色全是硬编码，没有 `values-night` |
 | `app/src/main/res/xml/remote_playback_widget_info.xml` | `minWidth=250dp, minHeight=110dp, targetCell 4×2, resizeMode=horizontal\|vertical, previewLayout, updatePeriodMillis=1800000` |
-| `ExternalPlaybackController` | 外部控制的单一状态源：`togglePlay / previous / next / togglePlayMode / cycleSleepTimer / toggleFavorite`；`requestWidgetUpdate()`；服务端收藏与网络收藏变更都会触发更新 |
-| `PlayerManager` | `playerState`（queue / currentIndex / currentSong）、`isPlaying`、`progress`、`duration`、`buffering`、`playerError`、`sleepTimer.state`（`SleepTimerController`）——新快照全部有现成来源 |
+| `ExternalPlaybackController`（187 行） | 外部控制的单一状态源：`togglePlay:82 / next:87 / previous:92 / togglePlayMode:74 / cycleSleepTimer:98 / toggleFavorite:127 / handleExternalAction:170 / requestWidgetUpdate:184`；`init` 里收集网络收藏（:43–48）并在变更时 `requestWidgetUpdate()`；`favoriteChanges: SharedFlow<Pair<Song,Boolean>>`（:34–35，`MainViewModel:1774` 订阅）是收藏的**单一真源**广播；收藏判定是 `isFavoriteSync(song)`（:120）——网络/本地歌走 `_networkFavoriteIds`、NAS 歌走 `_nasFavoriteIds`，**不能只看 NAS 一个集合** |
+| `PlayerManager` | `playerState`（queue / currentIndex / currentSong）:371、`isPlaying`:374、`progress`:388、`duration`:412、`buffering`:415、`playerError`:418、`sleepTimer`（`SleepTimerController`，`isRunning()` / `state`）:69；`progress` 由主线程 1s Handler 轮询驱动（:260–270，seek 期间不推）——新快照全部有现成来源 |
 | 测试（4 个） | `WidgetStateTest`、`WidgetUpdateThrottleTest`、`WidgetApi22Test`（Robolectric sdk=22 加载 4×2 布局）、`WidgetSecurityGateTest`（manifest + PendingIntent flags + throttle 接线 + 布局不含 EditText/WebView） |
 
 ### 3.2 问题清单（现状 → 影响 → 新方案怎么改）
@@ -163,14 +163,16 @@
 | # | 现状 | 影响 | 新方案 |
 |---|---|---|---|
 | P1 | 只有 4×2 一种规格 | 需求的三规格缺失；桌面空间小/大都没得选 | 新增 2×2、4×4 两个 provider；4×2 沿用现有 provider |
-| P2 | 布局写死 `@android:color/black`，没有浅色资源 | 浅色系统下与桌面割裂；小米深色缓存场景下也不被系统换色 | 颜色走 `values/` + `values-night/`，布局引用主题属性 / 形状 drawable |
+| P2 | 布局写死 `@android:color/black`，没有浅色资源 | 浅色系统下与桌面割裂；小米深色缓存场景下也不被系统换色 | 颜色走 `values/`（浅色兜底）+ `values-night/`（深色）；布局只引 `@color/widget_*` 与 shape drawable（不用 `?attr`，§7.3） |
 | P3 | 用系统图标（`ic_media_previous` 等），圆角/封面全无 | 不像 NASMusicTV；信息只有标题+副标题，没有封面 | 自带矢量图标（`drawable`），封面位图 + 浅色/深色统一 token |
 | P4 | 6 个控件挤在一行 48dp 里，其中「模式」是长名文字（「顺序播放」等）权重 1.4 | 在 4×6 / 5×6 网格、不同宽度下容易挤压/截断；触摸目标未按 44dp 约束 | 4×2 改三行分层：信息 / 进度 / 操作行；模式改图标（Repeat / RepeatOne / Shuffle，与播放页同款）；全面 44dp 起 |
-| P5 | 没有进度、时长、下一首预告、队列入口，也没有封面/收藏的加载态 | 4×4 没有足够内容差异；用户看不出「播到哪了」 | `WidgetSnapshot` 扩展 + 封面缓存 + 进度节流（§7.4–7.6） |
-| P6 | 整张卡片点了没反应（只能点按钮） | 用户无法从桌面进 App 的播放页；也算「可点区域无反馈」 | 整卡（按钮外）→ 打开 App 的正在播放页；按规格加队列入口 |
+| P5 | 空态下按钮语义不一致：`setEnabled(false)` 只加在 `widget_play/previous/next/favorite`，而 `widget_mode`（TextView）与 `widget_sleep` 照旧挂了 PendingIntent | 空态点「模式」会**静默改掉播放模式并写进默认偏好**；空态点「定时」会给「没在播」的状态**开一个 15 分钟定时**；而被 disable 的四个键点了完全无反馈 | 三规格统一：IDLE 不 disable、不隐藏，按钮照常显示（40% 透明）**全部路由到打开 App**（§5.6 / §6.2）；模式与定时的 PendingIntent 由渲染层按 `idle` 换成 `openIntent` |
+| P6 | 整张卡片点了没反应（只有 6 个控件可点） | 用户无法从桌面进 App 的播放页 / 队列页 | 整卡（按钮外）根 `@android:id/background` → 打开正在播放页；4×4 加队列入口 |
 | P7 | `resizeMode="horizontal\|vertical"`，可被用户拉伸成任意大小 | 三规格设计会被拉成 4×1、2×1 之类破版；vivo 要求禁缩放 | 三个 info 统一 `resizeMode="none"`，只保留三规格 |
 | P8 | `updatePeriodMillis=1800000`（30 分钟） | 对音乐组件没实际意义（状态靠事件更新），反而增加系统唤醒；vivo 要求 ≥12h | 改为 `43,200,000`（12h），只作兜底 |
 | P9 | 无「添加到桌面」引导 | 用户找不到组件（尤其小米主列表入口不同） | 设置页加入口说明（§2.3 D1），本方案不新增一键添加依赖 |
+| P10 | 无进度/时长/下一首预告/队列入口，也没有封面图与加载态 | 4×4 与普通通知栏没有信息差异；用户看不出「播到哪了」 | `WidgetSnapshot` 扩展 + 封面缓存 + 进度节流（§7.4–§7.6） |
+| P11 | `playerError` 是**只写不读**的状态流（源码注释明写「全仓没有任何 UI 消费」；`clearError()` 在 :2031 定义但**无任何调用者**） | 小组件不能直接拿它当「错误态」，否则一次失败后文案会长期挂在桌面上 | v1 **不渲染错误文案**（§5.6）；要真做错误态需先给 `PlayerManager` 加 `errorSongId` 或成功起播时 `clearError()`（U6） |
 
 ---
 
@@ -224,19 +226,23 @@
 | 4×4 歌手·专辑 | 12sp / 400（`FontSize.Caption`） | 1 | 居中，`textSecondary` |
 | 4×2 / 2×2 歌手 | 12sp / 400（`FontSize.Caption`） | 1 | `textSecondary`，超长省略 |
 | 时间（4×4） | 12sp / 400 + `tnum` | 1 | `m:ss`，左右两端，`textSecondary` |
-| 下一首预告（4×4） | 12sp / 400（`FontSize.Caption`） | 1 | `下一首：xxx`，超长省略，`textSecondary` |
+| 下一首预告（4×4） | 12sp / 400（`FontSize.Caption`） | 1 | `下一首：xxx`，歌名截 8 字 + `…`（§4.3 截断规则），再超长走省略，`textSecondary` |
 | 模式 | 无文字（图标） | — | Repeat / RepeatOne / Shuffle（与播放页 T1 同款）；完整模式名只走 `contentDescription` |
 
 - **字号档数**：一屏最多 3 个字号档 17 / 14 / 12（FINAL-SPEC §2.4）；2×2 只用 14 / 12 两档。层级优先用字重 / 颜色，其次字号。
-- **截断**：全部 `maxLines=1`、`ellipsize=end`；`WidgetState.snapshot` 保留原文，交给 `TextView` 省略（沿用现有测试「长元数据原样保留」的口径）。
-- **大字体保护**：RemoteViews 的 TextView 会跟随系统 `fontScale`。整行高度固定，200% 时可能裁切 → 渲染时读取 `Configuration.fontScale`，用 `setTextViewTextSize(R.id.x, TypedValue.COMPLEX_UNIT_PX, 基础sp × min(fontScale, 1.25) × density)` 钳住上限；超过 125% 的部分不再放大（取舍：确保三个规格在字体 200% 下不截断、不溢出，符合小米审核规范「调整字体大小后正常显示」）。这条在实现时用 Robolectric + 真机各确认一次。
-- 不直接使用 `dp` 当字号（那会彻底失去系统字体缩放，纯为省事，不符合可访问性方向；上限钳制是折中）。
+- **截断（与既有裁决对齐）**：主界面顶栏播放胶囊已有用户裁决——超长歌名**只取前 6 个字符 + `…`**（按 code point，不截半 emoji），实现是 `util/ShortTitleForCapsule.shortTitleForCapsule()`。小组件的歌名属于同类「单行标题位」，因此**复用同一实现**（落地时给它加一个 `maxChars` 重载，默认值仍是 6，⛔ 不改顶栏现有行为）：
+  - `2×2`：`shortTitleForCapsule(title, 6)`（可用宽最窄，与顶栏同值）；
+  - `4×2` / `4×4`：`shortTitleForCapsule(title, 12)`（可用宽 ~180/210dp，12sp/17sp 下约能容 10–13 个汉字）；
+  - `TextView` 仍保留 `maxLines=1 + ellipsize=end` 作为字体放大后的第二道保险（先截字，再省略）；歌手·专辑、下一首预告同规则（副标题 12 字）。
+  - 放宽到 12 字是对「5–6 字」裁决的**外推**（裁决原文只针对顶栏胶囊），已列 §9.5 U7 待所有者确认；不确认则三规格统一回到 6 字。
+- **大字体保护**：RemoteViews 的 TextView 会跟随宿主 `Configuration.fontScale`。整行高度固定，200% 时会裁切 → 渲染时读宿主 `resources.configuration.fontScale`，用 `setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, sp × min(fontScale, 1.25f) × density)` 钳住上限（`setTextViewTextSize` 是 API 31+；API ≤30 无法逐视图改字号，只能靠单行省略兑底）。取舍：保证三个规格在字体 200% 下不溢出，符合小米审核规范「调整字体大小后正常显示」；钳制系数与截断长度都集中在 `WidgetType.kt`（附录 E.10），实现时用 Robolectric + 真机各确认一次（V7）。
+- 不直接把布局字号写成 `dp`（那会彻底失去系统字体缩放，不符合可访问性方向；上限钳制是折中）。
 
 ### 4.4 尺寸、圆角与触摸目标
 
 - **单位口径**：小组件是**物理 dp**（`RemoteViews` 直接按 Android dp 排），**不参与** App 内 Compose 的 `PHONE_UI_SCALE = 0.82`。因此 44dp 就是真 44dp，不需要像 Compose 竖屏那样抬到 56dp（见 `docs/conventions-adaptive-ui.md` §6）。
-- **内边距**：4×2 / 4×4 卡片统一 `widget_padding = 12dp`（一个 dimen 控制）；2×2 是封面铺满式，浮动控件贴边 4–6dp（例外，由宿主圆角裁切，真机 V3 目视确认不被裁到按钮）。小米 1080p 的 42px 安全区按 3x / 2.75x 密度换算约 14–15dp，比 12dp 大 2–3dp；落地时以真机 V3 的目视结果为准，需要时只把这一个 dimen 改到 14dp（结构不用动：4×2 操作行 5×46 + 4×6 间距 = 254dp，仍小于 300 − 2×14 = 272dp）。
-- **容器与圆角**：根布局背景用圆角 shape（`surface1` + hairline）；API 31+ 半径取 `@android:dimen/system_app_widget_background_radius`（系统值 ≤28dp），API ≤30 回退 16dp；根布局 `clipToOutline="true"` 让封面也被裁进圆角。卡片内封面/按钮容器圆角 8dp（`FlatShape.sm`）。**卡片不加阴影、发光、渐变**（`Theme.kt` 里没有 shadow token —— 扁平化 §2.7 第 7 条）。小米 1080p 55px≈18dp、荣耀宿主裁 16dp 都落在系统半径与 16dp 回退附近，不会出现「圆角套圆角」的错位。
+- **内边距**：4×2 根 padding `10/9/10/7`（左/上/右/下）、4×4 根 padding `12/12/12/9`、**2×2 不设根 padding**（封面区贴边、信息带自 padding）。小米 1080p 的 42px 安全区按 3x / 2.75x 密度换算约 14–15dp，比 10–12dp 大 2–5dp；落地时以真机 V3 的目视结果为准，需要时只改这几个 padding 值（结构不用动：4×2 操作行 5×46 + 4×6 间距 = 254dp，仍小于 300 − 2×14 = 272dp）。
+- **容器与圆角**：根背景是一个 shape（`surface1` + 1px hairline + `@dimen/widget_radius`），根布局 `clipToOutline="true"` 让封面也被裁进圆角。半径**用 dimen 资源分层**，不用 `?attr`：`values/dimens_widget.xml` = `16dp`，`values-v31/dimens_widget.xml` = `@android:dimen/system_app_widget_background_radius`（系统值 ≤28dp）——因为 `RemoteViews` 是用**宿主（桌面）的 Context** inflate 的，`?attr/appWidgetRadius` 只有在布局根挂了 `android:theme="@style/Theme.NasWidget"` 时才解析得到，否则宿主主题里查不到该属性 ⇒ 半径拿不到（见 §7.3 说明与两种写法对比）。卡片内封面/按钮容器圆角 8dp（`FlatShape.sm`，同样走 `@dimen/widget_inner_radius`）。**卡片不加阴影、发光、渐变**（`Theme.kt` 里没有 shadow token —— 扁平化 §2.7 第 7 条）。小米 1080p 55px≈18dp、荣耀宿主裁 16dp 都落在系统半径与 16dp 回退附近，不会出现「圆角套圆角」的错位。
 - **触摸目标**：主键 56dp（2×2）/ 46dp（4×2，底部行高 46）/ 58dp（4×4）；次级 44–46dp；4×4 底部三件也统一 44dp 高。按钮一律透明底、无框（控件纯扁平）；按压反馈为内容色/透明度 150ms、**不缩放**；RemoteViews 端没有 150ms 动画，用 `selectableItemBackground` 的系统 ripple 作为等价按压反馈（只作按压态，不是默认底色）；禁用 40% 透明。
 - **封面圆角**：封面容器用圆角 8dp drawable + `clipToOutline="true"`（API 21+ 可用）+ 1px `hairline`；不把圆角烤进位图 —— 圆角随尺寸/主题统一，且省一次像素处理。
 
@@ -244,7 +250,7 @@
 
 | 类别 | 调整 | 理由 |
 |---|---|---|
-| 界面 | 2×2 做成「封面铺满 + 信息带」而非「封面缩略图 + 文字块」 | 两格宽只有约 120–160dp，缩略图 + 文字会把内容压到 4–5 个字；铺满是 2×2 唯一能保住「封面 + 歌名」的方案 |
+| 界面 | 2×2 做成「封面区铺满宽度（`weight=1`）+ 底部信息带」，而不是「封面缩略图 + 文字块」 | 两格宽只有约 120–160dp，缩略图 + 文字会把歌名压到 4–5 个字；封面铺宽是 2×2 唯一能同时保住「封面 + 歌名 + 两个键」的排法（短高时按 §5.3 降级） |
 | 界面 | 4×2 从「标题 + 副标题 + 一行 6 键」改三行（信息 / 进度 / 操作）；封面 1px hairline | 现有 6 键一行是挤压型布局；分成三层后每个热区 ≥44dp，模式/收藏各有位置 |
 | 界面 | 4×2/4×4 收藏移到信息区右上角 | 底部操作行有 5 个元素，收藏再挤进去会超宽；收藏是「对当前歌」的动作，放右上与歌名同一视觉块更合理 |
 | 界面 | 模式从长名（「顺序播放」）改为**图标**（Repeat / RepeatOne / Shuffle，与播放页 T1 同款） | 扁平化「操作按钮图标化」（v1.5 裁决）；各语言文案长度不一，图标不挑长度；完整模式名由 `contentDescription` 播报；4×2 操作行五个热区等宽 46dp 更整齐 |
@@ -308,7 +314,7 @@ App 的播放控制 / 收藏 / 队列都是 Compose Material Icons Filled（`and
 |---|---|---|---|---|
 | 播放 / 暂停 | ✓ | ✓ | ✓ | 每个规格的主操作：主色图标（无实底） |
 | 下一首 | ✓ | ✓ | ✓ | 无队列时 → 打开 App |
-| 上一首 | — | ✓ | ✓ | 2×2 宽度放不下 3 个 44dp 热区 |
+| 上一首 | — | ✓ | ✓ | 2×2 操作行只有 100–140dp 宽：两个键（56+4+44）已到极限，第三个 44dp 会挤掉文案区 |
 | 收藏 / 取消收藏 | ✓ | ✓ | ✓ | 心形（♡ / ♥）；乐观更新 + 失败回滚（§6.6） |
 | 播放模式（顺序 → 单曲 → 循环 → 随机） | — | ✓ | ✓ | 沿用 `PlayMode.entries` 循环顺序；图标（Repeat / RepeatOne / Shuffle），完整模式名走 `contentDescription` |
 | 定时关闭（开 15 分钟 / 再点取消） | — | ✓ | ✓ | 与 `cycleSleepTimer()` 同语义 |
@@ -316,7 +322,7 @@ App 的播放控制 / 收藏 / 队列都是 Compose Material Icons Filled（`and
 | 下一首预告 | — | — | ✓ | 只读文本，点击落在整卡（打开播放页） |
 | 队列入口 | — | — | ✓ | 打开 App 的播放队列页 |
 | 点整卡（按钮外）→ 打开正在播放页 | ✓ | ✓ | ✓ | 无歌曲时打开首页 |
-| 内容 | 封面铺满 + 歌名 + 歌手 | 封面 56 + 歌名 + 歌手·专辑 + 进度 | 大封面 + 歌名 + 歌手·专辑 + 进度 + 时间 + 下一首 | |
+| 内容 | 封面区 + 信息带（歌名 / 歌手 + 两键） | 封面 56 + 歌名 + 歌手·专辑 + 进度 | 大封面 + 歌名 + 歌手·专辑 + 进度 + 时间 + 下一首 + 队列 | |
 
 ### 5.3 2×2 · 封面卡
 
@@ -342,7 +348,18 @@ App 的播放控制 / 收藏 / 队列都是 Compose Material Icons Filled（`and
 | 操作行 | 信息带内下方，高 56dp、横向居中：播放/暂停 56×56 + 下一首 44×44（间距 4dp）；**透明底、主色图标 24dp**（无实底圆、无描边） | A1 / A2 |
 | 下一首 | 44×44（在操作行内，播放键右侧）；次级图标 20dp（`textSecondary`） | A2 |
 
-**为什么这么排**：根布局是纵向 `LinearLayout`（封面 `weight=1` + 信息带 `wrap_content`），实现时不需要任何百分比高度或绝对定位；三个热区天然不重叠，120dp 最窄宽度下 `56 + 4 + 44 = 104` 也放得下。信息带用 `surface1` 94% 的纯色而不是渐变：与容器 token 一致，且浅色主题可以用深色文字 + 深青主色，不用在浅色系统里硬压黑底。⚠️ `minHeight = 120dp` 的极端矮卡片下封面区会被压到约 24dp（仅作记录，真机 V1 若常见，再把 U5 的 2×2 `minHeight` 提到 140dp）。
+**为什么这么排**：根布局是纵向 `LinearLayout`（封面 `weight=1` + 信息带 `wrap_content`），实现时不需要任何百分比高度或绝对定位；三个热区天然不重叠，120dp 最窄宽度下 `56 + 4 + 44 = 104` 也放得下。信息带用 `surface1` 94% 的纯色而不是渐变：与容器 token 一致，且浅色主题可以用深色文字 + 深青主色，不用在浅色系统里硬压黑底。
+
+**高度预算（为什么必须预留降级开关）**：`minHeight` 只是占格下界，真实卡高由桌面格高决定，信息带固定吃掉 ≈ 96dp（文字 2 行 ≈ 38dp + 操作行 56dp + padding 2dp）：
+
+| 桌面 | 2×2 预估实高 | 封面区剩下 |
+|---|---|---|
+| 小米 1080p（格高 80dp） | ≈ 160dp | ≈ 64dp ✓ |
+| 小米 2K | ≈ 180–200dp | ≈ 84–104dp ✓ |
+| Pixel Launcher（官方估算） | ≈ 220dp | ≈ 124dp ✓ |
+| 最小合规卡片（vivo 推荐 120dp） | ≈ 120dp | **≈ 24dp ✗** |
+
+⇒ **硬规则（已写进附录 D.5 / E.5）**：渲染 2×2 时读该 `appWidgetId` 的 `OPTION_APPWIDGET_MAX_HEIGHT`（px→dp）；**< 150dp 时 `coverCompact=true`**，把封面区 `GONE`，整卡变成「信息带顶到底」（文字 + 两键），保证不出现 24dp 的封面碎片。该开关只影响 2×2，不破布局结构；真机 V1 记录各家实际高度（非把 `minHeight` 抬到 140dp——那会在格高 ≈ 60dp 的桌面上算成 3 行，反而错占格）。
 
 ### 5.4 4×2 · 遥控横卡
 
@@ -397,13 +414,14 @@ App 的播放控制 / 收藏 / 队列都是 Compose Material Icons Filled（`and
 
 | 状态 | 触发 | 显示 |
 |---|---|---|
-| **IDLE（未播放）** | 冷启动、队列清空、停止播放 | 占位封面（`surface2` + ♪）；标题「还没有在播放的歌」；副标题「打开 NASMusicTV 选一首歌吧」；进度 0、时间 0:00；下一首「—」；所有按钮**仍然可点** → 打开 App（次级按钮透明 40%、收藏不显示实心）；2×2 保留主键（显示 ▶ 主色图标，点击 → 打开 App） |
-| **PLAYING** | 正在播放 | 主键显示暂停图标；进度每秒推进；4×4 已播时间推进；定时生效时定时图标变主色 |
-| **PAUSED** | 暂停 | 主键显示播放图标；进度停止；其余不变 |
-| **LOADING（加载中）** | 网络歌曲取链 / 缓冲 | 标题正常；副标题「正在加载…」；主键保持可点（可暂时暂停）；进度不变 |
-| **ERROR（播放失败）** | `playerError` 非空 | 副标题「播放失败 · 轻触打开 App 重试」；点卡片打开 App（不弹 Toast） |
+| **IDLE（未播放）** | 冷启动、队列清空、停止播放 | 占位封面（`surface2` + ♪）；标题「还没有在播放的歌」；副标题「打开 NASMusicTV 选一首歌吧」；进度 0、时间 0:00；下一首「—」；**所有按钮仍显示、仍可点**（不 `setEnabled(false)`、不隐藏，避免热区跳动）→ 统一打开 App；次级图标 40% 透明，主键显示 ▶（`textSecondary` 而非主色，因为此时不可播） |
+| **PLAYING** | 正在播放 | 主键显示暂停图标（主色）；进度每秒推进；4×4 已播时间推进；定时生效时定时图标变主色 |
+| **PAUSED** | 暂停 | 主键显示播放图标（主色）；进度停止；其余不变 |
+| **LOADING（加载中）** | 网络歌曲取链 / 缓冲 / 断网冻结（`PlayerManager.buffering`，:926 会置 true） | 标题正常；副标题「正在加载…」；主键保持可点（可暂停）；进度不变 |
+| **ERROR** | ⛔ **v1 不渲染**（见下） | 不新增错误文案；一次播放失败后，`PlayerManager` 会自动降级 / 跳下一首，小组件随之刷成新歌曲；只有 LOADING 态会被看到。原因与接入条件见下方与 P11 / U6 |
 
 - 文案统一走字符串资源（中 / 英，见附录 B）；`WidgetState` 输出 null 时由渲染层填占位串，沿用现有「blank artist/album → null subtitle」口径。
+- **为什么 v1 不用 `playerError` 做错误态**（2026-12-22 读码结论，别再当现成信号用）：`PlayerManager._playerError` 只在 :766 / :780 / :828 置值，清值只在断网冻结分支（:926）；`clearError()`（:2031）**全仓无调用者**；源码注释（:784 附近）明写「`playerError` 这个 StateFlow 全仓没有任何 UI 消费」。⇒ 它是一个**粘滞、不带歌曲归属**的流，直接当错误态会让桌面长期挂在「播放失败」上。快照仍保留 `hasError` 字段（不参与副标题判定），接入条件记入 U6。
 - 未连接 NAS / 未登录：小组件不区分——没有当前歌就是 IDLE；有当前歌（本地/缓存）照常显示。
 
 ### 5.7 深色 / 浅色差异
@@ -435,10 +453,10 @@ App 的播放控制 / 收藏 / 队列都是 Compose Material Icons Filled（`and
 
 | 规格 | 热区 | 尺寸（dp） | 行为 |
 |---|---|---|---|
-| 2×2 | 主键（中心） | 56×56 | A1 |
-| 2×2 | 下一首（右下） | 44×44 | A2 |
-| 2×2 | 收藏（右上） | 44×44 | A4 |
-| 2×2 | 其余（封面/文案/空白） | 整卡 | A7 |
+| 2×2 | 主键（操作行居中） | 56×56 | A1 |
+| 2×2 | 下一首（操作行、主键右侧） | 44×44 | A2 |
+| 2×2 | 收藏（封面区右上） | 44×44 | A4 |
+| 2×2 | 其余（封面 / 文案 / 空白） | 整卡 | A7 |
 | 4×2 | 播放（操作行中） | 46×46 | A1 |
 | 4×2 | 上一首 / 下一首 / 定时 | 46×44 | A3 / A2 / A6 |
 | 4×2 | 模式 | 46×44 | A5 |
@@ -451,7 +469,8 @@ App 的播放控制 / 收藏 / 队列都是 Compose Material Icons Filled（`and
 
 - **Android 实现**：整卡 root 设 `setOnClickPendingIntent(root, 打开 App)`；每个按钮各自 `setOnClickPendingIntent` 覆盖 root（子控件点击优先），与原型里「按钮优先、其他落 root」的模型一致。
 - 「点封面 / 歌名」与「点整卡」是同一个动作（A7），不单独拆 PendingIntent —— `RemoteViews` 的点击目标是「一个 View 一个 PendingIntent」，拆了反而多份广播/多份数据。
-- **禁止重叠热区**：所有按钮的矩形不得相交；按钮不压文字（2×2 文案右侧留 44dp 给下一首，4×2 文案右侧留 44dp 给收藏）。
+- **禁止重叠热区**：所有按钮的矩形不得相交；按钮不压文字（2×2 的主键与下一首同排、文案自成一行；4×2 文案右侧留 44dp 给收藏；4×4 底部行三件各 44dp）。
+- **空态（IDLE）不变热区形状**：上表每个按钮在 IDLE 下仍在原位、仍可点，只是行为从 A1–A6 换成 A7（打开 App）；不 `GONE`、不 `setEnabled(false)`（避免热区跳动与「点了没反应」，见 P5）。
 - 原型里的「显示点击热区」开关就是按本表叠加的虚线框与 `data-hz` 标注，可直接核对。
 
 ### 6.3 状态流转
@@ -522,7 +541,7 @@ App 的播放控制 / 收藏 / 队列都是 Compose Material Icons Filled（`and
 
 ### 6.7 无障碍（TalkBack）
 
-- 每个按钮 `contentDescription` 明确：`播放 / 暂停`（随状态变化）、`上一首`、`下一首`、`收藏`（`取消收藏`）、`播放模式：<完整模式名>`（顺序播放 / 单曲循环 / 列表循环 / 随机播放）、`定时关闭`（`取消定时关闭`）、`打开播放队列`；整卡 `contentDescription = "打开 NASMusicTV 正在播放：<歌名> - <歌手>"`。
+- 每个按钮 `contentDescription` 明确：`播放 / 暂停`（随状态变化）、`上一首`、`下一首`、`收藏`（`取消收藏`）、`播放模式：<完整模式名>`（顺序播放 / 单曲循环 / 列表循环 / 随机播放）、`定时关闭（点按开启 15 分钟）` / `定时关闭已开启（点按取消）`（即 `widget_sleep_off` / `widget_sleep_on`）、`打开播放队列`；整卡 `contentDescription = widget_cd_open_now`（「打开 NASMusicTV 正在播放：<歌名> – <歌手>」；IDLE 时用 `widget_open_playing`）。
 - TalkBack 的播报粒度：**每个交互单独播报**（信息展示 + 操作按钮型，小米设计规范示例的推荐口径）；装饰性封面/信息带/进度条不设可聚焦语义（`importantForAccessibility=no` / 不设置 contentDescription）。
 - 字号上限保护见 §4.3；颜色对比：深色文本 `#E8EDF5` on `#162032` ≈ 14:1，次文本 `#8899B0` on `#162032` ≈ 4.6:1；浅色 `#0F172A` on `#FFFFFF` ≈ 17:1，`#475569` on `#FFFFFF` ≈ 7:1；主色 on 卡片按所选浅色 `#0F766E` ≈ 5.2:1。全部 ≥ 4.5:1（正文）。2×2 信息带是 `surface1` 94%（浅色 = 白 94%，深色 = `#162032` 94%）：文字 / 图标直接复用对应主题的 `textPrimary / textSecondary / primary`，不再有「黑底白字」一套；封面为纯白时信息带内文字对比仍由 94% 容器色兑底（真机目视确认）。
 
@@ -564,13 +583,15 @@ ExternalPlaybackController.toggleFavorite() / setPlayMode() ...        └─►
 | `ui/MainActivity.kt`（+ 现有 `NavigationViewModel`） | 改 | 新增 `onNewIntent` + `consumeWidgetOpenIntent()`（`onCreate` 也在首帧前调用）：读 `EXTRA_WIDGET_OPEN` → `navVM.navigateTo(Screen.NowPlaying / Screen.Queue / Screen.Home)`；**现有源码没有 intent-extra 入口**（附录 E.7） |
 | `res/layout/widget_music_2x2.xml`、`widget_remote_4x2.xml`（重做）、`widget_music_4x4.xml` | 新增 / 改 | 三个布局（完整 XML 附录 D.5）：根 `@android:id/background`、`clipToOutline="true"`、`match_parent` + weight；不出现 `EditText` / `WebView` |
 | `res/xml/music_widget_2x2_info.xml`、`remote_playback_widget_info.xml`（改）、`music_widget_4x4_info.xml` | 新增 / 改 | 见 §7.3 属性；4×2 沿用既有文件名，只改属性 |
-| `res/values/attrs.xml`、`styles.xml`、`values-v31/styles.xml`、`drawable/app_widget_background.xml`、`drawable/bg_widget_cover.xml` | 新增 | 官方圆角主题模板 + 卡片/封面底衬；完整内容附录 D.2 |
+| `res/values/dimens_widget.xml`、`values-v31/dimens_widget.xml`、`drawable/app_widget_background.xml`、`drawable/bg_widget_cover.xml` | 新增 | 圆角半径（16dp / 系统值分层）+ 卡片/封面底衬；完整内容附录 D.2。进度条不另做 layer-list：用 `style=?android:attr/progressBarStyleHorizontal` + `progressTint / progressBackgroundTint`（API 21+，minSdk 22 可用） |
 | `res/values/colors_widget.xml`、`values-night/colors_widget.xml` | 新增 | 小组件颜色语义（§4.2），静态切换（附录 D.1） |
 | `res/drawable/widget_preview_{2x2,4x2,4x4}.png`（+ `drawable-night`） | 新增 | 直角预览图；`previewLayout` 可用时优先它，旧系统用 `previewImage` |
 | `res/drawable/ic_widget_{play,pause,prev,next,heart,heart_on,heart_media,heart_media_on,repeat,repeat_one,shuffle,timer,timer_on,queue,note}.xml` | 新增 | §4.6 / 附录 D.3 的 15 个矢量（路径与 App 当前图标一致；`fillColor` 引用 `@color/widget_*`；20dp / 24dp / 48dp） |
 | `AndroidManifest.xml` | 改 | 3 个 receiver：各自只有一个 `APPWIDGET_UPDATE` intent-filter + 各自 `android.appwidget.provider` meta-data，`exported="false"`；**不**加厂商 meta-data（附录 D.6） |
 | `res/values/strings.xml`、`values-en/strings.xml` | 改 | 新增文案（附录 B），中英同步 |
 | `app/src/test/java/com/nasmusic/tv/appwidget/*` | 改 / 新增 | 见 §7.10 / 附录 E.9 |
+| `app/src/main/java/com/nasmusic/tv/util/ShortTitleForCapsule.kt` | 改 | 加 `maxChars` 重载（默认值 6，**不改顶栏现有行为**），小组件按 §4.3 复用；电视/手机顶栏回归一次（§7.12） |
+| `app/src/main/java/com/nasmusic/tv/appwidget/WidgetType.kt` | 新增 | 字号/截断/钳制集中处（`sp()` / `clampTitle()` / `applyFontScale()`，附录 E.10）；避免字号散写到三个 bind 函数 |
 
 ### 7.2 Provider 拆分与老 4×2 的兼容迁移
 
@@ -599,40 +620,37 @@ ExternalPlaybackController.toggleFavorite() / setPlayMode() ...        └─►
     android:widgetCategory="home_screen" />
 ```
 
-**圆角背景（官方模板，直接沿用）**
+**圆角背景：用 dimen 分层，不用 `?attr`**
 
 ```xml
-<!-- values/attrs.xml -->
-<declare-styleable name="AppWidgetAttrs">
-    <attr name="appWidgetRadius" format="dimension" />
-    <attr name="appWidgetInnerRadius" format="dimension" />
-    <attr name="appWidgetPadding" format="dimension" />
-</declare-styleable>
+<!-- values/dimens_widget.xml -->
+<resources>
+    <dimen name="widget_radius">16dp</dimen>
+    <dimen name="widget_inner_radius">8dp</dimen>
+</resources>
+```
 
-<!-- values/styles.xml：低版本回退 -->
-<style name="Theme.NasWidget" parent="@android:style/Theme.DeviceDefault">
-    <item name="appWidgetRadius">16dp</item>
-    <item name="appWidgetInnerRadius">8dp</item>
-    <item name="appWidgetPadding">12dp</item>
-</style>
+```xml
+<!-- values-v31/dimens_widget.xml（仅 API 31+ 生效） -->
+<resources>
+    <dimen name="widget_radius">@android:dimen/system_app_widget_background_radius</dimen>
+    <dimen name="widget_inner_radius">@android:dimen/system_app_widget_inner_radius</dimen>
+</resources>
+```
 
-<!-- values-v31/styles.xml：跟系统半径 -->
-<style name="Theme.NasWidget" parent="@android:style/Theme.DeviceDefault.DayNight">
-    <item name="appWidgetRadius">@android:dimen/system_app_widget_background_radius</item>
-    <item name="appWidgetInnerRadius">@android:dimen/system_app_widget_inner_radius</item>
-    <item name="appWidgetPadding">12dp</item>
-</style>
-
+```xml
 <!-- drawable/app_widget_background.xml -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <corners android:radius="?attr/appWidgetRadius" />
+    <corners android:radius="@dimen/widget_radius" />
     <solid android:color="@color/widget_surface1" />
 </shape>
 ```
 
-根布局（每个 layout 都）：`android:id="@android:id/background"`、`android:background="@drawable/app_widget_background"`、`android:clipToOutline="true"`、`layout_width/height="match_parent"`。`@android:id/background` 同时满足小米小部件技术规范的硬要求（系统靠它找根布局裁圆角）。根 padding 写在各 layout（4×2 = 10/9/10/7，4×4 = 12/12/12/9，2×2 不设根 padding），不再统一 `@dimen/widget_padding`（主题里的 `appWidgetPadding` 仅作为官方模板保留、布局不引用）。完整 3 个 layout XML 与内容尺寸见附录 D.5。
+> ⚠️ **为什么不用官方 Glance 文档里的 `?attr/appWidgetRadius`**：`RemoteViews` 是用宿主（桌面）的 Context inflate 的。若走 `?attr`，必须在每个 layout 根手动挂上 `android:theme="@style/Theme.NasWidget"`，并在 `values` / `values-v31` 里定义该主题与 attr；漏挂（或宿主主题链不含该 attr）就造成半径解析失败 → 卡片变直角 / 圆角处露白底。dimen 分层不依赖主题，minSdk 22 与 API 31+ 各取一份值，是最小风险写法。两种写法的实际差异记入真机 V3（小米 / 荣耀宿主圆角目视）。
 
-- **API 22 兼容**：`targetCellWidth/Height`、`previewLayout`、`maxResize*` 是 API 31 属性，放在基础 `res/xml/` 里低版本只是忽略（与现有做法一致）；`clipToOutline`、`system_app_widget_*` dimen 只出现在 v21/v31 路径。`RemoteViews.setImageViewBitmap`、`setProgressBar` 等旧 API 均可用。现有 `WidgetApi22Test` 用 Robolectric `sdk=22` 加载布局，扩展为三个布局各跑一次。
+根布局（每个 layout 都）：`android:id="@android:id/background"`、`android:background="@drawable/app_widget_background"`、`android:clipToOutline="true"`、`layout_width/height="match_parent"`。`@android:id/background` 同时满足小米小部件技术规范的硬要求（系统靠它找根布局裁圆角）。根 padding 写在各 layout（4×2 = `10/9/10/7`，4×4 = `12/12/12/9`，2×2 不设根 padding）；**不用 `?attr/appWidgetPadding`**（同理：宿主主题里查不到该 attr，且它会把内容往里推、干扰安全区估算）。完整 3 个 layout XML 与内容尺寸见附录 D.5。
+
+- **API 22 兼容**：`targetCellWidth/Height`、`previewLayout`、`maxResize*` 是 API 31 属性，放在基础 `res/xml/` 里低版本只是忽略（与现有做法一致）；`clipToOutline`、`system_app_widget_*` dimen 只出现在 v21/v31 路径；`@dimen/widget_radius` 在 `values-v31` 才引用系统 dimen（否则 API ≤30 编译期就找不到）。`RemoteViews.setImageViewBitmap`、`setProgressBar`、`setContentDescription`（API 15+）、`setInt("setImageAlpha")`（API 16+）均可用；`setTextViewTextSize` 是 **API 31+**（附录 E.10 已做版本门）。现有 `WidgetApi22Test` 用 Robolectric `sdk=22` 加载布局，扩展为三个布局各跑一次。
 - **不写死像素 / 不写固定宽高**：除了封面宽（4×2 56dp / 4×4 112dp）、固定按钮热区（44/46/56/58）与文字行高外，文案、间距用 weight / match_parent；根固定 `match_parent`（vivo 规范也要求）。逐项尺寸以附录 D.5 为准。
 - **背景不用整张图片**：纯色 shape + 圆角（vivo 规范要求，避免拉伸失真）；封面本身是 `ImageView` 的位图，不是背景。
 
@@ -677,13 +695,14 @@ data class WidgetSnapshot(
 2. **进度更新**（新增）：在 `ExternalPlaybackController.init` 的 `scope` 里收集 `playerManager.progress`：
    ```kotlin
    scope.launch {
+       if (!MusicWidgetRenderer.hasAnyWidget(app)) return@launch   // 没放组件 ⇒ 不建收集器（§7.12，TV 零开销）
        app.playerManager.progress.collect {
            val playing = app.playerManager.isPlaying.value
-           if (playing && isScreenInteractive(app)) requestWidgetUpdate(progressOnly = true)
+           if (playing && isScreenInteractive(app)) requestWidgetProgressUpdate()
        }
    }
    ```
-   `progressOnly` 让渲染器只更新 `S4x2` / `S4x4` 的 ids（2×2 无进度字段）。`isScreenInteractive` 用 `PowerManager.isInteractive`（API 20+，无需权限；minSdk 22 安全）。
+   `progressOnly` 让渲染器只更新 `S4x2` / `S4x4`（2×2 无进度字段，实现见附录 E.8）；`hasAnyWidget` 见附录 E.5。`isScreenInteractive` 用 `PowerManager.isInteractive`（API 20+，无需权限；minSdk 22 安全）。
    - 暂停 / 播完时 `isPlaying` 变 false，之后的 progress 不再触发；`togglePlay` 本身会触发一次全量更新把暂停图标刷下去。
 3. **onUpdate / onAppWidgetOptionsChanged**：`BaseMusicWidgetProvider.onUpdate` 直接调用渲染器（不经过 800ms 节流—— 首次添加/系统恢复应当立即显示）；`onAppWidgetOptionsChanged` 只重渲染当前 id。
 4. **节流器**：`WidgetUpdateThrottle` 现有实现（`@Synchronized`、最多一个在飞、完成后清位、并发 20 次合并为 1 次）继续使用；**不要**为进度另起第二个定时器（会绕过节流）。
@@ -694,7 +713,7 @@ data class WidgetSnapshot(
 - **动作常量不变**：`ACTION_TOGGLE_PLAY` 等 6 个继续由 `RemotePlaybackWidget` 定义并保留原名（`ExternalPlaybackController.handleExternalAction(action)` 现在就是按这些常量分派；外部路径引用它们）。三个 provider 的按钮共用这些常量，**不新增重复动作**。
 - **PendingIntent 工厂**（抽到 `MusicWidgetRenderer.action(context, action)`）：
   ```kotlin
-  val intent = Intent(context, BaseMusicWidgetProvider::class.java).apply { this.action = action }
+  val intent = Intent(context, size.providerClass).apply { this.action = action }  // 每个规格指向自己的 provider
   var flags = PendingIntent.FLAG_UPDATE_CURRENT
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags = flags or PendingIntent.FLAG_IMMUTABLE
   PendingIntent.getBroadcast(context, action.hashCode(), intent, flags)
@@ -720,7 +739,7 @@ data class WidgetSnapshot(
 - 设计：
   1. 优先走现有 `handleExternalAction`；如果 `PlayerManager` 有可用的 player（已存在会话），它就能直接 pause/next/prev。
   2. **播放（从暂停/停止起播）** 可能需要启动前台服务（`PlaybackService`）。Android 12+ 对「后台启动前台服务」有限制；小组件点击是否能作为豁免、以及各家 ROM 是否放行，**未验证**。
-  3. 兜底：动作处理类入口在 300ms 内拿不到可播会话时，改发「打开 App 到正在播放页」的 Activity PendingIntent（由渲染层在生成时放一个备用 PendingIntent？`RemoteViews` 一个 View 只能一个 click PendingIntent，所以不能同时挂两个）。更稳妥的实现是：`onReceive` 里先尝试 `handleExternalAction`，操作后看是否成功；失败则用 `context.startActivity` 带 extra 打开 App（注意后台启动 Activity 的限制在用户点小组件的行为下通常允许，但同样要真机确认）。
+  3. 兜底（**不用 `startActivity` 从后台拉界面**）：`RemoteViews` 一个 View 只能挂一个 click PendingIntent，所以上面不能做「先试播放、不行再打开」。实现口径：① 按钮照旧挂动作广播；② `handleExternalAction` 里发现无可播会话（`player == null` 且起播需启动 `PlaybackService` 而 `ForegroundServiceStartNotAllowedException` 抛出）时，**捕获后发一条系统通知**（沿用现有通知渠道），内容「点按继续播放」+ `PendingIntent.getActivity` 打开正在播放页；③ 通知本身不受后台启动限制。小组件不依赖 `startActivity` 从后台拉起（Android 10+ 普遍禁止，小组件点击不等于应用在前台）。
 - 这条**必须在 V5 真机核验**：小米手机（含 MIUI 省电限制）、ColorOS 各测「杀进程 → 桌面点播放 / 下一首 / 收藏」。核验前文档与实现都不宣称「能起播」。
 - 不引入 `WorkManager` 常驻任务；不请求 `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM` 等权限；不申请新的 manifest 权限。
 
@@ -734,10 +753,11 @@ data class WidgetSnapshot(
 |---|---|---|
 | `WidgetStateTest` | 扩展 | 新增字段的纯函数用例：`progressPermille` 边界（0 / 50% / 满 / dur=0 / pos 越界）、`nextTitle`（单曲队列、循环取首、空队列 null）、`modeIconKey` 四个枚举（SEQUENTIAL / REPEAT_ALL 同 `repeat`，REPEAT_ONE、SHUFFLE 各归其位）、`isLoading/hasError/sleepTimerActive` 独立组合；保留现有 5 条（空态、长元数据原样、blank subtitle、部分 metadata、播放/收藏独立） |
 | `WidgetUpdateThrottleTest` | 不改 | 仍保证 800ms 内并发只发 1 次 |
-| `WidgetApi22Test` | 扩展 | Robolectric `sdk=22` 分别 inflate `widget_music_2x2 / widget_remote_4x2 / widget_music_4x4`；逐个断言按钮 `setEnabled` 路径（空态统一 `open`）与文字占位；**不出现崩溃**即视为 API 22 布局兼容底线 |
+| `WidgetApi22Test` | 扩展 | Robolectric `sdk=22` 分别 inflate `widget_music_2x2 / widget_remote_4x2 / widget_music_4x4`；逐个断言**空态不隐藏 / 不 disable 按钮**（统一 `openIntent`）、文字占位与图标映射（idle → `ic_widget_play`）；`WidgetType.clampTitle` 在 6 / 12 字上限下的截断结果；**不出现崩溃**即视为 API 22 布局兼容底线 |
 | `WidgetSecurityGateTest` | 扩展 | 三个 receiver 逐个断言：`exported=false`、只含 `APPWIDGET_UPDATE` 与 `android.appwidget.provider`、不含 `MY_PACKAGE_REPLACED` / 厂商 meta-data；PendingIntent flags 双路径保留；`onReceive` 仍走 `requestWidgetUpdate()`；三个 layout 均不含 `EditText` / `WebView` |
 | `WidgetLayoutGateTest`（新） | 新增 | 解析三个 layout XML：根有 `@android:id/background` 且 `layout_width/height=match_parent`；含 `clipToOutline="true"`；不含固定 `android:layout_width="NNNdp"` 的根；按钮热区的最小尺寸常量 ≥44dp（可在 XML 里用 `@dimen/widget_touch_target` 统一）；`previewImage` 资源在 `res/drawable` 存在 |
 | `WidgetSeriesGateTest`（新，纯资源） | 新增 | 三个 `*_info.xml` 的 `targetCellWidth/Height` × `minWidth/minHeight` 与 §5.1 表一致（防止日后只改一个忘记同步）；`resizeMode=none`；`updatePeriodMillis=43200000` |
+| `WidgetIconConsistencyTest`（新，纯资源） | 新增 | 扫三个 layout + 15 个矢量 drawable：① 不再出现 `@android:drawable/ic_media_*` / `btn_star_big_*`；② 矢量 `android:fillColor` 只允许 `@color/widget_*`（禁字面色）；③ `ic_widget_favorite*` 是心形、`ic_widget_timer*` 是闹钟形（与 App 现状 `ic_lock_idle_alarm` 同族），且每个 drawable 在 §4.6 表里有一条对应源；④ `widget_*` 的 `pathData` 与表内基准路径逐字一致 |
 | `WidgetCoverLoaderTest`（新） | 新增 | 目标边长映射（2×2→384 / 4×2→192 / 4×4→288）、LRU 容量、同一 `coverKey` 不重复解码（用 mock `ImageLoader` 或纯函数）；不依赖网络 |
 | 现有 `WidgetStateTest` 的旧断言 | 保持 | 不要为了让新字段通过而改旧字段语义 |
 | lint | 必须 | `lintDebug` 0 Error（新布局/资源 id 必须被 `setImageViewBitmap` 等实时引用；`RemoteViews` 只允许白名单控件的 lint 规则 `RemoteViewLayout` 要过） |
@@ -778,6 +798,23 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 
 ---
 
+### 7.12 共用代码的影响面（电视端 / 手机遥控 / 老设备——必须同轮核查）
+
+小组件只在手机桌面出现（TV launcher 不列 `home_screen` 组件），但它**依赖的文件是 TV 与手机共用的**。项目约定：共用代码改动必须同时核 TV 端（遥控器 / 非触控），不能只按手机验证。
+
+| 改动 | 共用方 | 影响 | 必须做的回归 |
+|---|---|---|---|
+| `ExternalPlaybackController`（新增进度收集 / `requestWidgetUpdate(progressOnly)`） | TV 遥控、手机遥控、MediaSession 都走此类 | 新增的 1s `progress` 收集器在 TV 上也会跑 ⇒ 必须先 `hasAnyWidget()` 短路（无组件就不建流），否则给老电视白加一个常驻协程 | TV 遥控播放/暂停/切歌一轮；无额外日志刷屏与 CPU 变化 |
+| `WidgetUpdateThrottle`（新增 `pendingProgress`） | 同上（由 EPC 持有） | 仍是「800ms 最多一发」；TV 上 `updater` 对空 ids 直接 return（现有行为） | 旧三条单测不改也必须绿 + 新增 progress 路径单测 |
+| `RemotePlaybackWidgetProvider` 改继承 `BaseMusicWidgetProvider` | 手机遥控通知与 TV 共用 `handleExternalAction` | 动作常量、`requestCode` 口径与**组件名**都不变 ⇒ 已放卡片不失效、遥控链路不受影响 | 手机遥控页发一轮控制，确认小组件与通知栏同步 |
+| `MainActivity` 新增 `onNewIntent` + extra 路由 | TV 启动入口 / leanback / 手机图标共用同一 Activity | `consumeWidgetOpenIntent` 第一步判空即 return；**不改 `launchMode`**（会动现有返回栈与五级 BACK 约定） | 电视开机进首页 + 遥控器 BACK 退出；手机冷/热启动各一次 |
+| `util/ShortTitleForCapsule`（加 `maxChars` 重载） | TV 顶栏播放胶囊在用旧函数 | 默认值 6 不变 ⇒ TV 行为逐字不变（只新增重载） | 顶栏长歌名显示不变；单测补一条默认 6 字回归 |
+| 老设备底线（minSdk 22 / ARMv7） | 全端 | 只用 `RemoteViews` 旧 API；`setTextViewTextSize` 有 API 31 门；`ImageDecoder` 分支有 SDK 判定；不新增依赖/权限/精确闹钟 | `WidgetApi22Test` 三布局；老电视装包后现有功能不劣化 |
+
+⇒ 里程碑归属：M1 只新增 provider/资源，TV 零风险；M2 动了上表前五项 ⇒ **M2 出口条件包含本表四条回归全绿**。
+
+---
+
 ## 八、实施步骤与落地计划
 
 ### 8.1 里程碑
@@ -787,7 +824,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 | 阶段 | 范围 | 交付物 | 验收标准 | 预估 |
 |---|---|---|---|---|
 | **M1 骨架 + 三规格静态呈现** | `WidgetSizeSpec`、`MusicWidgetRenderer`、`BaseMusicWidgetProvider`、2 个新 provider + 3 个 info XML；三个布局（按附录 D.5 直接落地）；manifest；圆角主题/颜色资源/图标矢量（附录 D）；`preview` 图；中英字符串；4×2 保留旧 provider | 三个小组件可在桌面添加；`WidgetApi22Test`（三布局）、`WidgetSecurityGateTest`（三 receiver）、`WidgetLayoutGateTest` / `WidgetSeriesGateTest` 通过 | 小米手机上三规格可添加、占格符合预期（V1 记录）；三布局 Robolectric sdk=22 可 inflate；lint 0 Error | 0.5–1 人日 |
-| **M2 数据联动** | `WidgetState` 扩展与纯函数（附录 E.2）、`WidgetCoverLoader`（E.3）、进度节流（E.8）、`MusicWidgetRenderer` 全量渲染（E.5）、整卡与队列打开路由（MainActivity extra，E.7） | 三规格在播放/暂停/切歌/收藏/模式/定时下全联动；点卡片落到正在播放页 / 队列页 | 单测（WidgetState + CoverLoader + Throttle）通过；手工操作清单（§9.1）全绿；冷启动场景有兜底 | 1–1.5 人日 |
+| **M2 数据联动** | `WidgetState` 扩展与纯函数（附录 E.2）、`WidgetCoverLoader`（E.3）、进度节流（E.8）、`MusicWidgetRenderer` 全量渲染（E.5）、`ShortTitleForCapsule` 重载（§4.3）、整卡与队列打开路由（MainActivity extra，E.7） | 三规格在播放/暂停/切歌/收藏/模式/定时下全联动；点卡片落到正在播放页 / 队列页 | 单测（WidgetState + CoverLoader + Throttle）通过；手工操作清单（§9.1）全绿；**§7.12 的共用代码四条回归全绿**；冷启动场景有通知兜底 | 1–1.5 人日 |
 | **M3 品牌适配 + 真机 + 版本号 + 文档收口** | 品牌路径文案（设置页）、字体上限钳制、无障碍 contentDescription；真机矩阵（V1–V10）记录；**升版本号 `2.40.4 → 2.40.5`、`versionCode 244 → 245`（§8.5）**；更新 `CHANGELOG.md`、`README.md`（如需要）、`docs/technical-overview.md` §10.N、`docs/archive/README.md`（若需要）；同步私有分支 & `check_doc_parity` | 真机核验记录（只写观察到的，未观察记「待验证」）；版本号已升；文档收口 | 真机矩阵每条有状态与实测值；`versionName`/`versionCode` 已改；门禁全绿；docs 两分支零差异 | 1–1.5 人日 + 真机等待 |
 
 ### 8.2 顺序与依赖
@@ -813,11 +850,13 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 - [ ] `app/src/main/java/com/nasmusic/tv/ui/MainActivity.kt`（+ 现有 `NavigationViewModel`，`onNewIntent` + `consumeWidgetOpenIntent`）
 - [ ] `app/src/main/res/layout/widget_music_2x2.xml`、`widget_remote_4x2.xml`、`widget_music_4x4.xml`（完整 XML 附录 D.5）
 - [ ] `app/src/main/res/xml/{music_widget_2x2_info,remote_playback_widget_info,music_widget_4x4_info}.xml`
-- [ ] `app/src/main/res/values/{attrs,styles}.xml`、`values-v31/styles.xml`、`res/drawable/{app_widget_background,bg_widget_cover}.xml`
+- [ ] `app/src/main/res/values/dimens_widget.xml`、`values-v31/dimens_widget.xml`、`res/drawable/{app_widget_background,bg_widget_cover}.xml`（半径走 dimen 分层，不走 attrs/styles 主题 —— 原因见 §7.3）
 - [ ] `app/src/main/res/values/colors_widget.xml`、`values-night/colors_widget.xml`
 - [ ] `app/src/main/res/drawable/widget_preview_{2x2,4x2,4x4}.png`（+ `drawable-night/`）
 - [ ] `app/src/main/res/drawable/ic_widget_{play,pause,prev,next,heart,heart_on,heart_media,heart_media_on,repeat,repeat_one,shuffle,timer,timer_on,queue,note}.xml`
-- [ ] `app/src/main/res/values/strings.xml`、`values-en/strings.xml`
+- [ ] `app/src/main/res/values/strings.xml`、`values-en/strings.xml`（附录 B；`widget_error` 只加 key，v1 不接入渲染）
+- [ ] `app/src/main/java/com/nasmusic/tv/util/ShortTitleForCapsule.kt`（加 `maxChars` 重载，默认值 6 不变）
+- [ ] `app/src/main/java/com/nasmusic/tv/appwidget/WidgetType.kt`（新：字号 / 截断 / 短高降级，附录 E.10）
 - [ ] `app/src/main/AndroidManifest.xml`（三 receiver）
 - [ ] `app/src/test/java/com/nasmusic/tv/appwidget/*`（扩展 + 新增 3 个门禁）
 - [ ] `app/build.gradle.kts`：`versionName "2.40.4" → "2.40.5"`、`versionCode 244 → 245` + 版本注释一行
@@ -877,7 +916,8 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 - [ ] 桌面可看到 3 个「NASMusicTV」小组件（2×2 / 4×2 / 4×4），2×2 与 4×4 不抢 4×2 的位置；添加后名称/图标正确。
 - [ ] 播放中：主键显示暂停；下一首/上一首切换歌、封面、歌名、收藏、进度同步；模式点击顺序为 顺序→单曲→循环→随机；定时点击开启/取消且图标亮灭。
 - [ ] 已暂停：主键显示播放；进度停止；点主键恢复。
-- [ ] 未播放（清队列后 / 冷启动）：三规格显示占位封面与文案；所有按钮点下去都打开 App（无一个「点了没反应」）；4×4 下一首显示「—」。
+- [ ] 未播放（清队列后 / 冷启动）：三规格显示占位封面与文案；所有按钮**仍在位且可点**（不隐藏、不 disable）→ 都打开 App（无一个「点了没反应」）；4×4 下一首显示「—」；2×2 上不会出现只有 24dp 的封面碎片（否则说明 `coverCompact` 阈值需要调，记 U5）。
+- [ ] 播放失败（断网 / 取链失败）：小组件**不长期挂错误文案**（v1 不渲染错误态）；自动跳下一首后信息跟着变；断网冻结期间副标题显示「正在加载…」（§5.6 / P11）。
 - [ ] 点整卡（按钮外）：打开 App 正在播放页；IDLE 时打开首页或空态；4×4 队列按钮打开队列页；返回后小组件仍同步。
 - [ ] 进度：播放中每秒动，暂停/息屏不再动；切歌从 0 开始；时间格式 `m:ss`。
 - [ ] 收藏：点击即时变心形；NAS 断开时点收藏 → 回滚（心形复原）；重新连上后正常。
@@ -926,7 +966,10 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 | U2 | 小组件是否显示睡眠倒计时分钟 | 所有者拍板 | 未决 |
 | U3 | 其他品牌真机来源 | 所有者提供 / 借用 / 云真机 | 未决 |
 | U4 | 冷启动放歌的 FGS 行为（V5 失败时是否只走打开 App 兜底） | 真机后定 | 待真机验证 |
-| U5 | 2×2 在真机常见高度是否 ≤ 156dp（封面区是否被压到不可看）？若是，将 2×2 `minHeight` 由 120dp 提到 140dp 或把信息带操作行 56→48dp | 真机 V1 后定 | 未决 |
+| U5 | 2×2 各家实际卡片高度（决定 `coverCompact` 是否命中）；现规：`maxHeight < 150dp` 自动隐藏封面区（§5.3 / D.5 / E.5） | 真机 V1 后定阈值 | 待真机验证 |
+| U6 | 是否真的要小组件**错误态**：需先改 `PlayerManager`（新增 `errorSongId` 或在成功起播处调现有 `clearError()`）；v1 不做（P11 / §5.6） | 所有者拍板 | 未决 |
+| U7 | 小组件歌名截断字数：现规沿用顶栏胶囊裁决的 6 字用于 2×2，4×2 / 4×4 外推到 12 字（§4.3）；若要三规格统一 6 字请裁决 | 所有者拍板 | 未决 |
+| U8 | 共用代码（`ExternalPlaybackController` / `WidgetUpdateThrottle` / `ShortTitleForCapsule` / `MainActivity`）改动后的**电视端与手机遥控回归**（§7.12） | 随 M2/M3 | 未决（必须做） |
 
 ---
 
@@ -939,7 +982,9 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
   3. 「系统主题」切 深色 / 浅色 — 看静态资源两套配色；
   4. 「桌面品牌」切 原生 Android / 小米 HyperOS / 荣耀 MagicOS / vivo OriginOS / OPPO ColorOS — 近似演示圆角与添加入口文案差异（**格内比例与半径是示意，不做规范依据**，一律以 §2.6 来源和真机实测为准）；
   5. 「显示点击热区」叠加虚线框 + 尺寸标签（`data-hz`），对照 §6.2 表；
+  5b. 「2×2 按短高降级（<150dp）」开关演示 §5.3 的 `coverCompact` 降级（封面区整块消失、信息带顶到底）；
   6. 按钮交互真实生效：播放/暂停、上一首/下一首、收藏、模式、定时、队列；点卡片（按钮外）打开 App 的「正在播放」/「队列」示意覆盖层（带「← 桌面」返回）。
+  7. 「未播放」状态下三个规格的按钮**全部保留在原位**（透明 40%），点任意一个都演示「打开 App」——与 §5.6 / §6.2 的 IDLE 规则一致。
   7. 顶栏「规格与热区」「品牌差异」两个分区把 §5 规格与 §2 调研表做成了可读版本。
 - **交互边界**：原型是设计示意，不模拟真实 Launcher 的拖动/长按/移除；不模拟系统状态栏下拉；网格比例用 4 列 × 约 73dp 格（手机 360px 宽）近似；封面用 CSS 渐变模拟专辑图（无外部素材）。
 - **原型与实现的对应**：原型里的每个 `data-act` 对应 §6.1 的 A1–A8；每个 `data-hz` 对应 §6.2 的尺寸；`operations matrix` 对应 §5.2；空态映射规则与 §5.6 一致。
@@ -953,7 +998,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 |---|---|---|
 | 规格 | 4×2 一种 | 2×2 / 4×2 / 4×4 |
 | 背景 / 主题 | 纯黑；无浅色 | 深/浅两套静态资源 + 圆角系统 dimen + 根 `@android:id/background` |
-| 封面 | 无 | 2×2 全幅 / 4×2 56dp / 4×4 大图；预解码缓存 |
+| 封面 | 无 | 2×2 上部封面区（`maxHeight<150dp` 自动 GONE）/ 4×2 56dp / 4×4 112dp；预解码缓存 |
 | 标题/副标题 | 有；副标题 = 歌手 · 专辑 | 同，且 4×2 歌名 17sp（Body）、显示规则一致 |
 | 进度 | 无 | 4×2 4dp 细条；4×4 细条 + 已播/总时长；仅播放中亮屏刷新 |
 | 上一首 | 有 | 4×2、4×4 有；2×2 无 |
@@ -986,16 +1031,18 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 | `widget_no_next` | — | — |
 | `widget_next_up` | 下一首：%1$s | Next up: %1$s |
 | `widget_open_playing` | 打开 NASMusicTV 正在播放 | Open NASMusicTV now playing |
+| `widget_cd_open_now` | 打开 NASMusicTV 正在播放：%1$s – %2$s | Open NASMusicTV now playing: %1$s – %2$s |
 | `widget_open_queue` | 打开播放队列 | Open play queue |
 | `widget_cd_play` | 播放 | Play |
 | `widget_cd_pause` | 暂停 | Pause |
 | `widget_cd_prev` | 上一首 | Previous |
 | `widget_cd_next` | 下一首 | Next |
-| `widget_mode_now` | 播放模式：%1$s | Play mode: %1$s |
-| `widget_sleep_on` | 定时关闭（已开启） | Sleep timer on |
-| `widget_sleep_off` | 定时关闭（未开启） | Sleep timer off |
+| `widget_sleep_on` | 定时关闭已开启（点按取消） | Sleep timer on (tap to cancel) |
+| `widget_sleep_off` | 定时关闭（点按开启 15 分钟） | Sleep timer (tap to start 15 min) |
 | `widget_add_guide_title` | 添加到桌面 | Add to home screen |
 | `widget_add_guide_body` | 长按桌面空白处 → 小部件 / 小组件 → NASMusicTV；小米手机请在「小部件中心 → 搜索 → 安卓小部件」中查找；vivo 在「插件」中，荣耀在「经典小工具」中 | Long-press home → Widgets → NASMusicTV; on Xiaomi find it under Widgets center → Search → Android widgets; on vivo under Plugins; on Honor under Classic widgets |
+
+> ⚠️ 表格顺序即建议的 `strings.xml` 顺序；`widget_error` 是 **v1 预留 key，不接入渲染**（原因见 P11 / §5.6 / U6）——先把中英加好，渲染层不引用，日后接错误态不用再改一轮资源。
 
 （现有 `widget_no_song` / `widget_description` / `widget_idle` 保留但改为兼容旧占位语义，不删除；`widget_description` 拆成三条规格描述。**不新增模式短名 key**：模式按钮无文字，`contentDescription` 复用既有 `play_mode_sequential` / `play_mode_repeat_one` / `play_mode_repeat_all` / `play_mode_shuffle`；收藏的 `contentDescription` 复用既有 `cd_action_favorite` / `cd_action_unfavorite`。）
 
@@ -1015,25 +1062,9 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 
 ### D.1 颜色资源（静态深浅切换，供所有 drawable / layout 引用）
 
-`res/values/colors_widget.xml`
+> ⚠️ **目录约定按平台惯例：`values/` = 浅色（默认兜底），`values-night/` = 深色。** Android 的 `night` 限定符就是深色模式；反过来写会造成「深色系统拿到白底」。App 的 Compose 主题以深色为基线，但小组件走资源选择器，方必须按平台约定。两边 **key 必须逐一对齐**。
 
-```xml
-<resources>
-    <color name="widget_surface1">#162032</color>
-    <color name="widget_surface2">#1E2D42</color>
-    <color name="widget_hairline">#3A4F6B</color>
-    <color name="widget_text_primary">#E8EDF5</color>
-    <color name="widget_text_secondary">#8899B0</color>
-    <color name="widget_primary">#2DD4BF</color>
-    <!-- 94% alpha（0xF0）：2×2 信息带 -->
-    <color name="widget_band">#F0162032</color>
-    <!-- on-media 固定色（2×2 封面上的收藏；不随主题） -->
-    <color name="widget_on_media_icon">#E8EDF5</color>
-    <color name="widget_primary_on_media">#2DD4BF</color>
-</resources>
-```
-
-`res/values-night/colors_widget.xml`
+`res/values/colors_widget.xml`（浅色兜底）
 
 ```xml
 <resources>
@@ -1043,28 +1074,64 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
     <color name="widget_text_primary">#0F172A</color>
     <color name="widget_text_secondary">#475569</color>
     <color name="widget_primary">#0F766E</color>
+    <!-- 94% alpha（0xF0）：2×2 信息带 -->
     <color name="widget_band">#F0FFFFFF</color>
+    <!-- on-media 固定色（2×2 封面图上的收藏；不随主题） -->
     <color name="widget_on_media_icon">#E8EDF5</color>
     <color name="widget_primary_on_media">#2DD4BF</color>
 </resources>
 ```
 
-### D.2 容器 / 封面底衬 drawable
+`res/values-night/colors_widget.xml`（深色）
 
-`res/drawable/app_widget_background.xml`（配合 §7.3 的 `Theme.NasWidget`，v31 系统圆角）
+```xml
+<resources>
+    <color name="widget_surface1">#162032</color>
+    <color name="widget_surface2">#1E2D42</color>
+    <color name="widget_hairline">#3A4F6B</color>
+    <color name="widget_text_primary">#E8EDF5</color>
+    <color name="widget_text_secondary">#8899B0</color>
+    <color name="widget_primary">#2DD4BF</color>
+    <color name="widget_band">#F0162032</color>
+    <color name="widget_on_media_icon">#E8EDF5</color>
+    <color name="widget_primary_on_media">#2DD4BF</color>
+</resources>
+```
+
+### D.2 容器 / 封面底衬 drawable 与半径 dimen
+
+`res/values/dimens_widget.xml` 与 `res/values-v31/dimens_widget.xml`（半径分层，不走 `?attr`，原因见 §7.3）
+
+```xml
+<!-- values/dimens_widget.xml -->
+<resources>
+    <dimen name="widget_radius">16dp</dimen>
+    <dimen name="widget_inner_radius">8dp</dimen>
+</resources>
+```
+
+```xml
+<!-- values-v31/dimens_widget.xml -->
+<resources>
+    <dimen name="widget_radius">@android:dimen/system_app_widget_background_radius</dimen>
+    <dimen name="widget_inner_radius">@android:dimen/system_app_widget_inner_radius</dimen>
+</resources>
+```
+
+`res/drawable/app_widget_background.xml`（根背景；小米规范要求背景不透明）
 
 ```xml
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <corners android:radius="?attr/appWidgetRadius" />
+    <corners android:radius="@dimen/widget_radius" />
     <solid android:color="@color/widget_surface1" />
 </shape>
 ```
 
-`res/drawable/bg_widget_cover.xml`（4×2 / 4×4 的封面框：1px hairline + 8dp 圆角；外层 `clipToOutline=true` + `padding=1dp`；无封面时它同时充当占位底）
+`res/drawable/bg_widget_cover.xml`（4×2 / 4×4 的封面框：1px hairline + `@dimen/widget_inner_radius`；外层 `clipToOutline=true` + `padding=1dp`；无封面时它同时充当占位底）
 
 ```xml
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <corners android:radius="8dp" />
+    <corners android:radius="@dimen/widget_inner_radius" />
     <solid android:color="@color/widget_surface2" />
     <stroke android:width="1dp" android:color="@color/widget_hairline" />
 </shape>
@@ -1110,7 +1177,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 
 | 规格 | 根 | 文本 | 图片 / 图标 / 进度 |
 |---|---|---|---|
-| 2×2 | `@android:id/background` | `widget22_title`、`widget22_subtitle` | `widget22_cover`、`widget22_cover_note`、`widget22_favorite`、`widget22_play`、`widget22_next` |
+| 2×2 | `@android:id/background` | `widget22_title`、`widget22_subtitle` | `widget22_cover_area`（可整块 GONE 的容器）、`widget22_cover`、`widget22_cover_note`、`widget22_favorite`、`widget22_play`、`widget22_next` |
 | 4×2 | 同上 | `widget42_title`、`widget42_subtitle` | `widget42_cover`、`widget42_cover_note`、`widget42_favorite`、`widget42_progress`、`widget42_mode`、`widget42_prev`、`widget42_play`、`widget42_next`、`widget42_sleep` |
 | 4×4 | 同上 | `widget44_title`、`widget44_subtitle`、`widget44_time_cur`、`widget44_time_total`、`widget44_nextup` | `widget44_cover`、`widget44_cover_note`、`widget44_progress`、`widget44_favorite`、`widget44_prev`、`widget44_play`、`widget44_next`、`widget44_sleep`、`widget44_mode`、`widget44_queue` |
 
@@ -1129,6 +1196,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
     android:clipToOutline="true">
 
     <FrameLayout
+        android:id="@+id/widget22_cover_area"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -1228,6 +1296,8 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
     </LinearLayout>
 </LinearLayout>
 ```
+
+> 渲染规则：该 layout 本身不做百分比定位；`coverCompact=true`（附录 E.10 `WidgetMetrics`）时，渲染器把**封面区那个 FrameLayout 及其三个子 View** 一起 `setViewVisibility(GONE)`。⚠️ 该 FrameLayout 需要一个自己的 id（`@+id/widget22_cover_area`）才能被 GONE ⇒ 上面 XML 里请补上这个 id（与附录 D.4 的 ID 表一致）。信息带在封面消失后自然顶到底，不会出现碎片。
 
 `res/layout/widget_remote_4x2.xml`（重做现有同名文件）
 
@@ -1647,7 +1717,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 </receiver>
 ```
 
-`res/xml/music_widget_2x2_info.xml` / `music_widget_4x4_info.xml` 按 §7.3 的模板只改：`description`、`initialLayout`、`previewLayout`、`previewImage`、`minWidth/minHeight`、`targetCellWidth/Height`（数值见 §5.1）。`remote_playback_widget_info.xml` 原地改属性（`minWidth 300dp`、`minHeight 120dp`、`resizeMode none`、`updatePeriodMillis 43200000`、`previewLayout` 仍指 `widget_remote_4x2`）。三个文件都**不要**写 `initialKeyguardLayout`、`widgetCategory` 以外的新能力。
+`res/xml/music_widget_2x2_info.xml` / `music_widget_4x4_info.xml` 按 §7.3 的模板只改：`description`、`initialLayout`、`previewLayout`、`previewImage`、`minWidth/minHeight`、`targetCellWidth/Height`（数值见 §5.1）。`remote_playback_widget_info.xml` 原地改属性（`minWidth 300dp`、`minHeight 120dp`、`resizeMode none`、`updatePeriodMillis 43200000`、`previewLayout` 仍指 `widget_remote_4x2`）。三个 info 都只写 `widgetCategory="home_screen"`：不申请锁屏、不写 `initialKeyguardLayout`、不加厂商 meta-data。
 
 ---
 
@@ -1695,7 +1765,7 @@ data class WidgetSnapshot(
     val sleepTimerActive: Boolean,
     val coverKey: String?,
 ) {
-    val isIdle: Boolean get() = title == null
+    val isIdle: Boolean get() = title.isNullOrBlank()
 }
 
 object WidgetState {
@@ -1737,6 +1807,8 @@ object WidgetState {
 ```
 
 > 原有「长元数据原样保留、交给 TextView 省略」「blank artist/album → null subtitle」语义保留；`WidgetStateTest` 的旧 5 条不动。
+
+> `isIdle` 用 `isNullOrBlank()` 而不是 `== null`（标题为空串的本地元数据也应进空态，避免卡片一片空白）。截断**不在这里做**：`title / subtitle / nextTitle` 输出原文，截断在渲染层走 `WidgetType.clampTitle()`（附录 E.10，复用 `ShortTitleForCapsule`），保持 `WidgetStateTest` 旧断言不破。
 
 ### E.3 `WidgetCoverLoader.kt`
 
@@ -1839,28 +1911,36 @@ class MusicWidget4x4Provider : BaseMusicWidgetProvider() { override val size = W
 
 ```kotlin
 object MusicWidgetRenderer {
+    /** 任何规格被放置过吗？（EPC 的进度收集器用它短路，避免 TV / 未放组件用户白跑 1s 轮询） */
+    fun hasAnyWidget(context: Context): Boolean {
+        val m = AppWidgetManager.getInstance(context)
+        return WidgetSize.values().any {
+            m.getAppWidgetIds(ComponentName(context, it.providerClass)).isNotEmpty()
+        }
+    }
+
+    // ⚠️ 必须**逐 id** 生成 RemoteViews：2×2 的 coverCompact 来自该 id 的 options（E.10），
+    //    共用一份 views 会把 A 机的短卡规则套到 B 机的高卡上。
     fun updateWidgets(context: Context, size: WidgetSize) {
         val manager = AppWidgetManager.getInstance(context)
         val ids = manager.getAppWidgetIds(ComponentName(context, size.providerClass))
-        if (ids.isEmpty()) return
-        val views = build(context, size)
-        ids.forEach { manager.updateAppWidget(it, views) }
+        ids.forEach { id -> manager.updateAppWidget(id, build(context, size, manager, id)) }
     }
 
     /** progressOnly=true：只刷 4×2 / 4×4（2×2 无进度，不参与 1Hz 进度更新） */
     fun updateAll(context: Context, progressOnly: Boolean = false) {
-        val app = context.applicationContext as NasMusicApp
         val manager = AppWidgetManager.getInstance(context)
         WidgetSize.values().forEach { size ->
             if (progressOnly && !size.hasProgress) return@forEach
             val ids = manager.getAppWidgetIds(ComponentName(context, size.providerClass))
-            if (ids.isEmpty()) return@forEach
-            val views = build(context, size)
-            ids.forEach { manager.updateAppWidget(it, views) }
+            ids.forEach { id ->
+                runCatching { manager.updateAppWidget(id, build(context, size, manager, id)) }
+                    .onFailure { AppLog.w("Widget", "updateAppWidget failed size=$size id=$id", it) } // TransactionTooLarge 等不能弄挂进程
+            }
         }
     }
 
-    private fun build(context: Context, size: WidgetSize): RemoteViews {
+    private fun build(context: Context, size: WidgetSize, manager: AppWidgetManager, widgetId: Int): RemoteViews {
         val app = context.applicationContext as NasMusicApp
         val s = snapshotFrom(app)
         val views = RemoteViews(context.packageName, size.layoutRes)
@@ -1872,11 +1952,12 @@ object MusicWidgetRenderer {
             }
         }
         when (size) {
-            WidgetSize.S2x2 -> bind2x2(context, views, s, cover)
+            WidgetSize.S2x2 -> bind2x2(context, views, s, cover,
+                compact = WidgetMetrics.compactCover2x2(manager, widgetId, context.resources.displayMetrics.density))
             WidgetSize.S4x2 -> bind4x2(context, views, s, cover)
             WidgetSize.S4x4 -> bind4x4(context, views, s, cover)
         }
-        applyFontClamp(context, views, size)
+        WidgetType.applyFontScale(context, views, fontTargets(size))   // 附录 E.10（截断已在上游 clampTitle 完成）
         return views
     }
 
@@ -1902,10 +1983,13 @@ object MusicWidgetRenderer {
 
     private fun subText(ctx: Context, s: WidgetSnapshot): String = when {
         s.isIdle -> ctx.getString(R.string.widget_idle_subtitle)
-        s.hasError -> ctx.getString(R.string.widget_error)
-        s.isLoading -> ctx.getString(R.string.widget_loading)
+        s.isLoading -> ctx.getString(R.string.widget_loading)   // ⚠️ 不用 hasError：§5.6 / P11
         else -> s.subtitle ?: ""
     }
+
+    // bind2x2(ctx, v, s, cover, compact) 内：
+    //   if (compact) v.setViewVisibility(R.id.widget22_cover_area, View.GONE)
+    //   其余字段与 bind4x2 同构（标题 clamp 6 字、收藏用 *_media 资源）
 
     private fun bind4x2(ctx: Context, v: RemoteViews, s: WidgetSnapshot, cover: Bitmap?) {
         val idle = s.isIdle
@@ -1935,15 +2019,23 @@ object MusicWidgetRenderer {
         bindClicks(ctx, v, WidgetSize.S4x2, s)
     }
 
-    // bind2x2 / bind4x4 与 bind4x2 同构：
-    //  - 2×2：widget22_title/subtitle/cover/favorite(media 资源)/play/next；idle 时 favorite、next 用 setViewVisibility(GONE)，play 用 openIntent
-    //  - 4×4：上面的公共字段 + widget44_progress/time_cur(WidgetState.formatTime)/time_total/nextup(text = nextTitle?.let { getString(R.string.widget_next_up, it) } ?: getString(R.string.widget_no_next))
-    //          + 收藏/上一首/播放/下一首/定时/模式/队列 7 个点击；idle 全部 openIntent
+    // bind2x2 / bind4x4 与 bind4x2 同构，差异只在字段集：
+    //  - 2×2：widget22_title/subtitle（都过 WidgetType.clampTitle(_, 6)）+ widget22_cover_area（整块容器，coverCompact=true 时 GONE，连带 cover / cover_note）
+    //         + widget22_favorite（ic_widget_heart_media / _media_on，封面上固定色）+ play/next；
+    //         ⚠️ **IDLE 不隐藏任何按钮**（只把 alpha 降到 102、图标换成 play），与 §5.6 / §6.2 一致；
+    //         主键在 IDLE 用 `widget_text_secondary` 色（不可播语义），不用主色。
+    //  - 4×4：上面的公共字段（clampTitle 用 12）+ widget44_progress/time_cur(WidgetState.formatTime(positionMs))/time_total
+    //         /nextup(text = nextTitle?.let { getString(R.string.widget_next_up, WidgetType.clampTitle(it, 8)) } ?: getString(R.string.widget_no_next))
+    //         + 收藏/上一首/播放/下一首/定时/模式/队列 7 个点击；队列按钮 idle → openNow，非 idle → openQueue。
 
     private fun bindClicks(ctx: Context, v: RemoteViews, size: WidgetSize, s: WidgetSnapshot) {
         val idle = s.isIdle
         val openNow = openIntent(ctx, WIDGET_OPEN_NOW_PLAYING, 1001)
         val openQueue = openIntent(ctx, WIDGET_OPEN_QUEUE, 1002)
+        // 整卡：contentDescription 要说清「会打开哪里」，TalkBack 才能读出可操作意图（§6.7）
+        v.setContentDescription(android.R.id.background,
+            if (idle) ctx.getString(R.string.widget_open_playing)
+            else ctx.getString(R.string.widget_cd_open_now, s.title ?: "", s.subtitle ?: ""))
         v.setOnClickPendingIntent(android.R.id.background, openNow)
         // 空态：所有按钮（包括 4×4 队列）都落到 openNow；非空态：动作广播 / 打开队列
         fun bindAction(id: Int, action: String) {
@@ -1951,12 +2043,10 @@ object MusicWidgetRenderer {
         }
         when (size) {
             WidgetSize.S2x2 -> {
-                v.setOnClickPendingIntent(R.id.widget22_play, if (idle) openNow else actionIntent(ctx, size, RemotePlaybackWidget.ACTION_TOGGLE_PLAY))
-                // idle 时 next/favorite 已 GONE（见 bind2x2），不挂 PendingIntent 也可以
-                if (!idle) {
-                    bindAction(R.id.widget22_favorite, RemotePlaybackWidget.ACTION_TOGGLE_FAVORITE)
-                    bindAction(R.id.widget22_next, RemotePlaybackWidget.ACTION_NEXT)
-                }
+                bindAction(R.id.widget22_play, RemotePlaybackWidget.ACTION_TOGGLE_PLAY)
+                // IDLE 不隐藏、不 disable：三键仍在原位，行为统一换成 openNow（alpha 由 bind2x2 降到 102）
+                bindAction(R.id.widget22_favorite, RemotePlaybackWidget.ACTION_TOGGLE_FAVORITE)
+                bindAction(R.id.widget22_next, RemotePlaybackWidget.ACTION_NEXT)
             }
             WidgetSize.S4x2 -> {
                 bindAction(R.id.widget42_mode, RemotePlaybackWidget.ACTION_TOGGLE_MODE)
@@ -2048,8 +2138,9 @@ private val widgetThrottle = com.nasmusic.tv.appwidget.WidgetUpdateThrottle(
     progressUpdater = { com.nasmusic.tv.appwidget.RemotePlaybackWidget.updateProgressOnly(app) },
 )
 
-// 2) init 里新增进度收集（只在播放中且屏幕亮时刷新 4×2 / 4×4）
+// 2) init 里新增进度收集（只在「确实放了小组件 + 播放中 + 屏幕亮」时跑，TV / 未放组件用户零额外开销）
 scope.launch {
+    if (!com.nasmusic.tv.appwidget.MusicWidgetRenderer.hasAnyWidget(app)) return@launch   // 没放组件 ⇒ 根本不建收集器
     app.playerManager.progress.collect {
         if (app.playerManager.isPlaying.value && isScreenInteractive()) requestWidgetProgressUpdate()
     }
@@ -2107,9 +2198,98 @@ class WidgetUpdateThrottle(
 | 文件 | 要做的事 |
 |---|---|
 | `WidgetStateTest.kt` | 旧 5 条保留；新增 `progressPermille` / `nextTitle` / `modeIconKey` / `formatTime` / `coverKey` 的边界用例（`dur=0`、pos>dur、单曲队列、索引越界） |
-| `WidgetApi22Test.kt` | 三布局分别 inflate（Robolectric sdk=22）；断言 `widget22_*` / `widget42_*` / `widget44_*` 关键 id 存在；idle 下 2×2 的 favorite/next 隐藏、4×2/4×4 全部按钮可点（不 `setEnabled(false)`） |
+| `WidgetApi22Test.kt` | 三布局分别 inflate（Robolectric sdk=22）；断言 `widget22_*` / `widget42_*` / `widget44_*` 关键 id 存在；**idle 下三规格按钮都不隐藏 / 不 disable**（只 `setImageAlpha(102)`）且统一 `openIntent`；4×2/4×4 全按钮可点；`coverCompact=true` 时 2×2 封面区 GONE 仍能 inflate |
 | `WidgetSecurityGateTest.kt` | 三个 receiver 逐个断言（exported=false、只有 `APPWIDGET_UPDATE` + `android.appwidget.provider`、无厂商 meta-data）；`onReceive` 断言改扫 `BaseMusicWidgetProvider.kt`（`app.externalPlaybackController.requestWidgetUpdate()` 存在、`RemotePlaybackWidget.updateAll(context)` 不存在于 onReceive）；PendingIntent flags 双路径保留；三 layout 无 `EditText`/`WebView`；新增断言：每个 `ImageButton` 都有 `android:background="?android:attr/selectableItemBackgroundBorderless"`、没有 `android:tint` 字面量颜色 |
 | `WidgetSeriesGateTest.kt`（新） | 三个 `*_info.xml` 的 `targetCellWidth/Height`、`minWidth/minHeight`、`resizeMode=none`、`updatePeriodMillis=43200000` 与 §5.1 表一致 |
 | `WidgetLayoutGateTest.kt`（新） | 三 layout 根 `@android:id/background`、`match_parent`、`clipToOutline=true`；根 `background=@drawable/app_widget_background`；封面框 `bg_widget_cover`；三 layout 不得出现硬编码 `#` 颜色（只能用 `@color/widget_*`），不得用 `android.R.drawable.ic_media_*` |
 | `WidgetCoverLoaderTest.kt`（新） | `cacheKey(coverKey, px)` 的尺寸映射（384/192/288）、LRU 容量 8、同一 key 不重复 loading |
-| `WidgetUpdateThrottleTest.kt` | 旧 3 条保留；新增 `requestProgressUpdate` 走 `progressUpdater`、与 `requestUpdate` 共用 800ms 窗口 |
+| `WidgetUpdateThrottleTest.kt` | 旧 3 条保留（**构造调用不能破 ⇒ `updater` 仍是最后一个参数**）；新增 `requestProgressUpdate` 走 `progressUpdater`、与 `requestUpdate` 共用 800ms 窗口 |
+| `ShortTitleForCapsuleTest`（已有则扩，无则新建） | 新增重载后断言：默认调用 = 6 字（顶栏行为逐字不变）、`maxChars=12` 不截 ≤12 字、emoji / 代理对不被截半、null/blank 原样 |
+
+### E.10 `WidgetType.kt`（字号 / 截断 / 短高降级的集中处）
+
+> 目标：字号、截断长度、封面降级阈值不散写到三个 bind 函数里（现有 4×2 就是因为散写才好改不回去）。
+
+```kotlin
+object WidgetType {
+    /** 字号档：与 FINAL-SPEC §2.4 的 Body / Small / Caption 一致（phone 档） */
+    const val TITLE_BODY_SP = 17f      // 4×2 / 4×4 歌名
+    const val TITLE_SMALL_SP = 14f     // 2×2 歌名
+    const val META_SP = 12f            // 副标题 / 时间 / 预告
+
+    /** 截断上限（§4.3）：2×2 = 6（顶栏胶囊同值），4×2 / 4×4 = 12，预告 = 8 */
+    fun clampTitle(raw: String?, maxChars: Int): String? =
+        raw?.takeIf { it.isNotBlank() }?.let { shortTitleForCapsule(it, maxChars) }
+
+    /** 大字体钳制：只读宿主 fontScale，超 1.25 不再放大（API 31+ 才有逐视图字号 API） */
+    fun applyFontScale(ctx: Context, v: RemoteViews, targets: List<Pair<Int, Float>>) {
+        if (Build.VERSION.SDK_INT < 31) return   // ≤30 靠单行省略 + 固定行高兜底（V7 记录）
+        val scale = minOf(ctx.resources.configuration.fontScale, 1.25f)
+        val density = ctx.resources.displayMetrics.density
+        targets.forEach { (id, sp) ->
+            v.setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_PX, sp * scale * density)
+        }
+    }
+}
+
+/** 每个规格要钳制的 TextView（渲染器侧；与附录 D.5 的字号一一对应） */
+private fun fontTargets(size: WidgetSize): List<Pair<Int, Float>> = when (size) {
+    WidgetSize.S2x2 -> listOf(
+        R.id.widget22_title to WidgetType.TITLE_SMALL_SP,
+        R.id.widget22_subtitle to WidgetType.META_SP,
+    )
+    WidgetSize.S4x2 -> listOf(
+        R.id.widget42_title to WidgetType.TITLE_BODY_SP,
+        R.id.widget42_subtitle to WidgetType.META_SP,
+    )
+    WidgetSize.S4x4 -> listOf(
+        R.id.widget44_title to WidgetType.TITLE_BODY_SP,
+        R.id.widget44_subtitle to WidgetType.META_SP,
+        R.id.widget44_time_cur to WidgetType.META_SP,
+        R.id.widget44_time_total to WidgetType.META_SP,
+        R.id.widget44_nextup to WidgetType.META_SP,
+    )
+}
+
+/** 2×2 短卡降级（§5.3）：宿主给的实际高度 < 150dp 时不展封面区 */
+object WidgetMetrics {
+    private const val COVER_MIN_HEIGHT_DP = 150
+
+    fun compactCover2x2(manager: AppWidgetManager, id: Int, density: Float): Boolean {
+        val hPx = manager.getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
+        if (hPx <= 0) return false               // 拿不到选项就不降级（保持默认布局）
+        return hPx / density < COVER_MIN_HEIGHT_DP
+    }
+}
+```
+
+- ⚠️ `applyFontScale` 会**覆盖** XML 里的 `textSize`：只对传入的 id 生效，没传的 id 维持 XML 值；三个 bind 函数统一从 `WidgetType` 取 sp 常量，不在 bind 里写字面数。`COMPLEX_UNIT_PX` 是故意：避开宿主 `fontScale` 二次放大。真机 V7 逐档（100% / 150% / 200%）目视确认。
+- `clampTitle` 里的 `shortTitleForCapsule(text, maxChars)` 是 §7.1 要给现有 util 新增的重载（默认值 6，电视顶栏行为不变）。
+- `getAppWidgetOptions` 是 API 16+；返回 `Bundle?` 在某些 ROM 可能为空 ⇒ 默认不降级。
+
+---
+
+## 附录 G · 复审订正记录（2026-12-22，逐条对照源码）
+
+> 本轮只改 `docs/`。每一项都是「先读源码事实 → 再回头改方案」，不是措辞润色。
+
+| # | 审阅发现 | 源码依据 | 处置 |
+|---|---|---|---|
+| R1 | **附录 D.1 的 `values` / `values-night` 内容写反**（默认目录放深色、`-night` 放白底）⇒ 深色系统会拿到白底卡片 | Android `night` 限定符就是深色模式 | 改为 `values/` = 浅色兜底、`values-night/` = 深色，并补目录约定提醒 |
+| R2 | 圆角方案用 `?attr/appWidgetRadius` + 自定义 style，但根布局**从未挂该 theme**；`RemoteViews` 是用宿主（桌面）Context inflate 的 ⇒ 属性拿不到，卡片会变直角 / 圆角处露白底 | 官方 Glance 写法依赖主题链接 | 改为 `@dimen/widget_radius` 分层（`values` 16dp / `values-v31` 系统 dimen）；§7.3 写明两种写法差异与弃用原因 |
+| R3 | §5.6 直接把 `playerError` 当错误态：该流**只写不读**（源码注释自述“全仓没有任何 UI 消费”），`clearError()` **无调用者**，且不携带歌曲归属 ⇒ 一次失败后桌面会长期挂“播放失败” | `PlayerManager.kt:766 / 780 / 828 / 926 / 2031` | v1 **不渲染错误文案**；`hasError` 字段保留不用；接入条件记 U6；§9.1 换成不会误判的验收口径 |
+| R4 | §7.8 兜底写成「失败就 `context.startActivity`」——后台启动 Activity 在 Android 10+ 普遍受限，会抛异常 | 平台限制 + 项目 FGS 口径 | 改为**发通知 + 通知里挂打开 App 的 PendingIntent**，并显式 `try/catch` |
+| R5 | §7.7 的 PendingIntent 片段指向 `BaseMusicWidgetProvider`（抽象类，未在 manifest 注册）⇒ 广播送不到 | manifest 只注册三个具体 provider | 改为指向**各自规格的 provider class**（与附录 E.6 一致） |
+| R6 | 2×2 在文档里还是「封面铺满 + 绝对居中主键」，与可粘贴 XML（`weight` 分层）不一致；而且没处理“120dp 短卡时封面区只剩 ≈24dp”这个必然问题 | 逐家格高换算（§5.3 新增预算表） | 统一为「封面区 `weight=1` + 信息带」；新增 `<150dp` 自动 GONE 封面区的 `coverCompact` 规则（§5.3 / D.5 / E.5 / E.10），原型加同名开关可演示 |
+| R7 | 现状盘点不准：称 `updatePeriodMillis` 当前为 0 | 实为 `1800000`（30 分钟） | §3.1 / P8 改为 30 分钟 → 12h |
+| R8 | 漏了两个**真实存在的现状 bug**：`widget_mode`（TextView）与 `widget_sleep` 在空态照旧挂着 PendingIntent | `RemotePlaybackWidget.updateAll()` 只对 4 个 ImageButton `setEnabled` | 新增 P5：空态点模式会静默改播放模式并写默认偏好、点定时会凭空开 15 分钟定时；新方案统一“IDLE 不隐藏、不 disable、全部路由打开 App”（§5.6 / §6.2 / E.5） |
+| R9 | 附录引用的字段/行号有误：`favoriteFlow`、`app.sleepTimer.isActive` 并不存在；EPC 只有 187 行，旧稿标的 271–483 行不存在 | `isFavoriteSync:120`（网络/本地/NAS 三套 id 集合）、`favoriteChanges:34`、`playerManager.sleepTimer.isRunning()` | 快照源全部改用真实 API，并把 §3.1 / §7.6 的行号换成逐个核过的值 |
+| R10 | 顶栏播放胶囊已有“超长歌名截 6 字 + …”的既有裁决，方案完全没提 | `util/ShortTitleForCapsule`（v2.40.3 已落地） | §4.3 明确复用该实现（新增 `maxChars` 重载，默认 6 不变）：2×2 = 6、4×2 / 4×4 = 12（外推值记 U7 待裁决） |
+| R11 | 共用代码改动没写 TV / 遥控回归：进度收集器、throttle、MainActivity、ShortTitle 都是 TV 与手机共用 | `ExternalPlaybackController` / `PlayerManager` / `MainActivity` 同时服务 TV、手机遥控、MediaSession | 新增 §7.12（含“进度收集器先 `hasAnyWidget()` 短路，不给老电视白加常驻协程”）、U8，并列入 M2 出口条件 |
+| R12 | 重写 `WidgetUpdateThrottle` 时把 `progressUpdater` 插在 `updater` **之前** ⇒ 尾随 lambda 调用破裂 | `WidgetUpdateThrottleTest` 三条都是 `WidgetUpdateThrottle(null, scope, intervalMs = 800L) { … }` | `updater` 保持最后一个参数；E.9 写明“旧三条不改也必须绿” |
+| R13 | 渲染器对多个 widget id 下发**同一份** `RemoteViews`，既拿不到逐 id 的 options，也没挡住 `TransactionTooLargeException` | `AppWidgetManager.updateAppWidget(id, views)` 语义 | 改为逐 id 构建 + `runCatching` 包裹并记 `AppLog`；新增 `hasAnyWidget()` |
+| R14 | 字号 / 截断 / `setTextViewTextSize` 的版本门没集中出口（该 API 是 API 31+） | `RemoteViews.setTextViewTextSize` 新增于 31 | 新增附录 E.10 `WidgetType`（sp 常量 / `clampTitle` / 带 SDK 门的 `applyFontScale`）+ `WidgetMetrics.compactCover2x2`，并进 §7.1 / §8.3 清单 |
+
+**复核过、无需改的项**（免得下轮重复审）：`updatePeriodMillis` 下限 30 分钟与 12h 兜底、`@android:id/background`（framework `ids.xml` 公开可用，且是小米规范硬要求）、§4.6 图标行号（`PlayerControls.kt:325/332/339/346/353-355`、`NowPlayingScreen.kt:1327/1386/2780`、`PlaybackService.kt:242`）、`progress` 由 1s 主线程 Handler 驱动、`NavigationViewModel.navigateTo` 会记 `queueOrigin`、`MainActivity` 确实没有任何 `getIntent` 接线、三 layout 只用 RemoteViews 白名单控件、`resizeMode=none` 同时落在小米/vivo 推荐尺寸区间。
+
+---
