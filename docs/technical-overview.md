@@ -30892,4 +30892,4 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - 定向单测 `:app:testDebugUnitTest -Plofi.city=true --tests "com.nasmusic.tv.appwidget.*" --tests "*ShortTitleForCapsuleTest*"`：65 例中 64 过、1 例为测试自身断言（`WidgetLayoutGateTest` 用 `contains("?")` 误命中 XML 声明的 `<?xml ...?>`）⇒ 改为检查 `?android:` / `?attr/` 后重跑 `WidgetLayoutGateTest` **BUILD SUCCESSFUL in 3m 12s**；其余 appwidget / ShortTitleForCapsuleTest 用例未再变动全过。
   - 本轮未重跑 `lintDebug` 与全量单测（改动面仅 widget 资源 / renderer / 测试；`lintDebug` 前次 0 Error 于 §10.480 记录）。
   - ⛔ 未操作任何设备（手机 adb 未连接、电视不操作）。
-- **release 包**：见本轮构建结果（下方补充）。
+- **release 包（2026-12-22 22:40:48）**：`main` @ `0090ea7`，`./gradlew.bat assembleRelease "-Plofi.city=true" --no-daemon -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx8g -Dfile.encoding=UTF-8"` → **BUILD SUCCESSFUL in 20m 31s** → `app/build/outputs/apk/release/NASMusicTV-release-v2-40-5.apk`，**60,633,791 B**（md5 `fabed232989adb8ff90b156f35b5a054`），`aapt2 dump badging` 显示 `versionCode='245' versionName='2.40.5'`，`apksigner verify` 通过（V2 签名 `CN=NASMusicTV`，SHA-256 `24ed591af66cb9256597139d5a7a1a918dcd33e88244678113835b1d6cb46dfe`，与既有包同签名）。APK 未复制未备份；未安装到任何设备。
