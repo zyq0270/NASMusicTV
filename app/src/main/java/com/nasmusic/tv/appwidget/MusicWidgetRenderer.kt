@@ -4,8 +4,14 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
 import com.nasmusic.tv.NasMusicApp
 import com.nasmusic.tv.R
 import com.nasmusic.tv.data.model.PlayMode
@@ -133,10 +139,17 @@ object MusicWidgetRenderer {
         compact: Boolean,
     ) {
         val idle = s.isIdle
+        val density = ctx.resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density + 0.5f).toInt()
         if (compact) {
             v.setViewVisibility(R.id.widget22_cover_area, View.GONE)
+            v.setViewVisibility(R.id.widget22_compact_spacer, View.VISIBLE)
+            // 原型 .w22.compact .w22-band{padding-top:12px}；信息带贴顶，底部由 spacer 撑满
+            v.setViewPadding(R.id.widget22_band, dp(10), dp(12), dp(6), dp(4))
         } else {
             v.setViewVisibility(R.id.widget22_cover_area, View.VISIBLE)
+            v.setViewVisibility(R.id.widget22_compact_spacer, View.GONE)
+            v.setViewPadding(R.id.widget22_band, dp(10), dp(2), dp(6), dp(4))
             if (cover != null) {
                 v.setImageViewBitmap(R.id.widget22_cover, cover)
                 v.setViewVisibility(R.id.widget22_cover, View.VISIBLE)
@@ -173,6 +186,7 @@ object MusicWidgetRenderer {
                 else -> R.drawable.ic_widget_play
             },
         )
+        v.setInt(R.id.widget22_play, "setImageAlpha", if (idle) 102 else 255)
         v.setImageViewResource(R.id.widget22_next, R.drawable.ic_widget_next)
         v.setInt(R.id.widget22_next, "setImageAlpha", if (idle) 102 else 255)
         v.setContentDescription(
@@ -231,6 +245,7 @@ object MusicWidgetRenderer {
             R.id.widget42_sleep,
             if (s.sleepTimerActive) R.drawable.ic_widget_timer_on else R.drawable.ic_widget_timer,
         )
+        v.setInt(R.id.widget42_play, "setImageAlpha", if (idle) 102 else 255)
         v.setInt(R.id.widget42_mode, "setImageAlpha", if (idle) 102 else 255)
         v.setInt(R.id.widget42_prev, "setImageAlpha", if (idle) 102 else 255)
         v.setInt(R.id.widget42_next, "setImageAlpha", if (idle) 102 else 255)
@@ -273,12 +288,11 @@ object MusicWidgetRenderer {
             v.setViewVisibility(R.id.widget44_cover, View.GONE)
             v.setViewVisibility(R.id.widget44_cover_note, View.VISIBLE)
         }
-        v.setTextViewText(R.id.widget44_time_cur, WidgetState.formatTime(s.positionMs))
-        v.setTextViewText(R.id.widget44_time_total, WidgetState.formatTime(s.durationMs))
-        val nextUp = s.nextTitle?.let { WidgetType.clampTitle(it, 8) }?.let {
-            ctx.getString(R.string.widget_next_up, it)
-        } ?: ctx.getString(R.string.widget_no_next)
-        v.setTextViewText(R.id.widget44_nextup, nextUp)
+        val posMs = if (idle) 0L else s.positionMs
+        val durMs = if (idle) 0L else s.durationMs
+        v.setTextViewText(R.id.widget44_time_cur, WidgetState.formatTime(posMs))
+        v.setTextViewText(R.id.widget44_time_total, WidgetState.formatTime(durMs))
+        v.setTextViewText(R.id.widget44_nextup, nextUpText(ctx, s))
         v.setProgressBar(
             R.id.widget44_progress,
             1000,
@@ -308,6 +322,7 @@ object MusicWidgetRenderer {
             R.id.widget44_sleep,
             if (s.sleepTimerActive) R.drawable.ic_widget_timer_on else R.drawable.ic_widget_timer,
         )
+        v.setInt(R.id.widget44_play, "setImageAlpha", if (idle) 102 else 255)
         v.setContentDescription(
             R.id.widget44_play,
             ctx.getString(if (s.isPlaying) R.string.widget_cd_pause else R.string.widget_cd_play),
@@ -327,6 +342,31 @@ object MusicWidgetRenderer {
         )
         v.setContentDescription(R.id.widget44_queue, ctx.getString(R.string.widget_open_queue))
         bindClicks(ctx, v, WidgetSize.S4x4, s)
+    }
+
+    /** 4×4「下一首：<b>歌名</b>」：前缀次级色、歌名加粗并换 textPrimary（与原型 .w44-nextup b 一致） */
+    private fun nextUpText(ctx: Context, s: WidgetSnapshot): CharSequence {
+        val noNext = ctx.getString(R.string.widget_next_up, ctx.getString(R.string.widget_no_next))
+        if (s.isIdle) return noNext
+        val title = s.nextTitle?.let { WidgetType.clampTitle(it, 8) } ?: return noNext
+        val full = ctx.getString(R.string.widget_next_up, title)
+        val start = full.lastIndexOf(title)
+        if (start < 0) return full
+        val end = start + title.length
+        return SpannableStringBuilder(full).apply {
+            setSpan(
+                ForegroundColorSpan(ContextCompat.getColor(ctx, R.color.widget_text_primary)),
+                start,
+                end,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+            setSpan(
+                StyleSpan(Typeface.BOLD),
+                start,
+                end,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
     }
 
     private fun bindClicks(ctx: Context, v: RemoteViews, size: WidgetSize, s: WidgetSnapshot) {

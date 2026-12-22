@@ -114,6 +114,37 @@ class WidgetLayoutGateTest {
     }
 
     @Test
+    fun `progress bars use explicit framework style and static drawable`() {
+        val layoutPaths = listOf(
+            "app/src/main/res/layout/widget_remote_4x2.xml",
+            "app/src/main/res/layout/widget_music_4x4.xml",
+        )
+        for (path in layoutPaths) {
+            val xml = text(path)
+            assertFalse(
+                "$path must not resolve ProgressBar style through a theme attribute",
+                xml.contains("?android:attr/progressBarStyleHorizontal"),
+            )
+            assertTrue(
+                "$path missing explicit horizontal ProgressBar style",
+                xml.contains("style=\"@android:style/Widget.ProgressBar.Horizontal\""),
+            )
+            assertTrue(
+                "$path missing static widget_progress drawable",
+                xml.contains("android:progressDrawable=\"@drawable/widget_progress\""),
+            )
+            assertFalse("$path must not use progressTint", xml.contains("android:progressTint"))
+            assertFalse("$path must not use progressBackgroundTint", xml.contains("android:progressBackgroundTint"))
+        }
+
+        val progress = text("app/src/main/res/drawable/widget_progress.xml")
+        assertFalse("widget_progress must not reference framework theme attributes", progress.contains("?android:"))
+        assertFalse("widget_progress must not reference app theme attributes", progress.contains("?attr/"))
+        assertTrue("widget_progress missing widget_hairline", progress.contains("@color/widget_hairline"))
+        assertTrue("widget_progress missing widget_primary", progress.contains("@color/widget_primary"))
+    }
+
+    @Test
     fun `widget radius dimens fall back to fixed dp before API 31`() {
         val base = dimens("app/src/main/res/values/dimens_widget.xml")
         assertEquals("16dp", base["widget_radius"])

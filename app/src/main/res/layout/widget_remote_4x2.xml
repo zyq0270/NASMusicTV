@@ -57,6 +57,7 @@
                 android:id="@+id/widget42_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:textSize="17sp"
@@ -69,6 +70,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:textSize="12sp"
@@ -80,6 +82,7 @@
             android:id="@+id/widget42_favorite"
             android:layout_width="44dp"
             android:layout_height="44dp"
+            android:layout_marginStart="9dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:scaleType="center"
             android:padding="0dp"
@@ -89,7 +92,7 @@
 
     <ProgressBar
         android:id="@+id/widget42_progress"
-        style="?android:attr/progressBarStyleHorizontal"
+        style="@android:style/Widget.ProgressBar.Horizontal"
         android:layout_width="match_parent"
         android:layout_height="4dp"
         android:layout_marginLeft="2dp"
@@ -97,8 +100,7 @@
         android:layout_marginBottom="5dp"
         android:max="1000"
         android:progress="0"
-        android:progressTint="@color/widget_primary"
-        android:progressBackgroundTint="@color/widget_hairline" />
+        android:progressDrawable="@drawable/widget_progress" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -131,7 +133,7 @@
         <ImageButton
             android:id="@+id/widget42_play"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="46dp"
             android:layout_weight="1"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:scaleType="center"

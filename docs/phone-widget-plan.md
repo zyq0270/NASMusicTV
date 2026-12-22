@@ -359,7 +359,7 @@ App 的播放控制 / 收藏 / 队列都是 Compose Material Icons Filled（`and
 | Pixel Launcher（官方估算） | ≈ 220dp | ≈ 124dp ✓ |
 | 最小合规卡片（vivo 推荐 120dp） | ≈ 120dp | **≈ 24dp ✗** |
 
-⇒ **硬规则（已写进附录 D.5 / E.5）**：渲染 2×2 时读该 `appWidgetId` 的 `OPTION_APPWIDGET_MAX_HEIGHT`（px→dp）；**< 150dp 时 `coverCompact=true`**，把封面区 `GONE`，整卡变成「信息带顶到底」（文字 + 两键），保证不出现 24dp 的封面碎片。该开关只影响 2×2，不破布局结构；真机 V1 记录各家实际高度（非把 `minHeight` 抬到 140dp——那会在格高 ≈ 60dp 的桌面上算成 3 行，反而错占格）。
+⇒ **硬规则（已写进附录 D.5 / E.5）**：渲染 2×2 时读该 `appWidgetId` 的 `OPTION_APPWIDGET_MAX_HEIGHT`（按 dp 解读，越出可信区间才按 px ÷ density 兜底，并做宽高比例校验；见 §10.481）；**< 130dp 时 `coverCompact=true`**，把封面区 `GONE`，整卡变成「信息带顶到底」（文字 + 两键，信息带 `paddingTop=12dp`，底部 spacer 撑满），保证不出现 24dp 的封面碎片。该开关只影响 2×2，不破布局结构；真机 V1 记录各家实际高度（非把 `minHeight` 抬到 140dp——那会在格高 ≈ 60dp 的桌面上算成 3 行，反而错占格）。
 
 ### 5.4 4×2 · 遥控横卡
 
@@ -966,7 +966,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 | U2 | 小组件是否显示睡眠倒计时分钟 | 所有者拍板 | 未决 |
 | U3 | 其他品牌真机来源 | 所有者提供 / 借用 / 云真机 | 未决 |
 | U4 | 冷启动放歌的 FGS 行为（V5 失败时是否只走打开 App 兜底） | 真机后定 | 待真机验证 |
-| U5 | 2×2 各家实际卡片高度（决定 `coverCompact` 是否命中）；现规：`maxHeight < 150dp` 自动隐藏封面区（§5.3 / D.5 / E.5） | 真机 V1 后定阈值 | 待真机验证 |
+| U5 | 2×2 各家实际卡片高度（决定 `coverCompact` 是否命中）；现规：`maxHeight < 130dp` 自动隐藏封面区（§5.3 / D.5 / E.5） | 真机 V1 后定阈值 | 待真机验证 |
 | U6 | 是否真的要小组件**错误态**：需先改 `PlayerManager`（新增 `errorSongId` 或在成功起播处调现有 `clearError()`）；v1 不做（P11 / §5.6） | 所有者拍板 | 未决 |
 | U7 | 小组件歌名截断字数：现规沿用顶栏胶囊裁决的 6 字用于 2×2，4×2 / 4×4 外推到 12 字（§4.3）；若要三规格统一 6 字请裁决 | 所有者拍板 | 未决 |
 | U8 | 共用代码（`ExternalPlaybackController` / `WidgetUpdateThrottle` / `ShortTitleForCapsule` / `MainActivity`）改动后的**电视端与手机遥控回归**（§7.12） | 随 M2/M3 | 未决（必须做） |
@@ -982,7 +982,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
   3. 「系统主题」切 深色 / 浅色 — 看静态资源两套配色；
   4. 「桌面品牌」切 原生 Android / 小米 HyperOS / 荣耀 MagicOS / vivo OriginOS / OPPO ColorOS — 近似演示圆角与添加入口文案差异（**格内比例与半径是示意，不做规范依据**，一律以 §2.6 来源和真机实测为准）；
   5. 「显示点击热区」叠加虚线框 + 尺寸标签（`data-hz`），对照 §6.2 表；
-  5b. 「2×2 按短高降级（<150dp）」开关演示 §5.3 的 `coverCompact` 降级（封面区整块消失、信息带顶到底）；
+  5b. 「2×2 按短高降级（<150dp）」开关演示 §5.3 的 `coverCompact` 降级（封面区整块消失、信息带顶到底；原型演示阈值 150dp，实现阈值 130dp 见 §10.481）；
   6. 按钮交互真实生效：播放/暂停、上一首/下一首、收藏、模式、定时、队列；点卡片（按钮外）打开 App 的「正在播放」/「队列」示意覆盖层（带「← 桌面」返回）。
   7. 「未播放」状态下三个规格的按钮**全部保留在原位**（透明 40%），点任意一个都演示「打开 App」——与 §5.6 / §6.2 的 IDLE 规则一致。
   7. 顶栏「规格与热区」「品牌差异」两个分区把 §5 规格与 §2 调研表做成了可读版本。
@@ -998,7 +998,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 |---|---|---|
 | 规格 | 4×2 一种 | 2×2 / 4×2 / 4×4 |
 | 背景 / 主题 | 纯黑；无浅色 | 深/浅两套静态资源 + 圆角系统 dimen + 根 `@android:id/background` |
-| 封面 | 无 | 2×2 上部封面区（`maxHeight<150dp` 自动 GONE）/ 4×2 56dp / 4×4 112dp；预解码缓存 |
+| 封面 | 无 | 2×2 上部封面区（`maxHeight<130dp` 自动 GONE）/ 4×2 56dp / 4×4 112dp；预解码缓存 |
 | 标题/副标题 | 有；副标题 = 歌手 · 专辑 | 同，且 4×2 歌名 17sp（Body）、显示规则一致 |
 | 进度 | 无 | 4×2 4dp 细条；4×4 细条 + 已播/总时长；仅播放中亮屏刷新 |
 | 上一首 | 有 | 4×2、4×4 有；2×2 无 |
@@ -2251,14 +2251,40 @@ private fun fontTargets(size: WidgetSize): List<Pair<Int, Float>> = when (size) 
     )
 }
 
-/** 2×2 短卡降级（§5.3）：宿主给的实际高度 < 150dp 时不展封面区 */
+/**
+ * 2×2 短卡降级（§5.3）：宿主给的实际高度 < 130dp 时不展封面区。
+ * 选项按 dp 解读（Android 文档单位），越出 80–300dp 可信区间才按 px ÷ density 兜底；
+ * 缺失 / 0 / 异常 / 高度不到宽度一半时一律不降级（保持默认布局，见 §10.481）。
+ */
 object WidgetMetrics {
-    private const val COVER_MIN_HEIGHT_DP = 150
+    private const val COVER_MIN_HEIGHT_DP = 130f
+    private const val MIN_PLAUSIBLE_DP = 80f
+    private const val MAX_PLAUSIBLE_DP = 300f
 
     fun compactCover2x2(manager: AppWidgetManager, id: Int, density: Float): Boolean {
-        val hPx = manager.getAppWidgetOptions(id)?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
-        if (hPx <= 0) return false               // 拿不到选项就不降级（保持默认布局）
-        return hPx / density < COVER_MIN_HEIGHT_DP
+        if (!density.isFinite() || density <= 0f) return false
+        val options = manager.getAppWidgetOptions(id) ?: return false
+        val rawHeight = maxOf(
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0),
+        )
+        val heightDp = toPlausibleDp(rawHeight, density) ?: return false
+        val rawWidth = maxOf(
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0),
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0),
+        )
+        val widthDp = toPlausibleDp(rawWidth, density)
+        if (widthDp != null && heightDp * 2f < widthDp) return false
+        return heightDp < COVER_MIN_HEIGHT_DP
+    }
+
+    private fun toPlausibleDp(raw: Int, density: Float): Float? {
+        if (raw <= 0) return null
+        val asDp = raw.toFloat()
+        if (asDp in MIN_PLAUSIBLE_DP..MAX_PLAUSIBLE_DP) return asDp
+        val asPx = raw / density
+        if (asPx in MIN_PLAUSIBLE_DP..MAX_PLAUSIBLE_DP) return asPx
+        return null
     }
 }
 ```

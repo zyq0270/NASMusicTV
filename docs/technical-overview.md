@@ -30872,3 +30872,24 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - ⛔ 未操作任何设备；真机 / 各品牌桌面（小米、vivo、荣耀、华为 EMUI）回归待所有者按方案 §9.5 验证。
   - 未 push / tag / Release；`docs/` 与 `CHANGELOG.md` 同步到 `feat/e51-private`（本地提交）并经 `scripts/check_doc_parity.py` 确认 0 差异。
 - **release 包（2026-12-22 21:19:53）**：`main` @ `94f2c14`，`./gradlew.bat assembleRelease "-Plofi.city=true" --no-daemon -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx8g -Dfile.encoding=UTF-8"` → `app/build/outputs/apk/release/NASMusicTV-release-v2-40-5.apk`，**60,631,629 B**（md5 `06f351d825abf74cae4715dce64def9a`），`aapt2 dump badging` 显示 `versionCode='245' versionName='2.40.5'`，`apksigner verify` 通过（V2 签名 `CN=NASMusicTV`，SHA-256 `24ed591af66cb9256597139d5a7a1a918dcd33e88244678113835b1d6cb46dfe`，与既有包同签名）。（`-Xmx8g` 用于规避 §10.479 记录过的 `packageRelease` 默认 `-Xmx4096m` OOM，⛔ 不改仓库级 `gradle.properties`。）APK 未复制未备份；未安装到任何设备。
+
+### 10.481 手机桌面小组件真机问题修复与原型对照审计（v2.40.5 同版本号，2026-12-22）
+
+- **背景**：v2.40.5 小组件真机反馈 —— 4×2 / 4×4 添加时桌面提示「载入窗口小部件时出现问题」；2×2 不显示封面与收藏按钮；所有者要求对照原型 `docs/phone-widgets/index.html` 全量审计三规格。所有者同时明确：小组件属于手机端功能，不涉及电视端（本轮不操作电视）。
+- **4×2 / 4×4 inflate 失败根因与修复**：两个布局里 `style="?android:attr/progressBarStyleHorizontal"` 在桌面 `RemoteViews` inflate 上下文里解析依赖宿主主题的框架样式/drawable，宿主主题不匹配即抛异常（2×2 无进度条，故不受影响）。修复：改用显式 `style="@android:style/Widget.ProgressBar.Horizontal"` + 新增静态 `app/src/main/res/drawable/widget_progress.xml`（`layer-list`：轨道 `@color/widget_hairline`、填充 `@color/widget_primary`，圆角 2dp，不引用任何主题属性），删除 `progressTint` / `progressBackgroundTint`。门禁：`WidgetLayoutGateTest` 新增 `progress bars use explicit framework style and static drawable`（同时禁止 `?android:attr/progressBarStyleHorizontal` / tint 属性）。
+- **2×2 封面 / 收藏键缺失根因与修复**：`WidgetMetrics.compactCover2x2` 原先无条件把 `OPTION_APPWIDGET_MAX_HEIGHT` 除以 density；而 Android 文档规定该选项单位就是 **dp**（Launcher3 按 dp 上报）⇒ 正常 2×2（如 160dp）被算成 53dp < 150 ⇒ 误判短卡，把 `widget22_cover_area`（含封面与收藏键）整块 GONE。修复：选项先按 dp 解读（80–300dp 可信区间），越界时才按 px ÷ density 兜底；MAX/MIN 取较大值；高度不到宽度一半视为单位异常；缺失 / 0 / density 异常一律不降级；降级阈值 150dp → **130dp**。紧凑态补齐原型 `.w22.compact`：封面区 GONE、信息带 `paddingTop=12dp`（`RemoteViews.setViewPadding`）、新增 `widget22_compact_spacer`（`weight=1`，仅紧凑态 VISIBLE）撑满剩余高度；普通态恢复 `paddingTop=2dp`、spacer GONE、封面区 VISIBLE。根容器加 `padding="1dp"`，避免封面区盖住外层描边。
+- **原型对照审计修复**（@designer 逐项比对 `docs/phone-widgets/index.html` 的 `.w22` / `.w42` / `.w44` CSS 与 `widget22()` / `widget42()` / `widget44()` 模板）：
+  - `app_widget_background.xml` 补 1dp `@color/widget_hairline` 描边（原型 `.widget` 有边框，原实现缺失）。
+  - 三规格 IDLE 播放键补 `setImageAlpha(102)`（原型 `.wbtn.primary.off{opacity:.4}`；此前只对其余按钮设 102，唯独播放键未设）。
+  - 2×2 / 4×2 标题与副标题 `includeFontPadding="false"`（压缩信息带约 4dp，给封面区让高度）。
+  - 4×2 播放键高 44dp → 46dp；收藏键加 `layout_marginStart="9dp"`。
+  - 4×4 纵向节奏对齐原型 5px：标题 5dp、副标题 6dp、进度条 5dp、时间行 7dp、操作行 7dp、底行 5dp；时间行左右 2dp 内缩；进度条去掉左右 2dp 缩进（占满内容宽）；「下一首」加 2dp 内边距 + 4dp 左右外边距。
+  - 4×4 IDLE 时间固定 `0:00 / 0:00`；无下一首显示 `下一首：—`（此前只显示 `—`）；播放中歌名用 `SpannableStringBuilder` 加粗 + `widget_text_primary`（对应原型 `.w44-nextup b`）。
+  - 有意保留的差异：2×2 收藏图标 drop-shadow（RemoteViews 无法可靠表达）、2×2 占位音符 alpha 0.5（方案 D.3 与 `WidgetIconConsistencyTest` 要求）、4×2 五键等宽（方案 §5.4 五等分）、4×4 封面固定 112dp（方案 §5.5）、4×4 下一首歌名仍限 8 字（方案 E.5）、字体 600 用 Android bold(700) 近似。
+- **文档同步**：`docs/phone-widget-plan.md` §5.3、U5、原型说明 5b、附录 A、E.10 的短卡阈值与 `WidgetMetrics` 示例同步为 130dp + 单位兜底；`CHANGELOG.md` 同版本号下增 `### Fixed` 两条（无「版本号变更」行）。
+- **验证**：
+  - `scripts/kotlin_comment_balance.py`：退出 0，失败文件 0。
+  - 定向单测 `:app:testDebugUnitTest -Plofi.city=true --tests "com.nasmusic.tv.appwidget.*" --tests "*ShortTitleForCapsuleTest*"`：65 例中 64 过、1 例为测试自身断言（`WidgetLayoutGateTest` 用 `contains("?")` 误命中 XML 声明的 `<?xml ...?>`）⇒ 改为检查 `?android:` / `?attr/` 后重跑 `WidgetLayoutGateTest` **BUILD SUCCESSFUL in 3m 12s**；其余 appwidget / ShortTitleForCapsuleTest 用例未再变动全过。
+  - 本轮未重跑 `lintDebug` 与全量单测（改动面仅 widget 资源 / renderer / 测试；`lintDebug` 前次 0 Error 于 §10.480 记录）。
+  - ⛔ 未操作任何设备（手机 adb 未连接、电视不操作）。
+- **release 包**：见本轮构建结果（下方补充）。

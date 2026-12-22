@@ -3,6 +3,7 @@ package com.nasmusic.tv.appwidget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Build
+import android.os.Bundle
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.nasmusic.tv.R
@@ -49,14 +50,51 @@ object WidgetType {
     }
 }
 
-/** 2×2 短卡降级（§5.3）：宿主给的实际高度 < 150dp 时不展封面区 */
+/**
+ * 2×2 短卡降级（§5.3）：宿主给的实际高度确实过短时才不展封面区。
+ *
+ * 选项值来自桌面进程：Android 文档规定单位是 dp（Launcher3 也按 dp 上报），但个别 ROM 会按 px
+ * 上报。这里先按 dp 解释，只有超出可信区间时才试 px / density；再叠加一次宽高比例校验。
+ * 缺失（空 Bundle / 0）、density 异常、或两种解释都不可信时一律不降级，保持默认布局，避免普通
+ * 2×2 卡片被误判成短卡而整块藏掉封面与收藏键。
+ */
 object WidgetMetrics {
-    private const val COVER_MIN_HEIGHT_DP = 150f
+    /** 信息带（两行文字 + 56dp 操作行 + 内边距）≈ 94dp；低于 130dp 时封面只剩 < 36dp，才降级 */
+    private const val COVER_MIN_HEIGHT_DP = 130f
+    /** 可信区间：正常 2×2（2 格）高度约 120–230dp；过小/过大都视为缺失或单位异常 */
+    private const val MIN_PLAUSIBLE_DP = 80f
+    private const val MAX_PLAUSIBLE_DP = 300f
 
     fun compactCover2x2(manager: AppWidgetManager, id: Int, density: Float): Boolean {
-        val hPx = manager.getAppWidgetOptions(id)
-            ?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0) ?: 0
-        if (hPx <= 0) return false // 拿不到选项就不降级（保持默认布局）
-        return hPx / density < COVER_MIN_HEIGHT_DP
+        if (!density.isFinite() || density <= 0f) return false
+        val options = manager.getAppWidgetOptions(id) ?: return false
+        val rawHeight = maxOption(
+            options,
+            AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+            AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+        )
+        val heightDp = toPlausibleDp(rawHeight, density) ?: return false
+        val rawWidth = maxOption(
+            options,
+            AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
+            AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+        )
+        val widthDp = toPlausibleDp(rawWidth, density)
+        // 2×2 卡片宽高应接近（约 1:1）；高度不到可信宽度一半 ⇒ 高度一项很可能单位异常
+        if (widthDp != null && heightDp * 2f < widthDp) return false
+        return heightDp < COVER_MIN_HEIGHT_DP
+    }
+
+    /** MAX 是上界、MIN 是下界；取较大值，宁可少降级（封面会按 weight 自然压缩） */
+    private fun maxOption(options: Bundle, primary: String, secondary: String): Int =
+        maxOf(options.getInt(primary, 0), options.getInt(secondary, 0))
+
+    private fun toPlausibleDp(raw: Int, density: Float): Float? {
+        if (raw <= 0) return null
+        val asDp = raw.toFloat()
+        if (asDp in MIN_PLAUSIBLE_DP..MAX_PLAUSIBLE_DP) return asDp
+        val asPx = raw / density
+        if (asPx in MIN_PLAUSIBLE_DP..MAX_PLAUSIBLE_DP) return asPx
+        return null
     }
 }

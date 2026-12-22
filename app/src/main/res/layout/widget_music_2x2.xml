@@ -5,7 +5,8 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/app_widget_background"
-    android:clipToOutline="true">
+    android:clipToOutline="true"
+    android:padding="1dp">
 
     <FrameLayout
         android:id="@+id/widget22_cover_area"
@@ -47,6 +48,7 @@
     </FrameLayout>
 
     <LinearLayout
+        android:id="@+id/widget22_band"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/widget_band"
@@ -60,6 +62,7 @@
             android:id="@+id/widget22_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:ellipsize="end"
             android:textSize="14sp"
@@ -72,6 +75,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:ellipsize="end"
             android:textSize="12sp"
@@ -106,4 +110,12 @@
                 android:contentDescription="@string/playback_next" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- 仅 compact（封面区 GONE）时可见：撑满剩余高度，让信息带贴顶、整卡不留空白 -->
+    <FrameLayout
+        android:id="@+id/widget22_compact_spacer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
 </LinearLayout>
