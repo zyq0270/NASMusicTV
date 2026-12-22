@@ -113,22 +113,22 @@ ul{margin:0;padding:0;list-style:none}
 .show-hz .hz-open{display:block}
 
 /* ---------- 2×2 ---------- */
-.w22{display:block}
+.w22{display:flex;flex-direction:column}
+.w22-coverwrap{position:relative;flex:1;min-height:0;overflow:hidden}
 .w22-art{position:absolute;inset:0;background-size:cover;background-position:center}
 .w22-art.ph{background:var(--w-bg2)}
-.w22-art.ph::after{content:"♪";position:absolute;left:50%;top:28%;transform:translate(-50%,-50%);font-size:48px;color:var(--w-meta);opacity:.38;font-weight:700}
-.w22-scrim{position:absolute;left:0;right:0;bottom:0;height:56%;background:var(--w-band)}
-.w22-play{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:56px;height:56px}
+.w22-art.ph::after{content:"♪";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:44px;color:var(--w-meta);opacity:.38;font-weight:700}
+.w22-band{position:relative;flex:none;background:var(--w-band);padding:2px 6px 4px 10px}
 .w22-fav{position:absolute;right:4px;top:4px;width:44px;height:44px;color:#E8EDF5;filter:drop-shadow(0 1px 2px rgba(7,11,20,.7))}
 .w22-fav.on{color:#2DD4BF}
-.w22-foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:2px;padding:0 4px 6px 10px}
-.w22-text{flex:1;min-width:0;padding-bottom:5px}
+.w22-text{min-width:0}
 .w22-text .t{font-size:14px;font-weight:600;color:var(--w-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
 .w22-text .s{font-size:12px;color:var(--w-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;line-height:1.3}
+.w22-actions{height:56px;display:flex;align-items:center;justify-content:center;gap:4px}
+.w22-play{width:56px;height:56px}
 .w22-next{width:44px;height:44px}
 .w22-fav svg,.w22-next svg{width:20px;height:20px;fill:currentColor}
 .w22-play svg{width:24px;height:24px}
-.w22.next-hide{pointer-events:auto}
 
 /* ---------- 4×2 ---------- */
 .w42{display:flex;flex-direction:column;padding:9px 10px 7px;gap:5px}
@@ -268,17 +268,17 @@ table.big td b{color:var(--ink);font-weight:600}
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="ic-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
-  <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></symbol>
+  <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></symbol>
   <symbol id="ic-next" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></symbol>
-  <symbol id="ic-prev" viewBox="0 0 24 24"><path d="M18 18l-8.5-6L18 6v12zM8 6v12H6V6h2z"/></symbol>
+  <symbol id="ic-prev" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></symbol>
   <symbol id="ic-heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></symbol>
-  <symbol id="ic-heart-line" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M12 20.2l-1.35-1.23C5.6 14.4 2.9 11.6 2.9 8.5 2.9 5.9 4.9 3.9 7.5 3.9c1.46 0 2.86.68 4.5 2.1 1.64-1.42 3.04-2.1 4.5-2.1 2.6 0 4.6 2 4.6 4.6 0 3.1-2.7 5.9-7.75 10.47L12 20.2z"/></symbol>
+  <symbol id="ic-heart-line" viewBox="0 0 24 24"><path d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/></symbol>
   <symbol id="ic-repeat" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></symbol>
   <symbol id="ic-repeat-one" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4zm-4-2V9h-1l-2 1v1h1.5v4H13z"/></symbol>
   <symbol id="ic-shuffle" viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></symbol>
-  <symbol id="ic-timer" viewBox="0 0 24 24"><path d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42A8.96 8.96 0 0012 4a9 9 0 100 18 9 9 0 007.03-14.61zM12 20a7 7 0 110-14 7 7 0 010 14z"/></symbol>
-  <symbol id="ic-queue" viewBox="0 0 24 24"><path d="M3 6h14v2H3zm0 5h14v2H3zm0 5h10v2H3zm16-1v5.5a2.5 2.5 0 11-2-2.45V9l4-1v5h-2z"/></symbol>
-  <symbol id="ic-note" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/></symbol>
+  <symbol id="ic-timer" viewBox="0 0 24 24"><path d="M22 5.72l-4.6-3.86-1.29 1.53 4.6 3.86L22 5.72zM7.88 3.39L6.6 1.86 2 5.71l1.29 1.53 4.59-3.85zM12.5 8v4.75l4.25 2.52.75-1.24-3.5-2.08V8h-1.5zM12 4a9 9 0 000 18 9 9 0 000-18zm0 16c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></symbol>
+  <symbol id="ic-queue" viewBox="0 0 24 24"><path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/></symbol>
+  <symbol id="ic-note" viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></symbol>
 </svg>
 
 <header class="topbar">
@@ -286,7 +286,7 @@ table.big td b{color:var(--ink);font-weight:600}
     <span class="logo" aria-hidden="true">♪</span>
     <div>
       <h1>NASMusicTV · 手机桌面小组件原型</h1>
-      <p>2×2 / 4×2 / 4×4 · 基线 v2.40.4（main 75f4fed）· 2026-12-22</p>
+      <p>2×2 / 4×2 / 4×4 · 目标版本 v2.40.5（基线 v2.40.4 / main 75f4fed）· 2026-12-22</p>
     </div>
   </div>
   <nav class="tabs" role="tablist" aria-label="原型分区">
@@ -337,7 +337,7 @@ table.big td b{color:var(--ink);font-weight:600}
       <button type="button" class="switchrow" id="btnHz" role="switch" aria-checked="false">
         <span>显示点击热区</span><span class="switch" aria-hidden="true"></span>
       </button>
-      <p class="tip">直接点小组件上的按钮试交互；点封面 / 标题等按钮以外区域，模拟打开 App。品牌切换只演示圆角与添加入口文案差异，格内比例以各家桌面实测为准。</p>
+      <p class="tip">直接点小组件上的按钮试交互；点封面 / 标题等按钮以外区域，模拟打开 App。品牌切换只演示圆角与添加入口文案差异，格内比例以各家桌面实测为准。<br><br><b>图标与当前软件一致</b>：PlayArrow / Pause / SkipPrevious / SkipNext / QueueMusic / Repeat / RepeatOne / Shuffle / Favorite / FavoriteBorder / MusicNote（与 App 同用的 Material Icons Filled 路径）；定时用闹钟图形（与 PlaybackService 的 ic_lock_idle_alarm 同形）。桌面上的其他 App 图标为环境占位，不属于本产品。</p>
     </aside>
 
     <div class="stage">
@@ -403,13 +403,13 @@ table.big td b{color:var(--ink);font-weight:600}
     <div class="spec-card">
       <h3><span class="pill">2×2</span> 封面卡</h3>
       <div class="zone" aria-hidden="true">
-        <div class="zr"><span class="zb flex">封面铺满（无封面 → surface2 + ♪）</span><span class="zb">收藏 44</span></div>
-        <div class="zr" style="justify-content:center"><span class="zb p w56">播放/暂停 56</span></div>
-        <div class="zr"><span class="zb flex">歌名（1 行，14sp SemiBold）<br>歌手（1 行，12sp Meta）</span><span class="zb">下一首 44</span></div>
+        <div class="zr"><span class="zb flex">封面区（weight=1，弹性高度；无封面 → surface2 + ♪）</span><span class="zb">收藏 44</span></div>
+        <div class="zr"><span class="zb flex">信息带（surface1 94% 纯色）：歌名 14sp SemiBold / 歌手 12sp Meta</span></div>
+        <div class="zr" style="justify-content:center"><span class="zb p w56">播放 56</span><span class="zb w56">下一首 44</span></div>
       </div>
       <ul class="spec-list">
         <li><b>操作：</b>播放/暂停、下一首、收藏；点封面 / 歌名 / 歌手 → 打开正在播放页。</li>
-        <li><b>排布理由：</b>整卡用封面做背景最省空间；底部 56% 是 surface1 94% 的<b>纯色</b>蒙层（无渐变），保证 <b>歌名/歌手始终可读</b>；收藏在右上、下一首在右下、主键居中，三个 44dp 热区互不重叠；主键 56dp 热区但只画主色图标（无实底圆）。</li>
+        <li><b>排布理由：</b>卡片是纵向 LinearLayout：封面区 weight=1 吃剩余高度 + 信息带 wrap_content（文字块 + 56dp 操作行，约 96dp）；信息带是 surface1 94% 的<b>纯色</b>容器（无渐变）；收藏浮在封面右上，主键+下一首在独立操作行居中并排，三个 44dp+ 热区互不重叠；主键 56dp 热区但只画主色图标（无实底圆）。</li>
         <li><b>边界：</b>不放上一首、模式、定时 —— 两格宽放不下 3 个以上 44dp 热区，低频操作交给 4×2 / 4×4 与 App。</li>
       </ul>
     </div>
@@ -424,14 +424,14 @@ table.big td b{color:var(--ink);font-weight:600}
       <ul class="spec-list">
         <li><b>操作：</b>播放/暂停、上一首、下一首、收藏、播放模式、定时关闭；点封面 / 文案 → 打开正在播放页。</li>
         <li><b>排布理由：</b>横向五等分操作行，热区 44–46dp；模式改成图标（与播放页 T1 同款 Repeat / RepeatOne / Shuffle，完整模式名走无障碍播报）；收藏单独放右上，避免底部六个元素挤成一排；进度只给细条不给时间，把高度留给手指；封面 1px hairline、无阴影。</li>
-        <li><b>边界：</b>不显示队列入口、下一首预告、时间数字（留给 4×4）。最短 110dp 时顶栏自适应压缩：封面保持 56dp 宽、按高度 centerCrop。</li>
+        <li><b>边界：</b>不显示队列入口、下一首预告、时间数字（留给 4×4）。minHeight 120dp 下顶栏自适应压缩：封面保持 56dp 宽、按高度 centerCrop（不再写 maxHeight）。</li>
       </ul>
     </div>
 
     <div class="spec-card">
       <h3><span class="pill">4×4</span> 完整播放卡</h3>
       <div class="zone" aria-hidden="true">
-        <div class="zr" style="justify-content:center"><span class="zb">大封面（弹性高度，最大 150dp，1:1）</span></div>
+        <div class="zr" style="justify-content:center"><span class="zb">大封面（弹性区，宽 112dp，高度随剩余空间）</span></div>
         <div class="zr" style="justify-content:center"><span class="zb flex" style="text-align:center">歌名 17sp 居中 / 歌手·专辑 12sp 居中</span></div>
         <div class="zr"><span class="zb flex">进度条 + 已播 mm:ss ｜ 总时长 mm:ss</span></div>
         <div class="zr" style="justify-content:center"><span class="zb ct">收藏 46</span><span class="zb ct">上一首 46</span><span class="zb p w56">播放 58</span><span class="zb ct">下一首 46</span><span class="zb ct">定时 46</span></div>
@@ -691,10 +691,11 @@ table.big td b{color:var(--ink);font-weight:600}
       ? '<button type="button" '+actAttr('open','打开 App 56×56','wbtn w22-play primary hit off')+' aria-label="打开 NASMusicTV">'+icon('ic-play')+'</button>'
       : '<button type="button" '+actAttr('play','播放/暂停 56×56','wbtn w22-play primary hit')+' aria-label="'+playLabel()+'">'+icon(playIcon())+'</button>';
     return '<div class="widget w22" data-size="2x2" role="group" aria-label="2×2 封面卡小组件">'
-      + art
-      + '<div class="w22-scrim" aria-hidden="true"></div>'
-      + fav + playBtn
-      + '<div class="w22-foot"><div class="w22-text"><div class="t">'+titleText()+'</div><div class="s">'+subText()+'</div></div>'+next+'</div>'
+      + '<div class="w22-coverwrap">' + art + fav + '</div>'
+      + '<div class="w22-band">'
+      +   '<div class="w22-text"><div class="t">'+titleText()+'</div><div class="s">'+subText()+'</div></div>'
+      +   '<div class="w22-actions">'+playBtn+next+'</div>'
+      + '</div>'
       + '<span class="hz-open">整卡可点 · 打开 App</span>'
       + '</div>';
   }

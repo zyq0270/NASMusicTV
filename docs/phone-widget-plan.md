@@ -1,6 +1,7 @@
 # NASMusicTV 手机桌面小组件开发方案（2×2 / 4×2 / 4×4）
 
 > **状态**：设计定稿（方案 + 可交互原型），**未实施**；本文件是施工依据，实施时按 §8 里程碑推进。
+> **目标版本**：**v2.40.5 / versionCode 245**（本轮为新增功能，落地**必须**升版本号；对齐方式见 §8.5；基线 v2.40.4 / 244）
 > **日期**：2026-12-22（同日按「原型风格对齐 v2.40 扁平化 FINAL-SPEC」修订：控件透明无底无框、主操作主色图标、容器 hairline、无阴影/无渐变、无处不缩放）
 > **代码基线**：`main` @ `75f4fed`（v2.40.4）
 > **配套原型**：`docs/phone-widgets/index.html`（浏览器直接打开，可切换规格 / 状态 / 主题 / 品牌 / 热区）
@@ -23,7 +24,7 @@
 7. **技术落点**：复用 `ExternalPlaybackController`、`PlaybackService`、`WidgetUpdateThrottle`（800ms）；把单一 provider 拆成三个 provider（**沿用现有 `RemotePlaybackWidgetProvider` 作为 4×2 入口**，已放在桌面上的老卡片不失效）；`WidgetState` 扩展进度/时长/收藏/模式/定时/下一首/加载与错误；新增封面位图缓存与「播放中且亮屏」的进度节流。
 8. **最小尺寸组合**：`minWidth/minHeight` 同时落在小米（110×110 / 300×110 / 300×250）与 vivo（120×120 / 280×120 / 280×280）的推荐区间 → 实取 **120×120 / 300×120 / 300×280dp**；`resizeMode="none"`，不开放自由缩放。
 9. **所有品牌结论在真机回归前都只写「待真机验证」**，不预填通过（真机口径见 §9.5）。当前可取证设备：小米 22081212C（所有者手机，adb `91846823`）；ColorOS / OriginOS / MagicOS 需借用或云真机。
-10. **落地量级**：3 个里程碑、约 3.5 人日（不含等真机）；改动集中在 `appwidget/`、`res/{layout,xml,values,drawable}`、`AndroidManifest.xml`、`MainActivity` 的跳转入口与 `app/src/test/` 门禁；发版属「新增功能」，落地时按既有口径升版本号。
+10. **落地量级与版本号**：3 个里程碑、约 3.5 人日（不含等真机）；改动集中在 `appwidget/`、`res/{layout,xml,values,drawable}`、`AndroidManifest.xml`、`MainActivity` 的跳转入口与 `app/src/test/` 门禁；**本轮为新增功能，落地必须把 `versionName` 2.40.4 → 2.40.5、`versionCode` 244 → 245（§8.5）**。图标全部取 App 在用的 Material Icons Filled（对照表 §4.6）；文档附录 D/E 给出可粘贴的矢量/XML/资源与 Kotlin 骨架。
 
 ---
 
@@ -193,7 +194,7 @@
 | `textPrimary` | `#E8EDF5` | `#0F172A` | 歌名、标题 |
 | `textSecondary` | `#8899B0` | `#475569` | 歌手·专辑、时间、次级图标、下一首预告 |
 | 卡片内块 `surface2` | `#1E2D42` | `#E7ECF3` | 无封面占位底（只给容器，不给控件当底） |
-| 2×2 信息带 | `surface1` 94%（`rgba(22,32,50,.94)`） | `surface1` 94%（`rgba(255,255,255,.94)`） | 2×2 底部 56% 的**纯色**蒙层，随主题切换 |
+| 2×2 信息带 | `surface1` 94%（`rgba(22,32,50,.94)`） | `surface1` 94%（`rgba(255,255,255,.94)`） | 2×2 底部信息带（`wrap_content`，约 96dp）的**纯色**容器，随主题切换 |
 | 2×2 封面上图标 | 收藏 `#E8EDF5` / 已收藏 `#2DD4BF` | 同左 | 浮在封面上的收藏心形，加 2px 深色投影保证可读 |
 
 **扁平化约束（按 FINAL-SPEC §2.7 十条逐条落地）**：
@@ -261,6 +262,28 @@
 | 风格 | 按压从缩放 → 透明度 / 内容色 150ms；禁用 34% → 40% | FINAL-SPEC §2.5「按压不做缩放」、§2.7 第 6 条禁用 40% |
 | 风格 | 圆角交系统（31+ `system_app_widget_background_radius`，低版本 16dp）；内封面 8dp + hairline | 宿主本来就会裁圆角；贴合系统半径才不被裁出「白边/双圆角」；内元素仍走 `FlatShape.sm=8dp` |
 
+### 4.6 图标一致性（与当前软件同一套图标）
+
+App 的播放控制 / 收藏 / 队列都是 Compose Material Icons Filled（`androidx.compose.material:material-icons-extended`，源码引用见下表）；小组件不能直接用 Compose `ImageVector`，必须用 drawable 矢量，但**路径必须逐个取自 App 在用的同一图标**，不另画、不换风格。
+
+| 动作 / 元素 | App 源码用到的图标（Compose） | 小组件 drawable（新建 `res/drawable/`） | 原型 symbol（`docs/phone-widgets/index.html`） | 尺寸 |
+|---|---|---|---|---|
+| 播放 | `Icons.Filled.PlayArrow`（`PlayerControls.kt:339`） | `ic_widget_play.xml` | `#ic-play` | 24dp |
+| 暂停 | `Icons.Filled.Pause`（同处） | `ic_widget_pause.xml` | `#ic-pause` | 24dp |
+| 上一首 | `Icons.Filled.SkipPrevious`（`PlayerControls.kt:332`） | `ic_widget_prev.xml` | `#ic-prev` | 20dp |
+| 下一首 | `Icons.Filled.SkipNext`（`PlayerControls.kt:346`） | `ic_widget_next.xml` | `#ic-next` | 20dp |
+| 收藏（未选 / 已选） | `Icons.Filled.FavoriteBorder` / `Favorite`（`NowPlayingScreen.kt:1386`） | `ic_widget_heart.xml` / `ic_widget_heart_on.xml` | `#ic-heart-line` / `#ic-heart` | 20dp |
+| 2×2 封面上的收藏 | 同上（在媒体上用高对比色） | `ic_widget_heart_media.xml` / `ic_widget_heart_media_on.xml` | `#ic-heart-line` / `#ic-heart`（CSS 用 on-media 色） | 20dp |
+| 播放模式 | `Icons.Filled.Repeat` / `RepeatOne` / `Shuffle`（`PlayerControls.kt:353–355`；`SEQUENTIAL` 与 `REPEAT_ALL` 都用 Repeat） | `ic_widget_repeat.xml` / `ic_widget_repeat_one.xml` / `ic_widget_shuffle.xml` | `#ic-repeat` / `#ic-repeat-one` / `#ic-shuffle` | 20dp |
+| 播放队列 | `Icons.Filled.QueueMusic`（`PlayerControls.kt:325`、`NowPlayingScreen.kt:2780`） | `ic_widget_queue.xml` | `#ic-queue` | 20dp |
+| 定时关闭 | App 播放页是文字 chip「定时 - / 定时 15′」；通知动作用系统 `android.R.drawable.ic_lock_idle_alarm`（`PlaybackService.kt:242`） | `ic_widget_timer.xml` / `ic_widget_timer_on.xml`（Material **Alarm** 闹钟图形，与 `ic_lock_idle_alarm` 同形；用矢量避免各 Android 版本 bitmap 的尺寸/粗细不一） | `#ic-timer` | 20dp |
+| 无封面占位 | `Icons.Filled.MusicNote`（`NowPlayingScreen.kt:1327` 等） | `ic_widget_note.xml`（24dp；封面 FrameLayout 里另放一个居中占位 ImageView，`scaleType=fitCenter` 按 20/44/32dp 缩放；见附录 D.5） | `#ic-note`（CSS ♪ 仅示意） | 20 / 32 / 44dp |
+
+- **路径来源**：原型 `<symbol>` 的 SVG `path` 与 Material Icons Filled 的 24dp 官方路径一致；widget 的 vector drawable 用同一 `pathData`（`viewportWidth=24, viewportHeight=24`，`android:width/height` 按上表 20 / 24dp 填）。新增 `ic_widget_*` **只从这张表来**，不引入其他图标库（不用 `@android:drawable/ic_media_*`，不用星形 / 自定义心形 / 自定义时钟）。
+- **状态换图，不靠代码算色**：vector 的 `android:fillColor` 引用 `@color/widget_*` 资源（`values` / `values-night` 静态切换）；收藏选中换 `heart_on`、定时生效换 `timer_on`、播放/暂停换 `play`/`pause`、模式换四个图标。**不用** `setInt(id, "setColorFilter", 字面量)` —— 字面量颜色在小米缓存 RemoteViews 的场景下切深色不会变（§2.2 D5）。
+- **`ImageButton` 背景**：必须写 `android:background="@android:attr/selectableItemBackgroundBorderless"`（仅按压 ripple、非常驻底色），`android:scaleType="centerInside"` 或 `center`；否则会带上系统按钮底/边框（违反控件纯扁平）。
+- **无障碍文案复用**：收藏 / 取消收藏用既有 `cd_action_favorite` / `cd_action_unfavorite`；模式用 `play_mode_sequential / repeat_one / repeat_all / shuffle` 完整名；与本表一起落地时同步改 `WidgetApi22Test` 的图标/按钮断言。
+
 ---
 
 ## 五、三规格定义、操作与布局
@@ -301,26 +324,25 @@
 
 ```
 ┌──────────────────────┐
-│ 封面铺满（无封面 = surface2 + ♪）      [♡ 44] │  ← 收藏在右上，浮在封面上
-│                                            │
-│                 ▶ 56                        │  ← 播放/暂停（垂直 47%，透明底 + 主色图标）
-│                                            │
-│▽ 底部 56% 纯色信息带（surface1 94%，随主题）  │
-│ 歌名（14sp SemiBold，1 行，省略）      [⏭ 44]│  ← 下一首在右下
-│ 歌手（12sp Meta，1 行，省略）                │
+│ 封面区（weight=1，弹性高度）            [♡ 44] │  ← 收藏浮在封面右上（offset 4dp）
+│  无封面 → surface2 + ♪                       │
+├──────────────────────┤
+│ 歌名（14sp SemiBold，1 行，省略）             │
+│ 歌手（12sp Meta，1 行，省略）                   │
+│            [▶ 56]  [⏭ 44]                    │  ← 操作行 56dp，主键+下一首居中并排
 └──────────────────────┘
 ```
 
 | 分区 | 尺寸 / 规则 | 行为 |
 |---|---|---|
-| 封面底图 | 铺满整卡；`scaleType=centerCrop`；无封面时 `surface2` + 半透明 ♪（`textSecondary`） | 装饰，不单独响应（点击归整卡） |
-| 信息带 | 底部 56% 高，**`surface1` 94% 纯色**（不是渐变）；浅色主题为 `rgba(255,255,255,.94)`，深色为 `rgba(22,32,50,.94)` | 装饰 |
-| 收藏 | 44×44，距右上 4dp；未收藏 = 空心心形（`#E8EDF5` + 2px 深色投影），已收藏 = 实心心形 + `#2DD4BF` | A4 |
-| 播放/暂停 | 56×56 热区，垂直 47% 居中；**透明底、主色图标 24dp**（无实底圆、无描边） | A1 |
-| 文案块 | 左 10dp、底 6dp；歌名 14sp SemiBold（`textPrimary`）+ 歌手 12sp Meta（`textSecondary`）；右让位下一首 44dp | 点它 → A7 |
-| 下一首 | 44×44，右下；次级图标 20dp（`textSecondary`） | A2 |
+| 封面区 | 纵向 `LinearLayout` 的 `weight=1` 区（高度 = 卡高 − 信息带），背景 `surface2`；内部 ImageView 铺满、`scaleType=centerCrop`（无封面时 GONE）；居中占位 `widget22_cover_note`（`ic_widget_note`，44dp，`fitCenter`） | 装饰，不单独响应（点击归整卡） |
+| 信息带 | 高 `wrap_content`（文字块 + 56dp 操作行 + padding，约 96dp），**`surface1` 94% 纯色**（不是渐变）；浅色主题 `rgba(255,255,255,.94)`，深色 `rgba(22,32,50,.94)`；`paddingLeft=10 / right=6 / top=2 / bottom=4` | 装饰 |
+| 收藏 | 44×44，相对封面区右上 4dp（FrameLayout 顶层 overlay）；未收藏 = 空心心形（`#E8EDF5` + 2px 深色投影），已收藏 = 实心心形 + `#2DD4BF`；图片换资源不靠代码算色 | A4 |
+| 文案块 | 信息带内上方：歌名 14sp SemiBold（`textPrimary`）+ 歌手 12sp Meta（`textSecondary`），各自 1 行省略；不再与按钮同排，因此无需给下一首让位 | 点它 → A7 |
+| 操作行 | 信息带内下方，高 56dp、横向居中：播放/暂停 56×56 + 下一首 44×44（间距 4dp）；**透明底、主色图标 24dp**（无实底圆、无描边） | A1 / A2 |
+| 下一首 | 44×44（在操作行内，播放键右侧）；次级图标 20dp（`textSecondary`） | A2 |
 
-**为什么这么排**：2×2 的可伸缩空间主要在纵向（不同桌面 120–220dp 高都有），铺满封面能随高度自然伸缩；三个按钮分别占右上/正中/右下，主键只画主色图标（热区 56dp）与两个 44dp 角标在 120dp 宽度下也不重叠（56 + 2×44 不在同一行）。信息带用 `surface1` 94% 的纯色而不是渐变：与容器 token 一致，且浅色主题可以用深色文字 + 深青主色，不用在浅色系统里硬压黑底。
+**为什么这么排**：根布局是纵向 `LinearLayout`（封面 `weight=1` + 信息带 `wrap_content`），实现时不需要任何百分比高度或绝对定位；三个热区天然不重叠，120dp 最窄宽度下 `56 + 4 + 44 = 104` 也放得下。信息带用 `surface1` 94% 的纯色而不是渐变：与容器 token 一致，且浅色主题可以用深色文字 + 深青主色，不用在浅色系统里硬压黑底。⚠️ `minHeight = 120dp` 的极端矮卡片下封面区会被压到约 24dp（仅作记录，真机 V1 若常见，再把 U5 的 2×2 `minHeight` 提到 140dp）。
 
 ### 5.4 4×2 · 遥控横卡
 
@@ -337,7 +359,7 @@
 
 | 分区 | 尺寸 / 规则 | 行为 |
 |---|---|---|
-| 顶部信息行 | 高「剩余高度」弹性；封面 56×match_parent（`centerCrop`，>=34dp，最高 74dp；1px hairline、圆角 8dp、无阴影）；文案块 flex；收藏 44×44 贴右（20dp 次级图标，已选变主色） | 封面/文案 → A7；收藏 → A4 |
+| 顶部信息行 | 高「剩余高度」弹性（`weight=1`）；封面容器 56×match_parent（内部 ImageView `centerCrop`，1px hairline、圆角 8dp、无阴影）；文案块 flex；收藏 44×44 贴右（20dp 次级图标，已选变主色） | 封面/文案 → A7；收藏 → A4 |
 | 进度条 | 4dp 高，左右 2dp 内缩，轨道 `hairline`、填充 `primary`；无时间文字、无圆球 | 只读 |
 | 操作行 | 高 46dp，五等分（各 46dp）：模式图标 / 上一首 / 播放（透明底主色图标 24dp）/ 下一首 / 定时 | A5 / A3 / A1 / A2 / A6 |
 | 模式 | 20dp 图标（Repeat / RepeatOne / Shuffle）；无文字；`contentDescription` = 完整模式名 | A5（循环切换） |
@@ -351,7 +373,7 @@
 
 ```
 ┌────────────────────────────┐
-│          大封面（弹性高度，1:1，最大 150dp，1px hairline）│
+│          大封面（弹性区，宽 112dp，高随剩余；1px hairline）│
 │        歌名（17sp SemiBold，居中，1 行）      │
 │      歌手 · 专辑（12sp Meta，居中，1 行）      │
 │ ─────── 进度条 ───── 0:12          3:26   │
@@ -362,7 +384,7 @@
 
 | 分区 | 尺寸 / 规则 | 行为 |
 |---|---|---|
-| 封面区 | 弹性高度（`weight=1`），最大 150dp，1:1；`centerCrop`；1px hairline、圆角 8dp、无阴影；无封面 `surface2` + ♪ | 装饰 / 点它 → A7 |
+| 封面区 | 弹性高度（`weight=1`）；封面容器宽 112dp、高 `match_parent`、`centerCrop`（常见 300–330dp 高卡片下接近 1:1，最矮 280dp 时向下压缩，不溢出）；1px hairline、圆角 8dp、无阴影；无封面 `surface2` + ♪ | 装饰 / 点它 → A7 |
 | 标题区 | 歌名 17sp SemiBold 居中 1 行；歌手·专辑 12sp Meta 居中 1 行 | A7 |
 | 进度区 | 4dp 进度条（轨道 `hairline` / 填充 `primary`）+ 下方 12sp 时间（左已播 / 右总时长）；`tabular-nums` | 只读 |
 | 主操作行 | 高 58dp 居中：收藏 46 / 上一首 46 / 播放 58（透明底主色图标 24dp）/ 下一首 46 / 定时 46，间距 6dp，共 250dp；次级图标 20dp | A4/A3/A1/A2/A6 |
@@ -381,7 +403,7 @@
 | **LOADING（加载中）** | 网络歌曲取链 / 缓冲 | 标题正常；副标题「正在加载…」；主键保持可点（可暂时暂停）；进度不变 |
 | **ERROR（播放失败）** | `playerError` 非空 | 副标题「播放失败 · 轻触打开 App 重试」；点卡片打开 App（不弹 Toast） |
 
-- 文案统一走字符串资源（中 / 英，见附录 C）；`WidgetState` 输出 null 时由渲染层填占位串，沿用现有「blank artist/album → null subtitle」口径。
+- 文案统一走字符串资源（中 / 英，见附录 B）；`WidgetState` 输出 null 时由渲染层填占位串，沿用现有「blank artist/album → null subtitle」口径。
 - 未连接 NAS / 未登录：小组件不区分——没有当前歌就是 IDLE；有当前歌（本地/缓存）照常显示。
 
 ### 5.7 深色 / 浅色差异
@@ -529,24 +551,26 @@ ExternalPlaybackController.toggleFavorite() / setPlayMode() ...        └─►
 
 | 文件 | 动作 | 内容 |
 |---|---|---|
-| `appwidget/WidgetSizeSpec.kt` | 新增 | `enum WidgetSize { S2x2, S4x2, S4x4 }` + 每个规格的布局 id / provider class / 封面目标边长 / 是否含进度等纯数据 |
-| `appwidget/MusicWidgetRenderer.kt` | 新增 | `updateAll(context)`：取一次快照 → 按规格生成 3 份 `RemoteViews` → 按各自 ids 分别更新；`bindActions(views, size)` 统一接 PendingIntent；纯函数部分（进度百分比、模式图标映射）可 JVM 单测 |
-| `appwidget/WidgetState.kt` | 改 | `WidgetSnapshot` 扩展（见 §7.4）；新增 `progressPermille()`、`nextTitle()`、`modeIconKey()` 等纯函数 |
-| `appwidget/WidgetCoverLoader.kt` | 新增 | 按 `song` 取封面位图：复用 `NasMusicApp` 的 Coil `ImageLoader`（含后端请求头），按规格目标边长解码，LRU 4 个；IO 线程，不阻塞 `onReceive` |
-| `appwidget/RemotePlaybackWidget.kt` | 改 | 保留动作常量名（对外兼容）与 `WidgetUpdateThrottle`；`updateAll` 改为委托 `MusicWidgetRenderer`；新增 `updateProgressOnly()`（只刷含进度的规格） |
-| `appwidget/RemotePlaybackWidgetProvider.kt` | 改 | **4×2 入口保持不变**；继承公共基类（`onUpdate` / `onReceive` / `onAppWidgetOptionsChanged`）；`onReceive` 仍走 `handleExternalAction` + `requestWidgetUpdate()`（**不**直接 `updateAll`，门禁要求） |
-| `appwidget/MusicWidget2x2Provider.kt`、`MusicWidget4x4Provider.kt` | 新增 | 仅声明各自 spec，逻辑在基类/渲染器 |
-| `player/ExternalPlaybackController.kt` | 改 | `handleExternalAction` 保持现有 6 个动作；新增打开目标路由的 `PendingIntent` 生成（或放渲染器）；新增进度收集（仅 `isPlaying && isInteractive` 时触发 `requestWidgetUpdate()`）；`requestWidgetUpdate()` 统一更新三个 provider |
-| `ui/MainActivity.kt` + 对应 ViewModel / 导航 | 改 | 新增 `EXTRA_WIDGET_OPEN`（`now_playing` / `queue`）解析：`onCreate` 与 `onNewIntent` 两处；`Screen` 是手工 `when` 切换，落到 `NowPlaying` / 队列；**现有源码没有 intent extra 入口**，需新增并保持 BACK 层级不变 |
-| `res/layout/widget_music_2x2.xml`、`widget_remote_4x2.xml`（重做）、`widget_music_4x4.xml` | 新增 / 改 | 三个布局；根 `android:id="@android:id/background"`、`clipToOutline="true"`、`match_parent` + weight；不出现 `EditText` / `WebView` |
+| `appwidget/WidgetSizeSpec.kt` | 新增 | `enum WidgetSize { S2x2, S4x2, S4x4 }` + 布局 id / provider class / 是否含进度 / 是否含下一首 / 封面目标边长（完整代码附录 E.1） |
+| `appwidget/MusicWidgetRenderer.kt` | 新增 | `updateAll(context, progressOnly=false)` / `updateWidgets(context, size)`；取快照 → 按规格生成 `RemoteViews`（`bind2x2` / `bind4x2` / `bind4x4`）→ 按各自 ids 分别 `updateAppWidget`；`actionIntent` / `openIntent`；纯函数（进度百分比、模式图标映射）可 JVM 单测（附录 E.5） |
+| `appwidget/WidgetState.kt` | 改 | `WidgetSnapshot` 扩展（见 §7.4 / 附录 E.2）；新增 `progressPermille()`、`nextTitle()`、`modeIconKey()`、`formatTime()`、`coverKey()` |
+| `appwidget/WidgetCoverLoader.kt` | 新增 | 按 `coverKey` + 目标边长从全局 Coil `ImageLoader`（`NasMusicApp.newImageLoader()`，含后端请求头/UA）解码 `RGB_565` 位图，LRU 8；IO 线程，不阻塞 `onReceive`（附录 E.3） |
+| `appwidget/RemotePlaybackWidget.kt` | 改 | 保留动作常量名与 `WidgetUpdateThrottle`（构造函数追加 `progressUpdater`，旧测试不变）；`updateAll` 委托 `MusicWidgetRenderer`；新增 `updateProgressOnly()` |
+| `appwidget/RemotePlaybackWidgetProvider.kt` | 改 | **4×2 入口保持不变**；继承 `BaseMusicWidgetProvider`；`onReceive` 走 `handleExternalAction` + `requestWidgetUpdate()`（**不**直接 `updateAll`，门禁要求） |
+| `appwidget/BaseMusicWidgetProvider.kt` | 新增 | 三个 provider 的共同基类：`onUpdate` / `onReceive` / `onAppWidgetOptionsChanged`（附录 E.4） |
+| `appwidget/MusicWidget2x2Provider.kt`、`MusicWidget4x4Provider.kt` | 新增 | 仅声明各自 `size`，逻辑在基类/渲染器 |
+| `appwidget/WidgetIntents.kt` | 新增 | `EXTRA_WIDGET_OPEN`、`WIDGET_OPEN_NOW_PLAYING`、`WIDGET_OPEN_QUEUE` 常量 |
+| `player/ExternalPlaybackController.kt` | 改 | 现有 6 个动作不变；`throttle` 加 `progressUpdater`；新增 `progress.collect`（仅 `isPlaying && isInteractive`）调 `requestWidgetProgressUpdate()`（附录 E.8） |
+| `ui/MainActivity.kt`（+ 现有 `NavigationViewModel`） | 改 | 新增 `onNewIntent` + `consumeWidgetOpenIntent()`（`onCreate` 也在首帧前调用）：读 `EXTRA_WIDGET_OPEN` → `navVM.navigateTo(Screen.NowPlaying / Screen.Queue / Screen.Home)`；**现有源码没有 intent-extra 入口**（附录 E.7） |
+| `res/layout/widget_music_2x2.xml`、`widget_remote_4x2.xml`（重做）、`widget_music_4x4.xml` | 新增 / 改 | 三个布局（完整 XML 附录 D.5）：根 `@android:id/background`、`clipToOutline="true"`、`match_parent` + weight；不出现 `EditText` / `WebView` |
 | `res/xml/music_widget_2x2_info.xml`、`remote_playback_widget_info.xml`（改）、`music_widget_4x4_info.xml` | 新增 / 改 | 见 §7.3 属性；4×2 沿用既有文件名，只改属性 |
-| `res/values/attrs.xml`、`styles.xml`、`values-v31/styles.xml`、`drawable/app_widget_background.xml`、`drawable/bg_widget_cover.xml` | 新增 | 官方圆角主题模板：`appWidgetRadius` / `appWidgetInnerRadius` / `appWidgetPadding`；v31 引用系统 dimen |
-| `res/values/colors_widget.xml`、`values-night/colors_widget.xml` | 新增 | 小组件颜色语义（§4.2），静态切换 |
+| `res/values/attrs.xml`、`styles.xml`、`values-v31/styles.xml`、`drawable/app_widget_background.xml`、`drawable/bg_widget_cover.xml` | 新增 | 官方圆角主题模板 + 卡片/封面底衬；完整内容附录 D.2 |
+| `res/values/colors_widget.xml`、`values-night/colors_widget.xml` | 新增 | 小组件颜色语义（§4.2），静态切换（附录 D.1） |
 | `res/drawable/widget_preview_{2x2,4x2,4x4}.png`（+ `drawable-night`） | 新增 | 直角预览图；`previewLayout` 可用时优先它，旧系统用 `previewImage` |
-| `res/drawable/ic_widget_*.xml` | 新增 | 播放 / 暂停 / 上一首 / 下一首 / 心形（实 / 空）/ Repeat / RepeatOne / Shuffle / 定时 / 队列 / 音符（矢量，`tint` 走主题色 / `setInt`；尺寸 20dp，主播放键 24dp） |
-| `AndroidManifest.xml` | 改 | 3 个 receiver：各自只有一个 `APPWIDGET_UPDATE` intent-filter + 各自 `android.appwidget.provider` meta-data，`exported="false"`；**不**加厂商 meta-data |
-| `res/values/strings.xml`、`values-en/strings.xml` | 改 | 新增文案（附录 C），中英同步 |
-| `app/src/test/java/com/nasmusic/tv/appwidget/*` | 改 / 新增 | 见 §7.10 |
+| `res/drawable/ic_widget_{play,pause,prev,next,heart,heart_on,heart_media,heart_media_on,repeat,repeat_one,shuffle,timer,timer_on,queue,note}.xml` | 新增 | §4.6 / 附录 D.3 的 15 个矢量（路径与 App 当前图标一致；`fillColor` 引用 `@color/widget_*`；20dp / 24dp / 48dp） |
+| `AndroidManifest.xml` | 改 | 3 个 receiver：各自只有一个 `APPWIDGET_UPDATE` intent-filter + 各自 `android.appwidget.provider` meta-data，`exported="false"`；**不**加厂商 meta-data（附录 D.6） |
+| `res/values/strings.xml`、`values-en/strings.xml` | 改 | 新增文案（附录 B），中英同步 |
+| `app/src/test/java/com/nasmusic/tv/appwidget/*` | 改 / 新增 | 见 §7.10 / 附录 E.9 |
 
 ### 7.2 Provider 拆分与老 4×2 的兼容迁移
 
@@ -602,14 +626,14 @@ ExternalPlaybackController.toggleFavorite() / setPlayMode() ...        └─►
 <!-- drawable/app_widget_background.xml -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <corners android:radius="?attr/appWidgetRadius" />
-    <solid android:color="@color/widget_card_bg" />
+    <solid android:color="@color/widget_surface1" />
 </shape>
 ```
 
-根布局（每个 layout 都）：`android:id="@android:id/background"`、`android:background="@drawable/app_widget_background"`、`android:clipToOutline="true"`、`layout_width/height="match_parent"`、`padding="@dimen/widget_padding"`（12dp）。`@android:id/background` 同时满足小米小部件技术规范的硬要求（系统靠它找根布局裁圆角）。
+根布局（每个 layout 都）：`android:id="@android:id/background"`、`android:background="@drawable/app_widget_background"`、`android:clipToOutline="true"`、`layout_width/height="match_parent"`。`@android:id/background` 同时满足小米小部件技术规范的硬要求（系统靠它找根布局裁圆角）。根 padding 写在各 layout（4×2 = 10/9/10/7，4×4 = 12/12/12/9，2×2 不设根 padding），不再统一 `@dimen/widget_padding`（主题里的 `appWidgetPadding` 仅作为官方模板保留、布局不引用）。完整 3 个 layout XML 与内容尺寸见附录 D.5。
 
 - **API 22 兼容**：`targetCellWidth/Height`、`previewLayout`、`maxResize*` 是 API 31 属性，放在基础 `res/xml/` 里低版本只是忽略（与现有做法一致）；`clipToOutline`、`system_app_widget_*` dimen 只出现在 v21/v31 路径。`RemoteViews.setImageViewBitmap`、`setProgressBar` 等旧 API 均可用。现有 `WidgetApi22Test` 用 Robolectric `sdk=22` 加载布局，扩展为三个布局各跑一次。
-- **不写死像素 / 不写固定宽高**：除了 56dp 封面宽、44/46/58 按钮等固定热区外，文案、间距用 weight / match_parent；布局里不出现 `wrap_content` 根（vivo 规范也要求根 `match_parent`）。
+- **不写死像素 / 不写固定宽高**：除了封面宽（4×2 56dp / 4×4 112dp）、固定按钮热区（44/46/56/58）与文字行高外，文案、间距用 weight / match_parent；根固定 `match_parent`（vivo 规范也要求）。逐项尺寸以附录 D.5 为准。
 - **背景不用整张图片**：纯色 shape + 圆角（vivo 规范要求，避免拉伸失真）；封面本身是 `ImageView` 的位图，不是背景。
 
 ### 7.4 状态快照扩展
@@ -635,7 +659,7 @@ data class WidgetSnapshot(
 ### 7.5 封面位图
 
 - **来源**：`Song.coverUrl`（NAS 封面 URL 或网络歌曲封面）；复用 `NasMusicApp` 的 Coil `ImageLoader`（它已挂 `BaiduHttpDataSourceFactory` 注入后端请求头），不要用裸 `OkHttpClient` 另起一套。
-- **尺寸**：2×2 铺满需要约 384px（宽 160dp×3 密度 ≈ 480px，取 384 折中）；4×2 封面 56dp×3 ≈ 168px → 192px；4×4 封面最大 150dp×3 = 450px → 288px。解码用 `Bitmap.Config.RGB_565`（无需 alpha，圆角由 `clipToOutline` 做），内存分别约 295 KiB / 74 KiB / 166 KiB。
+- **尺寸**：2×2 铺满需要约 384px（宽 160dp×3 密度 ≈ 480px，取 384 折中）；4×2 封面 56dp×3 ≈ 168px → 192px；4×4 封面宽 112dp×3 = 336px（密度 2.75 时 308px）→ 取 288px，轻微放大可接受。解码用 `Bitmap.Config.RGB_565`（无需 alpha，圆角由 `clipToOutline` 做），内存分别约 295 KiB / 74 KiB / 166 KiB。
 - **Binder 限制**：单次 `RemoteViews` 走 Binder（1MB 上限），4×4 的 288px RGB_565 ≈ 166KB，一次更新一个 id 是安全的；**绝不对每个规格下发原始大图**，也不在进度 tick 里重新解码。
 - **缓存**：`WidgetCoverLoader` 持有最近 4 个 `coverKey → Bitmap`（LRU）；换歌时只解码一次，进度 tick 复用同一张（但每次 `RemoteViews` 仍需带上 bitmap 字段，见下）。
 - **每次更新都带 bitmap 的现实**：宿主每次 `updateAppWidget` 会重新 inflate/applied 整份 `RemoteViews`，没被 set 的 ImageView 会回到 XML 占位图 —— 所以进度更新也必须把当前封面 set 进去。这就是为什么 4×2/4×4 的封面位图压到 192 / 288px + RGB_565：1Hz 更新下每帧约 74 / 166 KB。若真机测量偏高，先降进度频率到 5s（封面大小不动）。
@@ -762,9 +786,9 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 
 | 阶段 | 范围 | 交付物 | 验收标准 | 预估 |
 |---|---|---|---|---|
-| **M1 骨架 + 三规格静态呈现** | `WidgetSizeSpec`、`MusicWidgetRenderer`、`BaseMusicWidgetProvider`、2 个新 provider + 3 个 info XML；三个布局（静态占位）；manifest；圆角主题/颜色资源；`preview` 图；中英字符串；4×2 保留旧 provider | 三个小组件可在桌面添加；`WidgetApi22Test`（三布局）、`WidgetSecurityGateTest`（三 receiver）通过 | 小米手机上三规格可添加、占格符合预期（V1 记录）；三布局 Robolectric sdk=22 可 inflate；lint 0 Error | 0.5–1 人日 |
-| **M2 数据联动** | `WidgetState` 扩展与纯函数；封面加载缓存；进度 ticker；三规格动态渲染（歌名/封/进度/收藏/模式/定时/空态/加载与错误）；整卡与队列打开路由（MainActivity extra） | 三规格在播放/暂停/切歌/收藏/模式/定时下全联动；点卡片落到正在播放页 / 队列页 | 单测（WidgetState + CoverLoader）通过；手工操作清单（§9.1）全绿；冷启动场景有兜底 | 1–1.5 人日 |
-| **M3 品牌适配 + 真机 + 文档收口** | 品牌路径文案（设置页）、字体上限钳制、无障碍 contentDescription；真机矩阵（V1–V10）记录；补 `WidgetLayoutGateTest` / `WidgetSeriesGateTest`；更新 `CHANGELOG.md`、`docs/technical-overview.md` §10.N、`docs/archive/README.md`（若需要）；同步私有分支 & `check_doc_parity` | 真机核验记录（只写观察到的，未观察记「待验证」）；文档收口 | 真机矩阵每条有状态与实测值；门禁全绿；docs 两分支零差异 | 1–1.5 人日 + 真机等待 |
+| **M1 骨架 + 三规格静态呈现** | `WidgetSizeSpec`、`MusicWidgetRenderer`、`BaseMusicWidgetProvider`、2 个新 provider + 3 个 info XML；三个布局（按附录 D.5 直接落地）；manifest；圆角主题/颜色资源/图标矢量（附录 D）；`preview` 图；中英字符串；4×2 保留旧 provider | 三个小组件可在桌面添加；`WidgetApi22Test`（三布局）、`WidgetSecurityGateTest`（三 receiver）、`WidgetLayoutGateTest` / `WidgetSeriesGateTest` 通过 | 小米手机上三规格可添加、占格符合预期（V1 记录）；三布局 Robolectric sdk=22 可 inflate；lint 0 Error | 0.5–1 人日 |
+| **M2 数据联动** | `WidgetState` 扩展与纯函数（附录 E.2）、`WidgetCoverLoader`（E.3）、进度节流（E.8）、`MusicWidgetRenderer` 全量渲染（E.5）、整卡与队列打开路由（MainActivity extra，E.7） | 三规格在播放/暂停/切歌/收藏/模式/定时下全联动；点卡片落到正在播放页 / 队列页 | 单测（WidgetState + CoverLoader + Throttle）通过；手工操作清单（§9.1）全绿；冷启动场景有兜底 | 1–1.5 人日 |
+| **M3 品牌适配 + 真机 + 版本号 + 文档收口** | 品牌路径文案（设置页）、字体上限钳制、无障碍 contentDescription；真机矩阵（V1–V10）记录；**升版本号 `2.40.4 → 2.40.5`、`versionCode 244 → 245`（§8.5）**；更新 `CHANGELOG.md`、`README.md`（如需要）、`docs/technical-overview.md` §10.N、`docs/archive/README.md`（若需要）；同步私有分支 & `check_doc_parity` | 真机核验记录（只写观察到的，未观察记「待验证」）；版本号已升；文档收口 | 真机矩阵每条有状态与实测值；`versionName`/`versionCode` 已改；门禁全绿；docs 两分支零差异 | 1–1.5 人日 + 真机等待 |
 
 ### 8.2 顺序与依赖
 
@@ -785,17 +809,20 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 - [ ] `app/src/main/java/com/nasmusic/tv/appwidget/RemotePlaybackWidget.kt`（改）
 - [ ] `app/src/main/java/com/nasmusic/tv/appwidget/RemotePlaybackWidgetProvider.kt`（改，保留组件名）
 - [ ] `app/src/main/java/com/nasmusic/tv/player/ExternalPlaybackController.kt`（改）
-- [ ] `app/src/main/java/com/nasmusic/tv/ui/MainActivity.kt`（+ 对应 ViewModel / 导航，新增 extra 路由）
-- [ ] `app/src/main/res/layout/widget_music_2x2.xml`、`widget_remote_4x2.xml`、`widget_music_4x4.xml`
+- [ ] `app/src/main/java/com/nasmusic/tv/appwidget/WidgetIntents.kt`（新）
+- [ ] `app/src/main/java/com/nasmusic/tv/ui/MainActivity.kt`（+ 现有 `NavigationViewModel`，`onNewIntent` + `consumeWidgetOpenIntent`）
+- [ ] `app/src/main/res/layout/widget_music_2x2.xml`、`widget_remote_4x2.xml`、`widget_music_4x4.xml`（完整 XML 附录 D.5）
 - [ ] `app/src/main/res/xml/{music_widget_2x2_info,remote_playback_widget_info,music_widget_4x4_info}.xml`
 - [ ] `app/src/main/res/values/{attrs,styles}.xml`、`values-v31/styles.xml`、`res/drawable/{app_widget_background,bg_widget_cover}.xml`
 - [ ] `app/src/main/res/values/colors_widget.xml`、`values-night/colors_widget.xml`
 - [ ] `app/src/main/res/drawable/widget_preview_{2x2,4x2,4x4}.png`（+ `drawable-night/`）
-- [ ] `app/src/main/res/drawable/ic_widget_{play,pause,prev,next,star,star_filled,timer,queue,note}.xml`
+- [ ] `app/src/main/res/drawable/ic_widget_{play,pause,prev,next,heart,heart_on,heart_media,heart_media_on,repeat,repeat_one,shuffle,timer,timer_on,queue,note}.xml`
 - [ ] `app/src/main/res/values/strings.xml`、`values-en/strings.xml`
 - [ ] `app/src/main/AndroidManifest.xml`（三 receiver）
 - [ ] `app/src/test/java/com/nasmusic/tv/appwidget/*`（扩展 + 新增 3 个门禁）
-- [ ] `docs/technical-overview.md` §10.N、`CHANGELOG.md`、`docs/phone-widget-plan.md`（本文件状态改「已实施」时）
+- [ ] `app/build.gradle.kts`：`versionName "2.40.4" → "2.40.5"`、`versionCode 244 → 245` + 版本注释一行
+- [ ] `CHANGELOG.md`：顶部新增 `## [v2.40.5] - <日期>` 的 `### Added`
+- [ ] `docs/technical-overview.md` §10.N、`README.md`（如需要）、`docs/phone-widget-plan.md`（本文件状态改「已实施」时）
 - [ ] 私有分支同步：`git -C ../.wt-e51-merge checkout` 同轮覆盖 docs，并跑 `python scripts/check_doc_parity.py` 到 0 差异
 
 ### 8.4 构建与验证
@@ -820,15 +847,26 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 - 真机安装按所有者既有口径：release 包由所有者在外层终端自行编译；装包命令只给可粘贴的 gradle / adb 命令，不复制、不备份 APK。小米手机有 `INSTALL_FAILED_USER_RESTRICTED` 拦截，需所有者本人解锁一次。
 - 电视不涉及本方案（手机桌面小组件）。
 
-### 8.5 发版、文档与回滚
+### 8.5 版本号提升（必做）、发版与回滚
 
-- **版本号**：新增功能，按既有口径在落地合并时升 patch 版本（本方案本身只改 docs，**不动版本号**）。
-- **文档收口**：已实施的验证项写入 `docs/technical-overview.md` §10.N（只写已验证事实）与 `CHANGELOG.md` 当版（只写做了什么，不写根因/细节/行号）；`docs/phone-widget-plan.md` 头部状态更新；`docs/phone-widgets/index.html` 保留为原始交互原型（如果后续交互改了，同步改原型）。
+- **本轮是新增功能 → 必须升版本号**（不是修复，不适用「小修改并入当前版本」）。落地合并时一起改两处（`app/build.gradle.kts:282-283`）：
+
+| 项 | 当前（基线） | 目标 |
+|---|---|---|
+| `versionCode` | `244` | **`245`** |
+| `versionName` | `"2.40.4"` | **`"2.40.5"`** |
+
+- `app/build.gradle.kts` 的版本注释块追加一行：`// ⭐ v2.40.5：手机桌面小组件三规格（2×2 / 4×2 / 4×4，方案 docs/phone-widget-plan.md）。`
+- `CHANGELOG.md` 在顶部新增一节 `## [v2.40.5] - <实施日期>`，`### Added` 写一条「新增手机桌面小组件（2×2 / 4×2 / 4×4）：…」；只写做了什么，不写根因 / 行号（按 AGENTS.md 的 CHANGELOG 口径），不动历史版本节；**不写「版本号变更」行**。
+- `README.md`：若确实属于用户可见功能，在功能列表加一行（仅用户语言）。
+- `docs/technical-overview.md` §10.N：记实施事实（文件、验证结果、未验证项），验证前不写「已验证」。
+- **收口判断**：落地提交里 `versionName` / `versionCode` 与小组件代码同一次提交；若只有代码没升号，视为未完成。本方案文档轮次本身不改 `app/build.gradle.kts`（原型顶栏已标「目标版本 v2.40.5」）。
+- **文档收口**：`docs/phone-widget-plan.md` 头部状态从「未实施」改为「已实施（日期 / 版本 / commit）」；`docs/phone-widgets/index.html` 保留为原始交互原型（后续交互改了同步改原型）。
 - **docs 两分支**：本文件与 `docs/phone-widgets/` 在 `main` 与 `feat/e51-private` 必须逐字节一致，落完跑：
   ```bash
   python scripts/check_doc_parity.py   # 期望退出码 0
   ```
-- **回滚**：M1 只新增两个 provider（老 4×2 组件名不变）；若出问题，可以只移除新增的两个 receiver + 还原 4×2 布局，不影响已放置的 4×2 卡片；M2 的 `ExternalPlaybackController` 改动可单独回退而不动 provider 注册。
+- **回滚**：M1 只新增两个 provider（老 4×2 组件名不变）；若出问题，可以只移除新增的两个 receiver + 还原 4×2 布局，不影响已放置的 4×2 卡片；M2 的 `ExternalPlaybackController` 改动可单独回退而不动 provider 注册。回滚不降回版本号（发布过的版本号不回退）。
 
 ---
 
@@ -845,6 +883,8 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 - [ ] 收藏：点击即时变心形；NAS 断开时点收藏 → 回滚（心形复原）；重新连上后正常。
 - [ ] 4×4 下一首预告与队列一致；队列只有 1 首时显示「—」。
 - [ ] 深浅切换、系统字体 200%、4×6 / 5×6 网格切换后不裁切、不重叠。
+- [ ] 图标一致性：三规格用到的每个图标都能在 §4.6 表上找到 App 源（PlayArrow / Pause / SkipPrevious / SkipNext / Favorite / FavoriteBorder / Repeat / RepeatOne / Shuffle / QueueMusic / MusicNote / Alarm 闹钟）；没有星形、自定义图标；源矢量 `fillColor` 全部是 `@color/widget_*` 资源。
+- [ ] 版本号：`app/build.gradle.kts` 的 `versionName = "2.40.5"`、`versionCode = 245`；`CHANGELOG.md` 顶部有 `## [v2.40.5] - <日期>` 的 `### Added` 且无「版本号变更」行。
 
 ### 9.2 真机矩阵（**状态全部待真机验证**）
 
@@ -886,6 +926,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 | U2 | 小组件是否显示睡眠倒计时分钟 | 所有者拍板 | 未决 |
 | U3 | 其他品牌真机来源 | 所有者提供 / 借用 / 云真机 | 未决 |
 | U4 | 冷启动放歌的 FGS 行为（V5 失败时是否只走打开 App 兜底） | 真机后定 | 待真机验证 |
+| U5 | 2×2 在真机常见高度是否 ≤ 156dp（封面区是否被压到不可看）？若是，将 2×2 `minHeight` 由 120dp 提到 140dp 或把信息带操作行 56→48dp | 真机 V1 后定 | 未决 |
 
 ---
 
@@ -946,6 +987,10 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 | `widget_next_up` | 下一首：%1$s | Next up: %1$s |
 | `widget_open_playing` | 打开 NASMusicTV 正在播放 | Open NASMusicTV now playing |
 | `widget_open_queue` | 打开播放队列 | Open play queue |
+| `widget_cd_play` | 播放 | Play |
+| `widget_cd_pause` | 暂停 | Pause |
+| `widget_cd_prev` | 上一首 | Previous |
+| `widget_cd_next` | 下一首 | Next |
 | `widget_mode_now` | 播放模式：%1$s | Play mode: %1$s |
 | `widget_sleep_on` | 定时关闭（已开启） | Sleep timer on |
 | `widget_sleep_off` | 定时关闭（未开启） | Sleep timer off |
@@ -961,3 +1006,1110 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 - 本文件与 `docs/phone-widgets/index.html` 配对（方案 ↔ 原型）；改动交互或布局时必须同步改两处，改完跑 `python scripts/check_doc_parity.py` 到 0 差异（私有分支同轮覆盖）。
 - 实施完成后把本文件的状态行从「设计定稿，未实施」改为「已实施（日期 / 版本 / commit）」，并把 §9.5 的待验证项逐条填入观察结果；没验证的保持「待真机验证」，不写成「通过」。
 - 新增/删除操作时同步更新 §5.2 操作矩阵、§6.1 动作表、§6.2 热区表、原型里的操作矩阵与按钮。
+
+---
+
+## 附录 D · 可直接落地的资源（颜色 / 矢量 / 布局 / 清单）
+
+> 本附录与 §4.6、§5.3–5.5、§7.3 一一对应；可直接拷贝到 `app/src/main/res/`。文件命名与 §7.1 / §8.3 的文件清单一致。
+
+### D.1 颜色资源（静态深浅切换，供所有 drawable / layout 引用）
+
+`res/values/colors_widget.xml`
+
+```xml
+<resources>
+    <color name="widget_surface1">#162032</color>
+    <color name="widget_surface2">#1E2D42</color>
+    <color name="widget_hairline">#3A4F6B</color>
+    <color name="widget_text_primary">#E8EDF5</color>
+    <color name="widget_text_secondary">#8899B0</color>
+    <color name="widget_primary">#2DD4BF</color>
+    <!-- 94% alpha（0xF0）：2×2 信息带 -->
+    <color name="widget_band">#F0162032</color>
+    <!-- on-media 固定色（2×2 封面上的收藏；不随主题） -->
+    <color name="widget_on_media_icon">#E8EDF5</color>
+    <color name="widget_primary_on_media">#2DD4BF</color>
+</resources>
+```
+
+`res/values-night/colors_widget.xml`
+
+```xml
+<resources>
+    <color name="widget_surface1">#FFFFFF</color>
+    <color name="widget_surface2">#E7ECF3</color>
+    <color name="widget_hairline">#AAB9CC</color>
+    <color name="widget_text_primary">#0F172A</color>
+    <color name="widget_text_secondary">#475569</color>
+    <color name="widget_primary">#0F766E</color>
+    <color name="widget_band">#F0FFFFFF</color>
+    <color name="widget_on_media_icon">#E8EDF5</color>
+    <color name="widget_primary_on_media">#2DD4BF</color>
+</resources>
+```
+
+### D.2 容器 / 封面底衬 drawable
+
+`res/drawable/app_widget_background.xml`（配合 §7.3 的 `Theme.NasWidget`，v31 系统圆角）
+
+```xml
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="?attr/appWidgetRadius" />
+    <solid android:color="@color/widget_surface1" />
+</shape>
+```
+
+`res/drawable/bg_widget_cover.xml`（4×2 / 4×4 的封面框：1px hairline + 8dp 圆角；外层 `clipToOutline=true` + `padding=1dp`；无封面时它同时充当占位底）
+
+```xml
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="8dp" />
+    <solid android:color="@color/widget_surface2" />
+    <stroke android:width="1dp" android:color="@color/widget_hairline" />
+</shape>
+```
+
+> 占位不用 layer-list：`<item android:gravity>` 在 API 23 才支持（minSdk 22 不能靠它居中）。每个 layout 的封面区改放两个叠放的 ImageView：底层 `widgetXX_cover`（`centerCrop`，无图时 `GONE`）+ 居中占位 `widgetXX_cover_note`（`ic_widget_note`，`fitCenter`）——渲染器按有无 bitmap 切 visibility（附录 E.5）。
+
+### D.3 矢量 drawable 清单（路径与 App 在用的 Material Icons Filled 一致）
+
+统一模板（以 `ic_widget_play.xml` 为例；其余只换 `android:width/height`、`fillColor` 与 `pathData`）：
+
+```xml
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@color/widget_primary" android:pathData="M8 5v14l11-7z" />
+</vector>
+```
+
+| 文件 | 尺寸 | `fillColor` | `pathData`（Material Icons Filled 24dp 原路径） |
+|---|---|---|---|
+| `ic_widget_play.xml` | 24dp | `@color/widget_primary` | `M8 5v14l11-7z` |
+| `ic_widget_pause.xml` | 24dp | `@color/widget_primary` | `M6 19h4V5H6v14zm8-14v14h4V5h-4z` |
+| `ic_widget_prev.xml` | 20dp | `@color/widget_text_secondary` | `M6 6h2v12H6zm3.5 6l8.5 6V6z` |
+| `ic_widget_next.xml` | 20dp | `@color/widget_text_secondary` | `M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z` |
+| `ic_widget_heart.xml`（FavoriteBorder） | 20dp | `@color/widget_text_secondary` | `M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55l-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z` |
+| `ic_widget_heart_on.xml`（Favorite） | 20dp | `@color/widget_primary` | `M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z` |
+| `ic_widget_heart_media.xml` | 20dp | `@color/widget_on_media_icon` | 同 `ic_widget_heart.xml` |
+| `ic_widget_heart_media_on.xml` | 20dp | `@color/widget_primary_on_media` | 同 `ic_widget_heart_on.xml` |
+| `ic_widget_repeat.xml` | 20dp | `@color/widget_text_secondary` | `M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z` |
+| `ic_widget_repeat_one.xml` | 20dp | `@color/widget_text_secondary` | `M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4zm-4-2V9h-1l-2 1v1h1.5v4H13z` |
+| `ic_widget_shuffle.xml` | 20dp | `@color/widget_text_secondary` | `M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z` |
+| `ic_widget_timer.xml`（Alarm 闹钟） | 20dp | `@color/widget_text_secondary` | `M22 5.72l-4.6-3.86-1.29 1.53 4.6 3.86L22 5.72zM7.88 3.39L6.6 1.86 2 5.71l1.29 1.53 4.59-3.85zM12.5 8v4.75l4.25 2.52.75-1.24-3.5-2.08V8h-1.5zM12 4a9 9 0 000 18 9 9 0 000-18zm0 16c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z` |
+| `ic_widget_timer_on.xml` | 20dp | `@color/widget_primary` | 同上 |
+| `ic_widget_queue.xml`（QueueMusic） | 20dp | `@color/widget_text_secondary` | `M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z` |
+| `ic_widget_note.xml`（MusicNote，占位） | 24dp | `@color/widget_text_secondary`（`android:fillAlpha="0.5"`） | `M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z` |
+
+- `pathData` 与 §4.6 的 App 源图标逐字一致（原型 `<symbol>` 同）。
+- `fillColor` 全部是 `@color/widget_*` 资源引用（`values` / `values-night` 自动切）；**不改用代码里算的字面量颜色**。
+- 不新增 `AndroidManifest` 权限、不引入第三方图标库；图标不从 GitHub / 网络下载。
+
+### D.4 组件 ID 表（代码与测试的唯一 ID 口径）
+
+| 规格 | 根 | 文本 | 图片 / 图标 / 进度 |
+|---|---|---|---|
+| 2×2 | `@android:id/background` | `widget22_title`、`widget22_subtitle` | `widget22_cover`、`widget22_cover_note`、`widget22_favorite`、`widget22_play`、`widget22_next` |
+| 4×2 | 同上 | `widget42_title`、`widget42_subtitle` | `widget42_cover`、`widget42_cover_note`、`widget42_favorite`、`widget42_progress`、`widget42_mode`、`widget42_prev`、`widget42_play`、`widget42_next`、`widget42_sleep` |
+| 4×4 | 同上 | `widget44_title`、`widget44_subtitle`、`widget44_time_cur`、`widget44_time_total`、`widget44_nextup` | `widget44_cover`、`widget44_cover_note`、`widget44_progress`、`widget44_favorite`、`widget44_prev`、`widget44_play`、`widget44_next`、`widget44_sleep`、`widget44_mode`、`widget44_queue` |
+
+### D.5 三个 layout XML（可粘贴；只用 RemoteViews 白名单控件）
+
+`res/layout/widget_music_2x2.xml`
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/app_widget_background"
+    android:clipToOutline="true">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:background="@color/widget_surface2">
+
+        <ImageView
+            android:id="@+id/widget22_cover"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no" />
+
+        <ImageView
+            android:id="@+id/widget22_cover_note"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="center"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_note"
+            android:contentDescription="@null"
+            android:importantForAccessibility="no" />
+
+        <ImageButton
+            android:id="@+id/widget22_favorite"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_gravity="top|end"
+            android:layout_margin="4dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_heart_media"
+            android:contentDescription="@string/cd_action_favorite" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/widget_band"
+        android:orientation="vertical"
+        android:paddingLeft="10dp"
+        android:paddingTop="2dp"
+        android:paddingRight="6dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/widget22_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/widget_text_primary"
+            android:text="@string/widget_idle_title" />
+
+        <TextView
+            android:id="@+id/widget22_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textSize="12sp"
+            android:textColor="@color/widget_text_secondary"
+            android:text="@string/widget_idle_subtitle" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:orientation="horizontal"
+            android:gravity="center">
+
+            <ImageButton
+                android:id="@+id/widget22_play"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:scaleType="center"
+                android:padding="0dp"
+                android:src="@drawable/ic_widget_play"
+                android:contentDescription="@string/miniplayer_cd_play" />
+
+            <ImageButton
+                android:id="@+id/widget22_next"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="4dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:scaleType="center"
+                android:padding="0dp"
+                android:src="@drawable/ic_widget_next"
+                android:contentDescription="@string/playback_next" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
+```
+
+`res/layout/widget_remote_4x2.xml`（重做现有同名文件）
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/app_widget_background"
+    android:clipToOutline="true"
+    android:paddingLeft="10dp"
+    android:paddingTop="9dp"
+    android:paddingRight="10dp"
+    android:paddingBottom="7dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginBottom="5dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <FrameLayout
+            android:layout_width="56dp"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_widget_cover"
+            android:clipToOutline="true"
+            android:padding="1dp">
+
+            <ImageView
+                android:id="@+id/widget42_cover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                android:visibility="gone"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no" />
+
+            <ImageView
+                android:id="@+id/widget42_cover_note"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_note"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="9dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget42_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:textColor="@color/widget_text_primary"
+                android:text="@string/widget_idle_title" />
+
+            <TextView
+                android:id="@+id/widget42_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textSize="12sp"
+                android:textColor="@color/widget_text_secondary"
+                android:text="@string/widget_idle_subtitle" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/widget42_favorite"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_heart"
+            android:contentDescription="@string/cd_action_favorite" />
+    </LinearLayout>
+
+    <ProgressBar
+        android:id="@+id/widget42_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginLeft="2dp"
+        android:layout_marginRight="2dp"
+        android:layout_marginBottom="5dp"
+        android:max="1000"
+        android:progress="0"
+        android:progressTint="@color/widget_primary"
+        android:progressBackgroundTint="@color/widget_hairline" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageButton
+            android:id="@+id/widget42_mode"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_repeat"
+            android:contentDescription="@string/play_mode_sequential" />
+
+        <ImageButton
+            android:id="@+id/widget42_prev"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_prev"
+            android:contentDescription="@string/playback_previous" />
+
+        <ImageButton
+            android:id="@+id/widget42_play"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_play"
+            android:contentDescription="@string/miniplayer_cd_play" />
+
+        <ImageButton
+            android:id="@+id/widget42_next"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_next"
+            android:contentDescription="@string/playback_next" />
+
+        <ImageButton
+            android:id="@+id/widget42_sleep"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_timer"
+            android:contentDescription="@string/notif_sleep_timer_start" />
+    </LinearLayout>
+</LinearLayout>
+```
+
+`res/layout/widget_music_4x4.xml`
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/app_widget_background"
+    android:clipToOutline="true"
+    android:paddingLeft="12dp"
+    android:paddingTop="12dp"
+    android:paddingRight="12dp"
+    android:paddingBottom="9dp">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <FrameLayout
+            android:layout_width="112dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_widget_cover"
+            android:clipToOutline="true"
+            android:padding="1dp">
+
+            <ImageView
+                android:id="@+id/widget44_cover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                android:visibility="gone"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no" />
+
+            <ImageView
+                android:id="@+id/widget44_cover_note"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_gravity="center"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_note"
+                android:contentDescription="@null"
+                android:importantForAccessibility="no" />
+        </FrameLayout>
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/widget44_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="17sp"
+        android:textStyle="bold"
+        android:textColor="@color/widget_text_primary"
+        android:text="@string/widget_idle_title" />
+
+    <TextView
+        android:id="@+id/widget44_subtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:gravity="center"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="12sp"
+        android:textColor="@color/widget_text_secondary"
+        android:text="@string/widget_idle_subtitle" />
+
+    <ProgressBar
+        android:id="@+id/widget44_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:layout_marginLeft="2dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginRight="2dp"
+        android:max="1000"
+        android:progress="0"
+        android:progressTint="@color/widget_primary"
+        android:progressBackgroundTint="@color/widget_hairline" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/widget44_time_cur"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFeatureSettings="tnum"
+            android:textSize="12sp"
+            android:textColor="@color/widget_text_secondary"
+            android:text="0:00" />
+
+        <TextView
+            android:id="@+id/widget44_time_total"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="end"
+            android:fontFeatureSettings="tnum"
+            android:textSize="12sp"
+            android:textColor="@color/widget_text_secondary"
+            android:text="0:00" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="58dp"
+        android:layout_marginTop="2dp"
+        android:orientation="horizontal"
+        android:gravity="center">
+
+        <ImageButton
+            android:id="@+id/widget44_favorite"
+            android:layout_width="46dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_heart"
+            android:contentDescription="@string/cd_action_favorite" />
+
+        <ImageButton
+            android:id="@+id/widget44_prev"
+            android:layout_width="46dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_prev"
+            android:contentDescription="@string/playback_previous" />
+
+        <ImageButton
+            android:id="@+id/widget44_play"
+            android:layout_width="58dp"
+            android:layout_height="58dp"
+            android:layout_marginStart="6dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_play"
+            android:contentDescription="@string/miniplayer_cd_play" />
+
+        <ImageButton
+            android:id="@+id/widget44_next"
+            android:layout_width="46dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_next"
+            android:contentDescription="@string/playback_next" />
+
+        <ImageButton
+            android:id="@+id/widget44_sleep"
+            android:layout_width="46dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_timer"
+            android:contentDescription="@string/notif_sleep_timer_start" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginTop="2dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageButton
+            android:id="@+id/widget44_mode"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_repeat"
+            android:contentDescription="@string/play_mode_sequential" />
+
+        <TextView
+            android:id="@+id/widget44_nextup"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_marginLeft="4dp"
+            android:layout_marginRight="4dp"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textSize="12sp"
+            android:textColor="@color/widget_text_secondary"
+            android:text="@string/widget_no_next" />
+
+        <ImageButton
+            android:id="@+id/widget44_queue"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:padding="0dp"
+            android:src="@drawable/ic_widget_queue"
+            android:contentDescription="@string/widget_open_queue" />
+    </LinearLayout>
+</LinearLayout>
+```
+
+> 说明：`?android:attr/progressBarStyleHorizontal`、`progressTint`（API 21+）、`selectableItemBackgroundBorderless`（API 21+）、`clipToOutline`（API 21+）、`fontFeatureSettings`（API 21+）均在 minSdk 22 以内；`marginStart` 需 API 17+。`textStyle="bold"` 是对 Compose `SemiBold` 的系统字体近似（不引自定义字体，避免包体）；如要求字重 600 完全一致，在 `values/styles.xml` 里用 `android:fontFamily="sans-serif-medium"` 再试机（待 V7 记录）。
+
+### D.6 Manifest receiver（三个；`exported=false`、只 `APPWIDGET_UPDATE`、不加厂商 meta-data）
+
+```xml
+<receiver android:name=".appwidget.RemotePlaybackWidgetProvider" android:exported="false">
+    <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+    </intent-filter>
+    <meta-data android:name="android.appwidget.provider" android:resource="@xml/remote_playback_widget_info" />
+</receiver>
+
+<receiver android:name=".appwidget.MusicWidget2x2Provider" android:exported="false">
+    <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+    </intent-filter>
+    <meta-data android:name="android.appwidget.provider" android:resource="@xml/music_widget_2x2_info" />
+</receiver>
+
+<receiver android:name=".appwidget.MusicWidget4x4Provider" android:exported="false">
+    <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+    </intent-filter>
+    <meta-data android:name="android.appwidget.provider" android:resource="@xml/music_widget_4x4_info" />
+</receiver>
+```
+
+`res/xml/music_widget_2x2_info.xml` / `music_widget_4x4_info.xml` 按 §7.3 的模板只改：`description`、`initialLayout`、`previewLayout`、`previewImage`、`minWidth/minHeight`、`targetCellWidth/Height`（数值见 §5.1）。`remote_playback_widget_info.xml` 原地改属性（`minWidth 300dp`、`minHeight 120dp`、`resizeMode none`、`updatePeriodMillis 43200000`、`previewLayout` 仍指 `widget_remote_4x2`）。三个文件都**不要**写 `initialKeyguardLayout`、`widgetCategory` 以外的新能力。
+
+---
+
+## 附录 E · Kotlin 实现骨架（可直接照着写）
+
+> 包名 `com.nasmusic.tv.appwidget`；下面只给关键文件/关键函数。未列的回调（如 `onDeleted`）不需要额外处理。
+
+### E.1 `WidgetSizeSpec.kt`
+
+```kotlin
+package com.nasmusic.tv.appwidget
+
+import androidx.annotation.LayoutRes
+import com.nasmusic.tv.R
+
+/** 三种规格的唯一数据源：布局 / provider / 是否含进度 / 是否含下一首预告 / 封面目标边长。 */
+enum class WidgetSize(
+    @LayoutRes val layoutRes: Int,
+    val providerClass: Class<out BaseMusicWidgetProvider>,
+    val hasProgress: Boolean,
+    val hasNextUp: Boolean,
+    val coverPx: Int,
+) {
+    S2x2(R.layout.widget_music_2x2, MusicWidget2x2Provider::class.java, hasProgress = false, hasNextUp = false, coverPx = 384),
+    S4x2(R.layout.widget_remote_4x2, RemotePlaybackWidgetProvider::class.java, hasProgress = true, hasNextUp = false, coverPx = 192),
+    S4x4(R.layout.widget_music_4x4, MusicWidget4x4Provider::class.java, hasProgress = true, hasNextUp = true, coverPx = 288),
+}
+```
+
+### E.2 `WidgetState.kt`（在现有文件上扩展，保持纯函数）
+
+```kotlin
+data class WidgetSnapshot(
+    val title: String?,
+    val subtitle: String?,
+    val isPlaying: Boolean,
+    val isFavorite: Boolean,
+    val playMode: PlayMode,
+    val hasQueue: Boolean,
+    val positionMs: Long,
+    val durationMs: Long,
+    val isLoading: Boolean,
+    val hasError: Boolean,
+    val nextTitle: String?,
+    val sleepTimerActive: Boolean,
+    val coverKey: String?,
+) {
+    val isIdle: Boolean get() = title == null
+}
+
+object WidgetState {
+    fun snapshot(
+        song: Song?, isPlaying: Boolean, isFavorite: Boolean, playMode: PlayMode, hasQueue: Boolean,
+        positionMs: Long, durationMs: Long, isLoading: Boolean, hasError: Boolean,
+        nextTitle: String?, sleepTimerActive: Boolean, coverKey: String?,
+    ): WidgetSnapshot = WidgetSnapshot(
+        title = song?.title,
+        subtitle = song?.let { listOfNotNull(it.artist, it.album).filter(String::isNotBlank).joinToString(" · ") }
+            .takeIf { !it.isNullOrBlank() },
+        isPlaying = isPlaying, isFavorite = isFavorite, playMode = playMode, hasQueue = hasQueue,
+        positionMs = positionMs, durationMs = durationMs, isLoading = isLoading, hasError = hasError,
+        nextTitle = nextTitle, sleepTimerActive = sleepTimerActive, coverKey = coverKey,
+    )
+
+    /** 0..1000；dur<=0 返回 0；pos 越界钳制 */
+    fun progressPermille(posMs: Long, durMs: Long): Int =
+        if (durMs <= 0L) 0 else ((posMs.coerceIn(0L, durMs) * 1000L) / durMs).toInt()
+
+    /** 单曲/空队列返回 null（4×4 显示「下一首：—」） */
+    fun nextTitle(queue: List<Song>, currentIndex: Int): String? =
+        if (queue.size <= 1) null else queue[(currentIndex + 1) % queue.size].title
+
+    /** 与播放页 T1 一致：SEQUENTIAL/REPEAT_ALL -> repeat，REPEAT_ONE -> repeat_one，SHUFFLE -> shuffle */
+    fun modeIconKey(playMode: PlayMode): String = when (playMode) {
+        PlayMode.SHUFFLE -> "shuffle"
+        PlayMode.REPEAT_ONE -> "repeat_one"
+        else -> "repeat"
+    }
+
+    fun formatTime(ms: Long): String {
+        val s = (ms.coerceAtLeast(0L) / 1000L).toInt()
+        return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+    }
+
+    fun coverKey(song: Song): String = song.id + "|" + (song.coverUrl ?: "")
+}
+```
+
+> 原有「长元数据原样保留、交给 TextView 省略」「blank artist/album → null subtitle」语义保留；`WidgetStateTest` 的旧 5 条不动。
+
+### E.3 `WidgetCoverLoader.kt`
+
+```kotlin
+object WidgetCoverLoader {
+    private const val MAX_ENTRIES = 8
+    private val cache = object : LinkedHashMap<String, Bitmap>(MAX_ENTRIES, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?) = size > MAX_ENTRIES
+    }
+    private val loading = Collections.synchronizedSet(mutableSetOf<String>())
+    private val failed = Collections.synchronizedSet(mutableSetOf<String>())
+
+    private fun cacheKey(coverKey: String, px: Int) = "$coverKey@$px"
+
+    @Synchronized fun cached(coverKey: String, px: Int): Bitmap? = cache[cacheKey(coverKey, px)]
+
+    /** 首次/换歌时调用；解码完成（或失败）后 onReady；同一 key 不重复发起 */
+    fun request(app: NasMusicApp, coverKey: String, url: String?, px: Int, onReady: () -> Unit) {
+        if (url.isNullOrBlank()) return
+        val key = cacheKey(coverKey, px)
+        if (cache[key] != null || key in loading || key in failed) return
+        loading += key
+        app.applicationScope.launch(Dispatchers.IO) {
+            val bmp = runCatching { decode(app, url, px) }.getOrNull()
+            loading -= key
+            if (bmp != null) {
+                synchronized(this@WidgetCoverLoader) {
+                    cache[key] = bmp
+                    // 同歌只保留当前 px；其余交给 LRU
+                }
+            } else {
+                failed += key
+            }
+            onReady() // 调 ExternalPlaybackController.requestWidgetUpdate()（可跨线程，内部走 scope）
+        }
+    }
+
+    private suspend fun decode(context: Context, url: String, px: Int): Bitmap? {
+        val req = ImageRequest.Builder(context)
+            .data(url)
+            .size(px)
+            .allowHardware(false)                 // 需要可读的软件位图
+            .bitmapConfig(Bitmap.Config.RGB_565)  // 无须 alpha（圆角由 clipToOutline 做）
+            .build()
+        val result = Coil.imageLoader(context).execute(req) // 全局单例：NasMusicApp.newImageLoader() 注了请求头/UA
+        val drawable = (result as? coil.request.SuccessResult)?.drawable ?: return null
+        return drawable.toBitmap(px, px, Bitmap.Config.RGB_565)
+    }
+}
+```
+
+- 换歌后旧 `failed` 不阻塞同一歌：`coverKey` 含 `song.id + coverUrl`，新歌自然是新 key。
+- `onReady()` 可能从 IO 线程来：外部用 `app.externalPlaybackController.requestWidgetUpdate()`（它的 `WidgetUpdateThrottle` 是线程安全的）。
+- 失败不回写占位以外的状态；下次换歌/下次 App 进程重建（failed 清空）会重试。
+
+### E.4 Provider 基类与三个子类
+
+```kotlin
+abstract class BaseMusicWidgetProvider : AppWidgetProvider() {
+    protected abstract val size: WidgetSize
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        MusicWidgetRenderer.updateWidgets(context, size)   // 首次添加/系统恢复：立即全量
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        MusicWidgetRenderer.updateWidgets(context, size)   // 网格/选项变化后重渲染
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        val action = intent.action ?: return
+        if (action in WIDGET_PLAYBACK_ACTIONS) {
+            val app = context.applicationContext as NasMusicApp
+            app.externalPlaybackController.handleExternalAction(action)
+            app.externalPlaybackController.requestWidgetUpdate()
+        }
+    }
+
+    companion object {
+        val WIDGET_PLAYBACK_ACTIONS: Set<String> = setOf(
+            RemotePlaybackWidget.ACTION_TOGGLE_PLAY,
+            RemotePlaybackWidget.ACTION_PREVIOUS,
+            RemotePlaybackWidget.ACTION_NEXT,
+            RemotePlaybackWidget.ACTION_TOGGLE_MODE,
+            RemotePlaybackWidget.ACTION_CYCLE_SLEEP_TIMER,
+            RemotePlaybackWidget.ACTION_TOGGLE_FAVORITE,
+        )
+    }
+}
+
+class RemotePlaybackWidgetProvider : BaseMusicWidgetProvider() { override val size = WidgetSize.S4x2 }
+class MusicWidget2x2Provider : BaseMusicWidgetProvider() { override val size = WidgetSize.S2x2 }
+class MusicWidget4x4Provider : BaseMusicWidgetProvider() { override val size = WidgetSize.S4x4 }
+```
+
+> `RemotePlaybackWidgetProvider.kt` 里保留类名与现有注释；门禁 `WidgetSecurityGateTest` 的 `onReceive` 断言改为扫描 `BaseMusicWidgetProvider.kt`（组件层），三个 receiver 逐个断言。
+
+### E.5 `MusicWidgetRenderer.kt`
+
+```kotlin
+object MusicWidgetRenderer {
+    fun updateWidgets(context: Context, size: WidgetSize) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(ComponentName(context, size.providerClass))
+        if (ids.isEmpty()) return
+        val views = build(context, size)
+        ids.forEach { manager.updateAppWidget(it, views) }
+    }
+
+    /** progressOnly=true：只刷 4×2 / 4×4（2×2 无进度，不参与 1Hz 进度更新） */
+    fun updateAll(context: Context, progressOnly: Boolean = false) {
+        val app = context.applicationContext as NasMusicApp
+        val manager = AppWidgetManager.getInstance(context)
+        WidgetSize.values().forEach { size ->
+            if (progressOnly && !size.hasProgress) return@forEach
+            val ids = manager.getAppWidgetIds(ComponentName(context, size.providerClass))
+            if (ids.isEmpty()) return@forEach
+            val views = build(context, size)
+            ids.forEach { manager.updateAppWidget(it, views) }
+        }
+    }
+
+    private fun build(context: Context, size: WidgetSize): RemoteViews {
+        val app = context.applicationContext as NasMusicApp
+        val s = snapshotFrom(app)
+        val views = RemoteViews(context.packageName, size.layoutRes)
+        val cover = s.coverKey?.let { WidgetCoverLoader.cached(it, size.coverPx) }
+        if (!s.isIdle && cover == null && s.coverKey != null) {
+            val song = app.playerManager.playerState.value.currentSong
+            WidgetCoverLoader.request(app, s.coverKey, song?.coverUrl, size.coverPx) {
+                app.externalPlaybackController.requestWidgetUpdate()
+            }
+        }
+        when (size) {
+            WidgetSize.S2x2 -> bind2x2(context, views, s, cover)
+            WidgetSize.S4x2 -> bind4x2(context, views, s, cover)
+            WidgetSize.S4x4 -> bind4x4(context, views, s, cover)
+        }
+        applyFontClamp(context, views, size)
+        return views
+    }
+
+    private fun snapshotFrom(app: NasMusicApp): WidgetSnapshot {
+        val st = app.playerManager.playerState.value
+        val song = st.currentSong
+        val pm = app.playerManager
+        return WidgetState.snapshot(
+            song = song,
+            isPlaying = pm.isPlaying.value,
+            isFavorite = song != null && app.externalPlaybackController.isFavoriteSync(song),
+            playMode = app.externalPlaybackController.playMode.value,
+            hasQueue = st.queue.isNotEmpty(),
+            positionMs = pm.progress.value,
+            durationMs = pm.duration.value,
+            isLoading = pm.buffering.value,
+            hasError = pm.playerError.value != null,
+            nextTitle = WidgetState.nextTitle(st.queue, st.currentIndex),
+            sleepTimerActive = pm.sleepTimer.isRunning(),
+            coverKey = song?.let { WidgetState.coverKey(it) },
+        )
+    }
+
+    private fun subText(ctx: Context, s: WidgetSnapshot): String = when {
+        s.isIdle -> ctx.getString(R.string.widget_idle_subtitle)
+        s.hasError -> ctx.getString(R.string.widget_error)
+        s.isLoading -> ctx.getString(R.string.widget_loading)
+        else -> s.subtitle ?: ""
+    }
+
+    private fun bind4x2(ctx: Context, v: RemoteViews, s: WidgetSnapshot, cover: Bitmap?) {
+        val idle = s.isIdle
+        v.setTextViewText(R.id.widget42_title, s.title ?: ctx.getString(R.string.widget_idle_title))
+        v.setTextViewText(R.id.widget42_subtitle, subText(ctx, s))
+        if (cover != null) {
+            v.setImageViewBitmap(R.id.widget42_cover, cover)
+            v.setViewVisibility(R.id.widget42_cover, View.VISIBLE)
+            v.setViewVisibility(R.id.widget42_cover_note, View.GONE)
+        } else {
+            v.setViewVisibility(R.id.widget42_cover, View.GONE)
+            v.setViewVisibility(R.id.widget42_cover_note, View.VISIBLE)
+        }
+        v.setImageViewResource(R.id.widget42_favorite, if (!idle && s.isFavorite) R.drawable.ic_widget_heart_on else R.drawable.ic_widget_heart)
+        v.setInt(R.id.widget42_favorite, "setImageAlpha", if (idle) 102 else 255)
+        v.setProgressBar(R.id.widget42_progress, 1000, if (idle) 0 else WidgetState.progressPermille(s.positionMs, s.durationMs), false)
+        v.setImageViewResource(R.id.widget42_play, if (s.isPlaying) R.drawable.ic_widget_pause else R.drawable.ic_widget_play)
+        v.setImageViewResource(R.id.widget42_mode, modeDrawable(s.playMode))
+        v.setImageViewResource(R.id.widget42_sleep, if (s.sleepTimerActive) R.drawable.ic_widget_timer_on else R.drawable.ic_widget_timer)
+        v.setInt(R.id.widget42_mode, "setImageAlpha", if (idle) 102 else 255)
+        v.setInt(R.id.widget42_prev, "setImageAlpha", if (idle) 102 else 255)
+        v.setInt(R.id.widget42_next, "setImageAlpha", if (idle) 102 else 255)
+        v.setInt(R.id.widget42_sleep, "setImageAlpha", if (idle) 102 else 255)
+        v.setContentDescription(R.id.widget42_play, ctx.getString(if (s.isPlaying) R.string.widget_cd_pause else R.string.widget_cd_play))
+        v.setContentDescription(R.id.widget42_mode, ctx.getString(s.playMode.displayNameRes))
+        v.setContentDescription(R.id.widget42_sleep, ctx.getString(if (s.sleepTimerActive) R.string.widget_sleep_on else R.string.widget_sleep_off))
+        bindClicks(ctx, v, WidgetSize.S4x2, s)
+    }
+
+    // bind2x2 / bind4x4 与 bind4x2 同构：
+    //  - 2×2：widget22_title/subtitle/cover/favorite(media 资源)/play/next；idle 时 favorite、next 用 setViewVisibility(GONE)，play 用 openIntent
+    //  - 4×4：上面的公共字段 + widget44_progress/time_cur(WidgetState.formatTime)/time_total/nextup(text = nextTitle?.let { getString(R.string.widget_next_up, it) } ?: getString(R.string.widget_no_next))
+    //          + 收藏/上一首/播放/下一首/定时/模式/队列 7 个点击；idle 全部 openIntent
+
+    private fun bindClicks(ctx: Context, v: RemoteViews, size: WidgetSize, s: WidgetSnapshot) {
+        val idle = s.isIdle
+        val openNow = openIntent(ctx, WIDGET_OPEN_NOW_PLAYING, 1001)
+        val openQueue = openIntent(ctx, WIDGET_OPEN_QUEUE, 1002)
+        v.setOnClickPendingIntent(android.R.id.background, openNow)
+        // 空态：所有按钮（包括 4×4 队列）都落到 openNow；非空态：动作广播 / 打开队列
+        fun bindAction(id: Int, action: String) {
+            v.setOnClickPendingIntent(id, if (idle) openNow else actionIntent(ctx, size, action))
+        }
+        when (size) {
+            WidgetSize.S2x2 -> {
+                v.setOnClickPendingIntent(R.id.widget22_play, if (idle) openNow else actionIntent(ctx, size, RemotePlaybackWidget.ACTION_TOGGLE_PLAY))
+                // idle 时 next/favorite 已 GONE（见 bind2x2），不挂 PendingIntent 也可以
+                if (!idle) {
+                    bindAction(R.id.widget22_favorite, RemotePlaybackWidget.ACTION_TOGGLE_FAVORITE)
+                    bindAction(R.id.widget22_next, RemotePlaybackWidget.ACTION_NEXT)
+                }
+            }
+            WidgetSize.S4x2 -> {
+                bindAction(R.id.widget42_mode, RemotePlaybackWidget.ACTION_TOGGLE_MODE)
+                bindAction(R.id.widget42_prev, RemotePlaybackWidget.ACTION_PREVIOUS)
+                bindAction(R.id.widget42_play, RemotePlaybackWidget.ACTION_TOGGLE_PLAY)
+                bindAction(R.id.widget42_next, RemotePlaybackWidget.ACTION_NEXT)
+                bindAction(R.id.widget42_sleep, RemotePlaybackWidget.ACTION_CYCLE_SLEEP_TIMER)
+                bindAction(R.id.widget42_favorite, RemotePlaybackWidget.ACTION_TOGGLE_FAVORITE)
+            }
+            WidgetSize.S4x4 -> {
+                bindAction(R.id.widget44_favorite, RemotePlaybackWidget.ACTION_TOGGLE_FAVORITE)
+                bindAction(R.id.widget44_prev, RemotePlaybackWidget.ACTION_PREVIOUS)
+                bindAction(R.id.widget44_play, RemotePlaybackWidget.ACTION_TOGGLE_PLAY)
+                bindAction(R.id.widget44_next, RemotePlaybackWidget.ACTION_NEXT)
+                bindAction(R.id.widget44_sleep, RemotePlaybackWidget.ACTION_CYCLE_SLEEP_TIMER)
+                bindAction(R.id.widget44_mode, RemotePlaybackWidget.ACTION_TOGGLE_MODE)
+                v.setOnClickPendingIntent(R.id.widget44_queue, if (idle) openNow else openQueue)
+            }
+        }
+    }
+}
+```
+
+> `bind2x2` / `bind4x4` 的逐项对应按 §6.2 热区表与 §5.3–5.5 分区表；ID 见附录 D.4；图标映射见附录 D.3。`setImageAlpha` 走 `setInt(id, "setImageAlpha", 102)`（ImageView API 16+）；`setContentDescription` 为 `RemoteViews.setContentDescription`（API 15+）。
+
+### E.6 动作 PendingIntent 与打开 App
+
+```kotlin
+// appwidget/WidgetIntents.kt（新增）
+const val EXTRA_WIDGET_OPEN = "com.nasmusic.tv.widget.EXTRA_OPEN"
+const val WIDGET_OPEN_NOW_PLAYING = "now_playing"
+const val WIDGET_OPEN_QUEUE = "queue"
+
+private fun actionIntent(ctx: Context, size: WidgetSize, action: String): PendingIntent {
+    val intent = Intent(ctx, size.providerClass).apply { this.action = action }
+    var flags = PendingIntent.FLAG_UPDATE_CURRENT
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags = flags or PendingIntent.FLAG_IMMUTABLE
+    return PendingIntent.getBroadcast(ctx, action.hashCode(), intent, flags)
+}
+
+private fun openIntent(ctx: Context, target: String, requestCode: Int): PendingIntent {
+    val intent = Intent(ctx, MainActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        putExtra(EXTRA_WIDGET_OPEN, target)
+    }
+    var flags = PendingIntent.FLAG_UPDATE_CURRENT
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags = flags or PendingIntent.FLAG_IMMUTABLE
+    return PendingIntent.getActivity(ctx, requestCode, intent, flags)
+}
+```
+
+- **保留现有门禁口径**：`FLAG_UPDATE_CURRENT` + API 23+ 追加 `FLAG_IMMUTABLE`；广播 Intent 显式指向 provider；receiver `exported=false`。
+- `actionIntent` 的 `requestCode` 用 action 的 `hashCode()`（现有做法）；`openIntent` 的 `requestCode`：now_playing=1001、queue=1002（不同 PendingIntent，不能共用 requestCode）。
+- 四个按钮分别 `setOnClickPendingIntent` 到各自 view id；**整卡 root 的 `openNow` 由 `@android:id/background` 承载**，子按钮点击会优先命中自己的 PendingIntent。
+
+### E.7 `MainActivity` 新增 extra 路由（参考实现）
+
+```kotlin
+// MainActivity.kt 新增（onCreate 在 super.onCreate 后、setContent 前调用；onNewIntent 同步调用）
+override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    consumeWidgetOpenIntent(intent)
+}
+
+private fun consumeWidgetOpenIntent(intent: Intent?) {
+    val target = intent?.getStringExtra(EXTRA_WIDGET_OPEN) ?: return
+    intent.removeExtra(EXTRA_WIDGET_OPEN)   // 消费掉，旋转/重建不重复跳
+    val app = application as NasMusicApp
+    val state = app.playerManager.playerState.value
+    val screen = when (target) {
+        WIDGET_OPEN_QUEUE -> if (state.queue.isNotEmpty()) Screen.Queue else Screen.Home
+        else -> if (state.currentSong != null) Screen.NowPlaying else Screen.Home
+    }
+    viewModel.navVM.navigateTo(screen)
+}
+```
+
+- 当前源码**没有**任何 intent-extra 导航入口（`grep getIntent` 为空）：这是本轮必须新增的接线；`NavigationViewModel.currentScreen` 已是 `StateFlow`，`navigateTo(Screen.Queue)` 内部会记录 `queueOrigin`（从桌面进队列时 origin=当前屏，BACK 行为沿用现有导航）。
+- 不需要改 `MainActivity.launchMode`（用 Intent 的 `SINGLE_TOP|CLEAR_TOP` 已能让已在前台的实例走 `onNewIntent`）。
+- 冷启动（进程不在）时 `onCreate` 读 extra → `navigateTo` 在首帧前改变 `currentScreen`，首帧直接落在目标页；`onCreate` 现有的主题/方向/权限初始化不受影响。
+
+### E.8 `ExternalPlaybackController` 接线（增量）
+
+```kotlin
+// 1) 构造 throttle 时加 progressUpdater（默认 updater 不变，仍走 RemotePlaybackWidget.updateAll）
+private val widgetThrottle = com.nasmusic.tv.appwidget.WidgetUpdateThrottle(
+    app, scope,
+    progressUpdater = { com.nasmusic.tv.appwidget.RemotePlaybackWidget.updateProgressOnly(app) },
+)
+
+// 2) init 里新增进度收集（只在播放中且屏幕亮时刷新 4×2 / 4×4）
+scope.launch {
+    app.playerManager.progress.collect {
+        if (app.playerManager.isPlaying.value && isScreenInteractive()) requestWidgetProgressUpdate()
+    }
+}
+
+fun requestWidgetProgressUpdate() = widgetThrottle.requestProgressUpdate()
+
+private fun isScreenInteractive(): Boolean {
+    val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager
+    return pm.isInteractive
+}
+```
+
+`WidgetUpdateThrottle` 的最小改动（保留旧测试的构造形式：`updater` 仍是最后一个参数）：
+
+```kotlin
+class WidgetUpdateThrottle(
+    context: Context?,
+    private val scope: CoroutineScope,
+    private val intervalMs: Long = 800L,
+    private val progressUpdater: (() -> Unit)? = null,
+    private val updater: () -> Unit = { context?.let { RemotePlaybackWidget.updateAll(it) } },
+) {
+    @Volatile private var pendingFull = false
+    @Volatile private var pendingProgress = false
+    @Volatile private var pendingJob: Job? = null
+
+    @Synchronized fun requestUpdate() { pendingFull = true; scheduleLocked() }
+    @Synchronized fun requestProgressUpdate() { if (!pendingFull) pendingProgress = true; scheduleLocked() }
+
+    private fun scheduleLocked() {
+        if (pendingJob?.isActive == true) return
+        val job = scope.launch {
+            delay(intervalMs)
+            val full = pendingFull
+            val progress = pendingProgress
+            pendingFull = false
+            pendingProgress = false
+            if (full) updater() else if (progress && progressUpdater != null) progressUpdater()
+        }
+        pendingJob = job
+        job.invokeOnCompletion { clearPending(job) }
+    }
+
+    @Synchronized private fun clearPending(job: Job) { if (pendingJob === job) pendingJob = null }
+}
+```
+
+- 现有 `WidgetUpdateThrottleTest` 三条（合并、最小间隔、并发）**不改**也应通过（`updater` 仍是最后一个参数）。
+- `RemotePlaybackWidget` 保留动作常量与 `updateAll(context)`（委托 `MusicWidgetRenderer.updateAll(context)`），新增 `updateProgressOnly(context) = MusicWidgetRenderer.updateAll(context, progressOnly = true)`。
+- 冷启动的 `handleExternalAction` 行为保持不变（见 §7.8 / V5）；不在这里加新的 FGS/权限。
+
+### E.9 测试改动点（与 §7.10 表配合）
+
+| 文件 | 要做的事 |
+|---|---|
+| `WidgetStateTest.kt` | 旧 5 条保留；新增 `progressPermille` / `nextTitle` / `modeIconKey` / `formatTime` / `coverKey` 的边界用例（`dur=0`、pos>dur、单曲队列、索引越界） |
+| `WidgetApi22Test.kt` | 三布局分别 inflate（Robolectric sdk=22）；断言 `widget22_*` / `widget42_*` / `widget44_*` 关键 id 存在；idle 下 2×2 的 favorite/next 隐藏、4×2/4×4 全部按钮可点（不 `setEnabled(false)`） |
+| `WidgetSecurityGateTest.kt` | 三个 receiver 逐个断言（exported=false、只有 `APPWIDGET_UPDATE` + `android.appwidget.provider`、无厂商 meta-data）；`onReceive` 断言改扫 `BaseMusicWidgetProvider.kt`（`app.externalPlaybackController.requestWidgetUpdate()` 存在、`RemotePlaybackWidget.updateAll(context)` 不存在于 onReceive）；PendingIntent flags 双路径保留；三 layout 无 `EditText`/`WebView`；新增断言：每个 `ImageButton` 都有 `android:background="?android:attr/selectableItemBackgroundBorderless"`、没有 `android:tint` 字面量颜色 |
+| `WidgetSeriesGateTest.kt`（新） | 三个 `*_info.xml` 的 `targetCellWidth/Height`、`minWidth/minHeight`、`resizeMode=none`、`updatePeriodMillis=43200000` 与 §5.1 表一致 |
+| `WidgetLayoutGateTest.kt`（新） | 三 layout 根 `@android:id/background`、`match_parent`、`clipToOutline=true`；根 `background=@drawable/app_widget_background`；封面框 `bg_widget_cover`；三 layout 不得出现硬编码 `#` 颜色（只能用 `@color/widget_*`），不得用 `android.R.drawable.ic_media_*` |
+| `WidgetCoverLoaderTest.kt`（新） | `cacheKey(coverKey, px)` 的尺寸映射（384/192/288）、LRU 容量 8、同一 key 不重复 loading |
+| `WidgetUpdateThrottleTest.kt` | 旧 3 条保留；新增 `requestProgressUpdate` 走 `progressUpdater`、与 `requestUpdate` 共用 800ms 窗口 |
