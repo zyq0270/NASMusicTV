@@ -30893,3 +30893,18 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - 本轮未重跑 `lintDebug` 与全量单测（改动面仅 widget 资源 / renderer / 测试；`lintDebug` 前次 0 Error 于 §10.480 记录）。
   - ⛔ 未操作任何设备（手机 adb 未连接、电视不操作）。
 - **release 包（2026-12-22 22:40:48）**：`main` @ `0090ea7`，`./gradlew.bat assembleRelease "-Plofi.city=true" --no-daemon -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx8g -Dfile.encoding=UTF-8"` → **BUILD SUCCESSFUL in 20m 31s** → `app/build/outputs/apk/release/NASMusicTV-release-v2-40-5.apk`，**60,633,791 B**（md5 `fabed232989adb8ff90b156f35b5a054`），`aapt2 dump badging` 显示 `versionCode='245' versionName='2.40.5'`，`apksigner verify` 通过（V2 签名 `CN=NASMusicTV`，SHA-256 `24ed591af66cb9256597139d5a7a1a918dcd33e88244678113835b1d6cb46dfe`，与既有包同签名）。APK 未复制未备份；未安装到任何设备。
+
+### 10.482 小组件 4×2 / 4×4 加载失败的第二根因：计时器矢量图圆弧参数压缩写法（2026-12-22）
+
+- **现象**：v2.40.5 @ `0090ea7` 装到手机后，2×2 正常，4×2 / 4×4 添加时仍报「载入窗口小部件时出现问题」。
+- **取证（手机 `91846823`，Android 15 / HyperOS）**：`adb logcat -b main -b system -b crash` 里 `AppWidgetHostView` 的 inflate 栈为 `Resources$NotFoundException: Drawable com.nasmusic.tv:drawable/ic_widget_timer` → 根因 `java.lang.IllegalArgumentException: a needs to be followed by a multiple of 7 floats. However, 10 float(s) are found. Failure occurred at position 147 of path: M22 5.72l…M12 4a9 9 0 000 18 9 9 0 000-18z…`（`android.util.PathParser` → `VectorDrawable` → `ImageView.<init>` → `ImageButton.<init>`）。
+- **根因**：`app/src/main/res/drawable/ic_widget_timer.xml` 与 `ic_widget_timer_on.xml` 的 `android:pathData` 沿用了 SVG 的压缩 flag 写法 `a9 9 0 000 18` / `a9 9 0 000-18`（把两个 flag 与 x 粘连成 `000`）。浏览器宽松解析、`aapt2` 编译期也不校验，但 Android 运行时 `PathParser` 把 `a`/`A` 后数字按 7 个 float 一组切分，得到 10 个 float ⇒ 抛异常 ⇒ 图标所在 `ImageButton` 构造失败 ⇒ 整个 RemoteViews inflate 失败。2×2 布局不含计时器图标，所以不受影响（4×2 / 4×4 的 `widget42_sleep` / `widget44_sleep` 都引用它）。
+- **修复**：两个文件的圆弧命令拆开 flag，写成 `M12 4a9 9 0 0 0 0 18 9 9 0 0 0 0-18z`（其余路径不变）。
+- **门禁**：`WidgetLayoutGateTest` 新增 `widget vector drawables keep arc parameters separated for PathParser` —— 扫描 `app/src/main/res/drawable/ic_widget_*.xml` 全部 `android:pathData`，`a`/`A` 命令后的数字个数必须为正整数且是 7 的倍数（覆盖本次 `ic_widget_timer*.xml`，后续新增小组件矢量图标同样受检）。
+- **验证**：
+  - `scripts/kotlin_comment_balance.py` 退出 0（失败文件 0）。
+  - `./gradlew.bat testDebugUnitTest --tests "*WidgetLayoutGateTest" --no-daemon -Pkotlin.compiler.execution.strategy=in-process` → **BUILD SUCCESSFUL in 3m 7s**。
+  - release 构建 **BUILD SUCCESSFUL in 9m 36s**。
+  - 手机验证（所有者已连 USB 并授权自查）：`adb -s 91846823 install -r` **Success**（`lastUpdateTime=2026-12-22 23:03:00`）；回到桌面截图确认 4×4 与 4×2 均正常渲染（IDLE 态：封面占位、标题、时间、按钮、下一首行均显示），`logcat` 无 `PathParser` / `XO.xml` / `AppWidgetHostView` inflate 异常。
+- **提交**：`main` `17cf492`，`feat/e51-private` `53fd89b`（文档随后同步）。
+- **release 包（2026-12-22 23:02:45）**：`main` @ `17cf492`，`app/build/outputs/apk/release/NASMusicTV-release-v2-40-5.apk`，**60,633,800 B**（md5 `3dee4e58fc2e37edaf1fd02c9be6b291`），`versionCode='245' versionName='2.40.5'`；已安装到手机 `91846823` 验证（未动电视）。
