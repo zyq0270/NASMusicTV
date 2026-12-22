@@ -244,7 +244,8 @@ else{W.addEventListener("load",arm,false);}
   <script src="src/app/modules.js"></script>
   <script src="src/app/quality.js"></script>
   <script src="src/platform/host.js"></script>
-  <script src="src/effects/spectrum.js"></script>
+  <!-- spectrum.js 只由 walk.js:20 的 loadLocalScripts 加载（前面的 window.TrailNature={} 会清掉这里那份，
+       多写一行等于白载 ⇒ 这里删掉） -->
   <script src="src/player/walker.js"></script>
   
   

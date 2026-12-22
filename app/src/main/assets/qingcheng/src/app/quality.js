@@ -137,6 +137,8 @@
     select.onchange = () => {
       prefs.mode = select.value;
       upgradeDelay = 0;
+      // 手动切档 = 重新开始：清掉旧的降档记忆，否则切回「自动适配」后再也不会探升。
+      ceiling = levels.length - 1;
       setLevel(prefs.mode === 'auto' ? startingLevel() : prefs.mode);
       save(prefs);
     };

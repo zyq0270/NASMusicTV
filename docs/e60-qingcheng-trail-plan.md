@@ -220,7 +220,7 @@ E41/E54 是「黑屏」，E60 是「脚本根本不执行」，**更早失败**�
 | `Qingcheng.setWeather(k)` | `k ∈ {after, clear, fog, rain}` | 切天气；非法值忽略，保持当前 |
 | `Qingcheng.setTour(on)` | `true` / `false` | 启停自动巡航。APK 里 `onEnter` 后即 `true` 且全程恒 `true`（裁决 ⑧⑪：无手动模式）；保留 `false` 只为 §10 失联降级用 |
 | ~~`Qingcheng.cycleWeather()`~~ | — | ⛔ **裁决 ⑫ 删除**：原本只服务"浏览器直开"，App 内宿主走 `setWeather(cursor.advance())` |
-| ~~`Qingcheng.setMode(m)`~~ / ~~`setQuality(q)`~~ | — | ⛔ **删除**：无 `walk`/`idle` 手动语义（裁决 ⑧⑪）；画质改由宿主在 `onPageStarted` 写 `localStorage["qingcheng-quality-v1"]` 强制 high（§8.1） |
+| ~~`Qingcheng.setMode(m)`~~ / ~~`setQuality(q)`~~ | — | ⛔ **删除**：无 `walk`/`idle` 手动语义（裁决 ⑧⑪）；画质改由宿主在 `onPageStarted` 写 `localStorage["qingcheng-quality-v1"]`（`{"quality":"auto","scale":1}`，2026-12-22 性能追补后已由 `high` 改为 `auto`，见 §8.1 / 附录 I） |
 
 ### 4.3 上行：页面回报
 
@@ -229,7 +229,6 @@ E41/E54 是「黑屏」，E60 是「脚本根本不执行」，**更早失败**�
 | `Qingcheng.fps()` | 数字（500 ms 滑窗，无帧时为 0） | `renderFps()` |
 | `Qingcheng.envLabel()` | 字符串，如 `'山雾'` | `currentEnvLabel()` |
 | ~~`Qingcheng.state()`~~ | — | ⛔ 裁决 ⑫ 删除（原本给浏览器 Console 手测用）；调试改看 logcat（§12.1） |
-| `Qingcheng.state()` | `{weather, fps, ready, seq}` | 调试快照（§12.2），宿主不调用 |
 
 ### 4.4 版本与兼容
 
@@ -276,13 +275,19 @@ E41/E54 是「黑屏」，E60 是「脚本根本不执行」，**更早失败**�
 | 元素 | 文件:行 | 原型表达式 | 改为 | 驱动源 |
 |---|---|---|---|---|
 | 细雨密度与亮度 | `src/effects/rain/drizzle.js:48` | `strength.value=weather.rain*weather.exposure*settings.rainfall` | `… * g.rain`，`[0.75,1.25]` | `treble` |
-| 雨丝下落速度 | `src/effects/rain/drizzle.js:51` | `clock.value=time` | `clock.value=time*g.rainSpeed`，`[0.9,1.3]` | `energy` |
+| 雨丝下落速度 | `src/effects/rain/drizzle.js:51` | `clock.value=time` | **累计相位**：`phase+=dt*g.rainSpeed; clock.value=phase`，`[0.9,1.3]` | `energy` |
 | 落水涟漪强度 | `src/effects/rain/showers.js:33` | `const fade=visibility(p,15)*ctx.weather.drip` | `… * g.ring`，`[0.7,1.4]` | `bass` |
 | 风摆（竹叶/阔叶） | `src/effects/runtime.js:55` | `wind.update(t,settings.wind*ctx.weather.wind)` | `… * g.wind`，`[0.7,1.3]` | `mid` |
 
 > 雨丝本就有开关兜底：`drizzle.js:49` 的 `mesh.visible = strength.value > .003` ⇒ 乘完系数后**不需要**额外判空。
 > 涟漪另有两个上游开关：`showers.js:28` 的 `v.rings` / `v.drips && v.volume`（来自 `effects-settings.js:6`），
 > 关掉时乘任何系数都无意义 —— 属正常降级，不是 bug。
+
+> ⛔ **雨速只能乘 `dt` 累计相位，不能乘绝对时间 `time`**（2026-12-22 复审 P2）：`time` 是只增不减的
+> `totalTime`，写成 `time*g.rainSpeed` 后瞬时速度变成 `gain + t·dg/dt` —— 会话越久，同样幅度的增益抖动
+> 造成的相位跳越大（60 s 时一次 0.05 的抖动 ≈ 3 个单位相位，正常一帧才 0.16），雨丝会乱跳/闪烁。
+> 正确写法（已落地）：`dt=time-last; phase+=dt*g.rainSpeed; clock.value=phase`（`dt` 封顶 0.1 s，
+> 与 `walk.js` 的 `totalTime` 累加口径一致）。其余三处（`rain` / `ring` / `wind`）乘的是振幅，不是时间，不受影响。
 
 ⛔ **覆盖顺序是这里最容易静默失效的地方**：`weather.values.{rain,drip,wind}` 每帧都会被 `weather.update()`
 （`runtime.js:54`）用天气插值结果**整体重写**（`weather.js:38-40` 的 `for(const k of fields)values[k]=Gorge.mix(...)`）。
@@ -489,13 +494,14 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 | ⑥ | `src/effects/runtime.js:25` + `:54` | `:25` 加**音频守卫** `ctx.audio=N.sound?N.sound(ctx,status):null;`（配合 §8.2 排除音源）；`:54` 之后取 `const g=N.spectrum?N.spectrum.gains():ONE`；把 4 个 gain 乘进 §5.2 的 `wind.update` / `drizzle` / `showers` 表达式 | 中。顺序见 §5.2 警告 |
 | ⑦ | `src/app/walk.js:20-22` + `:86` + `:101` | ①删掉音频 7 项模块名（§8.2）；②`TrailNature.create` 前注入 `spectrum`；③首帧后**无条件** `walker.startTour()`（裁决 ⑪：无 `?showcase=1` 判定） | 中。漏 ① 会 404 噪声 |
 | ⑧ | `src/ui/weather.js:4` | 取不到 `#stage .trail-walk-actions` 时直接 `return`（展演形态没有操作栏） | 低。**漏了启动即白屏** |
-| ⑨ | `index.html` + `styles/showcase.css`（**新增**） | `index.html`：加 2 个 `<script>`（host.js / spectrum.js，排在 `src/app/quality.js` 之后、`walker.js` 之前）+ 1 个 `<link>`（showcase.css）。`showcase.css`：隐藏 `#tools` / `.trail-walk-actions` / `#trail-journal` / `#trail-walk-hint` / `#trail-follow` | 低 |
+| ⑨ | `index.html` + `styles/showcase.css`（**新增**） | `index.html`：加 1 个 `<script>`（host.js，排在 `src/app/quality.js` 之后、`walker.js` 之前）+ 1 个 `<link>`（showcase.css）。⚠️ 2026-12-22 复审：`spectrum.js` 的 `<script>` **只留在 `walk.js:20` 的 `loadLocalScripts` 里**（`walk.js:9` 的 `window.TrailNature={}` 会清掉 `index.html` 那份 ⇒ 多写一行等于白载）。`showcase.css`：隐藏 `#tools` / `.trail-walk-actions` / `#trail-journal` / `#trail-walk-hint` / `#trail-follow` | 低 |
 | ⑩ | `src/app/quality.js` + `src/app/walk.js`（**2026-12-22 性能追补**） | `quality.js`：`startingLevel()` 触屏起手 `low`；`low` 档 720000 px / `samples 0` / `bloom:false` / `maxFps:30` / 水面 `.25@1/10`；`medium`/`high` 加 `maxFps:30`/`60`；`ultra` 不锁帧（`maxFps:0`）；帧限速器按当前档位取 `maxFps`；触屏同样自适应升降档（headroom 按当前档 `maxFps` 判定：30→≥27、60→≥55；降档后 `ceiling` 记住该档失败，不再反复重试）。`walk.js`：`antialias:false`、按档位开关 post Bloom、启动日志打印 GPU/档位/缓冲尺寸 | 低。仅配置与限速；改动文件已加入 `QingchengAssetDiffGateTest` 的 `ALLOWED_MODIFIED` |
 
 ⛔ **模块加载顺序有硬依赖**（`src/app/modules.js` 的 `scripts` 数组）：`spectrum.js` 必须排在
 `src/effects/runtime.js` 之前，否则 `TrailNature.spectrum` 未定义 ⇒ 页面白屏。
-`index.html` 里的 `<script>` 只负责"文件在场"，真正按序加载由 `modules.js` / `walk.js:20-22` 的数组决定 ——
-⚠️ 两处都要加，只加一处会出现「404 + 未定义」或「加载了但顺序错」。（`walk.js:85` 的 `loadLocalScripts(['src/app/walk.js'])` 是另一条链。）
+真正按序加载由 `walk.js:20` 的 `loadLocalScripts` 数组决定 —— ⚠️ **只加这一处**（2026-12-22 订正：
+`walk.js:9` 的 `window.TrailNature={}` 会清掉 `index.html` 先载的那份 ⇒ 在那里再写一条 `<script>` 是白载，
+已从 `index.html` 删掉）。（`walk.js:85` 的 `loadLocalScripts(['src/app/walk.js'])` 是另一条链。）
 
 ⛔ **随裁决 ⑧⑩⑫ 作废的原页面改动**（第四轮 §7.6 里这些不要再实现）：
 `walker.move()` 的 `mod` 第 4 参、`#trail-fade` DOM 与 `walk.css` 追加规则、`wrap`/`fade`/`stepWrap` 状态机、
@@ -1943,8 +1949,9 @@ adb -s 192.168.0.114:5555 logcat -s Qingcheng:* AndroidRuntime:E chromium:*
 | `Qingcheng.ready()` | 首帧是否已出（`false` 超过 3 s ⇒ 空白） |
 | `Qingcheng.fps()` | `0` = 没在渲染（`setAnimationLoop` 停了 / WebGL context lost） |
 | `Qingcheng.envLabel()` | 与右下角标签是否一致（不一致 = 手动切档没走到页面） |
+| `Qingcheng.version` | 只在**每次页面加载后的第一次 poll** 问一次（拿到即停，不再每 500 ms 问）；重载时 `onPageStarted` 复位 `documentReady/firstFrame/apiVersion/versionAsked` 并把占位层恢复可见 |
 
-浏览器里直接敲 `Qingcheng.state()` 可拿到 `{weather, fps, ready, seq}` 一行快照。
+❌ 没有 `Qingcheng.state()`（裁决 ⑫ 删除）；页面内调试只能看 logcat 的 `JS[...]` 行与宿主打印的 `Qingcheng …` 行。
 
 ### 12.3 常见故障对照
 
@@ -1953,13 +1960,13 @@ adb -s 192.168.0.114:5555 logcat -s Qingcheng:* AndroidRuntime:E chromium:*
 | 纯黑 | WebView 没起来 | `onReceivedError` 有无 404 |
 | 纯白/空白 | 页面 JS 语法错误（旧 WebView） | `JS[ERROR] Uncaught SyntaxError` |
 | **一直停在「正在准备山路…」** | 页面没起来（电视 Chrome 39 / 资源 404 / version≠1） | `Qingcheng.ready()` 是否恒 false；`JS[ERROR]`；`asset not found` |
-| 有画面但不动 | `startTour()` 没调 / `touring=false` | `Qingcheng.state()` 无 `mode` 字段时看 `body.touring` 类 |
-| 动但速度不变 | `setAudio` 没到 / `seq` 卡住 / version 握手没过 | logcat 里 `bars` 是否全 0；`Qingcheng.version=$ver` 告警 |
-| **切歌不换天气** | ① `ctx.songId` 为空；② **舞台没接 §7.9-①（公开分支默认如此）** | 先 grep `VisualizerStage.kt` 有没有 `onFrame(fNow, renderCtx)`；再在 `onFrame` 里 `AppLog.d` |
-| **上下键无反应** | 舞台没接 §7.9-③；或本机带 E51 的构建被覆盖层舞台遮蔽（覆盖层只对 `HIGHWAY` 开） | grep `Key.DirectionUp` 里有没有 `QINGCHENG_TRAIL` |
-| 天气换了但画面没变 | 页面 `set()` 被 `key===goal` 挡掉 | 手动 `Qingcheng.setWeather('rain')` 试一次 |
-| 徽章 59 fps 但很卡 | ① `renderFps()` 没覆写；② **舞台不读 `renderFps()`（公开分支默认如此，§7.9-④）** | 看 `lastFps` 是否 0；看舞台有没有 `renderFps()` 优先分支 |
-| 右下角没有天气标签 | 公开分支没有 `EnvLabelBadge`（§6.4） | 属已知，看 logcat 的 `envLabel` |
+| 有画面但不动 | `startTour()` 没调 / 页面 `setAnimationLoop` 停了 | `renderFps()` 徽章 / logcat `Qingcheng fps` 是否为 0；页面 `JS[ERROR]` 行 |
+| 动但速度不变 | `setAudio` 没到 / `seq` 卡住 / version 握手没过 | logcat 有 `Qingcheng.version=$ver (expect 1): audio push disabled` ⇒ 握手没过；否则看 `seq` 是否在涨（宿主 `sendAudio()`） |
+| **切歌不换天气** | ① `ctx.songId` 为空；② 舞台没接 `LaunchedEffect(song?.id) { renderCtx.songId = … }`；③ 3 s 去重挡掉（`lastSongAt`） | grep `VisualizerStage.kt` 有没有 `onFrame(fNow, renderCtx)` 与 `songId` 同步；在 `onFrame` 里 `AppLog.d` 打 songId |
+| **上下键无反应** | 舞台上下键分支被别的前置分支吃掉（`applyLyricsStageMode` 等 `if/else if` 链） | grep `Key.DirectionUp` 里有没有 `QINGCHENG_TRAIL` |
+| 天气换了但画面没变 | 页面 `set()` 被 `key===goal` 挡掉 | 看 `currentEnvLabel()` / 右下标签的 `envLabel` 是否变了 |
+| 徽章读数与体感不符 | `renderFps()` 没覆写 / 舞台不读它（走的是 `fpsValue` 兜底） | 看 `lastFps` 是否 0；看舞台有没有 `renderFps()` 优先分支 |
+| 右下角没有天气标签 | 舞台没接 `EnvLabelBadge` 的 2 Hz 轮询（§6.4） | grep `EnvLabelBadge` 与 `currentEnvLabel()` |
 
 ---
 
@@ -2367,3 +2374,29 @@ E60 只有一个档名，所以对齐 **E52 的单行 `EnvLabelBadge`**；"与 E
 
 **真机待观察**：手机巡航 ≥30 s 的真实帧率（`renderFps()` 徽章 / logcat `Qingcheng gpu=…`、`profile=low`）、高配机是否在平滑保持上限后自动升到 `medium`/`high`、升档失败后是否稳定回退且不再反复重试；电视与手机同款自适应，当前测试电视（Chrome 39）按裁决 ① 仍预期黑屏占位，其他可运行 E60 的电视同样按实测帧率升档；是否仍不足 30fps 需进一步降档（关闭 HDR 等）；⛔ 代理未操作设备。
 
+
+---
+
+## 附录 J：2026-12-22 代码复审（E60 落地后首审）与修复
+
+**范围**：`66e2de5..3c3dbcf`（E60 落地 `1d4774e` + 手机性能追补 `3c3dbcf` + 三笔方案文档）。基线：`:app:testDebugUnitTest --offline` **4115 例 / 0 失败 / 1 跳过**；10 个改动 JS `node --check` 过；`check_doc_parity` / `sync_private_overlay --check` 退出 0。
+
+**本轮落地（不升版本号，沿用 v2.40.4）**：
+
+| # | 落点 | 改动 |
+|---|---|---|
+| P2 | `src/effects/rain/drizzle.js` | 雨速改**累计相位**（`dt=time-last; phase+=dt*g.rainSpeed; clock.value=phase`，`dt` 封顶 0.1 s）—— 原来 `time*g.rainSpeed` 把绝对时间乘时变增益，会话越久雨丝越抖（见 §5.2 的 ⛔ 注） |
+| P3 | `src/app/quality.js` | `select.onchange` 手动切档时 `ceiling = levels.length - 1`（否则降过档后切回「自动适配」再也不会探升） |
+| P3 | `QingchengTrailRenderer.kt` | `onPageStarted` 复位 `documentReady / firstFrame / apiVersion / versionAsked` 并把占位层恢复 `VISIBLE`（`webglcontextrestored` → `location.reload()` 后状态归零）；握手只在重载后第一次 poll 问版本（`versionAsked`）；注释行号 `:54` → `:58-63` |
+| P3 | `index.html` | 删掉 `<script src="src/effects/spectrum.js">`（`walk.js:9` 的 `window.TrailNature={}` 会清掉它，白载；只留 `walk.js:20` 那条） |
+| P3 | `QingchengAssetDiffGateTest.kt` | `repoRoot() ?: return` → `error(...)`（找不到仓库根不再静默通过） |
+| 文档 | 本方案 §4.2 / §4.3 / §5.2 / §7.1-⑨ / §12.2 / §12.3 + `docs/technical-overview.md` §10.477 数字订正 + §10.478 + `CHANGELOG.md` | 清掉实现前残留口径（`bars` 全 0、`Qingcheng.state()`、「公开分支默认如此」「强制 high」） |
+
+**真机复验（所有者手机，2026-12-22）**：
+
+| 项 | 结果 |
+|---|---|
+| ① E60 内竖滑切天气 / 横滑切效果 | ✅ **实测正常** —— 复审里「`setOnTouchListener{_,_->true}` 会让 Compose `pointerInteropFilter` 消费指针、外层横竖滑 detector 被取消」的静态推断**撤回**，真机为准，`setOnTouchListener` 原样保留 |
+| ② 手机巡航流畅度 | ✅ **达到预期，比较流畅**（`3c3dbcf` 性能追补生效） |
+| ③ 细雨天气下音乐起伏时雨丝是否抖 | 待观察（对应 P2，已修） |
+| ④ 电视端黑屏占位 | 待确认（裁决 ① 预期） |

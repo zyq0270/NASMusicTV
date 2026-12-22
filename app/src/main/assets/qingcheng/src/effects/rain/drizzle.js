@@ -43,12 +43,18 @@
     const mesh=new T.Mesh(geometry,material);
     mesh.name='林间细雨';mesh.frustumCulled=false;mesh.renderOrder=6;mesh.visible=false;
     root.add(mesh);
+    // ⚠️ 雨速必须累计相位：⛔ 不能写 `clock.value=time*gain` —— time 是只增不减的绝对时间，
+    //    乘时变增益后瞬时速度变成 gain+t·dg/dt，会话越久相位跳得越猛（music 一动雨丝就乱抖）。
+    let phase=0,last=null;
     return {
       draw(time,quality){
+        const dt=last==null?0:Math.max(0,Math.min(.1,time-last));
+        last=time;
+        phase+=dt*(ctx.gains?.rainSpeed??1);
         strength.value=weather.rain*weather.exposure*settings.rainfall*(ctx.gains?.rain??1);
         mesh.visible=strength.value>.003;
         if(!mesh.visible)return;
-        clock.value=time*(ctx.gains?.rainSpeed??1);
+        clock.value=phase;
         geometry.instanceCount=Math.round(count*quality);
       },
       dispose(){geometry.dispose();material.dispose();}

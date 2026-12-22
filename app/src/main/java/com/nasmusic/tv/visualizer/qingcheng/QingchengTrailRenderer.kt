@@ -60,6 +60,7 @@ internal class QingchengTrailRenderer(context: Context) : VisualizerRenderer {
     private var documentReady = false
     private var firstFrame = false
     private var apiVersion = 0                // 页面 Qingcheng.version（§4.4 握手）
+    private var versionAsked = false          // 握手只在 page 重载后问一次（拿到就不再每 500 ms 问）
     private var versionWarned = false
     private var lastSongId: String? = null
     private var lastSongAt = 0L
@@ -124,8 +125,16 @@ internal class QingchengTrailRenderer(context: Context) : VisualizerRenderer {
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView?, url: String?, art: Bitmap?) {
                     super.onPageStarted(view, url, art)
-                    // quality.js:25 的 key、:54 的读取格式（JSON {quality, scale}）。
-                    // ⚠️ 必须写 auto（quality.js 把保存的 quality 当模式；写 "high" 会关闭自动适配）
+                    // 重载（webglcontextrestored → location.reload()）会把整页状态重新归零：
+                    // 宿主侧也一并复位，否则旧 ready 标记让重载期还往未初始化页面推 setAudio，
+                    // 且占位层再也回不来（首帧已出后已置 GONE）。
+                    documentReady = false
+                    firstFrame = false
+                    apiVersion = 0
+                    versionAsked = false
+                    cover?.visibility = View.VISIBLE
+                    // quality.js:25 的 key、:58-63 的读取格式（JSON {quality, scale}）。
+                    // ⚠️ 必须写 auto（quality.js 把保存的 quality 当模式；写 "high" 会关掉自动适配）
                     view?.evaluateJavascript(
                         """localStorage.setItem('qingcheng-quality-v1','{"quality":"auto","scale":1}');""",
                         null
@@ -321,14 +330,17 @@ internal class QingchengTrailRenderer(context: Context) : VisualizerRenderer {
         lastPollMs = now
         val wv = webView ?: return
         try {
-            // §4.4 握手：只在 poll 里问一次版本（documentReady 之后才会走到这里）
-            wv.evaluateJavascript("(window.Qingcheng&&Qingcheng.version)||0") { v ->
-                val ver = v?.trim()?.trim('"')?.toIntOrNull() ?: 0
-                if (ver != apiVersion) {
-                    apiVersion = ver
-                    if (ver != 1 && !versionWarned) {
-                        versionWarned = true
-                        AppLog.w(TAG, "Qingcheng.version=$ver (expect 1): audio push disabled")
+            // §4.4 握手：版本只在重载后的第一次 poll 问（拿到即停，不用每 500 ms 都问）
+            if (!versionAsked) {
+                versionAsked = true
+                wv.evaluateJavascript("(window.Qingcheng&&Qingcheng.version)||0") { v ->
+                    val ver = v?.trim()?.trim('"')?.toIntOrNull() ?: 0
+                    if (ver != apiVersion) {
+                        apiVersion = ver
+                        if (ver != 1 && !versionWarned) {
+                            versionWarned = true
+                            AppLog.w(TAG, "Qingcheng.version=$ver (expect 1): audio push disabled")
+                        }
                     }
                 }
             }

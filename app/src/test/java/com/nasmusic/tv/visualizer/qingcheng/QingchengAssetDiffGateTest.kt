@@ -87,7 +87,8 @@ class QingchengAssetDiffGateTest {
 
     @Test
     fun `assets 相对冻结基准的差异不超过方案清单`() {
-        val root = repoRoot() ?: return
+        // ⛔ 找不到仓库根不能静默 return（门禁假绿）；直接失败让人看见
+        val root = repoRoot() ?: error("找不到仓库根：docs/mountain-climb 与 app/src/main/assets/qingcheng 不同时存在")
         val base = walk(File(root, "docs/mountain-climb"), skipDir = "_source")
         val asset = walk(File(root, "app/src/main/assets/qingcheng"))
 
@@ -118,7 +119,7 @@ class QingchengAssetDiffGateTest {
 
     @Test
     fun `冻结基准 docs mountain-climb 未被改动`() {
-        val root = repoRoot() ?: return
+        val root = repoRoot() ?: error("找不到仓库根：docs/mountain-climb 与 app/src/main/assets/qingcheng 不同时存在")
         val proc = try {
             ProcessBuilder("git", "status", "--porcelain=v1", "--untracked-files=all", "--", "docs/mountain-climb")
                 .directory(root)

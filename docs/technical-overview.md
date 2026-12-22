@@ -30803,7 +30803,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 **根因**：`QingchengTrailRenderer.onPageStarted` 注入 `{"quality":"high","scale":1}`，但 `quality.js` 的 `read()` 把保存的 `quality` 当作模式（`levels.includes(saved?.quality) ? saved.quality : 'auto'`）⇒ `mode='high'`；自适应降档只在 `mode === 'auto'` 时运行，因此**从未生效**，手机被钉在 `high` 档（约 369 万像素 / 4× MSAA / 6 级 Bloom / 水面反射 .65@30Hz / 阴影 2048）。
 
-**落点（4 文件，+41 / −14）**：
+**落点（4 文件，+50 / −15）**：
 - `QingchengTrailRenderer.kt`：`localStorage` 注入改 `{"quality":"auto","scale":1}`（`mode` 保持 `auto`，`quality` 由页面 `startingLevel()` 决定）。
 - `src/app/quality.js`：触屏 `startingLevel()` 起手 `low`；`low` 档调为 `pixelRatio .86 / maxPixels 720000 / samples 0 / nearShadow 768 / farShadow 1024 / waterScale .25 / waterInterval 1/10 / groundCover .37 / particles .40 / maxFps 30 / bloom false`；四档加 `maxFps`（low/medium 30、high 60、ultra 0 不锁帧）与 `bloom`；`createFrameLimiter` 按当前档位 `maxFps` 取间隔；触屏与桌面/电视同样自适应升降档 —— headroom 按当前档上限判定（30→≥27、60→≥55，持续 6 个 2 s 窗升一档），掉帧降档后 `ceiling` 记住失败档（本次会话不再反复重试），高配手机可自动升到 `medium`/`high`；电视等非触屏设备按核心数/内存取起手档后走同一套升降档规则（当前测试电视因 Chrome 39 不兼容仍预期黑屏占位，其他可运行 E60 的高性能电视同样自适应升档）。
 - `src/app/walk.js`：WebGLRenderer `antialias:false`（离屏 MSAA 独立控制）；新增 `applyPostQuality()` 经 `post.getSettings()/setSettings()` 按档位开关 post Bloom（不改 vendor / `config/process.json`）；启动打印 `Qingcheng gpu=… cores=… memory=… touch=…`、换档打印 `Qingcheng profile=… mode=… buffer=WxH`；渲染循环按当前档位 `maxFps` 限速。
@@ -30816,3 +30816,29 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug "-Plofi.city=true" --no-daemon "-Pkotlin.compiler.execution.strategy=in-process"`：**BUILD SUCCESSFUL in 1h 30s**，单测 **4115 例 / 0 失败 / 1 跳过**（`QingchengAssetDiffGateTest` 2 例、`WeatherCursorTest` 5 例通过），`lintDebug` 通过。
 - 本节与 `CHANGELOG.md` / 方案文档已同步到 `feat/e51-private`（本地提交，未 push / tag / Release）。
 - ⛔ 未操作设备：手机巡航 ≥30 s 真实帧率（`renderFps()` 徽章 / logcat `Qingcheng gpu=…`、`profile=low mode=auto`）**待所有者真机观察**；若仍不足 30fps，下一步考虑关闭 HDR 或进一步降分辨率 / 反射频率。
+
+### 10.478 2026-12-22 E60「雨后青城山」复审落地（v2.40.4 同版本补丁，2026-12-22，版本号不升）
+
+**范围**：`66e2de5..3c3dbcf`（E60 落地 `1d4774e` + 手机性能追补 `3c3dbcf` + 三笔方案文档 `e1ac153` / `9b654bf` / `fc0b046`）。基线：`:app:testDebugUnitTest --offline` **4115 例 / 0 失败 / 1 跳过**；10 个改动页面 JS `node --check` 全过；`py scripts/check_doc_parity.py` / `py scripts/sync_private_overlay.py --check` 退出 0；`main` ↔ `feat/e51-private` 的 `qingcheng` 源码 / 资产 / 测试零差异。
+
+**落点（5 文件 + 文档）**：
+
+| # | 文件 | 改动 |
+|---|---|---|
+| P2 | `src/effects/rain/drizzle.js` | 雨速改**累计相位**：`dt=time-last; phase+=dt*g.rainSpeed; clock.value=phase`（`dt` 封顶 0.1 s）。原写法 `clock.value=time*(ctx.gains?.rainSpeed??1)` 把只增不减的绝对时间乘时变增益 ⇒ 瞬时速度多出 `t·dg/dt`，会话越久雨丝越抖（60 s 时一次 0.05 的增益抖动 ≈ 3 个单位相位，正常一帧才 0.16） |
+| P3 | `src/app/quality.js` | `select.onchange` 手动切档时 `ceiling = levels.length - 1`（原只在降档时收窄，降过档后切回「自动适配」再也不会探升） |
+| P3 | `QingchengTrailRenderer.kt` | `onPageStarted` 复位 `documentReady / firstFrame / apiVersion / versionAsked` 并把占位层恢复 `VISIBLE`（`webglcontextrestored` → `location.reload()` 后宿主侧状态归零）；版本握手加 `versionAsked`，拿到后不再每 500 ms 问一次；注释行号 `quality.js:54` → `:58-63` |
+| P3 | `index.html` | 删掉 `<script src="src/effects/spectrum.js">` —— `walk.js:9` 的 `window.TrailNature={}` 会清掉它（白载），只留 `walk.js:20` 的 `loadLocalScripts` 那条（§7.1-⑨ 同步订正） |
+| P3 | `QingchengAssetDiffGateTest.kt` | `repoRoot() ?: return` → `error("找不到仓库根…")`（找不到仓库根不再静默通过＝假绿） |
+
+**文档**：`docs/e60-qingcheng-trail-plan.md` 订正 §4.2（「强制 high」→ 实际写 `auto`）、§4.3（删重复的 `Qingcheng.state()` 行）、§5.2（雨速公式改累计相位 + ⛔ 注）、§7.1-⑨（`spectrum.js` 只载一处）、§12.2（删 `state()` / 版本只问一次）、§12.3（故障表全部改成现行实现口径：去掉「`bars` 全 0」「`Qingcheng.state()`」「公开分支默认如此」等实现前残留）+ 追加附录 J；本节更正 §10.477 落点数（+41/−14 → **+50/−15**）。
+
+**真机复验（所有者手机，2026-12-22）**：
+- ① E60 内竖滑切天气 / 横滑切效果：✅ **实测正常**（`setOnTouchListener { _, _ -> true }` 原样保留；复审中「它会让 Compose `pointerInteropFilter` 消费指针、外层横竖滑 detector 被取消」的静态推断**撤回**，真机为准）。
+- ② 手机巡航流畅度：✅ **达到预期，比较流畅**。
+- ③ 细雨天气下音乐起伏时雨丝抖动：待观察（对应 P2，已修）；④ 电视端黑屏占位：待确认（裁决 ① 预期）。
+
+**验证**：
+- `node --check` `drizzle.js` / `quality.js` 全过；`git status --porcelain docs/mountain-climb` 为空。
+- `:app:testDebugUnitTest --offline`：**BUILD SUCCESSFUL in 6m 53s**，单测 **4115 例 / 0 失败 / 1 跳过**（`QingchengAssetDiffGateTest` 2 例、`WeatherCursorTest` 5 例通过）。
+- 本节与 `CHANGELOG.md` / 方案文档已同步到 `feat/e51-private`（本地提交，未 push / tag / Release）。
