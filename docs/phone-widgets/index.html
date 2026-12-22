@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NASMusicTV · 手机桌面小组件原型（2×2 / 4×2 / 4×4）</title>
+<style>
+:root{
+  --bg:#070B14; --panel:#0A101D; --panel2:#121B2D;
+  --line:#2A3A52; --line2:#3A4F6B;
+  --ink:#E8EDF5; --meta:#8899B0; --dim:#5E718C;
+  --pri:#2DD4BF; --onpri:#0C1222; --data:#60A5FA; --warn:#FBBF24;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+  --t:150ms;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans SC","Microsoft YaHei","PingFang SC",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.55}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+h1,h2,h3,h4,p{margin:0}
+ul{margin:0;padding:0;list-style:none}
+
+/* ---------- 顶栏 ---------- */
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px 22px;background:rgba(7,11,20,.94);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--pri);color:var(--onpri);display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+.brand h1{font-size:16px;letter-spacing:.2px;white-space:nowrap}
+.brand p{font-size:11px;color:var(--meta);margin-top:1px;white-space:nowrap}
+.tabs{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.tabbtn{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--meta);font-size:13px}
+.tabbtn[aria-selected="true"]{background:var(--pri);border-color:var(--pri);color:var(--onpri);font-weight:700}
+
+/* ---------- 通用面板 ---------- */
+.section{display:none;padding:18px 22px 34px;max-width:1440px;margin:0 auto}
+.section.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h3{font-size:12px;letter-spacing:.1em;color:var(--meta);font-weight:700;margin-bottom:10px;text-transform:uppercase}
+.muted{color:var(--meta);font-size:12px;line-height:1.65}
+.small{font-size:11.5px}
+
+/* ---------- 演示三栏 ---------- */
+.demo-grid{display:grid;grid-template-columns:262px minmax(0,1fr) 336px;gap:18px;align-items:start}
+.rail{display:flex;flex-direction:column;gap:12px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.seg button{flex:1;min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--meta);font-size:12px;padding:0 6px;white-space:nowrap}
+.seg button.on{background:var(--pri);color:var(--onpri);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--meta);font-size:12px}
+.chip.on{border-color:var(--pri);color:var(--pri);background:rgba(45,212,191,.09);font-weight:700}
+.switchrow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:12.5px;color:var(--meta)}
+.switch{width:46px;height:26px;border-radius:999px;background:var(--line2);border:0;position:relative;flex:none;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left var(--t)}
+.switch[aria-checked="true"]{background:var(--pri)}
+.switch[aria-checked="true"]::after{left:23px;background:var(--onpri)}
+.kv{font-size:12px;color:var(--meta);line-height:1.8}
+.kv b{color:var(--ink);font-weight:600}
+.kv .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--pri);margin-right:6px;vertical-align:1px}
+.tip{font-size:11.5px;color:var(--dim);line-height:1.65}
+
+/* ---------- 手机 ---------- */
+.stage{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}
+.phone{position:relative;width:360px;max-width:100%;height:786px;border-radius:44px;border:7px solid #182133;overflow:hidden;background:#0C1222;display:flex;flex-direction:column;box-shadow:0 24px 60px rgba(0,0,0,.5);flex:none}
+.phone[data-theme="light"]{background:#DDE6F3}
+.phone[data-brand="android"]{--wr:16px}
+.phone[data-brand="xiaomi"]{--wr:18px}
+.phone[data-brand="honor"]{--wr:16px}
+.phone[data-brand="vivo"]{--wr:18px}
+.phone[data-brand="oppo"]{--wr:16px}
+.p-wall{position:absolute;inset:0;background:
+  radial-gradient(120% 70% at 12% 8%,rgba(45,212,191,.22),transparent 58%),
+  radial-gradient(110% 80% at 92% 28%,rgba(96,165,250,.18),transparent 55%),
+  radial-gradient(90% 60% at 50% 100%,rgba(45,212,191,.12),transparent 60%),
+  linear-gradient(165deg,#0B1222 0%,#111C31 48%,#0A1120 100%)}
+.phone[data-theme="light"] .p-wall{background:
+  radial-gradient(120% 70% at 12% 8%,rgba(45,212,191,.30),transparent 58%),
+  radial-gradient(110% 80% at 92% 28%,rgba(96,165,250,.26),transparent 55%),
+  linear-gradient(165deg,#EEF3FA 0%,#DDE7F5 55%,#D3DEED 100%)}
+.p-status{position:relative;z-index:2;height:28px;display:flex;align-items:center;justify-content:space-between;padding:6px 20px 0;font-size:11px;font-weight:600;color:#DCE5F2}
+.phone[data-theme="light"] .p-status{color:#1E293B}
+.p-status .sig{letter-spacing:1px;opacity:.85}
+.home{position:relative;z-index:2;flex:1;min-height:0;overflow:hidden;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:73px;gap:10px;align-content:start;padding:12px 14px 4px}
+.p-dock{position:relative;z-index:2;height:60px;margin:0 12px 8px;border-radius:26px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-around;padding:0 10px;backdrop-filter:blur(8px)}
+.phone[data-theme="light"] .p-dock{background:rgba(255,255,255,.55);border-color:rgba(15,23,42,.06)}
+.dock-i{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px;opacity:.95}
+.appicon{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0}
+.appicon .sq{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:20px;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+.appicon .nm{font-size:10px;color:#DCE5F2;text-shadow:0 1px 3px rgba(0,0,0,.6);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.phone[data-theme="light"] .appicon .nm{color:#1E293B;text-shadow:0 1px 2px rgba(255,255,255,.7)}
+
+/* ---------- 小组件（共性与主题） ---------- */
+.widget{position:relative;overflow:hidden;border-radius:var(--wr);border:1px solid var(--w-line);background:var(--w-bg);color:var(--w-ink);box-shadow:0 5px 16px rgba(0,0,0,.28);cursor:pointer;min-width:0}
+.phone[data-theme="dark"] .widget{--w-bg:#162032;--w-bg2:#1E2D42;--w-ink:#E8EDF5;--w-meta:#8899B0;--w-pri:#2DD4BF;--w-onpri:#0C1222;--w-line:rgba(74,90,114,.62);--w-track:rgba(136,153,176,.22)}
+.phone[data-theme="light"] .widget{--w-bg:#FFFFFF;--w-bg2:#E7ECF3;--w-ink:#0F172A;--w-meta:#475569;--w-pri:#0F766E;--w-onpri:#FFFFFF;--w-line:rgba(148,163,184,.55);--w-track:rgba(71,85,105,.18);box-shadow:0 5px 14px rgba(15,23,42,.14)}
+.w42,.w44,.w22{grid-column:span 4}
+.w22{grid-column:span 2;grid-row:span 2}
+.w42{grid-row:span 2}
+.w44{grid-row:span 4}
+.wbtn{border:0;background:transparent;padding:0;display:grid;place-items:center;color:var(--w-ink);border-radius:12px;transition:background var(--t),transform var(--t),opacity var(--t);flex:none}
+.wbtn:active{transform:scale(.94)}
+.wbtn svg{width:21px;height:21px;fill:currentColor;display:block}
+.wbtn.txt{font-size:11px;font-weight:700;letter-spacing:.01em;color:var(--w-meta);white-space:nowrap}
+.wbtn.off{opacity:.34}
+.wbtn.on{color:var(--w-pri)}
+.wbtn.primary{background:var(--w-pri);color:var(--w-onpri);border-radius:50%;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.wbtn.primary svg{width:24px;height:24px}
+.wbtn.primary.off{opacity:.55}
+
+/* 热区叠加层 */
+.show-hz .widget{outline:2px dashed rgba(96,165,250,.85);outline-offset:-3px}
+.show-hz .hit{outline:2px dashed rgba(45,212,191,.95);outline-offset:-3px;background:rgba(45,212,191,.10)}
+.show-hz .hit::after{content:attr(data-hz);position:absolute;left:2px;top:2px;padding:1px 4px;border-radius:4px;background:rgba(7,11,20,.88);color:#A7F3EA;font-size:8px;font-weight:700;line-height:1.35;white-space:nowrap;pointer-events:none;z-index:9}
+.hz-open{display:none;position:absolute;left:50%;bottom:4px;transform:translateX(-50%);background:rgba(7,11,20,.86);color:#BFDBFE;font-size:8px;font-weight:700;padding:1px 6px;border-radius:4px;white-space:nowrap;z-index:8;pointer-events:none}
+.show-hz .hz-open{display:block}
+
+/* ---------- 2×2 ---------- */
+.w22{display:block}
+.w22-art{position:absolute;inset:0;background-size:cover;background-position:center}
+.w22-art.ph{background:linear-gradient(150deg,#134E4A 0%,#0F766E 46%,#0C1222 100%)}
+.w22-art.ph::after{content:"♪";position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font-size:54px;color:rgba(255,255,255,.16);font-weight:700}
+.w22-scrim{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(180deg,rgba(7,11,20,0) 0%,rgba(7,11,20,.72) 52%,rgba(7,11,20,.94) 100%)}
+.w22-play{position:absolute;left:50%;top:37%;transform:translate(-50%,-50%);width:56px;height:56px}
+.w22-play:active{transform:translate(-50%,-50%) scale(.94)}
+.w22-fav{position:absolute;right:4px;top:4px;width:44px;height:44px;color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+.w22-fav.on{color:#2DD4BF}
+.w22-foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:2px;padding:0 4px 5px 10px}
+.w22-text{flex:1;min-width:0;padding-bottom:4px}
+.w22-text .t{font-size:13.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.w22-text .s{font-size:11px;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;line-height:1.3}
+.w22-next{width:44px;height:44px;color:#fff}
+.w22-fav svg,.w22-next svg,.w22-play svg{width:22px;height:22px;fill:currentColor}
+.w22-play svg{width:26px;height:26px}
+.w22.next-hide{pointer-events:auto}
+
+/* ---------- 4×2 ---------- */
+.w42{display:flex;flex-direction:column;padding:9px 10px 7px;gap:5px}
+.w42-top{flex:1;min-height:0;display:flex;align-items:center;gap:9px}
+.w42-cover{width:56px;height:100%;max-height:74px;min-height:34px;border-radius:9px;background-size:cover;background-position:center;flex:none;display:grid;place-items:center;overflow:hidden}
+.w42-cover.ph{background:linear-gradient(150deg,#134E4A,#0F766E 55%,#0C1222)}
+.w42-cover.ph svg{width:22px;height:22px;fill:rgba(255,255,255,.45)}
+.w42-info{flex:1;min-width:0}
+.w42-info .t{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.w42-info .s{font-size:11.5px;color:var(--w-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4;margin-top:1px}
+.w42-fav{width:44px;height:44px;align-self:center}
+.w42-fav svg{width:20px;height:20px;fill:currentColor}
+.w42-progress{padding:0 2px}
+.wbar{height:4px;border-radius:2px;background:var(--w-track);overflow:hidden}
+.wbar i{display:block;height:100%;border-radius:2px;background:var(--w-pri)}
+.w42-ctrl{height:46px;display:flex;align-items:center;justify-content:space-between;gap:2px}
+.w42-ctrl .wbtn{width:46px;height:44px}
+.w42-ctrl .wbtn.txt{width:56px}
+.w42-ctrl .primary{width:46px;height:46px}
+
+/* ---------- 4×4 ---------- */
+.w44{display:flex;flex-direction:column;padding:12px 12px 9px;gap:5px}
+.w44-coverwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.w44-cover{height:100%;max-height:150px;aspect-ratio:1/1;max-width:58%;border-radius:14px;background-size:cover;background-position:center;box-shadow:0 8px 20px rgba(0,0,0,.35);display:grid;place-items:center;overflow:hidden}
+.w44-cover.ph{background:linear-gradient(150deg,#134E4A,#0F766E 55%,#0C1222)}
+.w44-cover.ph svg{width:34px;height:34px;fill:rgba(255,255,255,.42)}
+.w44-title{font-size:17px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.w44-sub{font-size:11.5px;color:var(--w-meta);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.w44-time{display:flex;justify-content:space-between;font-size:10px;font-variant-numeric:tabular-nums;color:var(--w-meta);padding:0 2px;margin-top:2px;line-height:1}
+.w44-ctrl{height:58px;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:2px}
+.w44-ctrl .wbtn{width:46px;height:44px}
+.w44-ctrl .primary{width:58px;height:58px}
+.w44-ctrl .primary svg{width:28px;height:28px}
+.w44-bottom{height:44px;display:flex;align-items:center;gap:4px}
+.w44-bottom .wbtn{width:44px;height:44px;border-radius:10px}
+.w44-bottom .wbtn svg{width:19px;height:19px}
+.w44-bottom .wbtn.txt{width:44px;height:44px;font-size:10.5px}
+.w44-nextup{flex:1;min-width:0;font-size:10.5px;color:var(--w-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+.w44-nextup b{font-weight:600;color:var(--w-ink);opacity:.86}
+
+/* ---------- App 打开覆盖层 ---------- */
+.appview{position:absolute;inset:0;z-index:40;background:#0C1222;color:#E8EDF5;border-radius:36px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.appview[hidden]{display:none}
+.av-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.av-back{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #3A4F6B;background:#162032;color:#E8EDF5;font-size:13px;font-weight:600}
+.av-tag{font-size:10.5px;color:#8899B0;text-align:right;line-height:1.4}
+.av-cover{width:62%;aspect-ratio:1/1;align-self:center;border-radius:16px;margin-top:12px;box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.av-title{font-size:20px;font-weight:700;text-align:center;margin-top:8px}
+.av-sub{font-size:13px;color:#8899B0;text-align:center}
+.av-bar{height:5px;border-radius:3px;background:rgba(136,153,176,.22);margin-top:18px;overflow:hidden}
+.av-bar i{display:block;height:100%;background:#2DD4BF;border-radius:3px}
+.av-times{display:flex;justify-content:space-between;font-size:11px;color:#8899B0;font-variant-numeric:tabular-nums}
+.av-hint{font-size:11.5px;color:#5E718C;line-height:1.6;margin-top:auto;padding-top:14px}
+.av-title.left{text-align:left;font-size:17px}
+.av-list{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.av-list li{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px;border-radius:8px;font-size:13px}
+.av-list li.cur{background:#1E2D42;color:#2DD4BF}
+.av-num{width:18px;color:#8899B0;font-size:11px;flex:none}
+.av-sn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av-sa{font-size:11px;color:#8899B0;flex:none;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.brand-note{margin-top:2px;font-size:11.5px;color:var(--meta);text-align:center;line-height:1.6;max-width:420px}
+.brand-note b{color:var(--ink);font-weight:600}
+
+/* ---------- 右侧信息 ---------- */
+.matrix{width:100%;border-collapse:collapse;font-size:12px}
+.matrix th,.matrix td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+.matrix th:first-child,.matrix td:first-child{text-align:left;color:var(--meta);padding-left:2px}
+.matrix thead th{font-size:11px;color:var(--dim);font-weight:600}
+.matrix .yes{color:var(--pri);font-weight:700}
+.matrix .no{color:var(--dim)}
+.matrix th.sel,.matrix td.sel{background:rgba(45,212,191,.09);color:var(--ink)}
+.matrix thead th.sel{color:var(--pri)}
+.info-list{font-size:12px;color:var(--meta);line-height:1.7;padding-left:14px}
+.info-list li{position:relative;margin-bottom:6px}
+.info-list li::before{content:"";position:absolute;left:-11px;top:8px;width:4px;height:4px;border-radius:50%;background:var(--pri)}
+
+/* ---------- 规格 / 品牌 section ---------- */
+.sec-head{margin-bottom:14px}
+.sec-head h2{font-size:22px;margin-bottom:4px}
+.sec-head p{font-size:13px;color:var(--meta);max-width:920px}
+.spec-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px}
+.spec-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:9px}
+.spec-card h3{font-size:14px;font-weight:700;color:var(--ink);letter-spacing:0;text-transform:none;display:flex;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;background:rgba(45,212,191,.14);color:var(--pri);font-size:11px;font-weight:700}
+.zone{background:#0C1222;border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--meta)}
+.zone .zr{display:flex;gap:6px;align-items:center;min-height:26px}
+.zone .zb{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 6px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zone .zb.p{background:rgba(45,212,191,.16);border-color:rgba(45,212,191,.45);color:var(--pri);font-weight:700}
+.zone .zb.flex{flex:1;min-width:0}
+.zone .zb.w56{min-width:64px;text-align:center}
+.zone .zb.ct{text-align:center;flex:1}
+.spec-list{font-size:12px;color:var(--meta);line-height:1.7}
+.spec-list b{color:var(--ink);font-weight:600}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+table.big{width:100%;min-width:760px;border-collapse:collapse;font-size:12px}
+table.big th,table.big td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;line-height:1.6}
+table.big thead th{color:var(--dim);font-size:11px;font-weight:700;letter-spacing:.04em;background:#0C1222;position:sticky;top:0}
+table.big tbody th{color:var(--ink);font-weight:700;white-space:nowrap}
+table.big td{color:var(--meta)}
+table.big td b{color:var(--ink);font-weight:600}
+.badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.badge.ok{background:rgba(52,211,153,.14);color:#34D399}
+.badge.warn{background:rgba(251,191,36,.14);color:var(--warn)}
+.badge.risk{background:rgba(248,113,113,.14);color:#F87171}
+.badge.na{background:rgba(136,153,176,.14);color:var(--meta)}
+.note{font-size:12px;color:var(--meta);line-height:1.7;margin-top:12px}
+.note b{color:var(--ink)}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.source-list{font-size:11.5px;color:var(--meta);line-height:1.8;word-break:break-all}
+.source-list a{color:var(--data);text-decoration:none}
+.footer{padding:18px 22px 30px;text-align:center;color:var(--dim);font-size:11.5px}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:1180px){
+  .demo-grid{grid-template-columns:262px minmax(0,1fr)}
+  .info{grid-column:1 / -1}
+}
+@media (max-width:860px){
+  .demo-grid{grid-template-columns:1fr}
+  .stage{order:1}
+  .rail{order:2}
+  .info{order:3}
+  .spec-grid,.two-col{grid-template-columns:1fr}
+  .topbar{padding:10px 14px;gap:8px}
+  .brand p{display:none}
+  .tabs{margin-left:0;width:100%}
+  .tabbtn{flex:1;padding:0 8px}
+  .section{padding:14px 12px 28px}
+  .phone{height:760px}
+  .home{grid-auto-rows:70px;gap:8px;padding:10px 12px 4px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></symbol>
+  <symbol id="ic-next" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></symbol>
+  <symbol id="ic-prev" viewBox="0 0 24 24"><path d="M18 18l-8.5-6L18 6v12zM8 6v12H6V6h2z"/></symbol>
+  <symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></symbol>
+  <symbol id="ic-star-line" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3.6l2.47 5-5.45 4.9 1.19 5.1L12 18.9l2.79-1.64 1.19-5.1-5.45-4.9 2.47-5z"/><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-timer" viewBox="0 0 24 24"><path d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42A8.96 8.96 0 0012 4a9 9 0 100 18 9 9 0 007.03-14.61zM12 20a7 7 0 110-14 7 7 0 010 14z"/></symbol>
+  <symbol id="ic-queue" viewBox="0 0 24 24"><path d="M3 6h14v2H3zm0 5h14v2H3zm0 5h10v2H3zm16-1v5.5a2.5 2.5 0 11-2-2.45V9l4-1v5h-2z"/></symbol>
+  <symbol id="ic-note" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">♪</span>
+    <div>
+      <h1>NASMusicTV · 手机桌面小组件原型</h1>
+      <p>2×2 / 4×2 / 4×4 · 基线 v2.40.4（main 75f4fed）· 2026-12-22</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="原型分区">
+    <button class="tabbtn" role="tab" id="tab-demo" aria-controls="sec-demo" aria-selected="true" data-sec="demo">交互演示</button>
+    <button class="tabbtn" role="tab" id="tab-spec" aria-controls="sec-spec" aria-selected="false" data-sec="spec">规格与热区</button>
+    <button class="tabbtn" role="tab" id="tab-brands" aria-controls="sec-brands" aria-selected="false" data-sec="brands">品牌差异</button>
+  </nav>
+</header>
+
+<!-- ======================= 交互演示 ======================= -->
+<section class="section on" id="sec-demo" role="tabpanel" aria-labelledby="tab-demo">
+  <div class="demo-grid">
+    <aside class="rail" aria-label="原型控制">
+      <div class="card">
+        <h3>规格</h3>
+        <div class="seg" id="segSize" role="group" aria-label="小组件规格">
+          <button type="button" data-v="all" class="on" aria-pressed="true">同屏</button>
+          <button type="button" data-v="2x2" aria-pressed="false">2×2</button>
+          <button type="button" data-v="4x2" aria-pressed="false">4×2</button>
+          <button type="button" data-v="4x4" aria-pressed="false">4×4</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>播放状态</h3>
+        <div class="seg" id="segState" role="group" aria-label="播放状态">
+          <button type="button" data-v="playing" class="on" aria-pressed="true">播放中</button>
+          <button type="button" data-v="paused" aria-pressed="false">已暂停</button>
+          <button type="button" data-v="idle" aria-pressed="false">未播放</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>系统主题（静态资源）</h3>
+        <div class="seg" id="segTheme" role="group" aria-label="系统主题">
+          <button type="button" data-v="dark" class="on" aria-pressed="true">深色</button>
+          <button type="button" data-v="light" aria-pressed="false">浅色</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>桌面品牌（示意）</h3>
+        <div class="chips" id="segBrand" role="group" aria-label="桌面品牌">
+          <button type="button" class="chip on" data-v="android" aria-pressed="true">原生 Android</button>
+          <button type="button" class="chip" data-v="xiaomi" aria-pressed="false">小米 HyperOS</button>
+          <button type="button" class="chip" data-v="honor" aria-pressed="false">荣耀 MagicOS</button>
+          <button type="button" class="chip" data-v="vivo" aria-pressed="false">vivo OriginOS</button>
+          <button type="button" class="chip" data-v="oppo" aria-pressed="false">OPPO ColorOS</button>
+        </div>
+      </div>
+      <button type="button" class="switchrow" id="btnHz" role="switch" aria-checked="false">
+        <span>显示点击热区</span><span class="switch" aria-hidden="true"></span>
+      </button>
+      <p class="tip">直接点小组件上的按钮试交互；点封面 / 标题等按钮以外区域，模拟打开 App。品牌切换只演示圆角与添加入口文案差异，格内比例以各家桌面实测为准。</p>
+    </aside>
+
+    <div class="stage">
+      <div class="phone" id="phone" data-theme="dark" data-brand="android">
+        <div class="p-wall" aria-hidden="true"></div>
+        <div class="p-status"><span>16:57</span><span class="sig">5G ▂▄▆</span><span>82%</span></div>
+        <div class="home" id="home" aria-label="手机桌面示意"></div>
+        <div class="p-dock" aria-hidden="true">
+          <span class="dock-i" style="background:linear-gradient(135deg,#2DD4BF,#0F766E)">音</span>
+          <span class="dock-i" style="background:linear-gradient(135deg,#60A5FA,#1D4ED8)">信</span>
+          <span class="dock-i" style="background:linear-gradient(135deg,#FBBF24,#B45309)">网</span>
+          <span class="dock-i" style="background:linear-gradient(135deg,#A78BFA,#5B21B6)">相</span>
+        </div>
+        <div class="appview" id="appview" hidden></div>
+      </div>
+      <p class="brand-note" id="brandNote"></p>
+    </div>
+
+    <aside class="info" aria-label="规格与当前状态">
+      <div class="card">
+        <h3>操作矩阵</h3>
+        <table class="matrix" id="matrix"></table>
+        <p class="muted small" style="margin-top:8px">同一套信息层级，按尺寸增减操作；每个尺寸的主操作始终是「播放 / 暂停」。</p>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h3>当前状态（模拟）</h3>
+        <div class="kv" id="stateReadout"></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h3>设计要点</h3>
+        <ul class="info-list">
+          <li><b>2×2 只留 3 个按钮</b>：两格宽约 120–160dp，放不下 3 个 44dp 热区；保留最高频的播放、下一首、收藏，其余交给打开 App。</li>
+          <li><b>4×2 是信息 + 遥控横卡</b>：封面 56dp、标题/歌手、细进度条、5 个操作（模式 / 上一首 / 播放 / 下一首 / 定时）+ 收藏。</li>
+          <li><b>4×4 是完整播放卡</b>：大封面、歌名/歌手·专辑、带时间的进度、上一首/下一首、收藏、定时、播放模式、队列与下一首预告。</li>
+          <li>主操作只用一个实心主色圆；其余纯图标。触摸目标：主键 56dp、次级 44dp（小组件是物理 dp，不做 0.8 缩放）。</li>
+          <li>空态（未播放）所有按钮统一指向「打开 App」，不留点了没反应的按钮。</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ======================= 规格与热区 ======================= -->
+<section class="section" id="sec-spec" role="tabpanel" aria-labelledby="tab-spec" hidden>
+  <div class="sec-head">
+    <h2>三规格定义、布局分区与热区</h2>
+    <p>统一按「列 × 行」记规格：2×2（2 列 × 2 行）、4×2（4 列 × 2 行横卡）、4×4（4 列 × 4 行）。需求中的「2×4」在荣耀卡片规范里就是 4 列宽 × 2 行高的横卡（其截图尺寸 1280×608px），本文统一记作 <b>4×2</b>，与现有小组件同规格。</p>
+  </div>
+
+  <div class="tablewrap">
+    <table class="big">
+      <thead><tr><th>规格</th><th>targetCellWidth × Height（API 31+）</th><th>minWidth × minHeight（全版本回退）</th><th>resizeMode</th><th>典型可用尺寸</th><th>定位</th></tr></thead>
+      <tbody>
+        <tr><th>2×2</th><td>2 × 2</td><td>120 × 120dp</td><td>none</td><td>约 120–160dp 宽 × 150–220dp 高</td><td>封面卡：一眼看到封面与歌名</td></tr>
+        <tr><th>4×2</th><td>4 × 2</td><td>300 × 120dp</td><td>none</td><td>约 276–320dp 宽 × 110–220dp 高</td><td>遥控横卡：信息 + 进度 + 全套主操作</td></tr>
+        <tr><th>4×4</th><td>4 × 4</td><td>300 × 280dp</td><td>none</td><td>约 276–328dp 宽 × 250–455dp 高</td><td>完整播放卡：大封面 + 进度时间 + 队列</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note"><b>为什么 minWidth/minHeight 取这组数：</b>同时落在小米（建议 2×2 = 110×110、4×2 = 300×110、4×4 = 300×250）与 vivo（建议 2×2 = 120×120、4×2 = 280×120、4×4 = 280×280，范围均为 &gt;80 或 &gt;240 且 ≤160 / ≤320）的推荐区间内；不开放自由缩放（resizeMode=none），避免 4×6 / 5×6 / 5×7 网格与折叠屏下把三套布局拉坏（vivo 原子组件也要求禁用 resize）。</p>
+
+  <div class="spec-grid">
+    <div class="spec-card">
+      <h3><span class="pill">2×2</span> 封面卡</h3>
+      <div class="zone" aria-hidden="true">
+        <div class="zr"><span class="zb flex">封面铺满（无封面 → 品牌渐变 + ♪）</span><span class="zb">收藏 44</span></div>
+        <div class="zr" style="justify-content:center"><span class="zb p w56">播放/暂停 56</span></div>
+        <div class="zr"><span class="zb flex">歌名（1 行，13.5sp 粗）<br>歌手（1 行，11sp）</span><span class="zb">下一首 44</span></div>
+      </div>
+      <ul class="spec-list">
+        <li><b>操作：</b>播放/暂停、下一首、收藏；点封面 / 歌名 / 歌手 → 打开正在播放页。</li>
+        <li><b>排布理由：</b>整卡用封面做背景最省空间；底部 62% 渐变蒙层保证 <b>歌名/歌手始终可读</b>（浅色封面也不糊）；收藏在右上、下一首在右下、主键居中，三个 44dp 热区互不重叠。</li>
+        <li><b>边界：</b>不放上一首、模式、定时 —— 两格宽放不下 3 个以上 44dp 热区，低频操作交给 4×2 / 4×4 与 App。</li>
+      </ul>
+    </div>
+
+    <div class="spec-card">
+      <h3><span class="pill">4×2</span> 遥控横卡</h3>
+      <div class="zone" aria-hidden="true">
+        <div class="zr"><span class="zb">封面 56</span><span class="zb flex">歌名 15sp / 歌手·专辑 11.5sp</span><span class="zb">收藏 44</span></div>
+        <div class="zr"><span class="zb flex">进度条 4dp（只读，无时间）</span></div>
+        <div class="zr"><span class="zb">模式 56</span><span class="zb ct">上一首 46</span><span class="zb p w56">播放 46</span><span class="zb ct">下一首 46</span><span class="zb ct">定时 46</span></div>
+      </div>
+      <ul class="spec-list">
+        <li><b>操作：</b>播放/暂停、上一首、下一首、收藏、播放模式、定时关闭；点封面 / 文案 → 打开正在播放页。</li>
+        <li><b>排布理由：</b>横向五等分操作行，热区 44–46dp；模式显示两字短名（顺序/单曲/循环/随机）；收藏单独放右上，避免底部六个按钮挤成一排；进度只给细条不给时间，把高度留给手指。</li>
+        <li><b>边界：</b>不显示队列入口、下一首预告、时间数字（留给 4×4）。最短 110dp 时顶栏自适应压缩：封面保持 56dp 宽、按高度 centerCrop。</li>
+      </ul>
+    </div>
+
+    <div class="spec-card">
+      <h3><span class="pill">4×4</span> 完整播放卡</h3>
+      <div class="zone" aria-hidden="true">
+        <div class="zr" style="justify-content:center"><span class="zb">大封面（弹性高度，最大 150dp，1:1）</span></div>
+        <div class="zr" style="justify-content:center"><span class="zb flex" style="text-align:center">歌名 17sp 居中 / 歌手·专辑 11.5sp 居中</span></div>
+        <div class="zr"><span class="zb flex">进度条 + 已播 mm:ss ｜ 总时长 mm:ss</span></div>
+        <div class="zr" style="justify-content:center"><span class="zb ct">收藏 46</span><span class="zb ct">上一首 46</span><span class="zb p w56">播放 58</span><span class="zb ct">下一首 46</span><span class="zb ct">定时 46</span></div>
+        <div class="zr"><span class="zb">模式 44</span><span class="zb flex">下一首：预告（1 行）</span><span class="zb">队列 44</span></div>
+      </div>
+      <ul class="spec-list">
+        <li><b>操作：</b>播放/暂停、上一首、下一首、收藏、播放模式、定时关闭、队列；点封面 / 文案 / 下一首预告 → 打开正在播放页 / 队列。</li>
+        <li><b>排布理由：</b>四行信息层级（封面 → 身份 → 进度 → 操作 → 次级）；主键 58dp 居中放大；收藏/定时在两侧对称；队列与下一首预告放最底一行，降低误触。</li>
+        <li><b>边界：</b>250dp 最矮时封面弹性区缩到约 56dp，其余固定行不换行、不裁切；不显示歌词（依赖主 App 的歌词状态，不在 v1 范围）。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="tablewrap">
+      <table class="big" style="min-width:420px">
+        <thead><tr><th>操作矩阵</th><th>2×2</th><th>4×2</th><th>4×4</th></tr></thead>
+        <tbody>
+          <tr><th>播放 / 暂停</th><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><th>下一首</th><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><th>上一首</th><td>—</td><td>✓</td><td>✓</td></tr>
+          <tr><th>收藏 / 取消收藏</th><td>✓</td><td>✓</td><td>✓</td></tr>
+          <tr><th>播放模式（顺序/单曲/循环/随机）</th><td>—</td><td>✓</td><td>✓</td></tr>
+          <tr><th>定时关闭（开 / 关 15 分钟）</th><td>—</td><td>✓</td><td>✓</td></tr>
+          <tr><th>进度条</th><td>—</td><td>细条只读</td><td>+ 已播/总时长</td></tr>
+          <tr><th>下一首预告</th><td>—</td><td>—</td><td>✓</td></tr>
+          <tr><th>队列入口</th><td>—</td><td>—</td><td>✓</td></tr>
+          <tr><th>打开正在播放页</th><td>✓</td><td>✓</td><td>✓</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>状态与降级</h3>
+      <table class="big" style="min-width:0">
+        <tbody>
+          <tr><th>未播放（空态）</th><td>封面位 = 品牌渐变 + ♪；标题「还没有在播放的歌」/ 副标题「打开 NASMusicTV 选一首歌吧」；所有按钮都打开 App（次级按钮降透明度 34%）。</td></tr>
+          <tr><th>播放中</th><td>播放键显示暂停图标；进度每秒推进；定时生效时定时键变主色。</td></tr>
+          <tr><th>已暂停</th><td>播放键显示播放图标；进度停止；其余不变。</td></tr>
+          <tr><th>加载中（网络歌曲取链）</th><td>标题正常，副标题显示「正在加载…」；播放键保持可点（可再次暂停）。</td></tr>
+          <tr><th>播放失败</th><td>副标题显示「播放失败 · 轻触打开 App 重试」；点击打开 App。卡片本身不弹 Toast。</td></tr>
+          <tr><th>收藏失败</th><td>星标先乐观切换，接口失败后回滚；不弹提示（桌面无法可靠弹 Toast），下次进 App 可见收藏列表。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <p class="note"><b>不做的交互（统一说明）：</b>小组件内不支持长按（长按会被桌面拦截去拖动 / 调整 / 删除）、不支持滑动与上下滚动、不支持文字输入、不做拖动进度条、不做歌词行。要完成这些操作一律「点卡片进 App」。按压反馈只用系统水波纹（selectableItemBackground），不加自定义动画。</p>
+</section>
+
+<!-- ======================= 品牌差异 ======================= -->
+<section class="section" id="sec-brands" role="tabpanel" aria-labelledby="tab-brands" hidden>
+  <div class="sec-head">
+    <h2>品牌系统差异调研：有区别，但一套标准 AppWidget 可以覆盖</h2>
+    <p>结论先说：所有 Android 手机都能承载标准 AppWidget（RemoteViews），底层 API 一致；差别集中在「入口 / 尺寸栅格 / 尺寸属性解析 / 圆角与安全区 / 深色 / 刷新与后台」六件事。我们只做标准 AppWidget + 兼容写法，不做厂商专属卡片（那是另一套分发与审核体系）。HarmonyOS NEXT 起不再运行 Android APK，不在支持范围。</p>
+  </div>
+
+  <div class="tablewrap">
+    <table class="big">
+      <thead><tr><th>系统 / 桌面</th><th>规格与网格</th><th>添加入口（实测会有版本差异）</th><th>尺寸 / 圆角 / 深色</th><th>刷新与后台</th><th>对本次方案的影响</th></tr></thead>
+      <tbody>
+        <tr>
+          <th>原生 Android（Pixel / AOSP）</th>
+          <td>标准 AppWidget；<code>targetCellWidth/Height</code>（API 31+）优先，低版本用 <code>minWidth/minHeight</code>。<span class="badge ok">基准</span></td>
+          <td>长按桌面 → 小部件；支持 <code>requestPinAppWidget</code>（API 26+）。</td>
+          <td>Android 12+ 自动裁圆角，半径取 <code>system_app_widget_background_radius</code>（≤28dp）；系统深浅色；<code>values-night</code> 生效。</td>
+          <td><code>updatePeriodMillis</code> 下限 30 分钟且非准点；可随时应用主动更新；Android 15 强制停止后组件置灰、不可点，重新打开 App 恢复。</td>
+          <td>按官方三属性（targetCell、minWidth/minHeight、responsive）实现；深色走静态资源；不依赖周期刷新。</td>
+        </tr>
+        <tr>
+          <th>三星 One UI</th>
+          <td>5×6 网格；标准 AppWidget，支持调整大小。<span class="badge ok">低风险</span></td>
+          <td>长按桌面 → 小组件；支持 Pin。</td>
+          <td>系统标准圆角 / 深色。</td>
+          <td>后台刷新正常；强制停止同 A15。</td>
+          <td>无需专门适配，按标准实现。</td>
+        </tr>
+        <tr>
+          <th>小米 HyperOS（含 MIUI）</th>
+          <td>官方规范只列 <b>2×2、4×2、4×4</b> 三种；4×6 / 5×6 布局，1080p / 2K 屏。小米「小部件」基于原生 AppWidget，但符合其规范才进「小部件中心」主列表；安卓原生组件在「搜索 → 安卓小部件」里。<span class="badge warn">中风险</span></td>
+          <td>桌面双指捏合 → 小部件中心；或小部件中心 → 搜索 → 安卓小部件。Pin 部分支持（社区归纳，需实测）。</td>
+          <td>1080p 交付圆角 55px（约 18dp）/ 2K 73px；安全区 1080p ≥42px（约 15dp）；根布局必须有 <code>@android:id/background</code> 且背景不透明；新桌面切深色不回调 options、会缓存 RemoteViews ⇒ <b>深色必须用静态 values-night</b>。</td>
+          <td>系统按类别智能限频；后台刷新严格（需允许自启动 / 后台运行）。</td>
+          <td>三规格与小米官方推荐一致；根布局加 <code>@android:id/background</code>、内容留 12dp 边距、深色静态资源；小米主入口的「安卓小部件」路径写进引导文案。</td>
+        </tr>
+        <tr>
+          <th>OPPO ColorOS / 一加 / realme</th>
+          <td>4×6 与 5×6 网格；标准 AppWidget。社区实证：5×6 网格上 <code>targetCellWidth/Height</code> 被错误解析会把 4×2 压缩 ⇒ 不能只靠 targetCell。<span class="badge warn">中风险</span></td>
+          <td>长按桌面 → 插件 / 卡片；Pin 多数不支持（社区归纳）。</td>
+          <td>自绘圆角、半径各家不同；<code>values-night</code> 生效，但个别版本可能强制反色。</td>
+          <td>后台刷新严格；「强制停止」后冻结。</td>
+          <td>同时写 targetCell 与正确的 minWidth/minHeight（300×120dp）；布局用 match_parent + weight，不写死像素；背景不依赖图片；准备真机回归。</td>
+        </tr>
+        <tr>
+          <th>vivo OriginOS</th>
+          <td>原子组件规格 <b>2×2、4×2、4×4</b>；建议 minWidth/minHeight = 120×120 / 280×120 / 280×280，<b>要求 resizeMode=none</b>；刷新间隔 ≥12 小时。原子组件是 OriginOS 定制挂件（可加 <code>vivo_widget</code> 等 meta-data），标准 AppWidget 仍可用。<span class="badge warn">中风险</span></td>
+          <td>长按桌面 → 原子组件 / 插件；原子组件平台一键添加需过 vivo 审核。</td>
+          <td>根布局建议 match_parent、不写固定尺寸；背景不要用一张图（会被拉伸）；深色跟随系统。</td>
+          <td>刷新间隔要求 12h 以上；后台严格。</td>
+          <td>minWidth/minHeight 落在 vivo 推荐区间；resizeMode=none；<code>updatePeriodMillis</code> 取 12h（43,200,000），实时变化靠 App 事件驱动；v1 不接原子组件 meta-data（会破坏现有「receiver 仅 APPWIDGET_UPDATE」门禁，且需平台准入）。</td>
+        </tr>
+        <tr>
+          <th>荣耀 MagicOS</th>
+          <td>荣耀快应用卡片规格 1×2、2×2、<b>2×4</b>（即 4 列 × 2 行）、4×4；另有「经典小工具」走标准 AppWidget。<code>com.hihonor.widget.type=honorcard</code> 是快服务识别标记；把 <code>android.appwidget.provider</code> 换成 <code>android.appwidget.honor.provider</code> 会只在 MagicUI 6+ 展示。<span class="badge warn">中风险</span></td>
+          <td>双指捏合 → 桌面卡片 → 更多服务卡片（荣耀规范）/ 经典小工具（谷歌规范）。</td>
+          <td>荣耀宿主裁切 16dp 圆角；快应用卡片底部强制带字，原生小工具不带字。</td>
+          <td>后台较严格。</td>
+          <td>保留通用 provider（不替换 honor provider）；说明里写清「经典小工具」入口；圆角用系统半径 + 16dp 回退。</td>
+        </tr>
+        <tr>
+          <th>华为 EMUI / HarmonyOS 2–4（兼容 AOSP）</th>
+          <td>可运行 APK；标准 AppWidget 可用；另有服务卡片（ArkUI，自有的卡片体系）。<span class="badge warn">中风险</span></td>
+          <td>长按桌面 → 窗口小工具；Pin 多数不支持。</td>
+          <td>自绘圆角；深色跟随系统。</td>
+          <td>后台较严格；强制停止后冻结。</td>
+          <td>按标准 AppWidget 兼容即可；v1 不接服务卡片（需另做 ArkUI 版本）。</td>
+        </tr>
+        <tr>
+          <th>华为 HarmonyOS NEXT（5.x）</th>
+          <td>移除 AOSP / APK 兼容，只运行原生 HAP。<span class="badge risk">不支持</span></td>
+          <td>—</td>
+          <td>—</td>
+          <td>—</td>
+          <td>本身装不了 NASMusicTV，不在本轮支持范围；若未来上架鸿蒙版需单独做服务卡片。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <h3>六条差异 → 我们的统一做法</h3>
+      <ul class="info-list">
+        <li><b>入口不同</b> → 在 App 设置页「添加到桌面」写清三档路径（原生 / 小米 / vivo / 荣耀），<code>requestPinAppWidget</code> 只作可选加速：先 <code>isRequestPinAppWidgetSupported()</code>，返回 false 就只给图文，不把一键添加当唯一入口。</li>
+        <li><b>栅格不同</b> → 只做 2×2 / 4×2 / 4×4 三种固定规格（resizeMode=none），minWidth/minHeight 取同时满足小米与 vivo 推荐区间的值；根布局 match_parent + weight，不写死像素。</li>
+        <li><b>targetCell 解析不一</b> → targetCellWidth/Height 与 minWidth/minHeight 都写、两者数值自洽；不做「只给 targetCell」的写法；真机看 <code>OPTION_APPWIDGET_MIN_WIDTH/HEIGHT</code> 核对实际格宽。</li>
+        <li><b>圆角 / 安全区</b> → 根布局 ID 用 <code>@android:id/background</code>，背景不透明；API 31+ 圆角取 <code>system_app_widget_background_radius</code>，低版本回退 16dp；内容统一留 12dp 内边距（约 42px@1080p）。</li>
+        <li><b>深色</b> → 颜色全部走 <code>values/</code> 与 <code>values-night/</code> 静态资源，不在 RemoteViews 里按开关切色（小米新桌面不回调 options 会拿到旧 Views）。</li>
+        <li><b>刷新 / 后台</b> → 不依赖 <code>updatePeriodMillis</code> 做实时：播放状态变化走 App 进程内事件 + 800ms 节流；<code>updatePeriodMillis=43,200,000</code>（12h）只作兜底；进度仅在「播放中且屏幕亮」时每秒刷新，暂停即停。</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>真机核验清单（未验证前全部记「待真机验证」）</h3>
+      <ul class="info-list">
+        <li>三个规格在各品牌桌面添加后实际占几格？与 <code>targetCellWidth/Height</code> 是否一致？</li>
+        <li>ColorOS 5×6 网格下 4×2 是否被压缩？<code>minWidth=300dp</code> + targetCell 4×2 的组合是否正常？</li>
+        <li>小米「小部件中心 → 搜索 → 安卓小部件」能否找到三个规格？圆角/安全区是否被宿主裁切？</li>
+        <li>各品牌深色切换后卡片是否能换色（静态 values-night 是否生效）？</li>
+        <li>冷启动（进程不在）点播放键能否起播？不能则是否落到「打开 App」兜底？</li>
+        <li>Android 15 强制停止后置灰，重新打开 App 是否恢复？</li>
+        <li>系统字体 200% 后歌名/模式是否截断或溢出？TalkBack 能否逐按钮播报？</li>
+        <li>4×6 / 5×6 布局切换 + 有无搜索框 / 虚拟键场景下是否都无裁切？</li>
+      </ul>
+      <p class="tip" style="margin-top:8px">当前可用的真机：小米 22081212C（所有者手机，adb 91846823）用于取证；ColorOS / OriginOS / MagicOS 与各品牌另一台需借用或云真机，列为待确认。所有结论在真机回归前不写成「已验证」。</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>调研来源（均为公开资料，非本机实测）</h3>
+    <ul class="source-list">
+      <li>Android Developers — Provide flexible widget layouts（targetCell / minResize / responsive layouts / 单元格尺寸表）：<a href="https://developer.android.com/develop/ui/views/appwidgets/layouts">developer.android.com/develop/ui/views/appwidgets/layouts</a></li>
+      <li>Android Developers — Create an app widget with Glance（尺寸属性、圆角 system_app_widget_background_radius）：<a href="https://developer.android.google.cn/develop/ui/compose/glance/create-app-widget">developer.android.google.cn/develop/ui/compose/glance/create-app-widget</a></li>
+      <li>Android Developers — Create an advanced widget（updatePeriodMillis 最小 30 分钟）：<a href="https://developer.android.google.cn/develop/ui/views/appwidgets/advanced">developer.android.google.cn/develop/ui/views/appwidgets/advanced</a></li>
+      <li>Android Developers — Behavior changes: all apps（Android 15 强制停止会禁用并置灰小组件）：<a href="https://developer.android.google.cn/about/versions/15/behavior-changes-all">developer.android.google.cn/about/versions/15/behavior-changes-all</a></li>
+      <li>小米澎湃OS开发者平台 — 小部件设计规范（2×2/4×2/4×4、圆角 55px/73px、安全区 42px/55px）：<a href="https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1664">dev.mi.com/xiaomihyperos/documentation/detail?pId=1664</a></li>
+      <li>小米澎湃OS开发者平台 — 小部件技术规范（minWidth 建议 110/110、300/110、300/250、@android:id/background、深色静态）：<a href="https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1584">dev.mi.com/xiaomihyperos/documentation/detail?pId=1584</a></li>
+      <li>小米澎湃OS开发者平台 — 小部件适配常见问题 Q&amp;A（安卓原生组件入口、新桌面切深色不回调）：<a href="https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1591">dev.mi.com/xiaomihyperos/documentation/detail?pId=1591</a></li>
+      <li>vivo 开放平台 — 原子组件适配（2×2/4×2/4×4、minWidth 建议与范围、resizeMode 失效、刷新 ≥12h）：<a href="https://dev.vivo.com.cn/documentCenter/doc/845">dev.vivo.com.cn/documentCenter/doc/845</a></li>
+      <li>荣耀开发者服务平台 — 智慧服务 / 安卓卡片（卡片规格 1×2、2×2、2×4、4×4 与截图尺寸）：<a href="https://developer.honor.com/doc/guides/100172">developer.honor.com/doc/guides/100172</a></li>
+      <li>社区横评与 ColorOS targetCell 兼容问题（次级来源，需真机核验）：<a href="https://juejin.cn/post/7709537202938937382">juejin.cn/post/7709537202938937382</a>、<a href="https://github.com/TNT-Likely/BeeCount/pull/307">github.com/TNT-Likely/BeeCount/pull/307</a></li>
+      <li>HarmonyOS NEXT 不再支持 Android 应用：<a href="https://www.theregister.com/software/2024/10/23/huaweis-harmonyos-next-launch-marks-a-divorce-from-android/1510175">theregister.com（2024-10-23）</a></li>
+    </ul>
+  </div>
+</section>
+
+<footer class="footer">NASMusicTV · 手机桌面小组件开发方案配套原型 · 交互与视觉为设计定稿示意，实施以 docs/phone-widget-plan.md 为准</footer>
+
+<script>
+(function(){
+  'use strict';
+  var SONGS = [
+    {t:'海阔天空', a:'Beyond', al:'乐与怒', dur:326, cover:'linear-gradient(135deg,#0ea5e9 0%,#1d4ed8 40%,#0f172a 100%)'},
+    {t:'晴天', a:'周杰伦', al:'叶惠美', dur:269, cover:'linear-gradient(135deg,#fbbf24 0%,#d97706 42%,#1f2937 100%)'},
+    {t:'夜空中最亮的星', a:'逃跑计划', al:'世界', dur:252, cover:'linear-gradient(135deg,#4338ca 0%,#1e3a8a 55%,#020617 100%)'},
+    {t:'平凡之路', a:'朴树', al:'猎户星座', dur:303, cover:'linear-gradient(135deg,#34d399 0%,#047857 45%,#0f172a 100%)'}
+  ];
+  var MODE_NAMES = ['顺序','单曲','循环','随机'];
+  var BRANDS = {
+    android:{label:'原生 Android', path:'长按桌面 → 小部件（Widgets）→ NASMusicTV', extra:'圆角由 Android 12+ 系统按 system_app_widget_background_radius 裁切；支持系统一键添加（requestPinAppWidget）。'},
+    xiaomi:{label:'小米 HyperOS', path:'桌面双指捏合 → 小部件中心 → 搜索「安卓小部件」→ NASMusicTV（或小部件中心直接搜索）', extra:'小米主列表只收符合小米小部件规范的卡片；标准 AppWidget 走「搜索 → 安卓小部件」入口。圆角 55px@1080p，安全区 42px，深色走静态资源。'},
+    honor:{label:'荣耀 MagicOS', path:'双指捏合 → 桌面卡片 → 更多服务卡片 / 经典小工具 → NASMusicTV', extra:'荣耀快应用卡片（2×4 等）是另一套规范；我们保留通用 AppWidget，在「经典小工具」入口出现，由宿主裁 16dp 圆角。'},
+    vivo:{label:'vivo OriginOS', path:'长按桌面 → 原子组件 / 插件 → NASMusicTV（标准 AppWidget 在插件列表）', extra:'原子组件要求 resizeMode=none、刷新间隔 ≥12h；本方案已满足，但不额外加 vivo_widget meta-data（v1 不接原子组件审核）。'},
+    oppo:{label:'OPPO ColorOS', path:'长按桌面 → 插件 / 卡片 → NASMusicTV', extra:'社区实证 5×6 网格下 targetCell 可能把 4×2 压缩，因此同时给出准确的 minWidth/minHeight（300×120dp）作回退。'}
+  };
+  var APPS = [
+    {n:'相册', g:'linear-gradient(135deg,#60A5FA,#1D4ED8)', c:'相'},
+    {n:'设置', g:'linear-gradient(135deg,#94A3B8,#475569)', c:'设'},
+    {n:'文件', g:'linear-gradient(135deg,#FBBF24,#B45309)', c:'文'},
+    {n:'天气', g:'linear-gradient(135deg,#38BDF8,#0369A1)', c:'天'},
+    {n:'时钟', g:'linear-gradient(135deg,#A78BFA,#5B21B6)', c:'钟'},
+    {n:'笔记', g:'linear-gradient(135deg,#F472B6,#BE185D)', c:'记'},
+    {n:'相机', g:'linear-gradient(135deg,#34D399,#047857)', c:'相'},
+    {n:'地图', g:'linear-gradient(135deg,#FB7185,#9F1239)', c:'图'}
+  ];
+  var st = {
+    view:'all', state:'playing', theme:'dark', brand:'android', hot:false,
+    idx:0, pos:96, favs:{0:true}, mode:0, sleep:false
+  };
+
+  var $ = function(id){ return document.getElementById(id); };
+  function icon(id, cls){
+    return '<svg class="'+(cls||'')+'" aria-hidden="true"><use href="#'+id+'"></use></svg>';
+  }
+  function fmt(sec){
+    sec = Math.max(0, Math.floor(sec));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function song(){ return SONGS[st.idx]; }
+  function isIdle(){ return st.state === 'idle'; }
+  function pct(){
+    if (isIdle()) return 0;
+    return Math.max(0, Math.min(100, st.pos / song().dur * 100));
+  }
+  function titleText(){ return isIdle() ? '还没有在播放的歌' : song().t; }
+  function subText(){
+    if (isIdle()) return '打开 NASMusicTV 选一首歌吧';
+    return song().a + ' · ' + song().al;
+  }
+  function favOn(){ return !!st.favs[st.idx]; }
+  function playIcon(){ return st.state === 'playing' ? 'ic-pause' : 'ic-play'; }
+  function playLabel(){
+    if (isIdle()) return '打开 NASMusicTV';
+    return st.state === 'playing' ? '暂停' : '播放';
+  }
+  function nextTitle(){
+    var n = SONGS[(st.idx + 1) % SONGS.length];
+    return n ? n.t : '';
+  }
+  function actAttr(act, label, cls){
+    return 'data-act="'+act+'" data-hz="'+label+'"'+(cls?' class="'+cls+'"':'');
+  }
+  function disabledClass(){
+    return isIdle() ? ' off' : '';
+  }
+
+  /* ---------- 小组件模板 ---------- */
+  function widget22(){
+    var idle = isIdle();
+    var artStyle = idle ? '' : ' style="background:'+song().cover+'"';
+    var art = '<div class="w22-art'+(idle?' ph':'')+'"'+artStyle+' aria-hidden="true"></div>';
+    var fav = idle ? '' :
+      '<button type="button" '+actAttr('fav','收藏 44×44','wbtn w22-fav hit'+(favOn()?' on':''))+' aria-label="'+(favOn()?'取消收藏':'收藏')+'" aria-pressed="'+favOn()+'">'+icon(favOn()?'ic-star':'ic-star-line')+'</button>';
+    var next = idle ? '' :
+      '<button type="button" '+actAttr('next','下一首 44×44','wbtn w22-next hit')+' aria-label="下一首">'+icon('ic-next')+'</button>';
+    var playBtn = idle
+      ? '<button type="button" '+actAttr('open','打开 App 56×56','wbtn w22-play primary hit off')+' aria-label="打开 NASMusicTV">'+icon('ic-play')+'</button>'
+      : '<button type="button" '+actAttr('play','播放/暂停 56×56','wbtn w22-play primary hit')+' aria-label="'+playLabel()+'">'+icon(playIcon())+'</button>';
+    return '<div class="widget w22" data-size="2x2" role="group" aria-label="2×2 封面卡小组件">'
+      + art
+      + '<div class="w22-scrim" aria-hidden="true"></div>'
+      + fav + playBtn
+      + '<div class="w22-foot"><div class="w22-text"><div class="t">'+titleText()+'</div><div class="s">'+subText()+'</div></div>'+next+'</div>'
+      + '<span class="hz-open">整卡可点 · 打开 App</span>'
+      + '</div>';
+  }
+
+  function widget42(){
+    var idle = isIdle();
+    var cover = idle
+      ? '<div class="w42-cover ph" aria-hidden="true">'+icon('ic-note')+'</div>'
+      : '<div class="w42-cover" style="background:'+song().cover+'" aria-hidden="true"></div>';
+    var fav = '<button type="button" '+actAttr(idle?'open':'fav','收藏 44×44','wbtn w42-fav hit'+disabledClass()+(favOn()&&!idle?' on':''))+' aria-label="'+(idle?'打开 NASMusicTV':(favOn()?'取消收藏':'收藏'))+'"'+(idle?'':' aria-pressed="'+favOn()+'"')+'>'+icon(actSafeIcon('fav'))+'</button>';
+    var ctrl = ''
+      + '<button type="button" '+actAttr(idle?'open':'mode','模式 56×44','wbtn txt hit'+disabledClass())+' aria-label="播放模式：'+MODE_NAMES[st.mode]+'">'+MODE_NAMES[st.mode]+'</button>'
+      + '<button type="button" '+actAttr(idle?'open':'prev','上一首 46×44','wbtn hit'+disabledClass())+' aria-label="上一首">'+icon('ic-prev')+'</button>'
+      + '<button type="button" '+actAttr(idle?'open':'play','播放/暂停 46×46','wbtn primary hit'+disabledClass())+' aria-label="'+playLabel()+'">'+icon(playIcon())+'</button>'
+      + '<button type="button" '+actAttr(idle?'open':'next','下一首 46×44','wbtn hit'+disabledClass())+' aria-label="下一首">'+icon('ic-next')+'</button>'
+      + '<button type="button" '+actAttr(idle?'open':'sleep','定时关闭 46×44','wbtn hit'+(st.sleep&&!idle?' on':'')+disabledClass())+' aria-label="'+(st.sleep?'取消定时关闭':'开始 15 分钟定时关闭')+'" aria-pressed="'+st.sleep+'">'+icon('ic-timer')+'</button>';
+    return '<div class="widget w42" data-size="4x2" role="group" aria-label="4×2 遥控横卡小组件">'
+      + '<div class="w42-top">'+cover+'<div class="w42-info"><div class="t">'+titleText()+'</div><div class="s">'+subText()+'</div></div>'+fav+'</div>'
+      + '<div class="w42-progress"><div class="wbar"><i class="wbar-fill" style="width:'+pct()+'%"></i></div></div>'
+      + '<div class="w42-ctrl">'+ctrl+'</div>'
+      + '<span class="hz-open">整卡可点 · 打开 App</span>'
+      + '</div>';
+  }
+
+  function actSafeIcon(which){
+    if (which === 'fav') return (favOn() && !isIdle()) ? 'ic-star' : 'ic-star-line';
+    return 'ic-note';
+  }
+
+  function widget44(){
+    var idle = isIdle();
+    var cover = idle
+      ? '<div class="w44-cover ph" aria-hidden="true">'+icon('ic-note')+'</div>'
+      : '<div class="w44-cover" style="background:'+song().cover+'" aria-hidden="true"></div>';
+    var ctrl = ''
+      + '<button type="button" '+actAttr(idle?'open':'fav','收藏 46×44','wbtn hit'+disabledClass()+(favOn()&&!idle?' on':''))+' aria-label="'+(idle?'打开 NASMusicTV':(favOn()?'取消收藏':'收藏'))+'">'+icon(actSafeIcon('fav'))+'</button>'
+      + '<button type="button" '+actAttr(idle?'open':'prev','上一首 46×44','wbtn hit'+disabledClass())+' aria-label="上一首">'+icon('ic-prev')+'</button>'
+      + '<button type="button" '+actAttr(idle?'open':'play','播放/暂停 58×58','wbtn primary hit'+disabledClass())+' aria-label="'+playLabel()+'">'+icon(playIcon())+'</button>'
+      + '<button type="button" '+actAttr(idle?'open':'next','下一首 46×44','wbtn hit'+disabledClass())+' aria-label="下一首">'+icon('ic-next')+'</button>'
+      + '<button type="button" '+actAttr(idle?'open':'sleep','定时关闭 46×44','wbtn hit'+(st.sleep&&!idle?' on':'')+disabledClass())+' aria-label="'+(st.sleep?'取消定时关闭':'开始 15 分钟定时关闭')+'" aria-pressed="'+st.sleep+'">'+icon('ic-timer')+'</button>';
+    var nextup = idle ? '<span class="w44-nextup">下一首：—</span>' : '<span class="w44-nextup">下一首：<b>'+nextTitle()+'</b></span>';
+    return '<div class="widget w44" data-size="4x4" role="group" aria-label="4×4 完整播放卡小组件">'
+      + '<div class="w44-coverwrap">'+cover+'</div>'
+      + '<div class="w44-title">'+titleText()+'</div>'
+      + '<div class="w44-sub">'+subText()+'</div>'
+      + '<div class="wbar"><i class="wbar-fill" style="width:'+pct()+'%"></i></div>'
+      + '<div class="w44-time"><span class="wtime-cur">'+(idle?'0:00':fmt(st.pos))+'</span><span class="wtime-dur">'+(idle?'0:00':fmt(song().dur))+'</span></div>'
+      + '<div class="w44-ctrl">'+ctrl+'</div>'
+      + '<div class="w44-bottom">'
+      + '<button type="button" '+actAttr(idle?'open':'mode','模式 44×44','wbtn txt hit'+disabledClass())+' aria-label="播放模式：'+MODE_NAMES[st.mode]+'">'+MODE_NAMES[st.mode]+'</button>'
+      + nextup
+      + '<button type="button" '+actAttr(idle?'open':'queue','队列 44×44','wbtn hit'+disabledClass())+' aria-label="打开播放队列">'+icon('ic-queue')+'</button>'
+      + '</div>'
+      + '<span class="hz-open">整卡可点 · 打开 App</span>'
+      + '</div>';
+  }
+
+  function appIcon(i){
+    var a = APPS[i % APPS.length];
+    return '<div class="appicon" aria-hidden="true"><span class="sq" style="background:'+a.g+'">'+a.c+'</span><span class="nm">'+a.n+'</span></div>';
+  }
+
+  function renderHome(){
+    var html = '';
+    if (st.view === 'all') {
+      html += widget42() + widget22() + appIcon(0) + appIcon(1) + widget44();
+    } else if (st.view === '2x2') {
+      html += widget22();
+      for (var i = 0; i < 8; i++) html += appIcon(i);
+    } else if (st.view === '4x2') {
+      html += widget42();
+      for (var j = 0; j < 12; j++) html += appIcon(j);
+    } else {
+      html += widget44();
+      for (var k = 0; k < 8; k++) html += appIcon(k);
+    }
+    $('home').innerHTML = html;
+  }
+
+  function renderMatrix(){
+    var rows = [
+      ['播放 / 暂停',1,1,1], ['下一首',1,1,1], ['上一首',0,1,1], ['收藏',1,1,1],
+      ['播放模式',0,1,1], ['定时关闭',0,1,1], ['进度条',0,1,1], ['下一首预告',0,0,1],
+      ['队列入口',0,0,1], ['打开 App（点卡片）',1,1,1]
+    ];
+    var sel = st.view;
+    var h = '<thead><tr><th>操作</th><th data-c="2x2">2×2</th><th data-c="4x2">4×2</th><th data-c="4x4">4×4</th></tr></thead><tbody>';
+    rows.forEach(function(r){
+      h += '<tr><td>'+r[0]+'</td>';
+      for (var c = 1; c <= 3; c++) {
+        var key = ['','2x2','4x2','4x4'][c];
+        var on = r[c] === 1;
+        var txt = on ? '✓' : '—';
+        var cls = (on ? 'yes' : 'no') + (sel === key ? ' sel' : '');
+        h += '<td class="'+cls+'">'+txt+'</td>';
+      }
+      h += '</tr>';
+    });
+    h += '</tbody>';
+    $('matrix').innerHTML = h;
+    // 表头高亮
+    Array.prototype.forEach.call($('matrix').querySelectorAll('thead th'), function(th){
+      if (th.getAttribute('data-c') === sel) th.classList.add('sel');
+    });
+  }
+
+  function renderInfo(){
+    var modeTxt = MODE_NAMES[st.mode];
+    var s = isIdle()
+      ? '未播放（空态）'
+      : (song().t + ' · ' + song().a);
+    var html = ''
+      + '<div><span class="dot"></span>状态：<b>'+(st.state==='playing'?'播放中':st.state==='paused'?'已暂停':'未播放')+'</b></div>'
+      + '<div>当前歌曲：<b>'+s+'</b></div>'
+      + '<div>收藏：<b>'+(isIdle()?'—':(favOn()?'已收藏 ★':'未收藏 ☆'))+'</b>　播放模式：<b>'+modeTxt+'</b></div>'
+      + '<div>定时关闭：<b>'+(st.sleep?'已开启（15 分钟）':'未开启')+'</b>　进度：<b>'+(isIdle()?'0:00':fmt(st.pos))+' / '+(isIdle()?'0:00':fmt(song().dur))+'</b></div>';
+    $('stateReadout').innerHTML = html;
+  }
+
+  function renderBrandNote(){
+    var b = BRANDS[st.brand];
+    $('brandNote').innerHTML = '<b>'+b.label+'</b> · 添加入口（示意）：'+b.path+'<br>'+b.extra;
+  }
+
+  function renderPhoneAttrs(){
+    var p = $('phone');
+    p.setAttribute('data-theme', st.theme);
+    p.setAttribute('data-brand', st.brand);
+    $('home').classList.toggle('show-hz', st.hot);
+  }
+
+  function syncSegments(){
+    function sync(containerId, value){
+      var box = $(containerId);
+      Array.prototype.forEach.call(box.querySelectorAll('button'), function(b){
+        var on = b.getAttribute('data-v') === value;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    sync('segSize', st.view);
+    sync('segState', st.state);
+    sync('segTheme', st.theme);
+    sync('segBrand', st.brand);
+    var hz = $('btnHz');
+    hz.setAttribute('aria-checked', st.hot ? 'true' : 'false');
+  }
+
+  function render(){
+    renderPhoneAttrs();
+    renderHome();
+    renderMatrix();
+    renderInfo();
+    renderBrandNote();
+    syncSegments();
+  }
+
+  /* ---------- 进度每秒推进 ---------- */
+  function tick(){
+    if ($('appview').hidden === false) {
+      // App 覆盖层打开时也刷新其进度条（若存在）
+      var bar = $('appview').querySelector('.av-bar i');
+      if (bar && st.state === 'playing') bar.style.width = pct() + '%';
+    }
+    if (st.state !== 'playing') return;
+    var total = song().dur;
+    if (st.pos >= total) {
+      nextSong();
+      return;
+    }
+    st.pos += 1;
+    Array.prototype.forEach.call(document.querySelectorAll('#home .wbar-fill'), function(el){
+      el.style.width = pct() + '%';
+    });
+    var cur = document.querySelectorAll('#home .wtime-cur');
+    Array.prototype.forEach.call(cur, function(el){ el.textContent = fmt(st.pos); });
+    var avCur = document.querySelector('#appview .av-times span:first-child');
+    if (avCur) avCur.textContent = fmt(st.pos);
+    renderInfo();
+  }
+  function nextSong(){
+    st.idx = (st.idx + 1) % SONGS.length;
+    st.pos = 0;
+    render();
+  }
+
+  /* ---------- 动作 ---------- */
+  function doAction(act){
+    if (act === 'open') { openApp('now'); return; }
+    if (act === 'queue') { openApp('queue'); return; }
+    if (isIdle()) { openApp('now'); return; }
+    if (act === 'play') {
+      st.state = st.state === 'playing' ? 'paused' : 'playing';
+    } else if (act === 'next') {
+      nextSong(); return;
+    } else if (act === 'prev') {
+      st.idx = (st.idx - 1 + SONGS.length) % SONGS.length;
+      st.pos = 0;
+    } else if (act === 'fav') {
+      st.favs[st.idx] = !st.favs[st.idx];
+    } else if (act === 'mode') {
+      st.mode = (st.mode + 1) % MODE_NAMES.length;
+    } else if (act === 'sleep') {
+      st.sleep = !st.sleep;
+    }
+    render();
+  }
+
+  /* ---------- App 覆盖层 ---------- */
+  function openApp(kind){
+    var el = $('appview');
+    var s = song();
+    var head = '<div class="av-top"><button type="button" class="av-back" id="avBack" aria-label="返回桌面">← 桌面</button>'
+      + '<span class="av-tag">已打开 NASMusicTV · '+(kind === 'queue' ? '播放队列' : '正在播放')+'</span></div>';
+    if (kind === 'queue') {
+      var items = SONGS.map(function(x, i){
+        return '<li class="'+(i === st.idx ? 'cur' : '')+'"><span class="av-num">'+(i+1)+'</span><span class="av-sn">'+x.t+'</span><span class="av-sa">'+x.a+'</span></li>';
+      }).join('');
+      el.innerHTML = head + '<div class="av-title left">播放队列</div><ul class="av-list">'+items+'</ul>'
+        + '<p class="av-hint">原型示意：4×4 点「队列」会直接落到 App 的播放队列页；2×2 / 4×2 没有队列入口。</p>';
+    } else {
+      el.innerHTML = head
+        + '<div class="av-cover" style="background:'+s.cover+'"></div>'
+        + '<div class="av-title">'+s.t+'</div><div class="av-sub">'+s.a+' · '+s.al+'</div>'
+        + '<div class="av-bar"><i style="width:'+pct()+'%"></i></div>'
+        + '<div class="av-times"><span>'+fmt(st.pos)+'</span><span>'+fmt(s.dur)+'</span></div>'
+        + '<p class="av-hint">原型示意：点卡片上按钮以外的区域（封面 / 歌名 / 空白）会落到正在播放页；点按钮只做按钮自己的动作。</p>';
+    }
+    el.hidden = false;
+    var back = document.getElementById('avBack');
+    if (back) back.addEventListener('click', closeApp);
+    if (back) back.focus();
+  }
+  function closeApp(){
+    var el = $('appview');
+    el.hidden = true;
+    el.innerHTML = '';
+  }
+
+  /* ---------- 事件绑定 ---------- */
+  function bindSeg(id, key, cast){
+    $(id).addEventListener('click', function(e){
+      var b = e.target.closest('button[data-v]');
+      if (!b) return;
+      st[key] = cast ? cast(b.getAttribute('data-v')) : b.getAttribute('data-v');
+      if (key === 'state') {
+        if (st.state === 'playing') { /* keep pos */ }
+        if (st.state !== 'playing') { /* paused/idle stop tick */ }
+      }
+      render();
+    });
+  }
+  bindSeg('segSize', 'view');
+  bindSeg('segState', 'state');
+  bindSeg('segTheme', 'theme');
+  bindSeg('segBrand', 'brand');
+
+  $('btnHz').addEventListener('click', function(){
+    st.hot = !st.hot;
+    render();
+  });
+
+  $('home').addEventListener('click', function(e){
+    var btn = e.target.closest('[data-act]');
+    if (btn) {
+      e.stopPropagation();
+      doAction(btn.getAttribute('data-act'));
+      return;
+    }
+    if (e.target.closest('.widget')) openApp('now');
+  });
+
+  /* ---------- 分区切换（tablist） ---------- */
+  function showSection(sec){
+    st.section = sec;
+    ['demo','spec','brands'].forEach(function(s){
+      var panel = $('sec-' + s);
+      var tab = $('tab-' + s);
+      var on = s === sec;
+      panel.classList.toggle('on', on);
+      if (on) panel.removeAttribute('hidden'); else panel.setAttribute('hidden','');
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (sec !== 'demo' && !$('appview').hidden) closeApp();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.tabbtn'), function(tab){
+    tab.addEventListener('click', function(){ showSection(tab.getAttribute('data-sec')); });
+    tab.addEventListener('keydown', function(e){
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabbtn'));
+      var i = tabs.indexOf(tab);
+      var n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      n.focus();
+      showSection(n.getAttribute('data-sec'));
+    });
+  });
+
+  /* 演示区的 ← → 切规格（焦点不在按钮/输入上时） */
+  document.addEventListener('keydown', function(e){
+    if (st.section !== 'demo') return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    var tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+    if (tag === 'button' || tag === 'input' || tag === 'a') return;
+    e.preventDefault();
+    var order = ['all','2x2','4x2','4x4'];
+    var cur = order.indexOf(st.view);
+    st.view = order[(cur + (e.key === 'ArrowRight' ? 1 : order.length - 1)) % order.length];
+    render();
+  });
+
+  render();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
