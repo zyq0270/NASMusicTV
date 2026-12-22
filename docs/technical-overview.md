@@ -30908,3 +30908,24 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - 手机验证（所有者已连 USB 并授权自查）：`adb -s 91846823 install -r` **Success**（`lastUpdateTime=2026-12-22 23:03:00`）；回到桌面截图确认 4×4 与 4×2 均正常渲染（IDLE 态：封面占位、标题、时间、按钮、下一首行均显示），`logcat` 无 `PathParser` / `XO.xml` / `AppWidgetHostView` inflate 异常。
 - **提交**：`main` `17cf492`，`feat/e51-private` `53fd89b`（文档随后同步）。
 - **release 包（2026-12-22 23:02:45）**：`main` @ `17cf492`，`app/build/outputs/apk/release/NASMusicTV-release-v2-40-5.apk`，**60,633,800 B**（md5 `3dee4e58fc2e37edaf1fd02c9be6b291`），`versionCode='245' versionName='2.40.5'`；已安装到手机 `91846823` 验证（未动电视）。
+
+### 10.483 小组件 4×2 / 4×4 封面改固定正方形，4×4 新增当前歌词单行（2026-12-22）
+
+- **现象**：手机桌面实测（`logs_temp/phone_home2.png`，1220×2712 @480dpi / 3x）4×4 卡片约 354×391dp、4×2 卡片约 354×184dp；4×4 封面容器是 `112dp × match_parent`（高约 176dp）、4×2 是 `56dp × match_parent`（行高约 108dp），封面呈竖长矩形。封面位图本身由 `WidgetCoverLoader` 按正方形 `centerCrop` 解码，并非位图被拉伸，而是布局容器长宽比不对；RemoteViews 布局不支持 `aspect-ratio` 属性。
+- **封面修复**：`widget_remote_4x2.xml` 封面 `FrameLayout` 改为 `56dp × 56dp` + `layout_gravity="center_vertical"`；`widget_music_4x4.xml` 改为 `112dp × 112dp` + `layout_gravity="center"`（外层 `weight=1` 容器不变）。4×4 封面解码边长 `WidgetSizeSpec` 的 `coverPx` 由 288 提到 **384**（112dp × 3x ≈ 336px 留余量，与 2×2 的 384 一致）；`WidgetCoverLoaderTest` / `WidgetSeriesGateTest` 同步更新。
+- **4×4 当前歌词**：
+  - 新增 `app/src/main/java/com/nasmusic/tv/lyrics/CurrentLyricsStore.kt`（进程级快照）：`update(Lyrics?)` / `current()` / `lineFor(songId, positionMs)`。`lineFor` 校验 `lyrics.songId == songId`（防切歌瞬间把上一首歌词挂到新歌），用 `LrcParser.getCurrentLineIndex` 取当前行，行文本为空（清屏空行 `[mm:ss.xx]`）或尚未到首行时间时返回 null，不触发任何网络或磁盘 IO。
+  - 写入方：`MainViewModel.init` 收集 `_currentLyrics` → `CurrentLyricsStore.update(lyrics)` 并调用 `externalPlaybackController.requestWidgetUpdate()`（歌词异步加载完成 / 切歌 / 切来源时刷新一次组件）；读侧同步、无 IO，不改变 `LyricsManager` 的加载优先级。
+  - 渲染：`WidgetSnapshot` 增加 `lyricLine: String?`；`MusicWidgetRenderer.snapshotFrom` 填充 `CurrentLyricsStore.lineFor(song.id, pm.progress.value)`；`bind4x4` 非空时 `setTextViewText` + `VISIBLE`，否则 `GONE`。播放中沿用现有 1Hz 进度 tick 刷新（`progressOnly=true` 仍重算 snapshot），暂停/息屏不刷新。IDLE 无当前歌 ⇒ `GONE`。
+  - 布局：`widget_music_4x4.xml` 在 `widget44_subtitle` 与 `widget44_progress` 之间新增 `widget44_lyric`（`match_parent × wrap_content`，`13sp`、`@color/widget_text_primary`、居中、`includeFontPadding="false"`、`maxLines="1"`、`ellipsize="end"`、默认 `gone`；`GONE` 时不占高度，无歌词布局与原布局一致）。`WidgetType.LYRIC_SP = 13f` 并加入 4×4 `fontTargets`。
+- **门禁与测试**：
+  - `WidgetLayoutGateTest` 新增 `4x2 and 4x4 cover containers are fixed squares`（解析封面 `FrameLayout` 的 `layout_width`/`layout_height`）与 `4x4 layout exposes a single line lyric row between subtitle and progress`（属性 + 位于副标题与进度条之间的顺序断言）；`viewAttrs` 正则补 `_`（原 `[A-Za-z]+` 匹配不到 `layout_width`）。
+  - `WidgetStateTest` 覆盖 `lyricLine` 默认 null 与透传；新增 `CurrentLyricsStoreTest`（5 例：无歌词 / 命中行 / 清屏空行 / songId 不匹配 / update(null) 清空）；`WidgetApi22Test` 的 4×4 文本 ID 列表加入 `widget44_lyric`。
+  - 文档同步：`docs/phone-widget-plan.md` §4.3 歌词行字号、§4.4 封面正方形、§4.5 调整清单、§5.2 能力矩阵、§5.5 4×4 分区表、§6.4 不支持交互（歌词改为 4×4 单行支持）；`CHANGELOG.md` v2.40.5 补「4×4 当前歌词」与「封面拉伸修复」两条。
+- **验证**：
+  - `scripts/kotlin_comment_balance.py` 退出 0（失败文件 0）。
+  - `./gradlew.bat testDebugUnitTest --no-daemon -Pkotlin.compiler.execution.strategy=in-process --tests "*WidgetLayoutGateTest" --tests "*WidgetStateTest" --tests "*WidgetApi22Test" --tests "*CurrentLyricsStoreTest" --tests "*WidgetCoverLoaderTest" --tests "*WidgetSeriesGateTest" --tests "*WidgetSecurityGateTest"` → **BUILD SUCCESSFUL in 3m 52s**（首轮 48 例中 2 例因测试正则漏 `_` 失败，修正后全绿）。
+  - release 构建 **BUILD SUCCESSFUL in 22m 58s**。
+  - 手机验证（`adb -s 91846823 install -r` **Success**，未动电视）：桌面截图 `logs_temp/phone_p3.png` 确认 4×4 封面占位为正方形居中、4×2 封面占位为 56dp 正方形垂直居中；IDLE 态无当前歌，`widget44_lyric` 按设计 `GONE`（版面与之前一致）；未登录/未播歌，真机未能实测歌词行可见态，歌词行选择逻辑由 `CurrentLyricsStoreTest` 覆盖。
+- **提交**：`main` `41fe116`（代码 / 测试 / 计划文档 / CHANGELOG），`feat/e51-private` 随后同步。
+- **release 包（2026-12-23 00:00:14）**：`main` @ `41fe116`，`app/build/outputs/apk/release/NASMusicTV-release-v2-40-5.apk`，**60,633,464 B**（md5 `e22494a376e6bffc21683b9d8099225f`），`versionCode='245' versionName='2.40.5'`；已安装到手机 `91846823` 验证（未动电视）。
