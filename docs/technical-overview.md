@@ -30842,3 +30842,13 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - `node --check` `drizzle.js` / `quality.js` 全过；`git status --porcelain docs/mountain-climb` 为空。
 - `:app:testDebugUnitTest --offline`：**BUILD SUCCESSFUL in 6m 53s**，单测 **4115 例 / 0 失败 / 1 跳过**（`QingchengAssetDiffGateTest` 2 例、`WeatherCursorTest` 5 例通过）。
 - 本节与 `CHANGELOG.md` / 方案文档已同步到 `feat/e51-private`（本地提交，未 push / tag / Release）。
+
+### 10.479 电视沉浸页写真档遥控器上下键切不回封面/黑胶（v2.40.4 同版本补丁，2026-12-22，版本号不升）
+
+- **现象（所有者电视实测 2026-12-22）**：沉浸式播放页，遥控器上下键能从封面 / 黑胶切进写真档（PHOTO），但**进了写真档之后再按上下键切不回封面 / 黑胶**；手机端正常（手指上下滑）。
+- **根因**：`PhotoPortraitStage` 的舞台 Modifier 链是 `.focusRequester(...).onFocusChanged{...}.focusable().clickable(...).onPreviewKeyEvent{...}`。Compose 1.6.1（BOM 2024.02.00）的 `clickable` 在**非触控模式**（电视 / 遥控器）自带 `focusableInNonTouchMode` 焦点目标：于是电视上同一节点出现**两个焦点目标**（显式 `.focusable()` + `clickable` 的），`focusRequester` 取链上第一个（显式 `.focusable()`），而 `onPreviewKeyEvent` 归属于 `clickable` 的焦点目标（不在前者 local KeyInput 范围内）⇒ 方向键到不了舞台（落到焦点移动）。手机是触控模式，`clickable` 不建焦点目标、只剩 `.focusable()` 一个 ⇒ 一直收得到键，掩盖了问题。`VinylCoverStage` 没写 `.focusable()`（只有 `clickable`），所以封面/黑胶档在电视上一直正常。
+- **修复**：`ui/components/PhotoPortraitStage.kt` 删除 `.focusable()` 与对应 import，只留 `clickable` 这一个焦点目标（与 `VinylCoverStage` 同口径）；`RequestFocusOnLaunchWithRetry` / `onFocusChanged { stageFocused = it.isFocused }` / `onPreviewKeyEvent` 原样（clickable 的焦点目标同样被 `onFocusChanged` 观察到）。`clickable(onClick = onPhotoClick)` 保留 ⇒ 电视确认键仍退出沉浸（`AbstractClickableNode` 自带 DPAD center）。
+- **上一轮同类修复落点对照**：§10.465（`RequestFocusOnLaunchWithRetry` 焦点重试）解决的是「焦点落空」，本身没接 TV 真机；本轮才是电视 D-Pad 失效的另一条根因（双焦点目标）。
+- **门禁**：新增 `app/src/test/java/com/nasmusic/tv/ui/theme/PhotoStageSingleFocusTargetGateTest.kt`（2 例）：`PhotoPortraitStage` 剥注释后不得出现 `.focusable(`，且 `.clickable(` → `.onPreviewKeyEvent {` 都在（负自检：在 `.clickable(` 前塞回 `.focusable()` 须判负）；`VinylCoverStage` 同口径；方向键上 → previous、下 → next 仍在。
+- **验证状态**：定向单测 `PhotoStageSingleFocusTargetGateTest` 2 例全绿；`:app:testDebugUnitTest --offline` **BUILD SUCCESSFUL in 3m 36s**，501 个结果文件 / **4117 例 / 0 失败 / 1 跳过**（较上轮 +1 类 +2 例）；`py scripts/kotlin_comment_balance.py` 退出 0；`py scripts/check_doc_parity.py --check` / `py scripts/sync_private_overlay.py --check` 退出 0。⛔ 未操作设备（待所有者电视复验：写真档里按上下键切回黑胶/封面、再切回写真）；未 push / tag / Release。
+- **附：本轮 release 编译失败（`packageRelease` → `PackageAndroidArtifact$IncrementalSplitterRunnable`）是已知 OOM**：默认 `gradle.properties` 的 `-Xmx4096m` 在 `zipflinger` 压缩 dex 时 Java heap 耗尽（`--stacktrace` 可见 `java.lang.OutOfMemoryError: Java heap space`；**不打印异常信息的失败就是这条**），解法同 §10.329 记录：命令加 `-Dorg.gradle.jvmargs="-Xmx8g -Dfile.encoding=UTF-8"`（⛔ 不改仓库级 `gradle.properties`）。本轮用 `-Xmx6144m` 复跑**成功**（APK 60,407,697 B，`apksigner verify` 通过）。

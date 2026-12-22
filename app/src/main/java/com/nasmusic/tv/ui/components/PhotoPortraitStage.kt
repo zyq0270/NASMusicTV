@@ -3,7 +3,6 @@ package com.nasmusic.tv.ui.components
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -311,7 +310,13 @@ fun PhotoPortraitStage(
             .fillMaxSize()
             .focusRequester(focusRequester)
             .onFocusChanged { stageFocused = it.isFocused }
-            .focusable()
+            // ⛔ **不得**在这里再叠 `.focusable()`（电视 D-Pad 上下键切不回封面/黑胶，真机 2026-12-22）：
+            //    `clickable` 在**非触控模式**（电视 / 遥控器）自带一个焦点目标
+            //    （`focusableInNonTouchMode`）和自带 KeyInput（确认键）；再显式 `.focusable()` 就成
+            //    **两个焦点目标**。`focusRequester` 取链上第一个（那个 `.focusable()`），而
+            //    `onPreviewKeyEvent` 落在 `clickable` 的焦点目标里（不属于前者的 local KeyInput）
+            //    ⇒ 电视上方向键收不到、手机（触控模式 clickable 无焦点目标）却能滑。
+            //    与 `VinylCoverStage` 一致：只留 `clickable` 这一个焦点目标。
             .clickable(
                 interactionSource = interaction,
                 // ⛔ 不加 ripple：整块写真上的水波纹观感差（与黑屏舞台同口径）
