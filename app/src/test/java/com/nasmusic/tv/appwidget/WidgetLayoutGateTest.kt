@@ -145,6 +145,36 @@ class WidgetLayoutGateTest {
     }
 
     @Test
+    fun `widget vector drawables keep arc parameters separated for PathParser`() {
+        // Android PathParser 按 7 个 float 一组解析 a/A；`a9 9 0 000 18` 这类压缩 flag 写法在桌面会抛
+        // Resources$NotFoundException（2026-12-22 手机实测 ic_widget_timer 触发 4x2/4x4 加载失败）。
+        val dir = repoFile("app/src/main/res/drawable")
+        val vectors = dir.listFiles { file -> file.name.startsWith("ic_widget_") && file.name.endsWith(".xml") }
+            ?: error("missing ${dir.path}")
+        assertTrue("no widget vector drawables found", vectors.isNotEmpty())
+        val number = Regex("-?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?")
+        val command = Regex("[A-Za-z]")
+        for (file in vectors) {
+            val xml = file.readText()
+            for (match in Regex("android:pathData=\"([^\"]*)\"").findAll(xml)) {
+                val path = match.groupValues[1]
+                val commands = command.findAll(path).toList()
+                for (i in commands.indices) {
+                    val cmd = commands[i].value[0]
+                    if (cmd != 'a' && cmd != 'A') continue
+                    val start = commands[i].range.last + 1
+                    val end = if (i + 1 < commands.size) commands[i + 1].range.first else path.length
+                    val count = number.findAll(path.substring(start, end)).count()
+                    assertTrue(
+                        "${file.name} arc '$cmd' has $count numbers (must be a positive multiple of 7): $path",
+                        count > 0 && count % 7 == 0,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     fun `widget radius dimens fall back to fixed dp before API 31`() {
         val base = dimens("app/src/main/res/values/dimens_widget.xml")
         assertEquals("16dp", base["widget_radius"])
