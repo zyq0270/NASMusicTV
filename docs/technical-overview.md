@@ -30927,5 +30927,5 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - `./gradlew.bat testDebugUnitTest --no-daemon -Pkotlin.compiler.execution.strategy=in-process --tests "*WidgetLayoutGateTest" --tests "*WidgetStateTest" --tests "*WidgetApi22Test" --tests "*CurrentLyricsStoreTest" --tests "*WidgetCoverLoaderTest" --tests "*WidgetSeriesGateTest" --tests "*WidgetSecurityGateTest"` → **BUILD SUCCESSFUL in 3m 52s**（首轮 48 例中 2 例因测试正则漏 `_` 失败，修正后全绿）。
   - release 构建 **BUILD SUCCESSFUL in 22m 58s**。
   - 手机验证（`adb -s 91846823 install -r` **Success**，未动电视）：桌面截图 `logs_temp/phone_p3.png` 确认 4×4 封面占位为正方形居中、4×2 封面占位为 56dp 正方形垂直居中；IDLE 态无当前歌，`widget44_lyric` 按设计 `GONE`（版面与之前一致）；未登录/未播歌，真机未能实测歌词行可见态，歌词行选择逻辑由 `CurrentLyricsStoreTest` 覆盖。
-- **提交**：`main` `41fe116`（代码 / 测试 / 计划文档 / CHANGELOG），`feat/e51-private` 随后同步。
+- **提交**：`main` `41fe116`（代码 / 测试 / 计划文档 / CHANGELOG）与 `616f283`（本节），`feat/e51-private` `d9bb424`（已同步，`check_doc_parity.py` 退出 0）。
 - **release 包（2026-12-23 00:00:14）**：`main` @ `41fe116`，`app/build/outputs/apk/release/NASMusicTV-release-v2-40-5.apk`，**60,633,464 B**（md5 `e22494a376e6bffc21683b9d8099225f`），`versionCode='245' versionName='2.40.5'`；已安装到手机 `91846823` 验证（未动电视）。
