@@ -14,7 +14,7 @@
 - 需要局域网/手机访问时，可在本目录起一个静态服务：
 
   ```bash
-  python -m http.server 8000 --directory docs/mountain-climb
+  python -m http.server 8000 --directory docs/archive/mountain-climb
   # 然后访问 http://127.0.0.1:8000/
   ```
 
@@ -83,7 +83,7 @@ if(event?.target?.closest?.('.trail-walk-actions, #tools, #settings, #trail-foll
 ## 相关文档
 
 - 作为可视化效果（E60）接入 NASMusicTV 的开发方案：
-  `docs/e60-qingcheng-trail-plan.md`
+  `docs/archive/e60-qingcheng-trail-plan.md`
   —— 频谱驱动自动巡航、切歌自动换天气、WebView 宿主接线与验收标准。
 
 ## 抓取与校验记录

@@ -10,7 +10,7 @@ import java.io.File
 /**
  * 小组件布局与资源的静态门禁（纯资源解析，不需要 Android 运行时）。
  *
- * 口径来源：docs/phone-widget-plan.md §7.10 / 附录 D。
+ * 口径来源：docs/archive/phone-widget-plan.md §7.10 / 附录 D。
  */
 class WidgetLayoutGateTest {
     private val layouts = listOf(

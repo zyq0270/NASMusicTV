@@ -10,7 +10,7 @@ import java.io.File
 /**
  * 小组件图标 / 预览图的静态一致性门禁（纯资源）。
  *
- * 基准 pathData 取自 docs/phone-widget-plan.md 附录 D.3（Material Icons Filled 24dp）；
+ * 基准 pathData 取自 docs/archive/phone-widget-plan.md 附录 D.3（Material Icons Filled 24dp）；
  * 小数已按 lint `InvalidVectorPath` 要求补前导 0（如 `-.1` → `-0.1`、`.81` → `0.81`），几何形状不变。
  */
 class WidgetIconConsistencyTest {

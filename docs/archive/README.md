@@ -1193,7 +1193,7 @@
 | `visualizer-effects-list.md` | 活文档，随 `AppSettings.kt` 枚举持续更新 |
 | `gitee-mirror-setup.md` | 活文档，发布指引（`GiteePrimaryGateTest` 引用） |
 | `e54-run-and-gun-survey.md` | 在办方案，Phase 2~6 暂缓但仍是选型唯一来源（文档自述 + 源码 `UPSTREAM.md` 引用），所有者裁决留根 |
-| `e60-qingcheng-trail-plan.md` + `docs/mountain-climb/` | 在办方案（未实施、无源码、CHANGELOG 零命中），所有者 2026-12-20 裁决留根 |
+| `e60-qingcheng-trail-plan.md` + `docs/archive/mountain-climb/` | 在办方案（未实施、无源码、CHANGELOG 零命中），所有者 2026-12-20 裁决留根 |
 | `张宇晴歌单.txt` / `经典歌曲.txt` | 私人歌单数据，非文档；不归档、不提交 |
 | `docs/snapshot/`（16 张截图） | README 引用的功能快照，非文档，不计入 |
 | `docs/assets/`（glb/tex） | 可视化素材，被 e41 地球原型引用，非文档 |
@@ -1215,6 +1215,36 @@
 | `NASMusicTV-代码审查报告-2026-12-20-全量复审.html` | 全量复审（范围 `d866744` + 工作区未提交改动，2.40.3 / code 243）；P1 切音质状态源分裂、N1 搜索链取消、N2 洛雪验证链出站守卫、P2 分页原子快照、D1 扫码页 token 回传、B1 字节序门禁、N3 端点健康读侧加锁、U1 扫码输入失败文案、B2 门禁判红对齐 —— 逐项修复登记 §10.474 与 CHANGELOG v2.40.3 |
 
 **变更史**：纯文档动作（实现登记于 v2.40.3 与 §10.474），`CHANGELOG.md` 不新增条目。
+
+## 第四十三轮（2026-12-23，4 份 + 2 目录）—— 手机桌面小组件方案/原型定稿归档；E60「雨后青城山」方案与冻结对照基准（已随 v2.40.4 落地）归档
+
+> 所有者 2026-12-23 指示「这个功能就这样定稿了，开发文档和原型都归档，顺便看看其他已开发完成的也归档」。本轮按**归档两条件**（非活文档 + 结局已定）逐份定性；文档自述状态标记不作依据。
+
+| 文档 | 判定依据 |
+|------|----------|
+| `phone-widget-plan.md` | 手机桌面小组件（2×2 / 4×2 / 4×4）方案已按 v2.40.5 / versionCode 245 落地（§10.480–§10.483），2026-12-23 所有者明示定稿 |
+| `phone-widgets/index.html` | 小组件交互原型，随方案一并归档（1 目录 / 1 文件） |
+| `e60-qingcheng-trail-plan.md` | E60「雨后青城山」已随 v2.40.4（2026-12-21）落地：`visualizer/qingcheng/`、`assets/qingcheng/`、效果清单 E60 已收录，CHANGELOG 7 处命中，§10.476–§10.478 有实施与真机反馈记录。⚠️ 文档自述「未实施」是过期状态标记（第四十一轮留根时的判定已被 v2.40.4 落地取代） |
+| `mountain-climb/`（103 文件） | E60 的冻结对照基准，与方案一并归档；`QingchengAssetDiffGateTest` 内路径同步改为 `docs/archive/mountain-climb`（基准目录内容一个字节未动） |
+
+### 未归档清单（留根，附理由）
+
+| 文档 | 留根理由 |
+|------|----------|
+| `technical-overview.md` | 活文档，§10.N 持续追加 |
+| `conventions-adaptive-ui.md` | 活文档，约定持续维护 |
+| `visualizer-effects-list.md` | 活文档，随 `AppSettings.kt` 枚举持续更新 |
+| `gitee-mirror-setup.md` | 活文档，发布指引（`GiteePrimaryGateTest` 硬编码读取） |
+| `e54-run-and-gun-survey.md` | 在办方案：Phase 2~6 暂缓未废止，仍是选型唯一来源（`scripts/e54_*.py` 硬编码路径；所有者此前裁决留根） |
+| `张宇晴歌单.txt` / `经典歌曲.txt` | 私人歌单数据，非文档；不归档、不提交 |
+| `docs/snapshot/`（20 张截图） | README / README_EN 引用的功能快照，非文档，不计入 |
+| `docs/assets/`（glb/tex） | 可视化素材，被 E41 地球原型引用，非文档 |
+
+**引用同步**：`sweep_archive_refs.py` 改写 4 组路径的 `docs/` 前缀引用（代码注释 / 测试 / `docs/technical-overview.md` / 归档文档内链）；`QingchengAssetDiffGateTest.kt` 的 8 处基准路径同步改写，`check_docs_links.py` 退出 0。
+
+**变更史**：纯文档动作 + 测试内路径同步（实现已登记于 v2.40.4 / v2.40.5），`CHANGELOG.md` 不新增条目。
+
+📌 `docs/` 根入库 Markdown 计数：本轮 −2（`phone-widget-plan.md`、`e60-qingcheng-trail-plan.md`），现 **5 份 tracked**：`conventions-adaptive-ui` / `e54-run-and-gun-survey`（在办）/ `gitee-mirror-setup` / `technical-overview` / `visualizer-effects-list`。另移出 `phone-widgets/`（1 文件）与 `mountain-climb/`（103 文件）。
 
 ## 回滚
 

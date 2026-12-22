@@ -10,20 +10,20 @@ import java.util.concurrent.TimeUnit
 /**
  * E60「雨后青城山」资源差异门禁（方案 §7.2-⑰ / 裁决 ⑬）。
  *
- * `docs/mountain-climb/` 是**冻结对照基准**，改造只落在 `app/src/main/assets/qingcheng/`。
+ * `docs/archive/mountain-climb/` 是**冻结对照基准**，改造只落在 `app/src/main/assets/qingcheng/`。
  * 两个目录**有意不一致** —— 但差异必须恰好落在方案允许的清单内：
  *
  * - 修改的既有文件 ⊆ §7.1 的改造清单（其中 `drizzle.js` / `showers.js` 是 ⑥ 的 gain 注入）；
  * - 新增文件 ⊆ 3 个（host.js / spectrum.js / showcase.css）；
  * - 缺失文件 ⊆ 7 个排除项（6 个音源 + footsteps.js）；
- * - 冻结基准 `docs/mountain-climb/` 未被改动（git 工作树洁净）。
+ * - 冻结基准 `docs/archive/mountain-climb/` 未被改动（git 工作树洁净）。
  */
 class QingchengAssetDiffGateTest {
 
     private fun repoRoot(): File? {
         var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
         while (dir != null) {
-            if (File(dir, "docs/mountain-climb").isDirectory &&
+            if (File(dir, "docs/archive/mountain-climb").isDirectory &&
                 File(dir, "app/src/main/assets/qingcheng").isDirectory
             ) return dir
             dir = dir.parentFile
@@ -88,8 +88,8 @@ class QingchengAssetDiffGateTest {
     @Test
     fun `assets 相对冻结基准的差异不超过方案清单`() {
         // ⛔ 找不到仓库根不能静默 return（门禁假绿）；直接失败让人看见
-        val root = repoRoot() ?: error("找不到仓库根：docs/mountain-climb 与 app/src/main/assets/qingcheng 不同时存在")
-        val base = walk(File(root, "docs/mountain-climb"), skipDir = "_source")
+        val root = repoRoot() ?: error("找不到仓库根：docs/archive/mountain-climb 与 app/src/main/assets/qingcheng 不同时存在")
+        val base = walk(File(root, "docs/archive/mountain-climb"), skipDir = "_source")
         val asset = walk(File(root, "app/src/main/assets/qingcheng"))
 
         assertTrue("冻结基准文件数不应过少（实测 ${base.size}）", base.size >= 90)
@@ -119,9 +119,9 @@ class QingchengAssetDiffGateTest {
 
     @Test
     fun `冻结基准 docs mountain-climb 未被改动`() {
-        val root = repoRoot() ?: error("找不到仓库根：docs/mountain-climb 与 app/src/main/assets/qingcheng 不同时存在")
+        val root = repoRoot() ?: error("找不到仓库根：docs/archive/mountain-climb 与 app/src/main/assets/qingcheng 不同时存在")
         val proc = try {
-            ProcessBuilder("git", "status", "--porcelain=v1", "--untracked-files=all", "--", "docs/mountain-climb")
+            ProcessBuilder("git", "status", "--porcelain=v1", "--untracked-files=all", "--", "docs/archive/mountain-climb")
                 .directory(root)
                 .redirectErrorStream(true)
                 .start()
@@ -140,7 +140,7 @@ class QingchengAssetDiffGateTest {
         }
         if (proc.exitValue() != 0) return   // 非 git 工作树 ⇒ 跳过
         assertTrue(
-            "⛔ 冻结基准 docs/mountain-climb/ 被改动了（裁决 ⑬：只作对照，一个文件都不动）：\n$out",
+            "⛔ 冻结基准 docs/archive/mountain-climb/ 被改动了（裁决 ⑬：只作对照，一个文件都不动）：\n$out",
             out.trim().isEmpty()
         )
     }

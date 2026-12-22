@@ -657,7 +657,7 @@ enum class VisualizerTheme(
 
     /**
      * E60「雨后青城山」：B 站 Toy 山路的 WebView 移植（频谱驱动巡航 + 切歌换天气）。
-     * 方案：`docs/e60-qingcheng-trail-plan.md`
+     * 方案：`docs/archive/e60-qingcheng-trail-plan.md`
      *
      * ⛔ 电视端不可用：WebView = Chrome 39 解析不了 `?.`/`??`，且被 Compose 承载时只画首帧
      * （`docs/technical-overview.md` §10.215）—— 与 E41/E54 同病，按所有者 2026-12-18 裁决

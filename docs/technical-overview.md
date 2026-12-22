@@ -30768,7 +30768,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 ### 10.476 新增 E60「雨后青城山」可视化效果（v2.40.4，2026-12-21；versionName 2.40.3 → 2.40.4 / versionCode 243 → 244）
 
-**方案**：`docs/e60-qingcheng-trail-plan.md`（第五轮，所有者裁决 ⑥–⑮）；**冻结基准**：`docs/mountain-climb/`（一个文件未动）；**版本**：按所有者 2026-12-21 指示升级版本 —— 新增效果按 patch 递增（同 E58/E59 先例），`app/build.gradle.kts` 的 `versionCode` / `versionName` 与 `CHANGELOG.md` 新段 `v2.40.4` 同步（⛔ `CHANGELOG.md` 不写版本号变更行）。
+**方案**：`docs/archive/e60-qingcheng-trail-plan.md`（第五轮，所有者裁决 ⑥–⑮）；**冻结基准**：`docs/archive/mountain-climb/`（一个文件未动）；**版本**：按所有者 2026-12-21 指示升级版本 —— 新增效果按 patch 递增（同 E58/E59 先例），`app/build.gradle.kts` 的 `versionCode` / `versionName` 与 `CHANGELOG.md` 新段 `v2.40.4` 同步（⛔ `CHANGELOG.md` 不写版本号变更行）。
 
 **落点**：
 
@@ -30788,10 +30788,10 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 **行为口径**：第一人称自动巡航恒速（`walkSpeed = 1.56`，频谱不改进度）；频谱只经 `gains()` 调制雨丝 / 雨速 / 涟漪 / 风摆；切歌（`songId` 变化，3 s 去重）与上下键 / 手机竖滑共用 `WeatherCursor`（单向推进；确认键无动作；触摸由宿主 `setOnTouchListener { _, _ -> true }` 吞掉）；页面不监听方向键；到头无淡入淡出，直接回起点继续；`localStorage['qingcheng-quality-v1'] = {"quality":"high","scale":1}` 于 `onPageStarted` 注入；未改 `mediaPlaybackRequiresUserGesture`。
 
-**测试**：`WeatherCursorTest`（顺序循环）、`QingchengAssetDiffGateTest`（差异 ⊆ 9 改 + 3 新 + 7 排除，且 `docs/mountain-climb/` 冻结）；另按全量单测发现同步 3 处既有门禁：`StarrySkyTest` 硬计数 33 → 34、`ForestCabinThemeWiringTest` 名册计数 33 → 34、`UpstreamOriginalsHygieneTest` 白名单加 `assets/qingcheng/`（所有者 2026-12-18 已确认该页为公开代码、无授权限制）。
+**测试**：`WeatherCursorTest`（顺序循环）、`QingchengAssetDiffGateTest`（差异 ⊆ 9 改 + 3 新 + 7 排除，且 `docs/archive/mountain-climb/` 冻结）；另按全量单测发现同步 3 处既有门禁：`StarrySkyTest` 硬计数 33 → 34、`ForestCabinThemeWiringTest` 名册计数 33 → 34、`UpstreamOriginalsHygieneTest` 白名单加 `assets/qingcheng/`（所有者 2026-12-18 已确认该页为公开代码、无授权限制）。
 
 **验证**：
-- `node --check` 10 个页面 JS 全过；`assets/qingcheng/` 96 文件 / 2,282,480 B；`git status --porcelain docs/mountain-climb` 为空。
+- `node --check` 10 个页面 JS 全过；`assets/qingcheng/` 96 文件 / 2,282,480 B；`git status --porcelain docs/archive/mountain-climb` 为空。
 - 无覆盖层编译（临时移开 `~/.gradle/init.d` 壳 + `lofi.city=false` / `highway.enabled=false`）：`:app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon -Pkotlin.compiler.execution.strategy=in-process` BUILD SUCCESSFUL（修复主工厂私有引用后）。
 - `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug --no-daemon -Pkotlin.compiler.execution.strategy=in-process`：**BUILD SUCCESSFUL in 43m 13s**，单测 **4115 例 / 0 失败 / 1 跳过**，`lintDebug` 通过。
 - `py scripts/check_doc_parity.py` 与 `py scripts/sync_private_overlay.py --check` 退出码 0；本节与 `CHANGELOG.md` 已同步到 `feat/e51-private`（本地提交，未 push / tag / Release）。
@@ -30807,9 +30807,9 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - `QingchengTrailRenderer.kt`：`localStorage` 注入改 `{"quality":"auto","scale":1}`（`mode` 保持 `auto`，`quality` 由页面 `startingLevel()` 决定）。
 - `src/app/quality.js`：触屏 `startingLevel()` 起手 `low`；`low` 档调为 `pixelRatio .86 / maxPixels 720000 / samples 0 / nearShadow 768 / farShadow 1024 / waterScale .25 / waterInterval 1/10 / groundCover .37 / particles .40 / maxFps 30 / bloom false`；四档加 `maxFps`（low/medium 30、high 60、ultra 0 不锁帧）与 `bloom`；`createFrameLimiter` 按当前档位 `maxFps` 取间隔；触屏与桌面/电视同样自适应升降档 —— headroom 按当前档上限判定（30→≥27、60→≥55，持续 6 个 2 s 窗升一档），掉帧降档后 `ceiling` 记住失败档（本次会话不再反复重试），高配手机可自动升到 `medium`/`high`；电视等非触屏设备按核心数/内存取起手档后走同一套升降档规则（当前测试电视因 Chrome 39 不兼容仍预期黑屏占位，其他可运行 E60 的高性能电视同样自适应升档）。
 - `src/app/walk.js`：WebGLRenderer `antialias:false`（离屏 MSAA 独立控制）；新增 `applyPostQuality()` 经 `post.getSettings()/setSettings()` 按档位开关 post Bloom（不改 vendor / `config/process.json`）；启动打印 `Qingcheng gpu=… cores=… memory=… touch=…`、换档打印 `Qingcheng profile=… mode=… buffer=WxH`；渲染循环按当前档位 `maxFps` 限速。
-- `QingchengAssetDiffGateTest.kt`：`ALLOWED_MODIFIED` 加 `src/app/quality.js`（相对冻结基准 `docs/mountain-climb/` 的差异清单仍 ⊆ 允许集）。
+- `QingchengAssetDiffGateTest.kt`：`ALLOWED_MODIFIED` 加 `src/app/quality.js`（相对冻结基准 `docs/archive/mountain-climb/` 的差异清单仍 ⊆ 允许集）。
 
-**未改**：`vendor/`、`config/process.json`、`stream.js`、`docs/mountain-climb/`（冻结）、效果注册与交互（自动巡航、天气循环 / 手动切档、频谱增益、右下天气标签）；方案文档 `docs/e60-qingcheng-trail-plan.md` 订正 §7.1-⑩、§8.1、§9-A10 并追加附录 I。
+**未改**：`vendor/`、`config/process.json`、`stream.js`、`docs/archive/mountain-climb/`（冻结）、效果注册与交互（自动巡航、天气循环 / 手动切档、频谱增益、右下天气标签）；方案文档 `docs/archive/e60-qingcheng-trail-plan.md` 订正 §7.1-⑩、§8.1、§9-A10 并追加附录 I。
 
 **验证**：
 - `node --check` `quality.js` / `walk.js` 全过；`py scripts/kotlin_comment_balance.py` 退出 0。
@@ -30831,7 +30831,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 | P3 | `index.html` | 删掉 `<script src="src/effects/spectrum.js">` —— `walk.js:9` 的 `window.TrailNature={}` 会清掉它（白载），只留 `walk.js:20` 的 `loadLocalScripts` 那条（§7.1-⑨ 同步订正） |
 | P3 | `QingchengAssetDiffGateTest.kt` | `repoRoot() ?: return` → `error("找不到仓库根…")`（找不到仓库根不再静默通过＝假绿） |
 
-**文档**：`docs/e60-qingcheng-trail-plan.md` 订正 §4.2（「强制 high」→ 实际写 `auto`）、§4.3（删重复的 `Qingcheng.state()` 行）、§5.2（雨速公式改累计相位 + ⛔ 注）、§7.1-⑨（`spectrum.js` 只载一处）、§12.2（删 `state()` / 版本只问一次）、§12.3（故障表全部改成现行实现口径：去掉「`bars` 全 0」「`Qingcheng.state()`」「公开分支默认如此」等实现前残留）+ 追加附录 J；本节更正 §10.477 落点数（+41/−14 → **+50/−15**）。
+**文档**：`docs/archive/e60-qingcheng-trail-plan.md` 订正 §4.2（「强制 high」→ 实际写 `auto`）、§4.3（删重复的 `Qingcheng.state()` 行）、§5.2（雨速公式改累计相位 + ⛔ 注）、§7.1-⑨（`spectrum.js` 只载一处）、§12.2（删 `state()` / 版本只问一次）、§12.3（故障表全部改成现行实现口径：去掉「`bars` 全 0」「`Qingcheng.state()`」「公开分支默认如此」等实现前残留）+ 追加附录 J；本节更正 §10.477 落点数（+41/−14 → **+50/−15**）。
 
 **真机复验（所有者手机，2026-12-22）**：
 - ① E60 内竖滑切天气 / 横滑切效果：✅ **实测正常**（`setOnTouchListener { _, _ -> true }` 原样保留；复审中「它会让 Compose `pointerInteropFilter` 消费指针、外层横竖滑 detector 被取消」的静态推断**撤回**，真机为准）。
@@ -30839,7 +30839,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - ③ 细雨天气下音乐起伏时雨丝抖动：待观察（对应 P2，已修）；④ 电视端黑屏占位：待确认（裁决 ① 预期）。
 
 **验证**：
-- `node --check` `drizzle.js` / `quality.js` 全过；`git status --porcelain docs/mountain-climb` 为空。
+- `node --check` `drizzle.js` / `quality.js` 全过；`git status --porcelain docs/archive/mountain-climb` 为空。
 - `:app:testDebugUnitTest --offline`：**BUILD SUCCESSFUL in 6m 53s**，单测 **4115 例 / 0 失败 / 1 跳过**（`QingchengAssetDiffGateTest` 2 例、`WeatherCursorTest` 5 例通过）。
 - 本节与 `CHANGELOG.md` / 方案文档已同步到 `feat/e51-private`（本地提交，未 push / tag / Release）。
 
@@ -30856,7 +30856,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 ### 10.480 手机桌面小组件三规格落地（2×2 / 4×2 / 4×4，v2.40.5 / versionCode 245，2026-12-22）
 
-- **依据**：`docs/phone-widget-plan.md`（设计定稿 + 附录 D/E 资源与骨架）+ `docs/phone-widgets/index.html` 原型；范围仅标准 AppWidget（`RemoteViews`、`widgetCategory="home_screen"`），不含厂商卡片 / 锁屏 / 电视布局。
+- **依据**：`docs/archive/phone-widget-plan.md`（设计定稿 + 附录 D/E 资源与骨架）+ `docs/archive/phone-widgets/index.html` 原型；范围仅标准 AppWidget（`RemoteViews`、`widgetCategory="home_screen"`），不含厂商卡片 / 锁屏 / 电视布局。
 - **三规格**：2×2（120×120dp、`widget_music_2x2`、`MusicWidget2x2Provider`）、4×2（300×120dp、`widget_remote_4x2`、**沿用 `RemotePlaybackWidgetProvider`** 作入口）、4×4（300×280dp、`widget_music_4x4`、`MusicWidget4x4Provider`）；`resizeMode="none"`、`targetCellWidth/Height` 2×2 / 4×2 / 4×4、`updatePeriodMillis=43200000`、`previewLayout` + `previewImage`（light `drawable/` + `drawable-night/` 各三张 PNG）。三个 `<receiver>` 均 `exported="false"`，只保留 `APPWIDGET_UPDATE` intent-filter 与 `android.appwidget.provider` meta-data；`AndroidManifest.xml` 新增两个 receiver。
 - **Kotlin**（`app/src/main/java/com/nasmusic/tv/appwidget/`）：新增 `WidgetSizeSpec.kt`（`WidgetSize` 单一数据源：layout/provider/hasProgress/hasNextUp/coverPx 384/192/288）、`WidgetIntents.kt`（`EXTRA_WIDGET_OPEN` 与 `widgetActionIntent` / `widgetOpenIntent`；`FLAG_UPDATE_CURRENT` + API 23+ `FLAG_IMMUTABLE`，显式 Intent）、`WidgetType.kt`（`TITLE_BODY_SP=17f` / `TITLE_SMALL_SP=14f` / `META_SP=12f`、`clampTitle` 走 `shortTitleForCapsule(raw, maxChars)`、API 31+ 字号钳制 fontScale ≤ 1.25、`WidgetMetrics.compactCover2x2` MAX_HEIGHT < 150dp）、`WidgetCoverLoader.kt`（LRU-8，key `coverKey@px`，RGB_565 异步解码）、`BaseMusicWidgetProvider.kt`（`onUpdate`/`onAppWidgetOptionsChanged`；`onReceive` 经 `externalPlaybackController.handleExternalAction` 后 `requestWidgetUpdate()`）、`MusicWidgetRenderer.kt`（按 id 更新 3 规格、idle 不隐藏不禁用、2×2 短高只隐藏 `widget22_cover_area`、缓存 `anyWidgetPlaced` 供进度收集器短路）、两个薄 provider；`WidgetState.kt` 扩展 `WidgetSnapshot`（新字段带默认值 + `isIdle`）与 `snapshot` 新参数（默认值保持旧 5 参调用可编译），新增纯函数 `progressPermille` / `nextTitle`（floorMod 安全）/ `modeIconKey`（repeat / repeat_one / shuffle）/ `formatTime` / `coverKey`；`RemotePlaybackWidget.kt` 的 `WidgetUpdateThrottle` 增加 `progressUpdater`（置于 `updater` 之前）与 `requestProgressUpdate()`（全量优先、单 in-flight job）；`RemotePlaybackWidgetProvider` 改为 `BaseMusicWidgetProvider` 子类且 `size = S4x2`，旧 `ACTION_*` 顶层别名保留。
 - **进度联动**：`player/ExternalPlaybackController.kt` 接入 `progressUpdater` 与 `progress` 收集器（首次 `refreshAnyWidget`，之后逐次读 `anyWidgetPlacedCached()` 短路；播放中且亮屏才 `requestWidgetProgressUpdate()`），保留原有方法；`ui/MainActivity.kt` 增加 `onNewIntent` + `consumeWidgetOpenIntent`（读/清 extra 后跳 NowPlaying / Queue / Home，`launchMode` 不变）。
@@ -30875,10 +30875,10 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 
 ### 10.481 手机桌面小组件真机问题修复与原型对照审计（v2.40.5 同版本号，2026-12-22）
 
-- **背景**：v2.40.5 小组件真机反馈 —— 4×2 / 4×4 添加时桌面提示「载入窗口小部件时出现问题」；2×2 不显示封面与收藏按钮；所有者要求对照原型 `docs/phone-widgets/index.html` 全量审计三规格。所有者同时明确：小组件属于手机端功能，不涉及电视端（本轮不操作电视）。
+- **背景**：v2.40.5 小组件真机反馈 —— 4×2 / 4×4 添加时桌面提示「载入窗口小部件时出现问题」；2×2 不显示封面与收藏按钮；所有者要求对照原型 `docs/archive/phone-widgets/index.html` 全量审计三规格。所有者同时明确：小组件属于手机端功能，不涉及电视端（本轮不操作电视）。
 - **4×2 / 4×4 inflate 失败根因与修复**：两个布局里 `style="?android:attr/progressBarStyleHorizontal"` 在桌面 `RemoteViews` inflate 上下文里解析依赖宿主主题的框架样式/drawable，宿主主题不匹配即抛异常（2×2 无进度条，故不受影响）。修复：改用显式 `style="@android:style/Widget.ProgressBar.Horizontal"` + 新增静态 `app/src/main/res/drawable/widget_progress.xml`（`layer-list`：轨道 `@color/widget_hairline`、填充 `@color/widget_primary`，圆角 2dp，不引用任何主题属性），删除 `progressTint` / `progressBackgroundTint`。门禁：`WidgetLayoutGateTest` 新增 `progress bars use explicit framework style and static drawable`（同时禁止 `?android:attr/progressBarStyleHorizontal` / tint 属性）。
 - **2×2 封面 / 收藏键缺失根因与修复**：`WidgetMetrics.compactCover2x2` 原先无条件把 `OPTION_APPWIDGET_MAX_HEIGHT` 除以 density；而 Android 文档规定该选项单位就是 **dp**（Launcher3 按 dp 上报）⇒ 正常 2×2（如 160dp）被算成 53dp < 150 ⇒ 误判短卡，把 `widget22_cover_area`（含封面与收藏键）整块 GONE。修复：选项先按 dp 解读（80–300dp 可信区间），越界时才按 px ÷ density 兜底；MAX/MIN 取较大值；高度不到宽度一半视为单位异常；缺失 / 0 / density 异常一律不降级；降级阈值 150dp → **130dp**。紧凑态补齐原型 `.w22.compact`：封面区 GONE、信息带 `paddingTop=12dp`（`RemoteViews.setViewPadding`）、新增 `widget22_compact_spacer`（`weight=1`，仅紧凑态 VISIBLE）撑满剩余高度；普通态恢复 `paddingTop=2dp`、spacer GONE、封面区 VISIBLE。根容器加 `padding="1dp"`，避免封面区盖住外层描边。
-- **原型对照审计修复**（@designer 逐项比对 `docs/phone-widgets/index.html` 的 `.w22` / `.w42` / `.w44` CSS 与 `widget22()` / `widget42()` / `widget44()` 模板）：
+- **原型对照审计修复**（@designer 逐项比对 `docs/archive/phone-widgets/index.html` 的 `.w22` / `.w42` / `.w44` CSS 与 `widget22()` / `widget42()` / `widget44()` 模板）：
   - `app_widget_background.xml` 补 1dp `@color/widget_hairline` 描边（原型 `.widget` 有边框，原实现缺失）。
   - 三规格 IDLE 播放键补 `setImageAlpha(102)`（原型 `.wbtn.primary.off{opacity:.4}`；此前只对其余按钮设 102，唯独播放键未设）。
   - 2×2 / 4×2 标题与副标题 `includeFontPadding="false"`（压缩信息带约 4dp，给封面区让高度）。
@@ -30886,7 +30886,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - 4×4 纵向节奏对齐原型 5px：标题 5dp、副标题 6dp、进度条 5dp、时间行 7dp、操作行 7dp、底行 5dp；时间行左右 2dp 内缩；进度条去掉左右 2dp 缩进（占满内容宽）；「下一首」加 2dp 内边距 + 4dp 左右外边距。
   - 4×4 IDLE 时间固定 `0:00 / 0:00`；无下一首显示 `下一首：—`（此前只显示 `—`）；播放中歌名用 `SpannableStringBuilder` 加粗 + `widget_text_primary`（对应原型 `.w44-nextup b`）。
   - 有意保留的差异：2×2 收藏图标 drop-shadow（RemoteViews 无法可靠表达）、2×2 占位音符 alpha 0.5（方案 D.3 与 `WidgetIconConsistencyTest` 要求）、4×2 五键等宽（方案 §5.4 五等分）、4×4 封面固定 112dp（方案 §5.5）、4×4 下一首歌名仍限 8 字（方案 E.5）、字体 600 用 Android bold(700) 近似。
-- **文档同步**：`docs/phone-widget-plan.md` §5.3、U5、原型说明 5b、附录 A、E.10 的短卡阈值与 `WidgetMetrics` 示例同步为 130dp + 单位兜底；`CHANGELOG.md` 同版本号下增 `### Fixed` 两条（无「版本号变更」行）。
+- **文档同步**：`docs/archive/phone-widget-plan.md` §5.3、U5、原型说明 5b、附录 A、E.10 的短卡阈值与 `WidgetMetrics` 示例同步为 130dp + 单位兜底；`CHANGELOG.md` 同版本号下增 `### Fixed` 两条（无「版本号变更」行）。
 - **验证**：
   - `scripts/kotlin_comment_balance.py`：退出 0，失败文件 0。
   - 定向单测 `:app:testDebugUnitTest -Plofi.city=true --tests "com.nasmusic.tv.appwidget.*" --tests "*ShortTitleForCapsuleTest*"`：65 例中 64 过、1 例为测试自身断言（`WidgetLayoutGateTest` 用 `contains("?")` 误命中 XML 声明的 `<?xml ...?>`）⇒ 改为检查 `?android:` / `?attr/` 后重跑 `WidgetLayoutGateTest` **BUILD SUCCESSFUL in 3m 12s**；其余 appwidget / ShortTitleForCapsuleTest 用例未再变动全过。
@@ -30921,7 +30921,7 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
 - **门禁与测试**：
   - `WidgetLayoutGateTest` 新增 `4x2 and 4x4 cover containers are fixed squares`（解析封面 `FrameLayout` 的 `layout_width`/`layout_height`）与 `4x4 layout exposes a single line lyric row between subtitle and progress`（属性 + 位于副标题与进度条之间的顺序断言）；`viewAttrs` 正则补 `_`（原 `[A-Za-z]+` 匹配不到 `layout_width`）。
   - `WidgetStateTest` 覆盖 `lyricLine` 默认 null 与透传；新增 `CurrentLyricsStoreTest`（5 例：无歌词 / 命中行 / 清屏空行 / songId 不匹配 / update(null) 清空）；`WidgetApi22Test` 的 4×4 文本 ID 列表加入 `widget44_lyric`。
-  - 文档同步：`docs/phone-widget-plan.md` §4.3 歌词行字号、§4.4 封面正方形、§4.5 调整清单、§5.2 能力矩阵、§5.5 4×4 分区表、§6.4 不支持交互（歌词改为 4×4 单行支持）；`CHANGELOG.md` v2.40.5 补「4×4 当前歌词」与「封面拉伸修复」两条。
+  - 文档同步：`docs/archive/phone-widget-plan.md` §4.3 歌词行字号、§4.4 封面正方形、§4.5 调整清单、§5.2 能力矩阵、§5.5 4×4 分区表、§6.4 不支持交互（歌词改为 4×4 单行支持）；`CHANGELOG.md` v2.40.5 补「4×4 当前歌词」与「封面拉伸修复」两条。
 - **验证**：
   - `scripts/kotlin_comment_balance.py` 退出 0（失败文件 0）。
   - `./gradlew.bat testDebugUnitTest --no-daemon -Pkotlin.compiler.execution.strategy=in-process --tests "*WidgetLayoutGateTest" --tests "*WidgetStateTest" --tests "*WidgetApi22Test" --tests "*CurrentLyricsStoreTest" --tests "*WidgetCoverLoaderTest" --tests "*WidgetSeriesGateTest" --tests "*WidgetSecurityGateTest"` → **BUILD SUCCESSFUL in 3m 52s**（首轮 48 例中 2 例因测试正则漏 `_` 失败，修正后全绿）。

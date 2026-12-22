@@ -1,11 +1,11 @@
 # E60「雨后青城山」频谱效果开发方案
 
-> **状态**：开发方案，未实施；**已细化到可开发层次**（逐文件施工图 §7.6–§7.9、里程碑 §11、调试 §12、回滚 §13、单测附录 C）
+> **状态**：已实施落地（v2.40.4 / 2026-12-21，实施记录见 `docs/technical-overview.md` §10.476–§10.478），**2026-12-23 归档**（原文「未实施」为方案期状态标记，已过期）；**已细化到可开发层次**（逐文件施工图 §7.6–§7.9、里程碑 §11、调试 §12、回滚 §13、单测附录 C）
 > **日期**：2026-12-18（裁定同日）；**第三轮**（2026-12-18，附录 F）、**第四轮**（2026-12-21，附录 G）审阅修订
 > ⚠️ **第三轮修订要点**：公开分支 `VisualizerStage.kt` **并没有** View 型 `onFrame` / `requestEnvSwitch` / `currentEnvLabel` / `renderFps` 接线
 > （那四样只在私有覆盖层 `app/src/e51-overlay/.../VisualizerStage.kt`）⇒ **「舞台一行都不用改」不成立**，
 > 新增 §7.9「舞台接线（main 必须补 3 处）」；同时订正枚举插入位置、单测计数、effects-list 口径、画质强制方式等（逐条见附录 F）。
-> ⛔ **第五轮（2026-12-21，所有者 7 条裁决落地，逐条见附录 H）**：档位保持 ULTRA ⑥；§7.9-④ 天气标签 + `renderFps()` **转必做** ⑦；> 巡航**改由原型恒速、不再被频谱驱动** ⑧；频谱改驱**雨丝/涟漪/风摆** ⑨；到头循环**去掉淡入淡出、改一行** ⑩；> **APK 内不含玩具模式、不支持浏览器直开** ⑪⑫；⭐ **`docs/mountain-climb/` 完全冻结作对照，改造只落在 `assets/qingcheng/`** ⑬。（连带：§4.1 契约瘦身为 4 个标量、`bars`/`pulse`/`beat`/`bpm` 删除、§7.5 双形态作废、§1.2 与 §9 多条作废或改写。）
+> ⛔ **第五轮（2026-12-21，所有者 7 条裁决落地，逐条见附录 H）**：档位保持 ULTRA ⑥；§7.9-④ 天气标签 + `renderFps()` **转必做** ⑦；> 巡航**改由原型恒速、不再被频谱驱动** ⑧；频谱改驱**雨丝/涟漪/风摆** ⑨；到头循环**去掉淡入淡出、改一行** ⑩；> **APK 内不含玩具模式、不支持浏览器直开** ⑪⑫；⭐ **`docs/archive/mountain-climb/` 完全冻结作对照，改造只落在 `assets/qingcheng/`** ⑬。（连带：§4.1 契约瘦身为 4 个标量、`bars`/`pulse`/`beat`/`bpm` 删除、§7.5 双形态作废、§1.2 与 §9 多条作废或改写。）
 > ⭐ **2026-12-22 性能追补（手机 30fps，所有者裁定「直接做激进低档」）**：宿主改注入 `{"quality":"auto","scale":1}` 恢复自动适配；触屏设备起手 `low`（约 72 万像素 / 关 MSAA / 关 Bloom / 阴影 768·1024 / 水面反射 0.25@10Hz / 帧率上限 30），之后按实测帧率自适应升降档（平滑保持当前档上限即试探升一档；升档后掉帧则降回并记住该档失败，不再反复重试）；默认帧缓冲 `antialias:false`。详见 §8.1 与附录 I。
 > ⚠️ **第四轮修订要点**（2026-12-21，逐条见附录 G）：① §7.2-⑪ **漏了覆盖层那份工厂** —— 漏了本机 `lofi.city=true` 直接编译不过；
 > ② §7.2-⑮ 的 7 处单测基线里 **4 处是 E59 入仓前的旧值**；③ §7.2-⑭ 的 effects-list 口径已过期（文件实测已是 33 套、ADV 21、E58/E59 都在）；
@@ -24,13 +24,13 @@
 > ⑩ 到头**无感循环**：去掉淡出→复位→淡入整套遮罩，改 `stopTour()`→`startTour()` **一行**—— §5.6
 > ⑪ **APK 内不含玩具模式**：打包即展演形态，不做 `?showcase=1` 双形态开关 —— §7.5
 > ⑫ **不需要浏览器直开**：不写 `file://` 兜底与页面方向键监听 —— §6.4 / §7.6
-> ⑬ ⭐ **`docs/mountain-climb/` 完全冻结**，只作对照基准；所有页面改造落在
+> ⑬ ⭐ **`docs/archive/mountain-climb/` 完全冻结**，只作对照基准；所有页面改造落在
 >    `app/src/main/assets/qingcheng/` 那份拷贝上（可改造后使用）—— §7.1 / §7.8 / 附录 H
 > ⑭ 天气标签放**右下**，与 E51「像素城市」/ E52「旷野公路」同款（`EnvLabelBadge`）；**歌名左下、歌词上方** —— §6.4 / §7.9-④
 > ⑮ ⚠️ 措辞订正：本效果**不是「零交互」** —— 触摸/拖拽无效，但**上下键与手机竖滑都能切天气**，
 >    交互模型与 E51/E52 **完全同款**（上键下一档、下键同向前进、确认键无动作）—— §6.4 / §7.5 / §9-A13·A15·A17
 >    ⇒ 连带：手机竖滑由「可选」升为 **A17 必测**；且 §7.9 的接线需先登记舞台主题常量白名单（见 §7.9-⓪ 与 §7.2-⑱）
-> **内容源**：`docs/mountain-climb/`（B 站 Toy `mountain_climb` 的整站离线副本）—— 裁决 ⑬：
+> **内容源**：`docs/archive/mountain-climb/`（B 站 Toy `mountain_climb` 的整站离线副本）—— 裁决 ⑬：
 > **本轮起它是对照基准，⛔ 不再改动**；运行时改造只在 `assets/qingcheng/` 的拷贝上做（§7.8）。
 > **同类先例**：`docs/archive/灯塔频谱效果开发方案.md`（E57，同样是「频谱驱动 + 时间轴」，但走原生 GLES）
 > **编号**：`"60"` —— ⚠️ **`"59"` 已被同日另一份方案《E59 林溪木屋 · forest cabin》占用**
@@ -41,7 +41,7 @@
 
 ## 〇、结论摘要（先看这段）
 
-1. **效果形态**：不做新渲染管线。把 `docs/mountain-climb/` 这套已能离线跑的三维山路场景**拷进 `assets/qingcheng/` 后改造**
+1. **效果形态**：不做新渲染管线。把 `docs/archive/mountain-climb/` 这套已能离线跑的三维山路场景**拷进 `assets/qingcheng/` 后改造**
    （裁决 ⑬：副本冻结、改动只落在 APK 那份），用 **WebView 型渲染器**（同 E41「世界」/ E54「生态地球」：WebView + 虚拟资产域 + 100 ms 音频桥）
    挂进舞台；频谱与切歌由宿主推进去，页面只负责表现。
 2. **四件事**（第五轮按裁决 ⑧⑨ 重排）：① **自动巡航按原型原样**——恒定 `walkSpeed=1.56`、`lookDown` 俯仰、`glance` 远眺，
@@ -77,13 +77,13 @@
 | R6 | 页内**不放任何按钮**（不要「拾景」），要歌词/歌名叠加；**按键交互与 E51/E52 一致**（上下键切天气）；APK 内不含玩具模式 | 打包即展演形态，见 §7.5 / §6.4 |
 | R7 | **公开效果**，不是私有 | 不设编译期开关，见 §7.2 |
 | R8 | 效果**不自带音源**（App 负责放音乐） | 打包排除 7 项 + `runtime.js:25` 一行守卫，见 §8.2 |
-| R9 | ⭐ **`docs/mountain-climb/` 冻结作对照**，改造只落在 APK 那份 | 见 §7.8 / §7.1 / 附录 H |
+| R9 | ⭐ **`docs/archive/mountain-climb/` 冻结作对照**，改造只落在 APK 那份 | 见 §7.8 / §7.1 / 附录 H |
 
 ### 1.2 非目标（明确不做）
 
 - ⛔ **不做**独立的全屏频谱柱/环形 HUD。理由：卖点是"走在山里"，柱状图会把它拉回"频谱播放器"的观感；频谱只做**环境调制**（§5.3）。
 - ⛔ **不做**整套环境切换（场景 / 地形 / skin 全换）。那是 E52 的语义，E60 只换天气这一维，避免和 E52 抢定位。
-- ⛔ **不打包** `_source/` 与 `README.md`（参考物与说明）。⛔ 第五轮追加：**不改 `docs/mountain-climb/` 任何文件**（裁决 ⑬）
+- ⛔ **不打包** `_source/` 与 `README.md`（参考物与说明）。⛔ 第五轮追加：**不改 `docs/archive/mountain-climb/` 任何文件**（裁决 ⑬）
   ⇒ 该目录恒等于对照基准，运行时差异只存在于 `assets/qingcheng/`（差异清单见 §7.1）。
 - ⛔ **不引入**新的音频分析层。频谱只读 `playerManager.spectrumRepository.frame`（既有唯一写入口）。
 - ⛔ **不做**任何页面内交互（拾景、放叶、摇铃、长按行走、拖拽环顾一律停用）。这个效果是**看**的，不是**玩**的。
@@ -99,7 +99,7 @@
 
 | 能力 | 位置 | 现状 | 缺什么 |
 |---|---|---|---|
-| 天气切换 | `docs/mountain-climb/src/effects/atmosphere/weather.js:24` | `weatherMenu(access, names, select)` 回调里设 `goal=key`，`update()` 用 `Gorge.smooth` 在 4.5 s 内插值 9 个字段（`sun/sky/haze/mist/wind/rain/drip/cloud/wet`） | `select` 只对 UI 开放，**没有导出函数** |
+| 天气切换 | `docs/archive/mountain-climb/src/effects/atmosphere/weather.js:24` | `weatherMenu(access, names, select)` 回调里设 `goal=key`，`update()` 用 `Gorge.smooth` 在 4.5 s 内插值 9 个字段（`sun/sky/haze/mist/wind/rain/drip/cloud/wet`） | `select` 只对 UI 开放，**没有导出函数** |
 | 天气菜单 UI | `src/ui/weather.js:38` | 点「切换天气」→ `access.check('follow', …)` | 已改为直接放行（本地副本） |
 | 自动巡航 | `src/ui/touch-walk.js:119` | `gate.check('coin', tour, () => start('tour'))` → `path.move(dt, follow, true)` | 已解锁；**速度是常量** `walkSpeed=1.56`（`walker.js:81`） |
 | 场景装配 | `src/effects/runtime.js:22` | `weather` / `audio` / `journal` 等都在 `TrailNature.create()` 里组装 | 没有"频谱"这一路输入 |
@@ -142,7 +142,7 @@
 |---|---|
 | 电视（创维 9R54_G8S）的 System WebView = **Chrome 39**，Android 5.1.1，**不可更新** | `docs/technical-overview.md` §10.215 |
 | 该 WebView 被 Compose `AndroidView` 承载时**只画第一帧**，与 WebGL 无关（2D canvas 的红方块同样不上屏） | 同上（E41 四轮隔离探针的结论） |
-| 页面 83 个 JS 模块里 **50 个用了 `?.` / `??`**（ES2020），**83 个全部用箭头函数** | 本仓库 `docs/mountain-climb/src/` 实测 |
+| 页面 83 个 JS 模块里 **50 个用了 `?.` / `??`**（ES2020），**83 个全部用箭头函数** | 本仓库 `docs/archive/mountain-climb/src/` 实测 |
 
 ⇒ **Chrome 39 在解析阶段就抛 SyntaxError**，连「第一帧黑屏」都到不了 ——
 E41/E54 是「黑屏」，E60 是「脚本根本不执行」，**更早失败**。
@@ -337,11 +337,11 @@ E41/E54 是「黑屏」，E60 是「脚本根本不执行」，**更早失败**�
 | `setAudio` 抛错 / `version` 不匹配 | 不推音频（§4.4），只剩"巡航 + 切歌换天气"，画面仍是完整效果 |
 
 ⛔ 原「页面被单独双击打开也照常工作」这一行**已删除**（裁决 ⑫）：APK 外的浏览器直开不再是支持范围，
-对照验收请直接用 `docs/mountain-climb/` 那份冻结副本（§7.8）。
+对照验收请直接用 `docs/archive/mountain-climb/` 那份冻结副本（§7.8）。
 
 ### 5.6 到头无感循环（裁决 ⑩：一行）
 
-改在 **`app/src/main/assets/qingcheng/src/player/walker.js`**（⛔ 不改 `docs/mountain-climb/`，裁决 ⑬）：
+改在 **`app/src/main/assets/qingcheng/src/player/walker.js`**（⛔ 不改 `docs/archive/mountain-climb/`，裁决 ⑬）：
 
 ```js
 // before（原型 :147）
@@ -479,7 +479,7 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 
 ### 7.1 页面侧（10 处，**全部落在 `app/src/main/assets/qingcheng/`**；⑩ 为 2026-12-22 性能追补）
 
-> ⭐ **裁决 ⑬（第五轮）**：`docs/mountain-climb/` **完全冻结**，只作对照基准；下表所有"文件"路径都相对
+> ⭐ **裁决 ⑬（第五轮）**：`docs/archive/mountain-climb/` **完全冻结**，只作对照基准；下表所有"文件"路径都相对
 > `app/src/main/assets/qingcheng/`。改造方式 = 先原样拷贝（§7.8），再在那份拷贝上改。
 > 好处：对照物永在、diff 即改造清单；代价：⚠️ 两份**必然不一致** ⇒ 第四轮附录 G-9 提的"逐字节一致断言"
 > **作废**，改为**差异清单断言**（§7.2-⑰）。
@@ -517,11 +517,11 @@ cursor.setTo(k)    // 手动对齐（非法 key 忽略）
 | ⑩ | `app/src/main/res/values/strings.xml` + `values-en/strings.xml` | `visualizer_theme_qingcheng` |
 | ⑪ | `.../visualizer/VisualizerRendererFactory.kt` **＋ 覆盖层同名那份** `app/src/e51-overlay/ovl/app/src/main/java/com/nasmusic/tv/visualizer/VisualizerRendererFactory.kt` | `when (theme)` 里**最后一个分支**（`FOREST_CABIN -> ForestCabinRenderer(context)`）之后加 `QINGCHENG_TRAIL -> QingchengTrailRenderer(context)`（单行；记得给上一行补逗号、补 import）。⛔ **两份都要加**：`lofi.city=true` 时覆盖层那份**遮蔽**仓库那份，漏了就 `when` 不穷尽 ⇒ **本机编译失败、CI 却能过**（`sync_private_overlay.py` 头部警告的正是这种分叉；main 工厂 `ECO_GLOBE` 注释也写了这条）。实测两份现在**只差 `:151` 一行注释**，且都已含 `FOREST_CABIN` ⇒ 照 E59 先例（`ForestCabinThemeWiringTest.主工厂与覆盖层工厂都有分支`）同步 |
 | ⑫ | `.../visualizer/qingcheng/QingchengTrailRenderer.kt`（**新增**） | 仿 `EcoGlobeRenderer`：WebView + 虚拟资产域 + 100 ms tick + `onFrame` |
-| ⑬ | `app/src/main/assets/qingcheng/**`（**新增**） | `docs/mountain-climb/` 的**原样拷贝**（排除 `_source/`、`README.md`），然后**只在这份拷贝上**实施 §7.1 的 9 处改造（裁决 ⑬）⇒ 两目录**有意不一致**，差异清单见 ⑰ |
+| ⑬ | `app/src/main/assets/qingcheng/**`（**新增**） | `docs/archive/mountain-climb/` 的**原样拷贝**（排除 `_source/`、`README.md`），然后**只在这份拷贝上**实施 §7.1 的 9 处改造（裁决 ⑬）⇒ 两目录**有意不一致**，差异清单见 ⑰ |
 | ⑭ | `docs/visualizer-effects-list.md` | ✅ **第四轮实测**：该文档**已经是 33 套**（`:7` `共 33 个效果`、BASIC 9 / **ADV 21** / ULTRA 3，且 **E58 在 `:53`、E59 在 `:54`**）⇒ 落地只需**给 ULTRA 段加 E60 一行**：总数 `33 → 34`、ULTRA `3 → 4`、**BASIC / ADV 不动**（E60 是 ULTRA，不进 ADV 段）。「门控的三个特殊项」`:128`「其余 **30** 套恒在列表里」按 34 重算（34 − 照片墙 − E51 − E52 ⇒ **31 套恒在**）。⚠️ 顺带修该文件**自身的旧口径矛盾**：`:59`「公开版可选 = 29 套」与 `:64`「公开版可选 = 31 套（= 33 − E51 − E52）」冲突、`:60`「31 套 / ADV 19 套」与 `:11`/`:30`「ADV 21 套」冲突（E58/E59 入仓时只更新了表头与行，没更新注）|
 | ⑮ | `app/src/test/java/com/nasmusic/tv/data/model/VisualizerThemeTest.kt`（**漏掉则门禁必红**） | 7 处硬编码断言各 +1 —— ✅ **第四轮按当前源码逐行实测**（E59 已入仓；括号即测试里的行号）：`:82 entries.size` **33 → 34**；`:93 selectable.size` **30 → 31**；`:94 selectable.distinct().size` **30 → 31**；`:126 off.size` **29 → 30**；`:127 on.size` **30 → 31**；`:137 labels.distinct().size` **33 → 34**；`:145 names.distinct().size` **33 → 34**。三处 `lofiInList + highwayInList + arcadeInList` 开关补项**保持不动**。（⚠️ 第三轮写的 off **28**、on **29**、labels **32**、names **32** 是 **E59 入仓前**的旧值，照抄必红 —— 附录 G-2）|
 | ⑯ | `app/src/main/java/com/nasmusic/tv/ui/components/VisualizerStage.kt` | **补舞台接线（§7.9）**：View 型 `onFrame` 推送 + `renderCtx.songId` 同步 + 上下键 → `requestEnvSwitch()`（可选：`renderFps()` 优先 / env 标签）。⚠️ 公开分支**必须改**；本机带 E51 的构建被覆盖层遮蔽（§7.9 末）。✅ 第四轮实测插入点：`photoWall?.onFrame(frame())` 在 **:303**、`key(active) {` 在 **:611**、`Key.DirectionUp` / `Key.DirectionDown` 在 **:469** / **:484**（§7.9 已按裁决 ⑦ 扩为 **4 处**） |
-| ⑰ | `app/src/test/java/.../QingchengAssetDiffGateTest.kt`（**新增，第五轮**） | 断言 `assets/qingcheng/` 相对 `docs/mountain-climb/` 的差异 ⊆ **§7.1 的 10 处 + 3 个新增文件 + 7 个排除项**（`src/app/quality.js` 于 2026-12-22 加入 `ALLOWED_MODIFIED`）；并断言 `docs/mountain-climb/` 未被改动（裁决 ⑬ 的冻结契约）。⛔ 取代第四轮 G-9 的"逐字节一致"建议（那条已作废） |
+| ⑰ | `app/src/test/java/.../QingchengAssetDiffGateTest.kt`（**新增，第五轮**） | 断言 `assets/qingcheng/` 相对 `docs/archive/mountain-climb/` 的差异 ⊆ **§7.1 的 10 处 + 3 个新增文件 + 7 个排除项**（`src/app/quality.js` 于 2026-12-22 加入 `ALLOWED_MODIFIED`）；并断言 `docs/archive/mountain-climb/` 未被改动（裁决 ⑬ 的冻结契约）。⛔ 取代第四轮 G-9 的"逐字节一致"建议（那条已作废） |
 | ⑱ | `app/src/test/java/com/nasmusic/tv/visualizer/VisualizerStageThemeAgnosticGateTest.kt`（**第五轮新增，漏则必红**） | 把 `QINGCHENG_TRAIL` 加进 `ALLOWED_THEME_CONSTANTS`（`:46-54`）并登记理由 —— §7.9 的 ③④ 要在舞台源码里写这个常量，而该门禁要求"舞台里的主题常量 ⊆ 白名单"；测试树不被覆盖层遮蔽 ⇒ **两分支共用同一份**，要同步。详见 §7.9-⓪ |
 
 > **落地补充（2026-12-21，全量单测与无覆盖层编译发现的 4 处漏项，方案未列）**：
@@ -550,7 +550,7 @@ app/src/main/assets/qingcheng/     ← 运行时真身（可改造，§7.1）
 │   └── platform/host.js  effects/spectrum.js  （新增）
 │   └── styles/showcase.css                    （新增）
 
-docs/mountain-climb/               ← ⛔ 冻结对照基准（裁决 ⑬，git 已跟踪，一个文件都不动）
+docs/archive/mountain-climb/               ← ⛔ 冻结对照基准（裁决 ⑬，git 已跟踪，一个文件都不动）
 ```
 
 - ⛔ **不要**带 `_source/`（含 B 站壳页与原始入口，纯参考物）与 `README.md` 进 assets。
@@ -598,9 +598,9 @@ docs/mountain-climb/               ← ⛔ 冻结对照基准（裁决 ⑬，git
 ### 7.5 展演形态：APK 里的唯一形态（裁决 ④⑪⑫ 重写）
 
 ⛔ **不再有"两种形态"**。原方案的 `?showcase=1` + `showcase.js` + `window.TrailShowcase` 判定链**整体作废**：
-APK 内的页面**天生就是展演形态**（裁决 ⑪「apk 中不要玩具模式」），玩具形态只存在于冻结副本 `docs/mountain-climb/`（裁决 ⑬）。
+APK 内的页面**天生就是展演形态**（裁决 ⑪「apk 中不要玩具模式」），玩具形态只存在于冻结副本 `docs/archive/mountain-climb/`（裁决 ⑬）。
 
-| | 冻结副本（`docs/mountain-climb/`，仅对照） | APK 内（`assets/qingcheng/`） |
+| | 冻结副本（`docs/archive/mountain-climb/`，仅对照） | APK 内（`assets/qingcheng/`） |
 |---|---|---|
 | 用途 | 人工比对观感、回归参照 | 实际运行 |
 | 巡航 | 手动点「自动游览」 | **首帧后无条件 `startTour()`** |
@@ -674,10 +674,10 @@ E60 **不覆写 `furniture`**。页面不再画左下角「拾景」，两者不
 > | `weather.js` 的 `cycle()` | ⛔ 不需要，只抽 `set()` / `label()`（§7.1-④） |
 > | `sendAudio` 的 16 段 `bars` 聚合 | ⛔ **删除**（§4.1 已瘦身） |
 > | 音频「整段删除」 | ✅ 保留，但落实方式改为**打包排除 + `runtime.js:25` 一行守卫**（§8.2） |
-> | 所有"改 `docs/mountain-climb/`"的路径 | ⚠️ 一律改成改 `app/src/main/assets/qingcheng/`（裁决 ⑬） |
+> | 所有"改 `docs/archive/mountain-climb/`"的路径 | ⚠️ 一律改成改 `app/src/main/assets/qingcheng/`（裁决 ⑬） |
 
 
-> 行号基于当前 `docs/mountain-climb/` 副本。改完**先双击 `index.html` 自测**（§9 A1–A3）再接宿主，
+> 行号基于当前 `docs/archive/mountain-climb/` 副本。改完**先双击 `index.html` 自测**（§9 A1–A3）再接宿主，
 > 页面坏着去调宿主，排查成本翻倍。
 
 #### `src/platform/toy.js:14` —— 虚拟资产域也要跳过 B 站 SDK
@@ -810,7 +810,7 @@ const spectrum=N.spectrum(ctx);
 **1. 删文件**
 
 ```bash
-cd docs/mountain-climb
+cd docs/archive/mountain-climb
 rm -rf src/audio assets/footsteps.js
 ```
 `src/audio/` 6 个（`sound` / `mixer` / `forest` / `stride` / `instruments` / `score`）+ `assets/footsteps.js`（base64 脚步录音）。
@@ -852,7 +852,7 @@ ctx.audio={update(){},drop(){},chime(){},dispose(){}};
 
 **5. 玩具模式会变静音（已知代价）**
 
-`docs/mountain-climb/` 与打包副本是**同一份**，删了就没有声音 —— 双击直开是"静音漫步"。
+`docs/archive/mountain-climb/` 与打包副本是**同一份**，删了就没有声音 —— 双击直开是"静音漫步"。
 要听声音只能从源站重抓：
 `https://www.bilibilitoy.com/toy/mountain_climb/64537919239168-v101783/src/audio/…`。
 
@@ -1008,7 +1008,7 @@ if(window.TrailShowcase)prefs.quality='high';   // ⛔ 只改 quality，别动 m
 #### ⑪ 页面侧完工自检  —— ⚠️ 第五轮判据见 §11.1
 
 ```bash
-cd docs/mountain-climb
+cd docs/archive/mountain-climb
 # ⚠️ node --check 只检查第一个文件，其余当参数忽略 ⇒ 必须逐个查
 for f in src/app/showcase.js src/platform/host.js src/effects/spectrum.js \
   src/effects/runtime.js src/player/walker.js src/app/walk.js; do node --check "$f" || exit 1; done
@@ -1026,7 +1026,7 @@ for f in src/app/showcase.js src/platform/host.js src/effects/spectrum.js \
 ```kotlin
     /**
      * E60「雨后青城山」：B 站 Toy 山路的 WebView 移植（频谱驱动巡航 + 切歌换天气）。
-     * 方案：`docs/e60-qingcheng-trail-plan.md`
+     * 方案：`docs/archive/e60-qingcheng-trail-plan.md`
      *
      * ⛔ 电视端不可用：WebView = Chrome 39 解析不了 `?.`/`??`，且被 Compose 承载时只画首帧
      * （`docs/technical-overview.md` §10.215）—— 与 E41/E54 同病，按所有者 2026-12-18 裁决
@@ -1428,14 +1428,14 @@ internal class QingchengTrailRenderer(context: Context) : VisualizerRenderer {
 
 ### 7.8 资源打包（第五轮按裁决 ⑬ 反转流程）
 
-⛔ **顺序反过来了**：第四轮是"先改 `docs/mountain-climb/`，再拷进 assets"；第五轮是
+⛔ **顺序反过来了**：第四轮是"先改 `docs/archive/mountain-climb/`，再拷进 assets"；第五轮是
 **"先原样拷贝 → 冻结副本 → 只在 assets 那份上改"**。这样副本永远是原始对照物，diff 就是改造清单。
 
 ```bash
 # ① 原样拷贝（先建目录；_source 与 README 不进包）
 mkdir -p app/src/main/assets/qingcheng
 rsync -a --exclude '_source' --exclude 'README.md' \
-  docs/mountain-climb/ app/src/main/assets/qingcheng/
+  docs/archive/mountain-climb/ app/src/main/assets/qingcheng/
 # 或 Windows 原生：
 # robocopy docs\mountain-climb app\src\main\assets\qingcheng /E /XD _source /XF README.md
 
@@ -1443,14 +1443,14 @@ rsync -a --exclude '_source' --exclude 'README.md' \
 cd app/src/main/assets/qingcheng && rm -rf src/audio assets/footsteps.js
 
 # ③ 此后所有页面改动（§7.1 的 9 处）只落在 app/src/main/assets/qingcheng/
-#    docs/mountain-climb/ 从此只读；若有人改了它 ⇒ 视为对照基准被污染，需回滚
+#    docs/archive/mountain-climb/ 从此只读；若有人改了它 ⇒ 视为对照基准被污染，需回滚
 ```
 
 打包后校验：
 
 | 检查 | 期望（第五轮实测口径） |
 |---|---|
-| 文件数 | **96**：副本 `docs/mountain-climb/` 共 103 个文件 ⇒ 排除 `_source/`(2) + `README.md`(1) = 100，再排除音源 7 = 93，加新增 3（host.js / spectrum.js / showcase.css）= **96** |
+| 文件数 | **96**：副本 `docs/archive/mountain-climb/` 共 103 个文件 ⇒ 排除 `_source/`(2) + `README.md`(1) = 100，再排除音源 7 = 93，加新增 3（host.js / spectrum.js / showcase.css）= **96** |
 | 原始体积 | **93 个拷贝件 2,278,767 B（2.17 MB）** + 新增 3 文件 ≈ 5 KB（§8.5） |
 | 入口路径 | `qingcheng/index.html`（⛔ 无 `?showcase=1`，裁决 ⑪） |
 | 不含 | `_source/`、`README.md`、`src/audio/**`、`assets/footsteps.js` |
@@ -1458,8 +1458,8 @@ cd app/src/main/assets/qingcheng && rm -rf src/audio assets/footsteps.js
 
 ```bash
 # 差异清单（人读）：副本 vs APK 那份
-diff -rq docs/mountain-climb app/src/main/assets/qingcheng \
-  | grep -v '^Only in docs/mountain-climb: \(_source\|README.md\)$'
+diff -rq docs/archive/mountain-climb app/src/main/assets/qingcheng \
+  | grep -v '^Only in docs/archive/mountain-climb: \(_source\|README.md\)$'
 ```
 
 ⛔ `loadUrl` 拼的是 `$ASSET_BASE/qingcheng/index.html` —— 少一层目录就是 404 白屏，
@@ -1740,7 +1740,7 @@ ctx.audio = N.sound ? N.sound(ctx, status) : null;
   ⛔ `shouldInterceptRequest` 对缺失路径返回 **200 + 空 body**（不是 null），所以"模块没加载"表现为
   **静默无定义**而非 404 报错 —— 这正是上面那条守卫存在的理由：没有它，故障是白屏而不是可读的错误。
 - **省下**：83,078 B 原始 / zlib **48,946 B** 进 APK（≈ 压缩总量 6.2%，§8.5）；其中 61,637 B 是那段脚步录音。
-- ⭐ **第五轮反而多了一个好处**（裁决 ⑬ 的副产品）：`docs/mountain-climb/` 冻结 ⇒ **音源在副本里完好保留**，
+- ⭐ **第五轮反而多了一个好处**（裁决 ⑬ 的副产品）：`docs/archive/mountain-climb/` 冻结 ⇒ **音源在副本里完好保留**，
   对照时双击副本仍能听到原版脚步与配乐。⛔ 第四轮那条"代价：副本双击变静音"**已不成立**，特此订正。
 - 零 `AudioContext`：APK 内页面不建音频节点、不占音频焦点、不与 ExoPlayer 抢设备（App 负责放音乐）。
   双保险：`WebView.setVolume(0f)` 可作为 §10 的降级开关（非 v1 必需，守卫到位后用不到）。
@@ -1826,7 +1826,7 @@ ctx.audio = N.sound ? N.sound(ctx, status) : null;
 | # | 用例 | 通过条件 |
 |---|---|---|
 | **对照基准**（裁决 ⑫⑬：以下 A1–A3 是**冻结副本**的行为基准，不是 APK 验收项） | | |
-| A1 | 双击 `docs/mountain-climb/index.html`（断网） | 3 s 内出画；不跳转；无外部请求 —— 作为"APK 观感应当一致"的参照 |
+| A1 | 双击 `docs/archive/mountain-climb/index.html`（断网） | 3 s 内出画；不跳转；无外部请求 —— 作为"APK 观感应当一致"的参照 |
 | A2 | 副本：切 4 档天气 | 每档 4.5 s 内完成，无闪断 |
 | A3 | 副本：自动游览 | 走到 260 **停下**（原型行为，README:81 同口径）⇒ 与 A12 的"循环"是**本效果新增**，别误当原型自带 |
 | **APK 内** | | |
@@ -1870,7 +1870,7 @@ ctx.audio = N.sound ? N.sound(ctx, status) : null;
 
 | 里程碑 | 内容 | 完成判据（DoD） | 验收 |
 |---|---|---|---|
-| **M0 资源** | 原样拷贝 → 排除音源 7 项 → **冻结副本**（§7.8 三步） | `assets/qingcheng/` = **93 文件 / 2,278,767 B**；`docs/mountain-climb/` 仍 103 文件未动（`git status` 干净） | — |
+| **M0 资源** | 原样拷贝 → 排除音源 7 项 → **冻结副本**（§7.8 三步） | `assets/qingcheng/` = **93 文件 / 2,278,767 B**；`docs/archive/mountain-climb/` 仍 103 文件未动（`git status` 干净） | — |
 | **M1 页面** | §7.1 的 9 处，全在 `assets/qingcheng/`（toy / host / spectrum / weather / runtime / walker 一行 / walk / ui-weather / index.html+css） | `node --check` 全过；⛔ 不再有 `showcase.js`、`fade`、`mod` 参数；循环靠 `startTour()`；守卫防 `N.sound` 崩 | A1 A2 A3 A10 A12 A16 |
 | **M2 宿主骨架** | ⑨–⑬（enum / strings / **⑪ 两份工厂** / renderer / assets）、**⑯（舞台接线 §7.9-①②③）**、⑮（单测计数）、⑰（差异清单断言） | 效果出现在 **ULTRA 档**（裁决 ⑥）；进效果 4 s 出画；`Qingcheng.fps()` 非零；`testDebugUnitTest` 全绿 | A4 A11 A15 |
 | **M3 联动** | `songId`→天气、上下键、频谱→**雨丝/涟漪/风摆**（⛔ 不是巡航）、**§7.9-④ 天气标签 + `renderFps()` 必做**（裁决 ⑦） | 切歌必换天气且**右下角有中文标签**；徽章显示页面自报帧率；雨丝/涟漪随频谱变化而**步速恒定**；手动与自动共游标 | A5 A6 A7 A8 A14 |
@@ -1879,13 +1879,13 @@ ctx.audio = N.sound ? N.sound(ctx, status) : null;
 验证命令：
 
 ```bash
-# M1（注意目录是 assets，不是 docs/mountain-climb！裁决 ⑬）
+# M1（注意目录是 assets，不是 docs/archive/mountain-climb！裁决 ⑬）
 cd app/src/main/assets/qingcheng
 for f in src/platform/host.js src/effects/spectrum.js src/player/walker.js src/effects/runtime.js; do
   node --check "$f" || exit 1
 done
 # 副本必须保持未被改动（应为空输出）
-git status --porcelain docs/mountain-climb
+git status --porcelain docs/archive/mountain-climb
 
 # M2/M3/M4
 ./gradlew.bat assembleDebug testDebugUnitTest lintDebug --no-daemon \
@@ -1976,11 +1976,11 @@ adb -s 192.168.0.114:5555 logcat -s Qingcheng:* AndroidRuntime:E chromium:*
 |---|---|---|
 | 只撤效果入口 | 删枚举项 + **两份** factory 分支（main + `app/src/e51-overlay/ovl/…`）+ 中英 strings + 名册行 + ⑮ 计数还原 | 用户看不到 E60，资源仍占 0.76 MB |
 | 撤资源 | 删 `app/src/main/assets/qingcheng/` | APK 减 ≈0.76 MB |
-| 撤页面改造 | `git checkout docs/mountain-climb/src/...` | 只影响离线副本，不影响已发版 |
+| 撤页面改造 | `git checkout docs/archive/mountain-climb/src/...` | 只影响离线副本，不影响已发版 |
 | 全撤 | 上面三条 + 撤文档 + 删 `visualizer/qingcheng/` | 回到 E60 之前 |
 | 撤文档 | 还原 `docs/visualizer-effects-list.md` / `docs/technical-overview.md` / 本方案，**并覆盖到 `feat/e51-private`** | 漏同步 ⇒ 本机 `DocParityGateTest` 判红 |
 
-⛔ 回滚**不要**动 `docs/mountain-climb/` 的其余文件：它是独立副本，App 只是拷贝了一份。
+⛔ 回滚**不要**动 `docs/archive/mountain-climb/` 的其余文件：它是独立副本，App 只是拷贝了一份。
 
 ---
 
@@ -2234,7 +2234,7 @@ class WeatherCursorTest {
 ## 附录 G：第四轮审阅记录（2026-12-21）
 
 第四轮按「**当前工作树的副本 + 当前 `main` 源码（`31e47b1`）+ 当前覆盖层文件**」三方重核 ——
-第三轮之后副本在 12-21 又被改过（`0ffdb2d` 才把 `docs/mountain-climb/` 整体入仓），
+第三轮之后副本在 12-21 又被改过（`0ffdb2d` 才把 `docs/archive/mountain-climb/` 整体入仓），
 且扁平化改版（`082e2be`）重生成过覆盖层，所以这一轮主要抓**数字与行号的时效性**、以及**漏掉的第二处文件**。
 本轮改了 14 处。
 
@@ -2244,12 +2244,12 @@ class WeatherCursorTest {
 | 2 | 🔴 | **§7.2-⑮ 的 7 项基线有 4 项是 E59 入仓前的旧值**。实测 `VisualizerThemeTest.kt`：`:82 = 33`✓ / `:93 = 30`✓ / `:94 = 30`✓ / `:126 off = 29`（原写 28）/ `:127 on = 30`（原写 29）/ `:137 labels = 33`（原写 32）/ `:145 names = 33`（原写 32）⇒ 照抄这四项会**改错常量、门禁必红** | ⑮ 逐项给出「源码行号 + 实测现值 → 目标值」；附录 F 的历史数字按惯例不改写 |
 | 3 | 🔴 | **§7.2-⑭ 的名册口径已过期**：实测 `docs/visualizer-effects-list.md` 已是 `共 33 个效果`、BASIC 9 / **ADV 21** / ULTRA 3，**E58（`:53`）/ E59（`:54`）两行都在**（第三轮写「只到 31 套、缺 E58/E59 两行、ADV 19→21」已不成立）；且 E60 选的是 **ULTRA**，不该动 ADV | ⑭ 重写：只给 ULTRA 段加一行，`33 → 34`、ULTRA `3 → 4`、BASIC/ADV 不动、恒在 `30 → 31`；并列出该文件自身的旧注矛盾（`:59` 29 套 vs `:64` 31 套、`:60` ADV 19 vs `:11/30` ADV 21）一并修 |
 | 4 | 🟠 | **全流程缺 docs 两分支一致性这一步**。`scripts/check_doc_parity.py` 逐字节比对 `main` ↔ `feat/e51-private` 的整个 `docs/` 树（实测当前 ✅ 零差异，白名单只有 7 项 E51/E52 上游衍生件），而本方案、`visualizer-effects-list.md`、`technical-overview.md` 全在 `docs/` 下 ⇒ 只在 main 改就会**本机判红**（`DocParityGateTest`） | M4 内容加「文档同步私有分支过 parity」、DoD 加「`check_doc_parity.py` 绿」、§11 验证命令补两条脚本、§13 新增「撤文档」一行 |
-| 5 | 🟠 | **两份副本无一致性门禁**：§7.8 用 rsync 把 `docs/mountain-climb/` 拷成 `app/src/main/assets/qingcheng/`，而附录 A-1/A-2 的页面代码 M1 后还会继续在副本里改 ⇒ 真机调试很容易只改一边，形成静默漂移（E59 为此留了「原型 HTML 与 assets 逐字节一致」的单测先例） | §7.8 末尾加「两份副本会漂移」注与门禁建议；M0 DoD 加「与副本逐字节一致」 |
+| 5 | 🟠 | **两份副本无一致性门禁**：§7.8 用 rsync 把 `docs/archive/mountain-climb/` 拷成 `app/src/main/assets/qingcheng/`，而附录 A-1/A-2 的页面代码 M1 后还会继续在副本里改 ⇒ 真机调试很容易只改一边，形成静默漂移（E59 为此留了「原型 HTML 与 assets 逐字节一致」的单测先例） | §7.8 末尾加「两份副本会漂移」注与门禁建议；M0 DoD 加「与副本逐字节一致」 |
 | 6 | 🟡 | §7.4 写「**两处**必须偏离 E54」，但 §10.5 代码块（`:1069`）多写了一行 `mediaPlaybackRequiresUserGesture = false` —— 实测 E54 / E41（`WorldGlobeRenderer`）/ E59（`ForestCabinWebView`）**都没有**这条，且 M1 已删光页面音源 ⇒ 无必要，且与本表自相矛盾 | §7.4 加 ⚠️ 注：建议删该行，否则偏离表要记成三处 |
 | 7 | 🟡 | §7.4 DOM Storage 的理由是「关掉后**写入抛异常**」—— 实测副本 10+ 处 `localStorage`（`quality.js:54/63`、`entry.js:13/69`、`effects-settings.js:40/81`、`fps-display.js:54/60`、`trail-journal.js:201/237`）**全部包在 `try/catch` 里** ⇒ 不会抛给上层、不会白屏；真实代价是画质档 / 竖屏偏好 / 拾景进度每次复位 | 该行按实测改写（结论不变，理由修正），并把 key 位置 `:25`、`entry.js:6` 补进去 |
 | 8 | 🟡 | **体积数字整体过期一轮**（副本 12-21 又改过）：实测 100 文件 **2,361,845 B**、音频 7 项 **83,078 B**、去音频 **2,278,767 B**、逐文件 deflate **784,250 B**、zipfile 实打包 **795,766 B**、`trail-lettering.js` **1,019,242 / 403,967**。且第三轮的「音频 83,269 B（footsteps 61,637 B）」与另 6 个 JS 实测 21,441 B **不自洽**（61,637 + 21,441 = 83,078）。§8.4 的「2.20 MB」还与 §8.5 的「2.18 MB」互斥（附录 E-9 只修了附录 D 那行） | §2.2 / §7.8 / §8.2 / §8.4 / §8.5 / M0 六处按实测更新，并注明测量时间与差异来源；`three.min.js 747,318 / 185,367`、`post-processing 45,380 / 14,211` 两行新旧一致，未动 |
 | 9 | 🟢 | 引用行号漂移（结论不变）：main 舞台 `photoWall?.onFrame(frame())` 实测 **:303**（原写 298-302）、`fpsMeter.onFrame` **:292**（原写 290）、View 分支 `key(active) {` 在 **:611**、`Key.DirectionUp/Down` 在 **:469 / :484**；覆盖层舞台被扁平化重生成后整体 +2：`:366-370`→**:372**、`:561,584,649`→**:563,586,651**、`:249,341-346,1065`→**:251,346-348,1066**、`:320-322`→**:315-324**、`:727-729`→**:727-730** | §7.9 与 §2.2 就地订正；附录 F 的历史记录保留原值 |
-| 10 | 🟡 | **副本 README 会被 M1 改成过期文档**：`docs/mountain-climb/README.md:81` 现在明写「自动游览走到终点**会停下，不会循环**，这是原版行为」，而 §5.6 / §11.1 第 3 条要把它改成**淡出 → 回起点 → 淡入、连圈**（玩具模式与展演模式同一条代码路径）；`:46` 起的「本副本的改造 = 3 个文件」与 `:93` 的「99/99 一致、改造后仅 2 个 JS 不同」也会随 §7.1 的 8 处改动全部失效 | M1 行的 DoD 加「同步 README」；落地时把改造清单从 3 条续写到实际条数 |
+| 10 | 🟡 | **副本 README 会被 M1 改成过期文档**：`docs/archive/mountain-climb/README.md:81` 现在明写「自动游览走到终点**会停下，不会循环**，这是原版行为」，而 §5.6 / §11.1 第 3 条要把它改成**淡出 → 回起点 → 淡入、连圈**（玩具模式与展演模式同一条代码路径）；`:46` 起的「本副本的改造 = 3 个文件」与 `:93` 的「99/99 一致、改造后仅 2 个 JS 不同」也会随 §7.1 的 8 处改动全部失效 | M1 行的 DoD 加「同步 README」；落地时把改造清单从 3 条续写到实际条数 |
 
 ### 第四轮复核通过（**原样可落地，不用再改**）
 
@@ -2289,7 +2289,7 @@ class WeatherCursorTest {
 | 5 | 到头无感循环，不需要淡入淡出，按原型来 | ⑩ | §5.6 重写为**一行** | `if(station>=260)stopTour()` → `startTour()`（`startTour` 已含 `place(0)`+归零，`walker.js:133-140`）。整块作废：`#trail-fade`、`walk.css` 追加、`wrap`/`fade`/`stepWrap`、`rewind()`。**并订正一个事实**：原型本身不循环（`walker.js:82/147`、副本 `README.md:81`）⇒ 循环是新增行为 |
 | 6 | APK 中不要玩具模式 | ⑪ | §7.5 重写为"唯一形态" | 废止 `?showcase=1` + `showcase.js` + `window.TrailShowcase` 判定链；改 `styles/showcase.css`（无 body class 前缀）+ `walk.js` 无条件 `startTour()` |
 | 7 | APK 代码中不需要浏览器直开 | ⑫ | §1.2、§5.5、§6.4、§4.2/§4.3、§11.1 | 废止页面方向键兜底、`cycleWeather()`、`state()`；⛔ M1 自测**不再**用双击 `index.html`（改为 App 内或 localhost 静态服务） |
-| 8 | 不需要修改现有 html 原型，只作对照 | ⑬ | 顶部裁决、§7.1 表头、§7.3、§7.8 流程反转 | ⭐ **改造落点从 `docs/mountain-climb/` 迁到 `app/src/main/assets/qingcheng/`**；打包顺序改为"原样拷贝 → 排除音源 → 只改 assets 那份"。⇒ 附录 G-9 提的"两副本逐字节一致断言"**作废**，改为 §7.2-⑰ 的**差异清单断言** |
+| 8 | 不需要修改现有 html 原型，只作对照 | ⑬ | 顶部裁决、§7.1 表头、§7.3、§7.8 流程反转 | ⭐ **改造落点从 `docs/archive/mountain-climb/` 迁到 `app/src/main/assets/qingcheng/`**；打包顺序改为"原样拷贝 → 排除音源 → 只改 assets 那份"。⇒ 附录 G-9 提的"两副本逐字节一致断言"**作废**，改为 §7.2-⑰ 的**差异清单断言** |
 
 ### 本轮新发现（三个此前未记录的坑）
 
@@ -2303,7 +2303,7 @@ class WeatherCursorTest {
 
 | 项 | 第四轮 | **第五轮** |
 |---|---|---|
-| 页面侧改动落点 | `docs/mountain-climb/`（8 处） | `app/src/main/assets/qingcheng/`（9 处），副本**冻结** |
+| 页面侧改动落点 | `docs/archive/mountain-climb/`（8 处） | `app/src/main/assets/qingcheng/`（9 处），副本**冻结** |
 | 频谱消费方 | 巡航步速 + 俯仰（v1）＋ 场景（M4） | **只有**雨丝 / 涟漪 / 风摆 |
 | `setAudio` 契约 | 16 浮点 + 8 标量（含 `bars`） | **4 个 EMA 标量 + `seq`**（≈90 B/包） |
 | 到头循环 | 0.45 s 淡出 → `rewind()` → 0.45 s 淡入 | `startTour()` **一行**，无遮罩 |
@@ -2370,7 +2370,7 @@ E60 只有一个档名，所以对齐 **E52 的单行 `EnvLabelBadge`**；"与 E
 | `src/app/walk.js` | `antialias:false`；按档位经 `post.getSettings()/setSettings()` 开关 Bloom；启动打印 `Qingcheng gpu=…` 与换档 `Qingcheng profile=… mode=… buffer=WxH` |
 | `QingchengAssetDiffGateTest.kt` | `ALLOWED_MODIFIED` 加 `src/app/quality.js` |
 
-**未改**：`vendor/`、`config/process.json`、`stream.js`、`docs/mountain-climb/`（冻结）、效果注册表与交互（巡航、天气循环/手动切档、频谱增益、右下天气标签均保持）。
+**未改**：`vendor/`、`config/process.json`、`stream.js`、`docs/archive/mountain-climb/`（冻结）、效果注册表与交互（巡航、天气循环/手动切档、频谱增益、右下天气标签均保持）。
 
 **真机待观察**：手机巡航 ≥30 s 的真实帧率（`renderFps()` 徽章 / logcat `Qingcheng gpu=…`、`profile=low`）、高配机是否在平滑保持上限后自动升到 `medium`/`high`、升档失败后是否稳定回退且不再反复重试；电视与手机同款自适应，当前测试电视（Chrome 39）按裁决 ① 仍预期黑屏占位，其他可运行 E60 的电视同样按实测帧率升档；是否仍不足 30fps 需进一步降档（关闭 HDR 等）；⛔ 代理未操作设备。
 

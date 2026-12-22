@@ -1,6 +1,6 @@
-# 已移至 `docs/e60-qingcheng-trail-plan.md`
+# 已移至 `docs/archive/e60-qingcheng-trail-plan.md`
 
-《E60「雨后青城山」频谱效果开发方案》的正式位置是 **`docs/e60-qingcheng-trail-plan.md`**。
+《E60「雨后青城山」频谱效果开发方案》的正式位置是 **`docs/archive/e60-qingcheng-trail-plan.md`**。
 
 本文件只是归档目录里的残留占位，**请以新路径为准**；后续修订只在那边进行。
 

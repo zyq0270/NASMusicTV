@@ -1,10 +1,10 @@
 # NASMusicTV 手机桌面小组件开发方案（2×2 / 4×2 / 4×4）
 
-> **状态**：设计定稿 + **已完成一轮全文复审（附录 G）**，**已按本方案实施落地（v2.40.5 / versionCode 245，实施记录见 `docs/technical-overview.md` §10.480）**；真机回归项见 §9.5，仍待所有者验证。
+> **状态**：设计定稿 + **已完成一轮全文复审（附录 G）**，**已按本方案实施落地（v2.40.5 / versionCode 245，实施记录见 `docs/technical-overview.md` §10.480）**；真机回归项见 §9.5。**2026-12-23 所有者定稿，本方案与配套原型归档至 `docs/archive/`。**
 > **目标版本**：**v2.40.5 / versionCode 245**（本轮为新增功能，落地**必须**升版本号；对齐方式见 §8.5；基线 v2.40.4 / 244）
 > **日期**：2026-12-22　·　**三轮同日修订**：① 风格对齐 v2.40 扁平化 FINAL-SPEC；② 补到可开发级（§4.6 图标表 / §8.5 版本号 / 附录 D・E）；③ **全文复审（订正 14 项，逐条见附录 G）**
 > **代码基线**：`main` @ `75f4fed`（v2.40.4）
-> **配套原型**：`docs/phone-widgets/index.html`（浏览器直接打开，可切换规格 / 状态 / 主题 / 品牌 / 热区）
+> **配套原型**：`docs/archive/phone-widgets/index.html`（浏览器直接打开，可切换规格 / 状态 / 主题 / 品牌 / 热区）
 > **范围**：Android **手机桌面**（`widgetCategory="home_screen"`）的标准 AppWidget（`RemoteViews`）；不含锁屏组件、负一屏专属卡片、平板专属布局、车机、电视。
 > **既有实现**：`app/src/main/java/com/nasmusic/tv/appwidget/`（现有一个 4×2 远程播放小组件）。
 
@@ -38,7 +38,7 @@
 | R2 | 先调研分析各种品牌手机系统是否有区别 | §2 品牌对照表 + 六类差异 + 统一对策 + 真机核验清单 |
 | R3 | 只做 3 种：2×2、2×4、4×4 | §5.1 规格表；需求中的「2×4」= 4 列 × 2 行横卡，本文记 4×2 |
 | R4 | 设计都支持哪些操作功能、界面如何排布 | §5.2 操作矩阵、§5.3–5.5 三种布局分区与理由 |
-| R5 | 输出界面原型与交互说明 | `docs/phone-widgets/index.html` + §6 交互说明 + §10 原型说明 |
+| R5 | 输出界面原型与交互说明 | `docs/archive/phone-widgets/index.html` + §6 交互说明 + §10 原型说明 |
 
 ### 1.2 尺寸写法裁决
 
@@ -275,7 +275,7 @@
 
 App 的播放控制 / 收藏 / 队列都是 Compose Material Icons Filled（`androidx.compose.material:material-icons-extended`，源码引用见下表）；小组件不能直接用 Compose `ImageVector`，必须用 drawable 矢量，但**路径必须逐个取自 App 在用的同一图标**，不另画、不换风格。
 
-| 动作 / 元素 | App 源码用到的图标（Compose） | 小组件 drawable（新建 `res/drawable/`） | 原型 symbol（`docs/phone-widgets/index.html`） | 尺寸 |
+| 动作 / 元素 | App 源码用到的图标（Compose） | 小组件 drawable（新建 `res/drawable/`） | 原型 symbol（`docs/archive/phone-widgets/index.html`） | 尺寸 |
 |---|---|---|---|---|
 | 播放 | `Icons.Filled.PlayArrow`（`PlayerControls.kt:339`） | `ic_widget_play.xml` | `#ic-play` | 24dp |
 | 暂停 | `Icons.Filled.Pause`（同处） | `ic_widget_pause.xml` | `#ic-pause` | 24dp |
@@ -865,7 +865,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 - [ ] `app/src/test/java/com/nasmusic/tv/appwidget/*`（扩展 + 新增 3 个门禁）
 - [ ] `app/build.gradle.kts`：`versionName "2.40.4" → "2.40.5"`、`versionCode 244 → 245` + 版本注释一行
 - [ ] `CHANGELOG.md`：顶部新增 `## [v2.40.5] - <日期>` 的 `### Added`
-- [ ] `docs/technical-overview.md` §10.N、`README.md`（如需要）、`docs/phone-widget-plan.md`（本文件状态改「已实施」时）
+- [ ] `docs/technical-overview.md` §10.N、`README.md`（如需要）、`docs/archive/phone-widget-plan.md`（本文件状态改「已实施」时）
 - [ ] 私有分支同步：`git -C ../.wt-e51-merge checkout` 同轮覆盖 docs，并跑 `python scripts/check_doc_parity.py` 到 0 差异
 
 ### 8.4 构建与验证
@@ -899,13 +899,13 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 | `versionCode` | `244` | **`245`** |
 | `versionName` | `"2.40.4"` | **`"2.40.5"`** |
 
-- `app/build.gradle.kts` 的版本注释块追加一行：`// ⭐ v2.40.5：手机桌面小组件三规格（2×2 / 4×2 / 4×4，方案 docs/phone-widget-plan.md）。`
+- `app/build.gradle.kts` 的版本注释块追加一行：`// ⭐ v2.40.5：手机桌面小组件三规格（2×2 / 4×2 / 4×4，方案 docs/archive/phone-widget-plan.md）。`
 - `CHANGELOG.md` 在顶部新增一节 `## [v2.40.5] - <实施日期>`，`### Added` 写一条「新增手机桌面小组件（2×2 / 4×2 / 4×4）：…」；只写做了什么，不写根因 / 行号（按 AGENTS.md 的 CHANGELOG 口径），不动历史版本节；**不写「版本号变更」行**。
 - `README.md`：若确实属于用户可见功能，在功能列表加一行（仅用户语言）。
 - `docs/technical-overview.md` §10.N：记实施事实（文件、验证结果、未验证项），验证前不写「已验证」。
 - **收口判断**：落地提交里 `versionName` / `versionCode` 与小组件代码同一次提交；若只有代码没升号，视为未完成。本方案文档轮次本身不改 `app/build.gradle.kts`（原型顶栏已标「目标版本 v2.40.5」）。
-- **文档收口**：`docs/phone-widget-plan.md` 头部状态从「未实施」改为「已实施（日期 / 版本 / commit）」；`docs/phone-widgets/index.html` 保留为原始交互原型（后续交互改了同步改原型）。
-- **docs 两分支**：本文件与 `docs/phone-widgets/` 在 `main` 与 `feat/e51-private` 必须逐字节一致，落完跑：
+- **文档收口**：`docs/archive/phone-widget-plan.md` 头部状态从「未实施」改为「已实施（日期 / 版本 / commit）」；`docs/archive/phone-widgets/index.html` 保留为原始交互原型（后续交互改了同步改原型）。
+- **docs 两分支**：本文件与 `docs/archive/phone-widgets/` 在 `main` 与 `feat/e51-private` 必须逐字节一致，落完跑：
   ```bash
   python scripts/check_doc_parity.py   # 期望退出码 0
   ```
@@ -977,7 +977,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 
 ---
 
-## 十、原型说明（`docs/phone-widgets/index.html`）
+## 十、原型说明（`docs/archive/phone-widgets/index.html`）
 
 - **怎么打开**：浏览器直接双击 / `file://` 打开，纯静态单文件，无外链、无 CDN、无字体/图片外部资源。
 - **能做什么**：
@@ -1054,7 +1054,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 
 ## 附录 C · 文档维护
 
-- 本文件与 `docs/phone-widgets/index.html` 配对（方案 ↔ 原型）；改动交互或布局时必须同步改两处，改完跑 `python scripts/check_doc_parity.py` 到 0 差异（私有分支同轮覆盖）。
+- 本文件与 `docs/archive/phone-widgets/index.html` 配对（方案 ↔ 原型）；改动交互或布局时必须同步改两处，改完跑 `python scripts/check_doc_parity.py` 到 0 差异（私有分支同轮覆盖）。
 - 实施完成后把本文件的状态行从「设计定稿，未实施」改为「已实施（日期 / 版本 / commit）」，并把 §9.5 的待验证项逐条填入观察结果；没验证的保持「待真机验证」，不写成「通过」。
 - 新增/删除操作时同步更新 §5.2 操作矩阵、§6.1 动作表、§6.2 热区表、原型里的操作矩阵与按钮。
 

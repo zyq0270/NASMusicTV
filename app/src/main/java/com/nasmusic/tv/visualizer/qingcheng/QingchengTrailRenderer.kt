@@ -35,7 +35,7 @@ import com.nasmusic.tv.visualizer.VisualizerRenderer
 /**
  * E60「雨后青城山」渲染器 —— B 站 Toy 山路的 WebView 移植（频谱驱动巡航 + 切歌换天气）。
  *
- * 方案：`docs/e60-qingcheng-trail-plan.md`（第五轮）。
+ * 方案：`docs/archive/e60-qingcheng-trail-plan.md`（第五轮）。
  *
  * 与 E41/E54 同模式：虚拟资产域 `appassets.androidplatform.net` + 100 ms 音频桥。
  * 页面与资产全部在 `assets/qingcheng/` 下，经 `shouldInterceptRequest` 流式提供。
