@@ -66,14 +66,16 @@
 
 | 首页 | 播放页 |
 |:---:|:---:|
-| <img src="docs/snapshot/01-dashboard.jpg" width="440" alt="首页"><br>**首页**：当前播放 / 最近播放 / 实时天气 / 频谱预览 | <img src="docs/snapshot/02-player.jpg" width="440" alt="播放页"><br>**播放页**：封面 + 歌词 + 可视化 + 歌曲详情 |
-| <img src="docs/snapshot/03-karaoke.jpg" width="440" alt="逐字卡拉OK歌词"><br>**逐字卡拉 OK 歌词** | <img src="docs/snapshot/04-mtv.jpg" width="440" alt="MTV音乐视频"><br>**MTV 全屏音乐视频** |
-| <img src="docs/snapshot/05-visualizer.jpg" width="440" alt="全屏可视化"><br>**全屏可视化**：26+ 套特效 | <img src="docs/snapshot/06-library.jpg" width="440" alt="曲库"><br>**曲库**：专辑 / 艺术家 / 歌曲 / 流派 / 年代 |
-| <img src="docs/snapshot/07-discover.jpg" width="440" alt="发现页"><br>**发现页**：六维度筛选 | <img src="docs/snapshot/08-search.jpg" width="440" alt="搜索"><br>**搜索**：拼音首字母 + 子串匹配 |
-| <img src="docs/snapshot/09-weather-radio.jpg" width="440" alt="天气电台"><br>**天气电台**：按实时天气匹配心情电台 | <img src="docs/snapshot/10-detail.jpg" width="440" alt="专辑详情"><br>**专辑详情** |
-| <img src="docs/snapshot/11-queue.jpg" width="440" alt="播放队列"><br>**播放队列**：增删改与排序 | <img src="docs/snapshot/12-mine.jpg" width="440" alt="我的"><br>**我的**：收藏 / 最近播放 / 本地歌单 |
-| <img src="docs/snapshot/13-settings.jpg" width="440" alt="设置"><br>**设置**：主题 / 均衡器 / 歌词缩放 / 各音乐源端点 | <img src="docs/snapshot/14-connection.jpg" width="440" alt="连接页"><br>**连接页**：五种 NAS 后端 |
-| <img src="docs/snapshot/15-about.jpg" width="440" alt="关于"><br>**关于**：后端类型 + API 版本 + 连接状态 | <img src="docs/snapshot/16-remote.jpg" width="220" alt="手机遥控"><br>**手机遥控**：K 歌 / MTV 全屏页扫码，手机查看队列、搜索加歌 |
+| <img src="docs/snapshot/01-dashboard.jpg" width="440" alt="首页"><br>**首页**：当前播放 / 实时天气 / 最近播放 / 内容网格 | <img src="docs/snapshot/02-player.jpg" width="440" alt="播放页"><br>**播放页**：封面 + 逐字歌词 + 播放控制 |
+| <img src="docs/snapshot/03-karaoke.jpg" width="440" alt="逐字卡拉OK歌词"><br>**逐字卡拉 OK 歌词**：当前字高亮 + 调 / 速控制 | <img src="docs/snapshot/04-mtv.jpg" width="440" alt="MTV音乐视频"><br>**MTV 全屏音乐视频** |
+| <img src="docs/snapshot/05-visualizer.jpg" width="440" alt="全屏可视化"><br>**全屏可视化**：26+ 套特效 | <img src="docs/snapshot/05-photo-wall.jpg" width="440" alt="照片墙可视化"><br>**照片墙可视化**：全屏照片轮播，70 种转场切换 |
+| <img src="docs/snapshot/06-library.jpg" width="440" alt="曲库"><br>**曲库**：专辑 / 艺术家 / 歌曲 / 发现 / 电台 | <img src="docs/snapshot/07-discover.jpg" width="440" alt="发现页"><br>**发现页**：风格 / 主题筛选 |
+| <img src="docs/snapshot/08-search.jpg" width="440" alt="搜索"><br>**搜索**：拼音首字母 + 子串匹配，多源筛选 | <img src="docs/snapshot/09-weather-radio.jpg" width="440" alt="天气电台"><br>**天气电台**：按实时天气匹配心情电台 |
+| <img src="docs/snapshot/10-detail.jpg" width="440" alt="艺术家详情"><br>**艺术家详情**：头像 + 专辑 / 歌曲列表 | <img src="docs/snapshot/11-queue.jpg" width="440" alt="播放队列"><br>**播放队列**：增删改与排序 |
+| <img src="docs/snapshot/12-mine.jpg" width="440" alt="我的"><br>**我的**：收藏 / 歌单 / 下载 | <img src="docs/snapshot/13-settings.jpg" width="440" alt="设置"><br>**设置**：分区导航 + 界面语言 / 外观主题 |
+| <img src="docs/snapshot/13-settings-effects.jpg" width="440" alt="设置 · 视觉特效"><br>**设置 · 视觉特效**：可视化画质三档 | <img src="docs/snapshot/13-settings-cache.jpg" width="440" alt="设置 · 缓存管理"><br>**设置 · 缓存管理**：占用统计与缓存策略 |
+| <img src="docs/snapshot/13-settings-network.jpg" width="440" alt="设置 · 网络高级"><br>**设置 · 网络高级**：连通性测试 / 搜索端点 | <img src="docs/snapshot/14-connection.jpg" width="440" alt="连接页"><br>**连接页**：五种 NAS 后端 |
+| <img src="docs/snapshot/15-about.jpg" width="440" alt="关于"><br>**关于**：版本 + 支持后端 + 开源协议 | <img src="docs/snapshot/16-remote.jpg" width="220" alt="手机遥控"><br>**手机遥控**：K 歌 / MTV 全屏页扫码，手机查看队列、搜索加歌 |
 
 ## 下载安装
 

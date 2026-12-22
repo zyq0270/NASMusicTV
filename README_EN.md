@@ -65,14 +65,16 @@ Product homepage: https://nasmusictv-10j3m3sd.maozi.io/
 
 | Home | Player |
 |:---:|:---:|
-| <img src="docs/snapshot/01-dashboard.jpg" width="440" alt="Home"> | <img src="docs/snapshot/02-player.jpg" width="440" alt="Player"> |
-| <img src="docs/snapshot/03-karaoke.jpg" width="440" alt="Per-character karaoke lyrics"><br>**Per-character karaoke lyrics** | <img src="docs/snapshot/04-mtv.jpg" width="440" alt="MTV music video"><br>**MTV full-screen music video** |
-| <img src="docs/snapshot/05-visualizer.jpg" width="440" alt="Full-screen visualizer"><br>**Full-screen visualizer**: 30+ effects | <img src="docs/snapshot/06-library.jpg" width="440" alt="Library"><br>**Library**: albums / artists / songs / genres / decades |
-| <img src="docs/snapshot/07-discover.jpg" width="440" alt="Discover"><br>**Discover**: six-dimension filters | <img src="docs/snapshot/08-search.jpg" width="440" alt="Search"><br>**Search**: pinyin initials + substring |
-| <img src="docs/snapshot/09-weather-radio.jpg" width="440" alt="Weather radio"><br>**Weather radio**: mood matched to real-time weather | <img src="docs/snapshot/10-detail.jpg" width="440" alt="Album detail"><br>**Album detail** |
-| <img src="docs/snapshot/11-queue.jpg" width="440" alt="Play queue"><br>**Play queue**: add / remove / reorder | <img src="docs/snapshot/12-mine.jpg" width="440" alt="Mine"><br>**Mine**: favorites / recent / local playlists |
-| <img src="docs/snapshot/13-settings.jpg" width="440" alt="Settings"><br>**Settings**: theme / equalizer / lyrics scaling / source endpoints | <img src="docs/snapshot/14-connection.jpg" width="440" alt="Connection"><br>**Connection**: five NAS backends |
-| <img src="docs/snapshot/15-about.jpg" width="440" alt="About"><br>**About**: backend type + API version + connection status | <img src="docs/snapshot/16-remote.jpg" width="220" alt="Phone remote"><br>**Phone remote**: scan the QR code on K-song / MTV pages to view the queue and add songs from your phone |
+| <img src="docs/snapshot/01-dashboard.jpg" width="440" alt="Home"><br>**Home**: now playing / live weather / recently played / content grid | <img src="docs/snapshot/02-player.jpg" width="440" alt="Player"><br>**Player**: cover + karaoke lyrics + playback controls |
+| <img src="docs/snapshot/03-karaoke.jpg" width="440" alt="Per-character karaoke lyrics"><br>**Per-character karaoke lyrics**: current character highlighted + key / speed controls | <img src="docs/snapshot/04-mtv.jpg" width="440" alt="MTV music video"><br>**MTV full-screen music video** |
+| <img src="docs/snapshot/05-visualizer.jpg" width="440" alt="Full-screen visualizer"><br>**Full-screen visualizer**: 30+ effects | <img src="docs/snapshot/05-photo-wall.jpg" width="440" alt="Photo wall visualizer"><br>**Photo wall visualizer**: full-screen photo slideshow, 70 transitions |
+| <img src="docs/snapshot/06-library.jpg" width="440" alt="Library"><br>**Library**: albums / artists / songs / discover / radio | <img src="docs/snapshot/07-discover.jpg" width="440" alt="Discover"><br>**Discover**: genre / theme filters |
+| <img src="docs/snapshot/08-search.jpg" width="440" alt="Search"><br>**Search**: pinyin initials + substring, multi-source filter | <img src="docs/snapshot/09-weather-radio.jpg" width="440" alt="Weather radio"><br>**Weather radio**: mood matched to real-time weather |
+| <img src="docs/snapshot/10-detail.jpg" width="440" alt="Artist detail"><br>**Artist detail**: portrait + albums / songs list | <img src="docs/snapshot/11-queue.jpg" width="440" alt="Play queue"><br>**Play queue**: add / remove / reorder |
+| <img src="docs/snapshot/12-mine.jpg" width="440" alt="Mine"><br>**Mine**: favorites / playlists / downloads | <img src="docs/snapshot/13-settings.jpg" width="440" alt="Settings"><br>**Settings**: section nav + language / appearance theme |
+| <img src="docs/snapshot/13-settings-effects.jpg" width="440" alt="Settings · Visual effects"><br>**Settings · Visual effects**: three visualizer quality tiers | <img src="docs/snapshot/13-settings-cache.jpg" width="440" alt="Settings · Cache"><br>**Settings · Cache**: usage stats and cache policies |
+| <img src="docs/snapshot/13-settings-network.jpg" width="440" alt="Settings · Network"><br>**Settings · Network**: connectivity test / search endpoints | <img src="docs/snapshot/14-connection.jpg" width="440" alt="Connection"><br>**Connection**: five NAS backends |
+| <img src="docs/snapshot/15-about.jpg" width="440" alt="About"><br>**About**: version + supported backends + license | <img src="docs/snapshot/16-remote.jpg" width="220" alt="Phone remote"><br>**Phone remote**: scan the QR code on K-song / MTV pages to view the queue and add songs from your phone |
 
 ## Download & install
 
