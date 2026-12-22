@@ -1,7 +1,7 @@
 # NASMusicTV 手机桌面小组件开发方案（2×2 / 4×2 / 4×4）
 
 > **状态**：设计定稿（方案 + 可交互原型），**未实施**；本文件是施工依据，实施时按 §8 里程碑推进。
-> **日期**：2026-12-22
+> **日期**：2026-12-22（同日按「原型风格对齐 v2.40 扁平化 FINAL-SPEC」修订：控件透明无底无框、主操作主色图标、容器 hairline、无阴影/无渐变、无处不缩放）
 > **代码基线**：`main` @ `75f4fed`（v2.40.4）
 > **配套原型**：`docs/phone-widgets/index.html`（浏览器直接打开，可切换规格 / 状态 / 主题 / 品牌 / 热区）
 > **范围**：Android **手机桌面**（`widgetCategory="home_screen"`）的标准 AppWidget（`RemoteViews`）；不含锁屏组件、负一屏专属卡片、平板专属布局、车机、电视。
@@ -19,7 +19,7 @@
    - `2×2`：播放/暂停、下一首、收藏、点卡片打开 App；
    - `4×2`：再加 上一首、播放模式、定时关闭、进度细条；
    - `4×4`：再加 大封面、已播/总时长、下一首预告、队列入口。
-6. **视觉延续 v2.40 扁平化**：深色 `#0C1222 / #162032 / #2DD4BF / #E8EDF5`、浅色 `#FFFFFF / #F3F5F9 / #0F766E / #0F172A`；主操作只用一个实心主色圆（56/58dp），其余纯图标；颜色全部走 `values/` 与 `values-night/` 静态资源（小米新桌面切深色不回调 options，代码切色会拿到旧 Views）。
+6. **视觉严格对齐 v2.40 扁平化（FINAL-SPEC §2.7 / E70）**：控件透明无底无框；主操作只用**主色图标**（24dp，不填实底；热区 56/58dp），次级图标 `textSecondary`；容器 `surface1 + 1px hairline`，无阴影/渐变；收藏用 ♡/♥，模式用 Repeat / RepeatOne / Shuffle 图标；按压透明度 150ms、不缩放；禁用 40%；颜色走 `values/` 与 `values-night/` 静态资源（小米新桌面切深色不回调 options，代码切色会拿到旧 Views）。
 7. **技术落点**：复用 `ExternalPlaybackController`、`PlaybackService`、`WidgetUpdateThrottle`（800ms）；把单一 provider 拆成三个 provider（**沿用现有 `RemotePlaybackWidgetProvider` 作为 4×2 入口**，已放在桌面上的老卡片不失效）；`WidgetState` 扩展进度/时长/收藏/模式/定时/下一首/加载与错误；新增封面位图缓存与「播放中且亮屏」的进度节流。
 8. **最小尺寸组合**：`minWidth/minHeight` 同时落在小米（110×110 / 300×110 / 300×250）与 vivo（120×120 / 280×120 / 280×280）的推荐区间 → 实取 **120×120 / 300×120 / 300×280dp**；`resizeMode="none"`，不开放自由缩放。
 9. **所有品牌结论在真机回归前都只写「待真机验证」**，不预填通过（真机口径见 §9.5）。当前可取证设备：小米 22081212C（所有者手机，adb `91846823`）；ColorOS / OriginOS / MagicOS 需借用或云真机。
@@ -164,7 +164,7 @@
 | P1 | 只有 4×2 一种规格 | 需求的三规格缺失；桌面空间小/大都没得选 | 新增 2×2、4×4 两个 provider；4×2 沿用现有 provider |
 | P2 | 布局写死 `@android:color/black`，没有浅色资源 | 浅色系统下与桌面割裂；小米深色缓存场景下也不被系统换色 | 颜色走 `values/` + `values-night/`，布局引用主题属性 / 形状 drawable |
 | P3 | 用系统图标（`ic_media_previous` 等），圆角/封面全无 | 不像 NASMusicTV；信息只有标题+副标题，没有封面 | 自带矢量图标（`drawable`），封面位图 + 浅色/深色统一 token |
-| P4 | 6 个控件挤在一行 48dp 里，其中「模式」是长名文字（「顺序播放」等）权重 1.4 | 在 4×6 / 5×6 网格、不同宽度下容易挤压/截断；触摸目标未按 44dp 约束 | 4×2 改三行分层：信息 / 进度 / 操作行；模式改两字短名；全面 44dp 起 |
+| P4 | 6 个控件挤在一行 48dp 里，其中「模式」是长名文字（「顺序播放」等）权重 1.4 | 在 4×6 / 5×6 网格、不同宽度下容易挤压/截断；触摸目标未按 44dp 约束 | 4×2 改三行分层：信息 / 进度 / 操作行；模式改图标（Repeat / RepeatOne / Shuffle，与播放页同款）；全面 44dp 起 |
 | P5 | 没有进度、时长、下一首预告、队列入口，也没有封面/收藏的加载态 | 4×4 没有足够内容差异；用户看不出「播到哪了」 | `WidgetSnapshot` 扩展 + 封面缓存 + 进度节流（§7.4–7.6） |
 | P6 | 整张卡片点了没反应（只能点按钮） | 用户无法从桌面进 App 的播放页；也算「可点区域无反馈」 | 整卡（按钮外）→ 打开 App 的正在播放页；按规格加队列入口 |
 | P7 | `resizeMode="horizontal\|vertical"`，可被用户拉伸成任意大小 | 三规格设计会被拉成 4×1、2×1 之类破版；vivo 要求禁缩放 | 三个 info 统一 `resizeMode="none"`，只保留三规格 |
@@ -183,39 +183,50 @@
 
 补充原则：**桌面不是 App**。不复制 App 的导航、搜索、列表；小组件只承担「看一眼 + 按一下」——所有需要多步操作的事都回到 App。
 
-### 4.2 色彩令牌（与 v2.40 扁平化一致）
+### 4.2 色彩与容器令牌（与 v2.40 扁平化 FINAL-SPEC §2.1 / §2.7 一致）
 
 | 语义 | 深色 | 浅色 | 用在哪 |
 |---|---|---|---|
-| 卡片底 | `#162032` | `#FFFFFF` | 4×2、4×4 卡片；2×2 无封面时的占位底 |
-| 卡片描边 | `#2A3A52`（62% 呈现在深底） | `#CBD5E1`（55%） | 1dp 描边，保持扁平的细线感 |
-| 主色 | `#2DD4BF` | `#0F766E` | 主播放键实心、进度条、定时生效、收藏已收藏 |
-| 主色上的图标 | `#0C1222` | `#FFFFFF` | 主播放键图标（`onPrimary`） |
-| 主文本 | `#E8EDF5` | `#0F172A` | 歌名、标题 |
-| 次文本 | `#8899B0` | `#475569` | 歌手·专辑、时间、模式文字 |
-| 轨道 | `#8899B0` 22% | `#475569` 18% | 进度条底轨 |
-| 2×2 蒙层 | 黑 0%→72%→94% | 同左（封面是图片，两主题都用黑底蒙层） | 2×2 底部 62% 渐变，保证白字可读 |
-| 无封面占位 | `#134E4A → #0F766E → #0C1222` | 同左 | 2×2 空态底、4×2/4×4 封面占位 |
+| 卡片底 `surface1` | `#162032` | `#FFFFFF` | 4×2、4×4 容器；2×2 底部信息带（94% 覆盖在封面上） |
+| `hairline` | `#3A4F6B` | `#AAB9CC` | 卡片 1px 描边、封面 1px 描边、进度条轨道 |
+| `primary` | `#2DD4BF` | `#0F766E` | 主播放键图标（唯一主色动作）、进度填充、已收藏 / 定时生效 |
+| `textPrimary` | `#E8EDF5` | `#0F172A` | 歌名、标题 |
+| `textSecondary` | `#8899B0` | `#475569` | 歌手·专辑、时间、次级图标、下一首预告 |
+| 卡片内块 `surface2` | `#1E2D42` | `#E7ECF3` | 无封面占位底（只给容器，不给控件当底） |
+| 2×2 信息带 | `surface1` 94%（`rgba(22,32,50,.94)`） | `surface1` 94%（`rgba(255,255,255,.94)`） | 2×2 底部 56% 的**纯色**蒙层，随主题切换 |
+| 2×2 封面上图标 | 收藏 `#E8EDF5` / 已收藏 `#2DD4BF` | 同左 | 浮在封面上的收藏心形，加 2px 深色投影保证可读 |
+
+**扁平化约束（按 FINAL-SPEC §2.7 十条逐条落地）**：
+
+- **控件透明**：所有按钮 `background = 透明`、无描边；主播放键是**主色图标**（24dp），不填实底、不做圆形底 —— 对应 E70 / §2.7 第 3 条「主操作：primary 文字/图标；不加实底；每页最多一个主色动作」。
+- **容器保留 hairline**：4×2 / 4×4 卡片 `surface1 + 1px hairline`，封面 1px hairline、圆角 8dp（`FlatShape.sm`）；**无阴影、无发光、无渐变**（§2.7 第 7 条）。
+- **选中态**：收藏已选 = 主色实心心形（♥）；定时生效 = 主色计时图标；不用底色或描边框表达（§2.7 第 4 条）。
+- **禁用**：内容 40% 透明度；不加底/框（§2.7 第 6 条）。
+- **按压**：内容色/透明度 150ms（`FlatMotion.QUICK`），**不缩放**（§2.5「按压不做缩放：用内容色/透明度 150ms 反馈」）；小组件没有 Compose 动画 → RemoteViews 端用系统 ripple 作等价按压反馈，原型里用 opacity 过渡演示。
+- **图标**：只用 20 / 24dp 两档（`FlatIconSize.medium` / `large`）：主播放键 24（large），其余 20（medium）。
+- **封面卡**：平铺封面（`centerCrop`）+ 信息带；2×2 的底部信息带是 **surface1 94% 纯色**（不是渐变），遮住封面底部保证文字可读 —— 封面本身仍是艺术图（允许它自带渐变）。
+- **圆角例外**：小组件最外层轮廓由宿主裁切（Android 12+ 取 `system_app_widget_background_radius`，低版本回退 16dp），所以外轮廓不强行套 `FlatShape.md = 14dp`；卡片内元素按 8dp（封面 / 按钮容器）。
 
 **调整与理由**：
 
-- 深/浅都从 App 的 `NasPalette` 取同一组语义色（`Theme.kt` 89–134 行），**不新增色值** —— 用户从桌面点进 App 时色彩连续。
+- 深/浅都从 App 的 `NasPalette` 取同一组语义色（`Theme.kt` 89–134 行；`hairline` / `hairlineStrong` 是扁平化追加的两枚举），**不新增色值** —— 用户从桌面点进 App 时色彩连续。
 - 浅色主色用 `#0F766E`（深青）而不是亮青：白底上亮青对比不足（`#2DD4BF` on `#FFFFFF` 约 1.7:1），`#0F766E` on 白 ≈ 5.2:1，能过正文对比度。
-- 2×2 无论深浅都保留黑色渐变蒙层：它压在专辑封面上，不是主题底色；否则浅色系统下白字压浅封面不可读。
+- 2×2 信息带**随主题**用 surface1 94% 纯色（不是黑底渐变）：这样浅色系统下仍用浅色 token（深色文字 + `#0F766E` 主色），深色系统下用 `#E8EDF5` + `#2DD4BF`；同一条带同时满足两种主题对比度，也符合「容器不用渐变」。
 
 ### 4.3 字体层级与截断
 
 | 位置 | 字号 / 字重 | 行数 | 说明 |
 |---|---|---|---|
-| 4×4 歌名 | 17sp / 700 | 1 | 居中 |
-| 4×2 歌名 | 15sp / 700 | 1 | 左对齐 |
-| 2×2 歌名 | 13.5sp / 700 | 1 | 压在蒙层上，纯白 |
-| 4×4 歌手·专辑 | 11.5sp / 400 | 1 | 居中 |
-| 4×2 / 2×2 歌手 | 11.5sp / 400 | 1 | 2×2 用 70% 白，4×2 用次文本色 |
-| 模式文字 | 11sp / 700（4×4 底部 10.5sp） | 1 | 两字短名：顺序 / 单曲 / 循环 / 随机 |
-| 时间（4×4） | 10sp / tabular | 1 | `m:ss`，左右两端 |
-| 下一首预告（4×4） | 10.5sp / 400 | 1 | `下一首：xxx`，超长省略 |
+| 4×4 歌名 | 17sp / SemiBold 600（`FontSize.Body`） | 1 | 居中，`textPrimary` |
+| 4×2 歌名 | 17sp / SemiBold 600（`FontSize.Body`） | 1 | 左对齐，`textPrimary` |
+| 2×2 歌名 | 14sp / SemiBold 600（`FontSize.Small`） | 1 | 左对齐，`textPrimary`（压在信息带上） |
+| 4×4 歌手·专辑 | 12sp / 400（`FontSize.Caption`） | 1 | 居中，`textSecondary` |
+| 4×2 / 2×2 歌手 | 12sp / 400（`FontSize.Caption`） | 1 | `textSecondary`，超长省略 |
+| 时间（4×4） | 12sp / 400 + `tnum` | 1 | `m:ss`，左右两端，`textSecondary` |
+| 下一首预告（4×4） | 12sp / 400（`FontSize.Caption`） | 1 | `下一首：xxx`，超长省略，`textSecondary` |
+| 模式 | 无文字（图标） | — | Repeat / RepeatOne / Shuffle（与播放页 T1 同款）；完整模式名只走 `contentDescription` |
 
+- **字号档数**：一屏最多 3 个字号档 17 / 14 / 12（FINAL-SPEC §2.4）；2×2 只用 14 / 12 两档。层级优先用字重 / 颜色，其次字号。
 - **截断**：全部 `maxLines=1`、`ellipsize=end`；`WidgetState.snapshot` 保留原文，交给 `TextView` 省略（沿用现有测试「长元数据原样保留」的口径）。
 - **大字体保护**：RemoteViews 的 TextView 会跟随系统 `fontScale`。整行高度固定，200% 时可能裁切 → 渲染时读取 `Configuration.fontScale`，用 `setTextViewTextSize(R.id.x, TypedValue.COMPLEX_UNIT_PX, 基础sp × min(fontScale, 1.25) × density)` 钳住上限；超过 125% 的部分不再放大（取舍：确保三个规格在字体 200% 下不截断、不溢出，符合小米审核规范「调整字体大小后正常显示」）。这条在实现时用 Robolectric + 真机各确认一次。
 - 不直接使用 `dp` 当字号（那会彻底失去系统字体缩放，纯为省事，不符合可访问性方向；上限钳制是折中）。
@@ -224,27 +235,31 @@
 
 - **单位口径**：小组件是**物理 dp**（`RemoteViews` 直接按 Android dp 排），**不参与** App 内 Compose 的 `PHONE_UI_SCALE = 0.82`。因此 44dp 就是真 44dp，不需要像 Compose 竖屏那样抬到 56dp（见 `docs/conventions-adaptive-ui.md` §6）。
 - **内边距**：4×2 / 4×4 卡片统一 `widget_padding = 12dp`（一个 dimen 控制）；2×2 是封面铺满式，浮动控件贴边 4–6dp（例外，由宿主圆角裁切，真机 V3 目视确认不被裁到按钮）。小米 1080p 的 42px 安全区按 3x / 2.75x 密度换算约 14–15dp，比 12dp 大 2–3dp；落地时以真机 V3 的目视结果为准，需要时只把这一个 dimen 改到 14dp（结构不用动：4×2 操作行 5×46 + 4×6 间距 = 254dp，仍小于 300 − 2×14 = 272dp）。
-- **圆角**：根布局背景用圆角 shape；API 31+ 半径取 `@android:dimen/system_app_widget_background_radius`（系统值 ≤28dp），API ≤30 回退 16dp；根布局 `clipToOutline="true"` 让封面/渐变也被裁进圆角。小米 1080p 55px≈18dp、荣耀宿主裁 16dp 都落在系统半径与 16dp 回退附近，不会出现「圆角套圆角」的错位。
-- **触摸目标**：主键 56dp（2×2）/ 46dp（4×2，底部行高 46）/ 58dp（4×4）；次级 44–46dp；4×4 底部三件也统一 44dp 高。全部按钮用 `selectableItemBackground` 提供系统水波纹。
-- **封面圆角**：封面容器用圆角 drawable + `clipToOutline="true"`（API 21+ 可用），不把圆角烤进位图 —— 圆角随尺寸/主题统一，且省一次像素处理。
+- **容器与圆角**：根布局背景用圆角 shape（`surface1` + hairline）；API 31+ 半径取 `@android:dimen/system_app_widget_background_radius`（系统值 ≤28dp），API ≤30 回退 16dp；根布局 `clipToOutline="true"` 让封面也被裁进圆角。卡片内封面/按钮容器圆角 8dp（`FlatShape.sm`）。**卡片不加阴影、发光、渐变**（`Theme.kt` 里没有 shadow token —— 扁平化 §2.7 第 7 条）。小米 1080p 55px≈18dp、荣耀宿主裁 16dp 都落在系统半径与 16dp 回退附近，不会出现「圆角套圆角」的错位。
+- **触摸目标**：主键 56dp（2×2）/ 46dp（4×2，底部行高 46）/ 58dp（4×4）；次级 44–46dp；4×4 底部三件也统一 44dp 高。按钮一律透明底、无框（控件纯扁平）；按压反馈为内容色/透明度 150ms、**不缩放**；RemoteViews 端没有 150ms 动画，用 `selectableItemBackground` 的系统 ripple 作为等价按压反馈（只作按压态，不是默认底色）；禁用 40% 透明。
+- **封面圆角**：封面容器用圆角 8dp drawable + `clipToOutline="true"`（API 21+ 可用）+ 1px `hairline`；不把圆角烤进位图 —— 圆角随尺寸/主题统一，且省一次像素处理。
 
 ### 4.5 调整清单（界面 / 交互 / 风格）与理由
 
 | 类别 | 调整 | 理由 |
 |---|---|---|
-| 界面 | 2×2 做成「封面铺满 + 浮层」而非「封面缩略图 + 文字块」 | 两格宽只有约 120–160dp，缩略图 + 文字会把内容压到 4–5 个字；铺满是 2×2 唯一能保住「封面 + 歌名」的方案 |
-| 界面 | 4×2 从「标题 + 副标题 + 一行 6 键」改三行（信息 / 进度 / 操作） | 现有 6 键一行是挤压型布局；分成三层后每个热区 ≥44dp，模式/收藏各有位置 |
+| 界面 | 2×2 做成「封面铺满 + 信息带」而非「封面缩略图 + 文字块」 | 两格宽只有约 120–160dp，缩略图 + 文字会把内容压到 4–5 个字；铺满是 2×2 唯一能保住「封面 + 歌名」的方案 |
+| 界面 | 4×2 从「标题 + 副标题 + 一行 6 键」改三行（信息 / 进度 / 操作）；封面 1px hairline | 现有 6 键一行是挤压型布局；分成三层后每个热区 ≥44dp，模式/收藏各有位置 |
 | 界面 | 4×2/4×4 收藏移到信息区右上角 | 底部操作行有 5 个元素，收藏再挤进去会超宽；收藏是「对当前歌」的动作，放右上与歌名同一视觉块更合理 |
-| 界面 | 模式从长名（「顺序播放」）改两字短名（顺序/单曲/循环/随机） | 4×2 的 56dp 格放不下 4 个汉字；两字在 11sp 下稳定不换行 |
+| 界面 | 模式从长名（「顺序播放」）改为**图标**（Repeat / RepeatOne / Shuffle，与播放页 T1 同款） | 扁平化「操作按钮图标化」（v1.5 裁决）；各语言文案长度不一，图标不挑长度；完整模式名由 `contentDescription` 播报；4×2 操作行五个热区等宽 46dp 更整齐 |
 | 界面 | 4×4 增加下一首预告与队列入口，底部单列一行 | 4×4 的差异化在「完整」；把低频入口放下方，减少误触 |
-| 交互 | 空态所有按钮 → 打开 App，次级按钮降透明度 34% | 小米审核规范要求「不得出现按钮或链接点击无反应」；空态没有可播的队列，让按钮统一做「去选歌」比置灰不可点更有用 |
+| 交互 | 空态所有按钮 → 打开 App，次级按钮降透明度 40% | 小米审核规范要求「不得出现按钮或链接点击无反应」；空态没有可播的队列，让按钮统一做「去选歌」比置灰不可点更有用；40% 是扁平化禁用值（§2.7 第 6 条） |
 | 交互 | 整卡（按钮外）→ 打开正在播放页；4×4 队列按钮 → 队列页 | 现有卡片点了没反应；用户从桌面进来就是要看播放页 |
 | 交互 | 进度只在「播放中且屏幕亮」时刷新（1s），暂停/息屏立即停 | 小组件不可见时不发 RemoteViews；省电、省 launcher 重排/重绘 |
 | 交互 | `resizeMode` 从 `horizontal\|vertical` 改 `none` | 只做三种规格；自由缩放会把三套布局拉破（vivo 原子组件也明确禁缩放） |
 | 交互 | 定时关闭保持现有「开 15 分钟 / 再点取消」语义 | 与 `ExternalPlaybackController.cycleSleepTimer()` 完全一致，不引入新偏好；完整档位仍在 App |
 | 风格 | 全部颜色走 `values` / `values-night` 静态资源 | 小米新桌面切深色不回调 options、缓存旧 Views；代码切色会失效 |
-| 风格 | 主色只用于「主播放键 + 进度 + 收藏已选 + 定时生效」，其余纯图标 | 扁平化（v2.40）的「纯扁平、去底色」延续；单一焦点让 2×2 在小空间里也读得出「按哪」 |
-| 风格 | 圆角交系统（31+ `system_app_widget_background_radius`，低版本 16dp），不再写死 8dp/自由圆角 | 宿主本来就会裁圆角；贴合系统半径才不被裁出「白边/双圆角」 |
+| 风格 | 主播放键从「实心主色圆」→ **主色纯图标**（无底、无框）；次级图标 `textSecondary` | FINAL-SPEC §2.7 第 3 条 / E70：主操作 primary 文字/图标、不加实底；控件纯扁平（扁平化改版的最终裁决） |
+| 风格 | 去掉卡片阴影、封面阴影与 2×2 渐变蒙层：改 `surface1 + 1px hairline`、2×2 用 surface1 94% 纯色信息带 | §2.7 第 7 条：容器 `surface1 + 1px hairline`，不加阴影/发光/渐变；信息带用容器色保证两主题对比度 |
+| 风格 | 收藏 ☆/★ → **心形 ♡/♥**；主色只表达主操作 / 已选 / 定时生效 | 与 App 播放页收藏图标（`FavoriteBorder` / `Favorite`）一致；选中态用主色图标（§2.7 第 4 条），不再用实底/边框 |
+| 风格 | 图标统一 20 / 24dp 两档 | `FlatIconSize.medium / large`：主播放键 24（large），其余 20（medium） |
+| 风格 | 按压从缩放 → 透明度 / 内容色 150ms；禁用 34% → 40% | FINAL-SPEC §2.5「按压不做缩放」、§2.7 第 6 条禁用 40% |
+| 风格 | 圆角交系统（31+ `system_app_widget_background_radius`，低版本 16dp）；内封面 8dp + hairline | 宿主本来就会裁圆角；贴合系统半径才不被裁出「白边/双圆角」；内元素仍走 `FlatShape.sm=8dp` |
 
 ---
 
@@ -268,11 +283,11 @@
 
 | 操作 | 2×2 | 4×2 | 4×4 | 说明 |
 |---|---|---|---|---|
-| 播放 / 暂停 | ✓ | ✓ | ✓ | 每个规格的主操作，实心主色圆 |
+| 播放 / 暂停 | ✓ | ✓ | ✓ | 每个规格的主操作：主色图标（无实底） |
 | 下一首 | ✓ | ✓ | ✓ | 无队列时 → 打开 App |
 | 上一首 | — | ✓ | ✓ | 2×2 宽度放不下 3 个 44dp 热区 |
-| 收藏 / 取消收藏 | ✓ | ✓ | ✓ | 星标；乐观更新 + 失败回滚（§6.6） |
-| 播放模式（顺序 → 单曲 → 循环 → 随机） | — | ✓ | ✓ | 沿用 `PlayMode.entries` 循环顺序；显示两字短名 |
+| 收藏 / 取消收藏 | ✓ | ✓ | ✓ | 心形（♡ / ♥）；乐观更新 + 失败回滚（§6.6） |
+| 播放模式（顺序 → 单曲 → 循环 → 随机） | — | ✓ | ✓ | 沿用 `PlayMode.entries` 循环顺序；图标（Repeat / RepeatOne / Shuffle），完整模式名走 `contentDescription` |
 | 定时关闭（开 15 分钟 / 再点取消） | — | ✓ | ✓ | 与 `cycleSleepTimer()` 同语义 |
 | 进度条 | — | ✓（4dp 细条，无时间） | ✓（+ 已播 / 总时长） | 只读，不可拖 |
 | 下一首预告 | — | — | ✓ | 只读文本，点击落在整卡（打开播放页） |
@@ -286,26 +301,26 @@
 
 ```
 ┌──────────────────────┐
-│ 封面铺满（无封面 = 品牌渐变 + ♪）      [★ 44] │  ← 收藏在右上，盖在封面上
+│ 封面铺满（无封面 = surface2 + ♪）      [♡ 44] │  ← 收藏在右上，浮在封面上
 │                                            │
-│                 ▶ 56                       │  ← 播放/暂停居中（实心主色圆）
+│                 ▶ 56                        │  ← 播放/暂停（垂直 47%，透明底 + 主色图标）
 │                                            │
-│▽ 底部 62% 黑渐变蒙层 → 白字可读              │
-│ 歌名（13.5sp 粗，1 行，省略）          [⏭ 44]│  ← 下一首在右下
-│ 歌手（11sp，1 行，省略）                    │
+│▽ 底部 56% 纯色信息带（surface1 94%，随主题）  │
+│ 歌名（14sp SemiBold，1 行，省略）      [⏭ 44]│  ← 下一首在右下
+│ 歌手（12sp Meta，1 行，省略）                │
 └──────────────────────┘
 ```
 
 | 分区 | 尺寸 / 规则 | 行为 |
 |---|---|---|
-| 封面底图 | 铺满整卡；`scaleType=centerCrop`；无封面时品牌渐变（`#134E4A → #0F766E → #0C1222`）+ 半透明 ♪ | 装饰，不单独响应（点击归整卡） |
-| 蒙层 | 底部 62% 高，`transparent → rgba(7,11,20,.72) → rgba(7,11,20,.94)` | 装饰 |
-| 收藏 | 44×44，距右上 4dp；未收藏 = 空心星（白 80%），已收藏 = 实心星 + 主色 | A4 |
-| 播放/暂停 | 56×56 圆，居中偏上（垂直 37%），主色实底 + `onPrimary` 图标 | A1 |
-| 文案块 | 左 10dp、底 5dp；歌名 1 行 + 歌手 1 行；右让位下一首 44dp | 点它 → A7 |
-| 下一首 | 44×44，右下 | A2 |
+| 封面底图 | 铺满整卡；`scaleType=centerCrop`；无封面时 `surface2` + 半透明 ♪（`textSecondary`） | 装饰，不单独响应（点击归整卡） |
+| 信息带 | 底部 56% 高，**`surface1` 94% 纯色**（不是渐变）；浅色主题为 `rgba(255,255,255,.94)`，深色为 `rgba(22,32,50,.94)` | 装饰 |
+| 收藏 | 44×44，距右上 4dp；未收藏 = 空心心形（`#E8EDF5` + 2px 深色投影），已收藏 = 实心心形 + `#2DD4BF` | A4 |
+| 播放/暂停 | 56×56 热区，垂直 47% 居中；**透明底、主色图标 24dp**（无实底圆、无描边） | A1 |
+| 文案块 | 左 10dp、底 6dp；歌名 14sp SemiBold（`textPrimary`）+ 歌手 12sp Meta（`textSecondary`）；右让位下一首 44dp | 点它 → A7 |
+| 下一首 | 44×44，右下；次级图标 20dp（`textSecondary`） | A2 |
 
-**为什么这么排**：2×2 的可伸缩空间主要在纵向（不同桌面 120–220dp 高都有），铺满封面能随高度自然伸缩；三个按钮分别占右上/正中/右下，圆形主键与两个 44dp 角标在 120dp 宽度下也不重叠（56 + 2×44 不在同一行）。不把歌名放顶部是因为顶部要留给封面主体与收藏。
+**为什么这么排**：2×2 的可伸缩空间主要在纵向（不同桌面 120–220dp 高都有），铺满封面能随高度自然伸缩；三个按钮分别占右上/正中/右下，主键只画主色图标（热区 56dp）与两个 44dp 角标在 120dp 宽度下也不重叠（56 + 2×44 不在同一行）。信息带用 `surface1` 94% 的纯色而不是渐变：与容器 token 一致，且浅色主题可以用深色文字 + 深青主色，不用在浅色系统里硬压黑底。
 
 ### 5.4 4×2 · 遥控横卡
 
@@ -313,22 +328,22 @@
 
 ```
 ┌──────────────────────────────────────────────────────┐
-│ [封面 56]  歌名（15sp，1 行，省略）                 [★ 44] │
-│            歌手 · 专辑（11.5sp，1 行，省略）              │
-│ ───────────────── 进度条 4dp（只读） ───────────────── │
-│ [模式 56]  [⏮ 46]  [▶ 46]  [⏭ 46]  [⏱ 46]              │
+│ [封面 56]  歌名（17sp SemiBold，1 行，省略）        [♡ 44] │
+│            歌手 · 专辑（12sp Meta，1 行，省略）             │
+│ ─────────── 进度条 4dp（轨道 hairline，填充 primary）─────── │
+│ [模式 46]  [⏮ 46]  [▶ 46]  [⏭ 46]  [⏱ 46]                │
 └──────────────────────────────────────────────────────┘
 ```
 
 | 分区 | 尺寸 / 规则 | 行为 |
 |---|---|---|
-| 顶部信息行 | 高「剩余高度」弹性；封面 56×match_parent（`centerCrop`，>=34dp，最高 74dp）；文案块 flex；收藏 44×44 贴右 | 封面/文案 → A7；收藏 → A4 |
-| 进度条 | 4dp 高，左右 2dp 内缩，轨道 22%，填充主色；无时间文字 | 只读 |
-| 操作行 | 高 46dp，五等分（模式 56、其余 46）：模式文字 / 上一首 / 播放（实心主色圆 46）/ 下一首 / 定时 | A5 / A3 / A1 / A2 / A6 |
-| 模式 | 11sp 粗体两字短名；非按钮底色 | A5（循环切换） |
-| 定时 | 图标；生效时变主色 + 一个 4dp 小圆点 | A6（开/关 15 分钟） |
+| 顶部信息行 | 高「剩余高度」弹性；封面 56×match_parent（`centerCrop`，>=34dp，最高 74dp；1px hairline、圆角 8dp、无阴影）；文案块 flex；收藏 44×44 贴右（20dp 次级图标，已选变主色） | 封面/文案 → A7；收藏 → A4 |
+| 进度条 | 4dp 高，左右 2dp 内缩，轨道 `hairline`、填充 `primary`；无时间文字、无圆球 | 只读 |
+| 操作行 | 高 46dp，五等分（各 46dp）：模式图标 / 上一首 / 播放（透明底主色图标 24dp）/ 下一首 / 定时 | A5 / A3 / A1 / A2 / A6 |
+| 模式 | 20dp 图标（Repeat / RepeatOne / Shuffle）；无文字；`contentDescription` = 完整模式名 | A5（循环切换） |
+| 定时 | 20dp 图标；生效时变主色（不加圆点、不加底） | A6（开/关 15 分钟） |
 
-**为什么这么排**：4×2 是该规格最常用的「长条」，横向空间足够平铺 5 个操作（每格 ≥46dp），纵向三层高度相加约 `9+36+10+4+46+7=112dp`，在 minHeight 120dp 下留有余量；若个别桌面压到 110dp，顶栏弹性区会自动压缩（封面 56dp 宽不变、按高度 centerCrop）。收藏从底部行挪到右上后，操作行只剩 5 个元素，不需要缩小热区。封面宽度固定 56dp 是为了在不同高度下保持可预测，用 `centerCrop` 防止变形。
+**为什么这么排**：4×2 是该规格最常用的「长条」，横向空间足够平铺 5 个操作（每格 46dp），纵向三层高度相加约 `9+36+10+4+46+7=112dp`，在 minHeight 120dp 下留有余量；若个别桌面压到 110dp，顶栏弹性区会自动压缩（封面 56dp 宽不变、按高度 centerCrop）。收藏从底部行挪到右上后，操作行只剩 5 个元素，不需要缩小热区；模式改图标后五个热区等宽，也符合扁平化的「操作按钮图标化」。封面宽度固定 56dp 是为了在不同高度下保持可预测，用 `centerCrop` 防止变形。
 
 ### 5.5 4×4 · 完整播放卡
 
@@ -336,31 +351,31 @@
 
 ```
 ┌────────────────────────────┐
-│          大封面（弹性高度，1:1，最大 150dp）  │
-│        歌名（17sp 粗，居中，1 行）          │
-│      歌手 · 专辑（11.5sp，居中，1 行）        │
+│          大封面（弹性高度，1:1，最大 150dp，1px hairline）│
+│        歌名（17sp SemiBold，居中，1 行）      │
+│      歌手 · 专辑（12sp Meta，居中，1 行）      │
 │ ─────── 进度条 ───── 0:12          3:26   │
-│ [★46] [⏮46] [▶58] [⏭46] [⏱46]              │
-│ [模式 44]  下一首：xxx（1 行）        [队列 44]   │
+│ [♡46] [⏮46] [▶58] [⏭46] [⏱46]              │
+│ [模式 44]  下一首：xxx（12sp，1 行）    [队列 44] │
 └────────────────────────────┘
 ```
 
 | 分区 | 尺寸 / 规则 | 行为 |
 |---|---|---|
-| 封面区 | 弹性高度（`weight=1`），最大 150dp，1:1；`centerCrop`；无封面品牌渐变 + ♪ | 装饰 / 点它 → A7 |
-| 标题区 | 歌名 17sp 居中 1 行；歌手·专辑 11.5sp 居中 1 行 | A7 |
-| 进度区 | 4dp 进度条 + 下方 10sp 时间（左已播 / 右总时长）；`tabular-nums` | 只读 |
-| 主操作行 | 高 58dp 居中：收藏 46 / 上一首 46 / 播放 58（实心主色圆）/ 下一首 46 / 定时 46，间距 6dp，共 250dp | A4/A3/A1/A2/A6 |
-| 底部次行 | 高 44dp：模式 44（两字）/ 下一首预告（flex，1 行）/ 队列 44 | A5 / A7 / A8 |
-| 下一首预告 | `下一首：<歌名>`；队列只有 1 首或无队列时显示 `下一首：—` | 只读（点透到整卡 → A7） |
+| 封面区 | 弹性高度（`weight=1`），最大 150dp，1:1；`centerCrop`；1px hairline、圆角 8dp、无阴影；无封面 `surface2` + ♪ | 装饰 / 点它 → A7 |
+| 标题区 | 歌名 17sp SemiBold 居中 1 行；歌手·专辑 12sp Meta 居中 1 行 | A7 |
+| 进度区 | 4dp 进度条（轨道 `hairline` / 填充 `primary`）+ 下方 12sp 时间（左已播 / 右总时长）；`tabular-nums` | 只读 |
+| 主操作行 | 高 58dp 居中：收藏 46 / 上一首 46 / 播放 58（透明底主色图标 24dp）/ 下一首 46 / 定时 46，间距 6dp，共 250dp；次级图标 20dp | A4/A3/A1/A2/A6 |
+| 底部次行 | 高 44dp：模式 44（图标）/ 下一首预告（flex，12sp，1 行）/ 队列 44 | A5 / A7 / A8 |
+| 下一首预告 | `下一首：<歌名>`（12sp）；队列只有 1 首或无队列时显示 `下一首：—` | 只读（点透到整卡 → A7） |
 
-**为什么这么排**：垂直层级从「最想看的封面」到「身份」到「进度」到「操作」到「低频入口」逐级降低注意力；主键放大到 58dp 是 4×4 的视觉焦点；底部行故意放 `队列` 与 `下一首预告` 这类「打开别的页面」的入口，避免和中间的主操作误触混在一起。250dp 最矮时封面弹性区缩到约 56dp，不换行、不裁切（固定行之和 ≈ 22+16+22+58+44+间距 ≈ 190dp）。
+**为什么这么排**：垂直层级从「最想看的封面」到「身份」到「进度」到「操作」到「低频入口」逐级降低注意力；主键热区放大到 58dp 是 4×4 的视觉焦点（但只画 24dp 主色图标，不加实底）；底部行故意放 `队列` 与 `下一首预告` 这类「打开别的页面」的入口，避免和中间的主操作误触混在一起。250dp 最矮时封面弹性区缩到约 56dp，不换行、不裁切（固定行之和 ≈ 22+16+22+58+44+间距 ≈ 190dp）。
 
 ### 5.6 状态规则（三规格通用）
 
 | 状态 | 触发 | 显示 |
 |---|---|---|
-| **IDLE（未播放）** | 冷启动、队列清空、停止播放 | 占位封面（品牌渐变 + ♪）；标题「还没有在播放的歌」；副标题「打开 NASMusicTV 选一首歌吧」；进度 0、时间 0:00；下一首「—」；所有按钮**仍然可点** → 打开 App（次级按钮降透明度 34%、收藏不显示实心）；2×2 保留主键圆点（显示 ▶，点击 → 打开 App） |
+| **IDLE（未播放）** | 冷启动、队列清空、停止播放 | 占位封面（`surface2` + ♪）；标题「还没有在播放的歌」；副标题「打开 NASMusicTV 选一首歌吧」；进度 0、时间 0:00；下一首「—」；所有按钮**仍然可点** → 打开 App（次级按钮透明 40%、收藏不显示实心）；2×2 保留主键（显示 ▶ 主色图标，点击 → 打开 App） |
 | **PLAYING** | 正在播放 | 主键显示暂停图标；进度每秒推进；4×4 已播时间推进；定时生效时定时图标变主色 |
 | **PAUSED** | 暂停 | 主键显示播放图标；进度停止；其余不变 |
 | **LOADING（加载中）** | 网络歌曲取链 / 缓冲 | 标题正常；副标题「正在加载…」；主键保持可点（可暂时暂停）；进度不变 |
@@ -371,8 +386,8 @@
 
 ### 5.7 深色 / 浅色差异
 
-- 底色、文本、描边、进度轨、主色按 §4.2 两套静态资源切换；2×2 的封面蒙层**不随主题变**。
-- 深色下 2×2 卡片与桌面同色系，靠 1dp 描边和封面跳出来；浅色下 4×2/4×4 用白底 + `#CBD5E1` 描边，主色换深青。
+- 底色、文本、描边、进度轨、主色按 §4.2 两套静态资源切换；2×2 的**信息带**随主题在 `surface1` 94% 之间切（不是不随主题的黑底蒙层）。
+- 深色下 2×2 卡片与桌面同色系，靠 1dp `hairline` 描边和封面跳出来；浅色下 4×2/4×4 用白底 + `#AAB9CC` `hairline` 描边，主色换深青。
 - 深色/浅色由 `values-night` 自动切换，**不在代码里读 `uiMode` 改颜色**（小米新桌面缓存 RemoteViews，代码切色会失效）。
 
 ---
@@ -386,13 +401,13 @@
 | A1 | 播放 / 暂停 | 全部 | 主键（2×2 56 / 4×2 46 / 4×4 58） | `ExternalPlaybackController.togglePlay()` → `PlayerManager.playPause()` | 图标即时切换（800ms 节流内落盘）；进度开始/停止 | IDLE → 打开 App；无队列 → 打开 App；解析中可暂停（状态回 LOADING） |
 | A2 | 下一首 | 全部 | ⏭ | `next(playMode)` | 歌名 / 封面 / 收藏 / 进度 / 下一首预告整体刷新 | IDLE → 打开 App；队列 1 首按模式循环；网络歌曲取链失败 → ERROR 态 |
 | A3 | 上一首 | 4×2、4×4 | ⏮ | `previous(playMode)` | 同上 | IDLE → 打开 App；首曲按模式循环或不动（沿用 `PlayerManager.previous` 行为） |
-| A4 | 收藏 / 取消收藏 | 全部 | ★ | `ExternalPlaybackController.toggleFavorite(song)`（`suspend`，在应用 scope 执行） | 星标乐观切换；结果回来确认；失败回滚 | IDLE → 打开 App；NAS 未连接 / 接口失败 → 回滚，不弹 Toast，记 `AppLog` |
-| A5 | 播放模式 | 4×2、4×4 | 模式文字 | `togglePlayMode()`（`PlayMode.entries` 顺序：顺序 → 单曲 → 循环 → 随机） | 两字文案立即换 | IDLE → 打开 App；模式持久化沿用 `setDefaultPlayMode` |
-| A6 | 定时关闭 | 4×2、4×4 | ⏱ | `cycleSleepTimer()`：未运行 → `start(15)`；运行中 → `cancel()` | 生效时图标变主色 + 小圆点；取消恢复 | IDLE → 打开 App；剩余分钟数不在小组件展示（4×4 也只显示图标状态，完整档位在 App） |
+| A4 | 收藏 / 取消收藏 | 全部 | ♡ / ♥（心形） | `ExternalPlaybackController.toggleFavorite(song)`（`suspend`，在应用 scope 执行） | 心形乐观切换；结果回来确认；失败回滚 | IDLE → 打开 App；NAS 未连接 / 接口失败 → 回滚，不弹 Toast，记 `AppLog` |
+| A5 | 播放模式 | 4×2、4×4 | 模式图标（Repeat / RepeatOne / Shuffle） | `togglePlayMode()`（`PlayMode.entries` 顺序：顺序 → 单曲 → 循环 → 随机） | 图标立即换；无文字；TalkBack 读完整模式名 | IDLE → 打开 App；模式持久化沿用 `setDefaultPlayMode` |
+| A6 | 定时关闭 | 4×2、4×4 | ⏱ 图标 | `cycleSleepTimer()`：未运行 → `start(15)`；运行中 → `cancel()` | 生效时图标变主色（不加圆点、不加底）；取消恢复 | IDLE → 打开 App；剩余分钟数不在小组件展示（4×4 也只显示图标状态，完整档位在 App） |
 | A7 | 打开正在播放页 | 全部 | 整卡（按钮以外任何区域） | `PendingIntent.getActivity` → `MainActivity`，extra：`widget_open=now_playing` | 进入 App 正在播放页 | IDLE / 无歌曲 → 打开首页；App 未启动 → 冷启动后按 extra 落页（§7.7） |
 | A8 | 打开播放队列 | 4×4 | 队列图标 44 | 同上，extra：`widget_open=queue` | 进入 App 队列页 | 队列为空 → 打开首页（或队列空态页，按 App 既有行为） |
 
-**循环顺序说明**：`PlayMode` 的枚举顺序是 `SEQUENTIAL → REPEAT_ONE → REPEAT_ALL → SHUFFLE`；界面显示短名「顺序 / 单曲 / 循环 / 随机」，与 App 内完整名一一对应；切换逻辑复用现有 `togglePlayMode()`，不新造枚举。
+**循环顺序说明**：`PlayMode` 的枚举顺序是 `SEQUENTIAL → REPEAT_ONE → REPEAT_ALL → SHUFFLE`；界面不显示文字，图标与播放页 T1 完全同款：`SEQUENTIAL` / `REPEAT_ALL` → Repeat，`REPEAT_ONE` → RepeatOne，`SHUFFLE` → Shuffle；`contentDescription` 用现有 `play_mode_sequential / repeat_one / repeat_all / shuffle` 的完整名（顺序播放 / 单曲循环 / 列表循环 / 随机播放）；切换逻辑复用现有 `togglePlayMode()`，不新造枚举。
 
 ### 6.2 点击路由与热区
 
@@ -404,7 +419,7 @@
 | 2×2 | 其余（封面/文案/空白） | 整卡 | A7 |
 | 4×2 | 播放（操作行中） | 46×46 | A1 |
 | 4×2 | 上一首 / 下一首 / 定时 | 46×44 | A3 / A2 / A6 |
-| 4×2 | 模式 | 56×44 | A5 |
+| 4×2 | 模式 | 46×44 | A5 |
 | 4×2 | 收藏（信息行右） | 44×44 | A4 |
 | 4×2 | 封面 / 文案 / 进度条 | 其余整卡 | A7 |
 | 4×4 | 播放（主操作行中） | 58×58 | A1 |
@@ -476,7 +491,7 @@
 | 冷启动（进程不在）点 A1 | 目标：正常起播；若受 Android 12+ 后台启动 FGS 限制失败 → 兜底打开 App（正在播放页） | 这是全方案**最高风险项**，必须真机验证 V5；兜底不让用户看到「点了没反应」 |
 | 进程不在时点 A2–A6 | 同上：先尝试 `handleExternalAction`；失败则打开 App | 不能只发广播后什么都不发生 |
 | 网络歌曲需要解析 `streamUrl` | 进入 LOADING，显示「正在加载…」；由现有 `onNeedResolveStreamUrl` 链路解析后回 PLAYING | 解析失败 → ERROR 文案；点卡片进 App 重试 |
-| 收藏接口失败 / 未连接 NAS | 星标回滚到操作前状态；不弹 Toast | 桌面无法可靠弹 Toast；`AppLog` 记录；回 App 可见 |
+| 收藏接口失败 / 未连接 NAS | 收藏心形回滚到操作前状态；不弹 Toast | 桌面无法可靠弹 Toast；`AppLog` 记录；回 App 可见 |
 | 无队列（冷启动 / 清空） | IDLE 态；所有按钮 → 打开 App | 不留下不可点的按钮 |
 | 收藏操作与切歌并发 | 现有 `favoriteMutex` 串行化；快照按当前 `currentSong` 重新计算 | 沿用 `ExternalPlaybackController.toggleFavorite()` 现有并发保护 |
 | 强制停止（Android 15）/ ROM 清理 | 组件置灰不可点（系统行为）；重新打开 App 恢复 | 写入 App 内说明/FAQ；小组件不做自救 |
@@ -485,15 +500,15 @@
 
 ### 6.7 无障碍（TalkBack）
 
-- 每个按钮 `contentDescription` 明确：`播放 / 暂停`（随状态变化）、`上一首`、`下一首`、`收藏`（`取消收藏`）、`播放模式：顺序`、`定时关闭`（`取消定时关闭`）、`打开播放队列`；整卡 `contentDescription = "打开 NASMusicTV 正在播放：<歌名> - <歌手>"`。
-- TalkBack 的播报粒度：**每个交互单独播报**（信息展示 + 操作按钮型，小米设计规范示例的推荐口径）；装饰性封面/蒙层/进度条不设可聚焦语义（`importantForAccessibility=no` / 不设置 contentDescription）。
-- 字号上限保护见 §4.3；颜色对比：深色文本 `#E8EDF5` on `#162032` ≈ 14:1，次文本 `#8899B0` on `#162032` ≈ 4.6:1；浅色 `#0F172A` on `#FFFFFF` ≈ 17:1，`#475569` on `#FFFFFF` ≈ 7:1；主色 on 卡片按所选浅色 `#0F766E` ≈ 5.2:1。全部 ≥ 4.5:1（正文）。2×2 蒙层上的白字：黑渐变 72% 以上，最坏情况（纯白封面）下白字对比约 ≥ 4.5:1，需真机目视确认。
+- 每个按钮 `contentDescription` 明确：`播放 / 暂停`（随状态变化）、`上一首`、`下一首`、`收藏`（`取消收藏`）、`播放模式：<完整模式名>`（顺序播放 / 单曲循环 / 列表循环 / 随机播放）、`定时关闭`（`取消定时关闭`）、`打开播放队列`；整卡 `contentDescription = "打开 NASMusicTV 正在播放：<歌名> - <歌手>"`。
+- TalkBack 的播报粒度：**每个交互单独播报**（信息展示 + 操作按钮型，小米设计规范示例的推荐口径）；装饰性封面/信息带/进度条不设可聚焦语义（`importantForAccessibility=no` / 不设置 contentDescription）。
+- 字号上限保护见 §4.3；颜色对比：深色文本 `#E8EDF5` on `#162032` ≈ 14:1，次文本 `#8899B0` on `#162032` ≈ 4.6:1；浅色 `#0F172A` on `#FFFFFF` ≈ 17:1，`#475569` on `#FFFFFF` ≈ 7:1；主色 on 卡片按所选浅色 `#0F766E` ≈ 5.2:1。全部 ≥ 4.5:1（正文）。2×2 信息带是 `surface1` 94%（浅色 = 白 94%，深色 = `#162032` 94%）：文字 / 图标直接复用对应主题的 `textPrimary / textSecondary / primary`，不再有「黑底白字」一套；封面为纯白时信息带内文字对比仍由 94% 容器色兑底（真机目视确认）。
 
 ### 6.8 反馈与动效
 
-- 按压：系统水波纹（`?android:attr/selectableItemBackground`）；不自定义缩放动画（小组件没有可靠动画，加 `ViewAnimator` 只会增加刷新成本）。
+- 按压：内容色/透明度 150ms（`FlatMotion.QUICK`），**不缩放**（FINAL-SPEC §2.5）。RemoteViews 端没有 150ms 动画 → 用 `?android:attr/selectableItemBackground` 的系统 ripple 作等价按压态（只在按压时出现，不是常驻底色/边框）；不自定义缩放动画（小组件没有可靠动画，加 `ViewAnimator` 只会增加刷新成本）。
 - 状态切换：图标/文字/进度在同一个 `RemoteViews` 更新里一起变，不做「先变图标再变文字」的两段式刷新。
-- 收藏乐观更新：点击时立即换星，接口结果回来再以最终值覆盖；失败回滚。不做 Toast。
+- 收藏乐观更新：点击时立即换心形，接口结果回来再以最终值覆盖；失败回滚。不做 Toast。
 
 ---
 
@@ -515,8 +530,8 @@ ExternalPlaybackController.toggleFavorite() / setPlayMode() ...        └─►
 | 文件 | 动作 | 内容 |
 |---|---|---|
 | `appwidget/WidgetSizeSpec.kt` | 新增 | `enum WidgetSize { S2x2, S4x2, S4x4 }` + 每个规格的布局 id / provider class / 封面目标边长 / 是否含进度等纯数据 |
-| `appwidget/MusicWidgetRenderer.kt` | 新增 | `updateAll(context)`：取一次快照 → 按规格生成 3 份 `RemoteViews` → 按各自 ids 分别更新；`bindActions(views, size)` 统一接 PendingIntent；纯函数部分（进度百分比、模式短名）可 JVM 单测 |
-| `appwidget/WidgetState.kt` | 改 | `WidgetSnapshot` 扩展（见 §7.4）；新增 `progressPermille()`、`nextTitle()`、`modeShortLabel()` 等纯函数 |
+| `appwidget/MusicWidgetRenderer.kt` | 新增 | `updateAll(context)`：取一次快照 → 按规格生成 3 份 `RemoteViews` → 按各自 ids 分别更新；`bindActions(views, size)` 统一接 PendingIntent；纯函数部分（进度百分比、模式图标映射）可 JVM 单测 |
+| `appwidget/WidgetState.kt` | 改 | `WidgetSnapshot` 扩展（见 §7.4）；新增 `progressPermille()`、`nextTitle()`、`modeIconKey()` 等纯函数 |
 | `appwidget/WidgetCoverLoader.kt` | 新增 | 按 `song` 取封面位图：复用 `NasMusicApp` 的 Coil `ImageLoader`（含后端请求头），按规格目标边长解码，LRU 4 个；IO 线程，不阻塞 `onReceive` |
 | `appwidget/RemotePlaybackWidget.kt` | 改 | 保留动作常量名（对外兼容）与 `WidgetUpdateThrottle`；`updateAll` 改为委托 `MusicWidgetRenderer`；新增 `updateProgressOnly()`（只刷含进度的规格） |
 | `appwidget/RemotePlaybackWidgetProvider.kt` | 改 | **4×2 入口保持不变**；继承公共基类（`onUpdate` / `onReceive` / `onAppWidgetOptionsChanged`）；`onReceive` 仍走 `handleExternalAction` + `requestWidgetUpdate()`（**不**直接 `updateAll`，门禁要求） |
@@ -528,7 +543,7 @@ ExternalPlaybackController.toggleFavorite() / setPlayMode() ...        └─►
 | `res/values/attrs.xml`、`styles.xml`、`values-v31/styles.xml`、`drawable/app_widget_background.xml`、`drawable/bg_widget_cover.xml` | 新增 | 官方圆角主题模板：`appWidgetRadius` / `appWidgetInnerRadius` / `appWidgetPadding`；v31 引用系统 dimen |
 | `res/values/colors_widget.xml`、`values-night/colors_widget.xml` | 新增 | 小组件颜色语义（§4.2），静态切换 |
 | `res/drawable/widget_preview_{2x2,4x2,4x4}.png`（+ `drawable-night`） | 新增 | 直角预览图；`previewLayout` 可用时优先它，旧系统用 `previewImage` |
-| `res/drawable/ic_widget_*.xml` | 新增 | 播放 / 暂停 / 上一首 / 下一首 / 星（实/空）/ 定时 / 队列（矢量，`tint` 走主题色 / `setInt`） |
+| `res/drawable/ic_widget_*.xml` | 新增 | 播放 / 暂停 / 上一首 / 下一首 / 心形（实 / 空）/ Repeat / RepeatOne / Shuffle / 定时 / 队列 / 音符（矢量，`tint` 走主题色 / `setInt`；尺寸 20dp，主播放键 24dp） |
 | `AndroidManifest.xml` | 改 | 3 个 receiver：各自只有一个 `APPWIDGET_UPDATE` intent-filter + 各自 `android.appwidget.provider` meta-data，`exported="false"`；**不**加厂商 meta-data |
 | `res/values/strings.xml`、`values-en/strings.xml` | 改 | 新增文案（附录 C），中英同步 |
 | `app/src/test/java/com/nasmusic/tv/appwidget/*` | 改 / 新增 | 见 §7.10 |
@@ -614,7 +629,7 @@ data class WidgetSnapshot(
 ```
 
 - `WidgetState.snapshot(...)` 改为接收这些来源的新参数；**纯函数**，全部是 `Long / Boolean / String / PlayMode`，不碰 Android 类，便于 JVM 单测（与现有 `WidgetStateTest` 一致）。
-- 新增派生纯函数：`progressPermille(pos, dur): Int`（0..1000，`dur<=0` 返回 0、越界钳制）、`nextTitle(queue, index): String?`、`modeShortLabel(PlayMode): String`。放在 `WidgetState`，由渲染器调用；这一层不依赖 `RemoteViews`。
+- 新增派生纯函数：`progressPermille(pos, dur): Int`（0..1000，`dur<=0` 返回 0、越界钳制）、`nextTitle(queue, index): String?`、`modeIconKey(PlayMode): String`（SEQUENTIAL / REPEAT_ALL → repeat，REPEAT_ONE → repeat_one，SHUFFLE → shuffle；与播放页 T1 映射一致）。放在 `WidgetState`，由渲染器调用；这一层不依赖 `RemoteViews`。
 - 占位文案不在这里拼：`null` 留给渲染层（`widget_no_song` 等现有字符串），与「长元数据原样保留、交给 TextView 省略」的既有测试口径一致。
 
 ### 7.5 封面位图
@@ -624,7 +639,7 @@ data class WidgetSnapshot(
 - **Binder 限制**：单次 `RemoteViews` 走 Binder（1MB 上限），4×4 的 288px RGB_565 ≈ 166KB，一次更新一个 id 是安全的；**绝不对每个规格下发原始大图**，也不在进度 tick 里重新解码。
 - **缓存**：`WidgetCoverLoader` 持有最近 4 个 `coverKey → Bitmap`（LRU）；换歌时只解码一次，进度 tick 复用同一张（但每次 `RemoteViews` 仍需带上 bitmap 字段，见下）。
 - **每次更新都带 bitmap 的现实**：宿主每次 `updateAppWidget` 会重新 inflate/applied 整份 `RemoteViews`，没被 set 的 ImageView 会回到 XML 占位图 —— 所以进度更新也必须把当前封面 set 进去。这就是为什么 4×2/4×4 的封面位图压到 192 / 288px + RGB_565：1Hz 更新下每帧约 74 / 166 KB。若真机测量偏高，先降进度频率到 5s（封面大小不动）。
-- **加载失败 / 无封面**：保留占位（品牌渐变 + ♪）；不覆盖成空 ImageView；后续有封面时按 song 变化触发重刷。
+- **加载失败 / 无封面**：保留占位（`surface2` + ♪）；不覆盖成空 ImageView；后续有封面时按 song 变化触发重刷。
 - **线程**：解码在应用 scope 的 `Dispatchers.IO`，完成后 `requestWidgetUpdate()`（走 800ms 节流）；`onReceive` 只做「触发加载」不等待，避免 10 秒广播超时。
 - **权限**：封面 URL 在覆盖层只走应用自己的 ImageLoader（后端请求头由现有 host 匹配注入，不把令牌拼进 URL）。
 
@@ -687,13 +702,13 @@ data class WidgetSnapshot(
 
 ### 7.9 文案（新增，中英同步）
 
-见附录 C。要点：两字短名的模式文案用新 key（`play_mode_short_sequential / _repeat_one / _repeat_all / _shuffle`），**不要复用** `play_mode_sequential`（那是「顺序播放」四字）；空态与错误态的新文案与现有 `widget_no_song` / `widget_idle` 区分；三个规格的 `widget_description` 各自写清（小组件可发现性与无障碍描述）。
+见附录 B。要点：模式按钮**不再有文字**（无需短名文案），图标映射与播放页 T1 一致（Repeat / RepeatOne / Shuffle），`contentDescription` 直接复用既有 `play_mode_sequential / repeat_one / repeat_all / shuffle`（顺序播放 / 单曲循环 / 列表循环 / 随机播放）；收藏 / 取消收藏的 `contentDescription` 复用既有 `cd_action_favorite` / `cd_action_unfavorite`；空态与错误态的新文案与现有 `widget_no_song` / `widget_idle` 区分；三个规格的 `widget_description` 各自写清（小组件可发现性与无障碍描述）。
 
 ### 7.10 测试与门禁
 
 | 测试 | 动作 | 断言 |
 |---|---|---|
-| `WidgetStateTest` | 扩展 | 新增字段的纯函数用例：`progressPermille` 边界（0 / 50% / 满 / dur=0 / pos 越界）、`nextTitle`（单曲队列、循环取首、空队列 null）、`modeShortLabel` 四个枚举、`isLoading/hasError/sleepTimerActive` 独立组合；保留现有 5 条（空态、长元数据原样、blank subtitle、部分 metadata、播放/收藏独立） |
+| `WidgetStateTest` | 扩展 | 新增字段的纯函数用例：`progressPermille` 边界（0 / 50% / 满 / dur=0 / pos 越界）、`nextTitle`（单曲队列、循环取首、空队列 null）、`modeIconKey` 四个枚举（SEQUENTIAL / REPEAT_ALL 同 `repeat`，REPEAT_ONE、SHUFFLE 各归其位）、`isLoading/hasError/sleepTimerActive` 独立组合；保留现有 5 条（空态、长元数据原样、blank subtitle、部分 metadata、播放/收藏独立） |
 | `WidgetUpdateThrottleTest` | 不改 | 仍保证 800ms 内并发只发 1 次 |
 | `WidgetApi22Test` | 扩展 | Robolectric `sdk=22` 分别 inflate `widget_music_2x2 / widget_remote_4x2 / widget_music_4x4`；逐个断言按钮 `setEnabled` 路径（空态统一 `open`）与文字占位；**不出现崩溃**即视为 API 22 布局兼容底线 |
 | `WidgetSecurityGateTest` | 扩展 | 三个 receiver 逐个断言：`exported=false`、只含 `APPWIDGET_UPDATE` 与 `android.appwidget.provider`、不含 `MY_PACKAGE_REPLACED` / 厂商 meta-data；PendingIntent flags 双路径保留；`onReceive` 仍走 `requestWidgetUpdate()`；三个 layout 均不含 `EditText` / `WebView` |
@@ -727,7 +742,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 | 1Hz 进度更新的耗电 / launcher 压力 | 中 | 耗电、桌面卡顿 | 仅播放中且亮屏；只刷 4×2/4×4；第一档降级 5s，第二档缩位图 | 真机 `dumpsys gfxinfo` + 待机耗电粗测 |
 | 小米小部件中心搜不到「安卓小部件」入口 | 低 | 可发现性差 | 引导图文写清路径；设置页「添加到桌面」加「搜索『安卓小部件』」字样 | V3 真机 |
 | 字体 200% 下截断 | 中 | 审核/体验问题 | `fontScale` 上限 1.25× + 单行省略 + 真机逐档目视 | V7 真机 |
-| 2×2 浅色封面上白字对比不足 | 低 | 可读性 | 底部 62% 黑蒙层；真机用浅色专辑封面试 | 真机目视 |
+| 2×2 浅色封面上信息带对比不足 | 低 | 可读性 | 信息带用 `surface1` 94% 纯色（随主题）；文字 / 图标用对应主题的 textPrimary / textSecondary / primary；真机用纯白 / 纯黑封面试 | 真机目视 |
 | 封面位图导致 `TransactionTooLargeException` | 低 | 组件更新失败 | 288px RGB_565（≤166KB）；单 id 更新；不一次更新多个大图 | 单测尺寸映射 + 真机 logcat |
 | 老 4×2 卡片 id 改名后旧测试/逻辑引用 | 低 | 单测红 | 旧布局 id 统一替换；`WidgetApi22Test` 同步改；`WidgetState` 旧断言不动 | 单测 |
 
@@ -827,7 +842,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 - [ ] 未播放（清队列后 / 冷启动）：三规格显示占位封面与文案；所有按钮点下去都打开 App（无一个「点了没反应」）；4×4 下一首显示「—」。
 - [ ] 点整卡（按钮外）：打开 App 正在播放页；IDLE 时打开首页或空态；4×4 队列按钮打开队列页；返回后小组件仍同步。
 - [ ] 进度：播放中每秒动，暂停/息屏不再动；切歌从 0 开始；时间格式 `m:ss`。
-- [ ] 收藏：点击即时变星；NAS 断开时点收藏 → 回滚（星复原）；重新连上后正常。
+- [ ] 收藏：点击即时变心形；NAS 断开时点收藏 → 回滚（心形复原）；重新连上后正常。
 - [ ] 4×4 下一首预告与队列一致；队列只有 1 首时显示「—」。
 - [ ] 深浅切换、系统字体 200%、4×6 / 5×6 网格切换后不裁切、不重叠。
 
@@ -850,8 +865,9 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 - [ ] 三规格 5 种状态（IDLE / PLAYING / PAUSED / LOADING / ERROR）逐档检查：单行省略、不换行、不溢出。
 - [ ] 系统字体 200%：无隐藏文字、无被裁断的按钮标签。
 - [ ] TalkBack：每个按钮单独播报且文案有意义；整卡播报包含歌名与歌手。
-- [ ] 颜色对比：正文 ≥4.5:1（§6.7 估算值）；2×2 浅色封面用纯白封面试一次。
+- [ ] 颜色对比：正文 ≥4.5:1（§6.7 估算值）；2×2 信息带用纯白 / 纯深封面试一次。
 - [ ] 系统深色 / 浅色切换不重启 App 即可换色（静态资源）。
+- [ ] 扁平化风格自检（对应 FINAL-SPEC §2.7 / E70）：三规格所有控件透明无底色/无边框（主播放键无实底圆）；卡片无阴影/发光/渐变；封面 1px hairline + 8dp 圆角；收藏为心形、模式为 Repeat/RepeatOne/Shuffle 图标；图标 20/24dp；禁用 40%；按压不缩放。
 
 ### 9.4 性能 / 耗电 / 包体
 
@@ -886,6 +902,7 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
   7. 顶栏「规格与热区」「品牌差异」两个分区把 §5 规格与 §2 调研表做成了可读版本。
 - **交互边界**：原型是设计示意，不模拟真实 Launcher 的拖动/长按/移除；不模拟系统状态栏下拉；网格比例用 4 列 × 约 73dp 格（手机 360px 宽）近似；封面用 CSS 渐变模拟专辑图（无外部素材）。
 - **原型与实现的对应**：原型里的每个 `data-act` 对应 §6.1 的 A1–A8；每个 `data-hz` 对应 §6.2 的尺寸；`operations matrix` 对应 §5.2；空态映射规则与 §5.6 一致。
+- **风格口径**：原型的小组件 UI 按 v2.40 扁平化 FINAL-SPEC §2.7 / E70 制作 —— 按钮透明无底无框、主操作主色图标（无实底圆）、容器 `surface1 + 1px hairline`、无阴影/无渐变、收藏心形 ♡/♥、模式 Repeat / RepeatOne / Shuffle 图标、图标 20/24dp；原型里控件按 150ms 透明度过渡演示按压，不用缩放；封面渐变仅用于模拟专辑封面图。
 
 ---
 
@@ -896,11 +913,11 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 | 规格 | 4×2 一种 | 2×2 / 4×2 / 4×4 |
 | 背景 / 主题 | 纯黑；无浅色 | 深/浅两套静态资源 + 圆角系统 dimen + 根 `@android:id/background` |
 | 封面 | 无 | 2×2 全幅 / 4×2 56dp / 4×4 大图；预解码缓存 |
-| 标题/副标题 | 有；副标题 = 歌手 · 专辑 | 同，且 4×2 歌名 15sp、显示规则一致 |
+| 标题/副标题 | 有；副标题 = 歌手 · 专辑 | 同，且 4×2 歌名 17sp（Body）、显示规则一致 |
 | 进度 | 无 | 4×2 4dp 细条；4×4 细条 + 已播/总时长；仅播放中亮屏刷新 |
 | 上一首 | 有 | 4×2、4×4 有；2×2 无 |
 | 收藏 | 有（底部行） | 三规格均有；4×2/4×4 移到信息区右上 |
-| 模式 | 有，文字长名（顺序播放…） | 4×2/4×4；两字短名（顺序/单曲/循环/随机）；2×2 无 |
+| 模式 | 有，文字长名（顺序播放…） | 4×2/4×4；图标（Repeat / RepeatOne / Shuffle），无文字，无障碍播报完整模式名；2×2 无 |
 | 定时 | 有 | 4×2/4×4；图标 + 生效主色；2×2 无 |
 | 队列 / 下一首预告 | 无 | 仅 4×4 |
 | 打开 App | 无（整卡无点击） | 整卡 + 4×4 队列入口；IDLE 所有控件 → 打开 App |
@@ -932,14 +949,10 @@ JAVA_HOME="C:/Program Files/Android/Android Studio/jbr" \
 | `widget_mode_now` | 播放模式：%1$s | Play mode: %1$s |
 | `widget_sleep_on` | 定时关闭（已开启） | Sleep timer on |
 | `widget_sleep_off` | 定时关闭（未开启） | Sleep timer off |
-| `play_mode_short_sequential` | 顺序 | Sequential |
-| `play_mode_short_repeat_one` | 单曲 | Repeat one |
-| `play_mode_short_repeat_all` | 循环 | Repeat all |
-| `play_mode_short_shuffle` | 随机 | Shuffle |
 | `widget_add_guide_title` | 添加到桌面 | Add to home screen |
 | `widget_add_guide_body` | 长按桌面空白处 → 小部件 / 小组件 → NASMusicTV；小米手机请在「小部件中心 → 搜索 → 安卓小部件」中查找；vivo 在「插件」中，荣耀在「经典小工具」中 | Long-press home → Widgets → NASMusicTV; on Xiaomi find it under Widgets center → Search → Android widgets; on vivo under Plugins; on Honor under Classic widgets |
 
-（现有 `widget_no_song` / `widget_description` / `widget_idle` 保留但改为兼容旧占位语义，不删除；`widget_description` 拆成三条规格描述。）
+（现有 `widget_no_song` / `widget_description` / `widget_idle` 保留但改为兼容旧占位语义，不删除；`widget_description` 拆成三条规格描述。**不新增模式短名 key**：模式按钮无文字，`contentDescription` 复用既有 `play_mode_sequential` / `play_mode_repeat_one` / `play_mode_repeat_all` / `play_mode_shuffle`；收藏的 `contentDescription` 复用既有 `cd_action_favorite` / `cd_action_unfavorite`。）
 
 ---
 

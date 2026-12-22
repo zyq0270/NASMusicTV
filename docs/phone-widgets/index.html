@@ -89,22 +89,21 @@ ul{margin:0;padding:0;list-style:none}
 .phone[data-theme="light"] .appicon .nm{color:#1E293B;text-shadow:0 1px 2px rgba(255,255,255,.7)}
 
 /* ---------- 小组件（共性与主题） ---------- */
-.widget{position:relative;overflow:hidden;border-radius:var(--wr);border:1px solid var(--w-line);background:var(--w-bg);color:var(--w-ink);box-shadow:0 5px 16px rgba(0,0,0,.28);cursor:pointer;min-width:0}
-.phone[data-theme="dark"] .widget{--w-bg:#162032;--w-bg2:#1E2D42;--w-ink:#E8EDF5;--w-meta:#8899B0;--w-pri:#2DD4BF;--w-onpri:#0C1222;--w-line:rgba(74,90,114,.62);--w-track:rgba(136,153,176,.22)}
-.phone[data-theme="light"] .widget{--w-bg:#FFFFFF;--w-bg2:#E7ECF3;--w-ink:#0F172A;--w-meta:#475569;--w-pri:#0F766E;--w-onpri:#FFFFFF;--w-line:rgba(148,163,184,.55);--w-track:rgba(71,85,105,.18);box-shadow:0 5px 14px rgba(15,23,42,.14)}
+.widget{position:relative;overflow:hidden;border-radius:var(--wr);border:1px solid var(--w-line);background:var(--w-bg);color:var(--w-ink);cursor:pointer;min-width:0}
+.phone[data-theme="dark"] .widget{--w-bg:#162032;--w-bg2:#1E2D42;--w-ink:#E8EDF5;--w-meta:#8899B0;--w-pri:#2DD4BF;--w-line:#3A4F6B;--w-track:#3A4F6B;--w-band:rgba(22,32,50,.94)}
+.phone[data-theme="light"] .widget{--w-bg:#FFFFFF;--w-bg2:#E7ECF3;--w-ink:#0F172A;--w-meta:#475569;--w-pri:#0F766E;--w-line:#AAB9CC;--w-track:#AAB9CC;--w-band:rgba(255,255,255,.94)}
 .w42,.w44,.w22{grid-column:span 4}
 .w22{grid-column:span 2;grid-row:span 2}
 .w42{grid-row:span 2}
 .w44{grid-row:span 4}
-.wbtn{border:0;background:transparent;padding:0;display:grid;place-items:center;color:var(--w-ink);border-radius:12px;transition:background var(--t),transform var(--t),opacity var(--t);flex:none}
-.wbtn:active{transform:scale(.94)}
-.wbtn svg{width:21px;height:21px;fill:currentColor;display:block}
-.wbtn.txt{font-size:11px;font-weight:700;letter-spacing:.01em;color:var(--w-meta);white-space:nowrap}
-.wbtn.off{opacity:.34}
+.wbtn{border:0;background:transparent;padding:0;display:grid;place-items:center;color:var(--w-meta);border-radius:8px;transition:color var(--t),opacity var(--t);flex:none}
+.wbtn:active{opacity:.6}
+.wbtn svg{width:20px;height:20px;fill:currentColor;display:block}
+.wbtn.off{opacity:.4}
 .wbtn.on{color:var(--w-pri)}
-.wbtn.primary{background:var(--w-pri);color:var(--w-onpri);border-radius:50%;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.wbtn.primary{background:transparent;color:var(--w-pri);border-radius:8px}
 .wbtn.primary svg{width:24px;height:24px}
-.wbtn.primary.off{opacity:.55}
+.wbtn.primary.off{opacity:.4}
 
 /* 热区叠加层 */
 .show-hz .widget{outline:2px dashed rgba(96,165,250,.85);outline-offset:-3px}
@@ -116,31 +115,30 @@ ul{margin:0;padding:0;list-style:none}
 /* ---------- 2×2 ---------- */
 .w22{display:block}
 .w22-art{position:absolute;inset:0;background-size:cover;background-position:center}
-.w22-art.ph{background:linear-gradient(150deg,#134E4A 0%,#0F766E 46%,#0C1222 100%)}
-.w22-art.ph::after{content:"♪";position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);font-size:54px;color:rgba(255,255,255,.16);font-weight:700}
-.w22-scrim{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(180deg,rgba(7,11,20,0) 0%,rgba(7,11,20,.72) 52%,rgba(7,11,20,.94) 100%)}
-.w22-play{position:absolute;left:50%;top:37%;transform:translate(-50%,-50%);width:56px;height:56px}
-.w22-play:active{transform:translate(-50%,-50%) scale(.94)}
-.w22-fav{position:absolute;right:4px;top:4px;width:44px;height:44px;color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))}
+.w22-art.ph{background:var(--w-bg2)}
+.w22-art.ph::after{content:"♪";position:absolute;left:50%;top:28%;transform:translate(-50%,-50%);font-size:48px;color:var(--w-meta);opacity:.38;font-weight:700}
+.w22-scrim{position:absolute;left:0;right:0;bottom:0;height:56%;background:var(--w-band)}
+.w22-play{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:56px;height:56px}
+.w22-fav{position:absolute;right:4px;top:4px;width:44px;height:44px;color:#E8EDF5;filter:drop-shadow(0 1px 2px rgba(7,11,20,.7))}
 .w22-fav.on{color:#2DD4BF}
-.w22-foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:2px;padding:0 4px 5px 10px}
-.w22-text{flex:1;min-width:0;padding-bottom:4px}
-.w22-text .t{font-size:13.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
-.w22-text .s{font-size:11px;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;line-height:1.3}
-.w22-next{width:44px;height:44px;color:#fff}
-.w22-fav svg,.w22-next svg,.w22-play svg{width:22px;height:22px;fill:currentColor}
-.w22-play svg{width:26px;height:26px}
+.w22-foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:2px;padding:0 4px 6px 10px}
+.w22-text{flex:1;min-width:0;padding-bottom:5px}
+.w22-text .t{font-size:14px;font-weight:600;color:var(--w-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.w22-text .s{font-size:12px;color:var(--w-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;line-height:1.3}
+.w22-next{width:44px;height:44px}
+.w22-fav svg,.w22-next svg{width:20px;height:20px;fill:currentColor}
+.w22-play svg{width:24px;height:24px}
 .w22.next-hide{pointer-events:auto}
 
 /* ---------- 4×2 ---------- */
 .w42{display:flex;flex-direction:column;padding:9px 10px 7px;gap:5px}
 .w42-top{flex:1;min-height:0;display:flex;align-items:center;gap:9px}
-.w42-cover{width:56px;height:100%;max-height:74px;min-height:34px;border-radius:9px;background-size:cover;background-position:center;flex:none;display:grid;place-items:center;overflow:hidden}
-.w42-cover.ph{background:linear-gradient(150deg,#134E4A,#0F766E 55%,#0C1222)}
-.w42-cover.ph svg{width:22px;height:22px;fill:rgba(255,255,255,.45)}
+.w42-cover{width:56px;height:100%;max-height:74px;min-height:34px;border-radius:8px;border:1px solid var(--w-line);background-size:cover;background-position:center;flex:none;display:grid;place-items:center;overflow:hidden;box-sizing:border-box}
+.w42-cover.ph{background:var(--w-bg2)}
+.w42-cover.ph svg{width:20px;height:20px;fill:var(--w-meta);opacity:.5}
 .w42-info{flex:1;min-width:0}
-.w42-info .t{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
-.w42-info .s{font-size:11.5px;color:var(--w-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4;margin-top:1px}
+.w42-info .t{font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.w42-info .s{font-size:12px;color:var(--w-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;margin-top:2px}
 .w42-fav{width:44px;height:44px;align-self:center}
 .w42-fav svg{width:20px;height:20px;fill:currentColor}
 .w42-progress{padding:0 2px}
@@ -148,28 +146,26 @@ ul{margin:0;padding:0;list-style:none}
 .wbar i{display:block;height:100%;border-radius:2px;background:var(--w-pri)}
 .w42-ctrl{height:46px;display:flex;align-items:center;justify-content:space-between;gap:2px}
 .w42-ctrl .wbtn{width:46px;height:44px}
-.w42-ctrl .wbtn.txt{width:56px}
 .w42-ctrl .primary{width:46px;height:46px}
 
 /* ---------- 4×4 ---------- */
 .w44{display:flex;flex-direction:column;padding:12px 12px 9px;gap:5px}
 .w44-coverwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-.w44-cover{height:100%;max-height:150px;aspect-ratio:1/1;max-width:58%;border-radius:14px;background-size:cover;background-position:center;box-shadow:0 8px 20px rgba(0,0,0,.35);display:grid;place-items:center;overflow:hidden}
-.w44-cover.ph{background:linear-gradient(150deg,#134E4A,#0F766E 55%,#0C1222)}
-.w44-cover.ph svg{width:34px;height:34px;fill:rgba(255,255,255,.42)}
-.w44-title{font-size:17px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
-.w44-sub{font-size:11.5px;color:var(--w-meta);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
-.w44-time{display:flex;justify-content:space-between;font-size:10px;font-variant-numeric:tabular-nums;color:var(--w-meta);padding:0 2px;margin-top:2px;line-height:1}
+.w44-cover{height:100%;max-height:150px;aspect-ratio:1/1;max-width:58%;border-radius:8px;border:1px solid var(--w-line);background-size:cover;background-position:center;display:grid;place-items:center;overflow:hidden;box-sizing:border-box}
+.w44-cover.ph{background:var(--w-bg2)}
+.w44-cover.ph svg{width:32px;height:32px;fill:var(--w-meta);opacity:.5}
+.w44-title{font-size:17px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
+.w44-sub{font-size:12px;color:var(--w-meta);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35;margin-top:1px}
+.w44-time{display:flex;justify-content:space-between;font-size:12px;font-variant-numeric:tabular-nums;color:var(--w-meta);padding:0 2px;margin-top:2px;line-height:1}
 .w44-ctrl{height:58px;display:flex;align-items:center;justify-content:center;gap:6px;margin-top:2px}
 .w44-ctrl .wbtn{width:46px;height:44px}
 .w44-ctrl .primary{width:58px;height:58px}
-.w44-ctrl .primary svg{width:28px;height:28px}
+.w44-ctrl .primary svg{width:24px;height:24px}
 .w44-bottom{height:44px;display:flex;align-items:center;gap:4px}
-.w44-bottom .wbtn{width:44px;height:44px;border-radius:10px}
-.w44-bottom .wbtn svg{width:19px;height:19px}
-.w44-bottom .wbtn.txt{width:44px;height:44px;font-size:10.5px}
-.w44-nextup{flex:1;min-width:0;font-size:10.5px;color:var(--w-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
-.w44-nextup b{font-weight:600;color:var(--w-ink);opacity:.86}
+.w44-bottom .wbtn{width:44px;height:44px}
+.w44-bottom .wbtn svg{width:20px;height:20px}
+.w44-nextup{flex:1;min-width:0;font-size:12px;color:var(--w-meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+.w44-nextup b{font-weight:600;color:var(--w-ink)}
 
 /* ---------- App 打开覆盖层 ---------- */
 .appview{position:absolute;inset:0;z-index:40;background:#0C1222;color:#E8EDF5;border-radius:36px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:10px;overflow:auto}
@@ -275,8 +271,11 @@ table.big td b{color:var(--ink);font-weight:600}
   <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></symbol>
   <symbol id="ic-next" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></symbol>
   <symbol id="ic-prev" viewBox="0 0 24 24"><path d="M18 18l-8.5-6L18 6v12zM8 6v12H6V6h2z"/></symbol>
-  <symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></symbol>
-  <symbol id="ic-star-line" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3.6l2.47 5-5.45 4.9 1.19 5.1L12 18.9l2.79-1.64 1.19-5.1-5.45-4.9 2.47-5z"/><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="ic-heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></symbol>
+  <symbol id="ic-heart-line" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" d="M12 20.2l-1.35-1.23C5.6 14.4 2.9 11.6 2.9 8.5 2.9 5.9 4.9 3.9 7.5 3.9c1.46 0 2.86.68 4.5 2.1 1.64-1.42 3.04-2.1 4.5-2.1 2.6 0 4.6 2 4.6 4.6 0 3.1-2.7 5.9-7.75 10.47L12 20.2z"/></symbol>
+  <symbol id="ic-repeat" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></symbol>
+  <symbol id="ic-repeat-one" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4zm-4-2V9h-1l-2 1v1h1.5v4H13z"/></symbol>
+  <symbol id="ic-shuffle" viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></symbol>
   <symbol id="ic-timer" viewBox="0 0 24 24"><path d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42A8.96 8.96 0 0012 4a9 9 0 100 18 9 9 0 007.03-14.61zM12 20a7 7 0 110-14 7 7 0 010 14z"/></symbol>
   <symbol id="ic-queue" viewBox="0 0 24 24"><path d="M3 6h14v2H3zm0 5h14v2H3zm0 5h10v2H3zm16-1v5.5a2.5 2.5 0 11-2-2.45V9l4-1v5h-2z"/></symbol>
   <symbol id="ic-note" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/></symbol>
@@ -373,7 +372,7 @@ table.big td b{color:var(--ink);font-weight:600}
           <li><b>2×2 只留 3 个按钮</b>：两格宽约 120–160dp，放不下 3 个 44dp 热区；保留最高频的播放、下一首、收藏，其余交给打开 App。</li>
           <li><b>4×2 是信息 + 遥控横卡</b>：封面 56dp、标题/歌手、细进度条、5 个操作（模式 / 上一首 / 播放 / 下一首 / 定时）+ 收藏。</li>
           <li><b>4×4 是完整播放卡</b>：大封面、歌名/歌手·专辑、带时间的进度、上一首/下一首、收藏、定时、播放模式、队列与下一首预告。</li>
-          <li>主操作只用一个实心主色圆；其余纯图标。触摸目标：主键 56dp、次级 44dp（小组件是物理 dp，不做 0.8 缩放）。</li>
+          <li>扁平化（FINAL-SPEC §2.7 / E70）：控件透明无底无框；主播放键用主色图标（不填实底），其余图标 textSecondary；已收藏、定时生效用主色。按压只变内容色 / 透明度 150ms，不缩放；禁用 40% 透明。触摸目标：主键 56dp（4×4 58）、次级 44dp（小组件是物理 dp，不做 0.8 缩放）。</li>
           <li>空态（未播放）所有按钮统一指向「打开 App」，不留点了没反应的按钮。</li>
         </ul>
       </div>
@@ -404,13 +403,13 @@ table.big td b{color:var(--ink);font-weight:600}
     <div class="spec-card">
       <h3><span class="pill">2×2</span> 封面卡</h3>
       <div class="zone" aria-hidden="true">
-        <div class="zr"><span class="zb flex">封面铺满（无封面 → 品牌渐变 + ♪）</span><span class="zb">收藏 44</span></div>
+        <div class="zr"><span class="zb flex">封面铺满（无封面 → surface2 + ♪）</span><span class="zb">收藏 44</span></div>
         <div class="zr" style="justify-content:center"><span class="zb p w56">播放/暂停 56</span></div>
-        <div class="zr"><span class="zb flex">歌名（1 行，13.5sp 粗）<br>歌手（1 行，11sp）</span><span class="zb">下一首 44</span></div>
+        <div class="zr"><span class="zb flex">歌名（1 行，14sp SemiBold）<br>歌手（1 行，12sp Meta）</span><span class="zb">下一首 44</span></div>
       </div>
       <ul class="spec-list">
         <li><b>操作：</b>播放/暂停、下一首、收藏；点封面 / 歌名 / 歌手 → 打开正在播放页。</li>
-        <li><b>排布理由：</b>整卡用封面做背景最省空间；底部 62% 渐变蒙层保证 <b>歌名/歌手始终可读</b>（浅色封面也不糊）；收藏在右上、下一首在右下、主键居中，三个 44dp 热区互不重叠。</li>
+        <li><b>排布理由：</b>整卡用封面做背景最省空间；底部 56% 是 surface1 94% 的<b>纯色</b>蒙层（无渐变），保证 <b>歌名/歌手始终可读</b>；收藏在右上、下一首在右下、主键居中，三个 44dp 热区互不重叠；主键 56dp 热区但只画主色图标（无实底圆）。</li>
         <li><b>边界：</b>不放上一首、模式、定时 —— 两格宽放不下 3 个以上 44dp 热区，低频操作交给 4×2 / 4×4 与 App。</li>
       </ul>
     </div>
@@ -418,13 +417,13 @@ table.big td b{color:var(--ink);font-weight:600}
     <div class="spec-card">
       <h3><span class="pill">4×2</span> 遥控横卡</h3>
       <div class="zone" aria-hidden="true">
-        <div class="zr"><span class="zb">封面 56</span><span class="zb flex">歌名 15sp / 歌手·专辑 11.5sp</span><span class="zb">收藏 44</span></div>
+        <div class="zr"><span class="zb">封面 56</span><span class="zb flex">歌名 17sp / 歌手·专辑 12sp</span><span class="zb">收藏 44</span></div>
         <div class="zr"><span class="zb flex">进度条 4dp（只读，无时间）</span></div>
-        <div class="zr"><span class="zb">模式 56</span><span class="zb ct">上一首 46</span><span class="zb p w56">播放 46</span><span class="zb ct">下一首 46</span><span class="zb ct">定时 46</span></div>
+        <div class="zr"><span class="zb">模式 46</span><span class="zb ct">上一首 46</span><span class="zb p w56">播放 46</span><span class="zb ct">下一首 46</span><span class="zb ct">定时 46</span></div>
       </div>
       <ul class="spec-list">
         <li><b>操作：</b>播放/暂停、上一首、下一首、收藏、播放模式、定时关闭；点封面 / 文案 → 打开正在播放页。</li>
-        <li><b>排布理由：</b>横向五等分操作行，热区 44–46dp；模式显示两字短名（顺序/单曲/循环/随机）；收藏单独放右上，避免底部六个按钮挤成一排；进度只给细条不给时间，把高度留给手指。</li>
+        <li><b>排布理由：</b>横向五等分操作行，热区 44–46dp；模式改成图标（与播放页 T1 同款 Repeat / RepeatOne / Shuffle，完整模式名走无障碍播报）；收藏单独放右上，避免底部六个元素挤成一排；进度只给细条不给时间，把高度留给手指；封面 1px hairline、无阴影。</li>
         <li><b>边界：</b>不显示队列入口、下一首预告、时间数字（留给 4×4）。最短 110dp 时顶栏自适应压缩：封面保持 56dp 宽、按高度 centerCrop。</li>
       </ul>
     </div>
@@ -433,7 +432,7 @@ table.big td b{color:var(--ink);font-weight:600}
       <h3><span class="pill">4×4</span> 完整播放卡</h3>
       <div class="zone" aria-hidden="true">
         <div class="zr" style="justify-content:center"><span class="zb">大封面（弹性高度，最大 150dp，1:1）</span></div>
-        <div class="zr" style="justify-content:center"><span class="zb flex" style="text-align:center">歌名 17sp 居中 / 歌手·专辑 11.5sp 居中</span></div>
+        <div class="zr" style="justify-content:center"><span class="zb flex" style="text-align:center">歌名 17sp 居中 / 歌手·专辑 12sp 居中</span></div>
         <div class="zr"><span class="zb flex">进度条 + 已播 mm:ss ｜ 总时长 mm:ss</span></div>
         <div class="zr" style="justify-content:center"><span class="zb ct">收藏 46</span><span class="zb ct">上一首 46</span><span class="zb p w56">播放 58</span><span class="zb ct">下一首 46</span><span class="zb ct">定时 46</span></div>
         <div class="zr"><span class="zb">模式 44</span><span class="zb flex">下一首：预告（1 行）</span><span class="zb">队列 44</span></div>
@@ -468,12 +467,12 @@ table.big td b{color:var(--ink);font-weight:600}
       <h3>状态与降级</h3>
       <table class="big" style="min-width:0">
         <tbody>
-          <tr><th>未播放（空态）</th><td>封面位 = 品牌渐变 + ♪；标题「还没有在播放的歌」/ 副标题「打开 NASMusicTV 选一首歌吧」；所有按钮都打开 App（次级按钮降透明度 34%）。</td></tr>
+          <tr><th>未播放（空态）</th><td>封面位 = surface2 + ♪；标题「还没有在播放的歌」/ 副标题「打开 NASMusicTV 选一首歌吧」；所有按钮都打开 App（次级按钮透明 40%）。</td></tr>
           <tr><th>播放中</th><td>播放键显示暂停图标；进度每秒推进；定时生效时定时键变主色。</td></tr>
           <tr><th>已暂停</th><td>播放键显示播放图标；进度停止；其余不变。</td></tr>
           <tr><th>加载中（网络歌曲取链）</th><td>标题正常，副标题显示「正在加载…」；播放键保持可点（可再次暂停）。</td></tr>
           <tr><th>播放失败</th><td>副标题显示「播放失败 · 轻触打开 App 重试」；点击打开 App。卡片本身不弹 Toast。</td></tr>
-          <tr><th>收藏失败</th><td>星标先乐观切换，接口失败后回滚；不弹提示（桌面无法可靠弹 Toast），下次进 App 可见收藏列表。</td></tr>
+          <tr><th>收藏失败</th><td>心形图标（♥/♡）先乐观切换，接口失败后回滚；不弹提示（桌面无法可靠弹 Toast），下次进 App 可见收藏列表。</td></tr>
         </tbody>
       </table>
     </div>
@@ -618,7 +617,8 @@ table.big td b{color:var(--ink);font-weight:600}
     {t:'夜空中最亮的星', a:'逃跑计划', al:'世界', dur:252, cover:'linear-gradient(135deg,#4338ca 0%,#1e3a8a 55%,#020617 100%)'},
     {t:'平凡之路', a:'朴树', al:'猎户星座', dur:303, cover:'linear-gradient(135deg,#34d399 0%,#047857 45%,#0f172a 100%)'}
   ];
-  var MODE_NAMES = ['顺序','单曲','循环','随机'];
+  var MODE_FULL = ['顺序播放','单曲循环','列表循环','随机播放'];
+  var MODE_ICONS = ['ic-repeat','ic-repeat-one','ic-repeat','ic-shuffle'];
   var BRANDS = {
     android:{label:'原生 Android', path:'长按桌面 → 小部件（Widgets）→ NASMusicTV', extra:'圆角由 Android 12+ 系统按 system_app_widget_background_radius 裁切；支持系统一键添加（requestPinAppWidget）。'},
     xiaomi:{label:'小米 HyperOS', path:'桌面双指捏合 → 小部件中心 → 搜索「安卓小部件」→ NASMusicTV（或小部件中心直接搜索）', extra:'小米主列表只收符合小米小部件规范的卡片；标准 AppWidget 走「搜索 → 安卓小部件」入口。圆角 55px@1080p，安全区 42px，深色走静态资源。'},
@@ -684,7 +684,7 @@ table.big td b{color:var(--ink);font-weight:600}
     var artStyle = idle ? '' : ' style="background:'+song().cover+'"';
     var art = '<div class="w22-art'+(idle?' ph':'')+'"'+artStyle+' aria-hidden="true"></div>';
     var fav = idle ? '' :
-      '<button type="button" '+actAttr('fav','收藏 44×44','wbtn w22-fav hit'+(favOn()?' on':''))+' aria-label="'+(favOn()?'取消收藏':'收藏')+'" aria-pressed="'+favOn()+'">'+icon(favOn()?'ic-star':'ic-star-line')+'</button>';
+      '<button type="button" '+actAttr('fav','收藏 44×44','wbtn w22-fav hit'+(favOn()?' on':''))+' aria-label="'+(favOn()?'取消收藏':'收藏')+'" aria-pressed="'+favOn()+'">'+icon(favOn()?'ic-heart':'ic-heart-line')+'</button>';
     var next = idle ? '' :
       '<button type="button" '+actAttr('next','下一首 44×44','wbtn w22-next hit')+' aria-label="下一首">'+icon('ic-next')+'</button>';
     var playBtn = idle
@@ -706,7 +706,7 @@ table.big td b{color:var(--ink);font-weight:600}
       : '<div class="w42-cover" style="background:'+song().cover+'" aria-hidden="true"></div>';
     var fav = '<button type="button" '+actAttr(idle?'open':'fav','收藏 44×44','wbtn w42-fav hit'+disabledClass()+(favOn()&&!idle?' on':''))+' aria-label="'+(idle?'打开 NASMusicTV':(favOn()?'取消收藏':'收藏'))+'"'+(idle?'':' aria-pressed="'+favOn()+'"')+'>'+icon(actSafeIcon('fav'))+'</button>';
     var ctrl = ''
-      + '<button type="button" '+actAttr(idle?'open':'mode','模式 56×44','wbtn txt hit'+disabledClass())+' aria-label="播放模式：'+MODE_NAMES[st.mode]+'">'+MODE_NAMES[st.mode]+'</button>'
+      + '<button type="button" '+actAttr(idle?'open':'mode','模式 46×44','wbtn hit'+disabledClass())+' aria-label="播放模式：'+MODE_FULL[st.mode]+'">'+icon(MODE_ICONS[st.mode])+'</button>'
       + '<button type="button" '+actAttr(idle?'open':'prev','上一首 46×44','wbtn hit'+disabledClass())+' aria-label="上一首">'+icon('ic-prev')+'</button>'
       + '<button type="button" '+actAttr(idle?'open':'play','播放/暂停 46×46','wbtn primary hit'+disabledClass())+' aria-label="'+playLabel()+'">'+icon(playIcon())+'</button>'
       + '<button type="button" '+actAttr(idle?'open':'next','下一首 46×44','wbtn hit'+disabledClass())+' aria-label="下一首">'+icon('ic-next')+'</button>'
@@ -720,7 +720,7 @@ table.big td b{color:var(--ink);font-weight:600}
   }
 
   function actSafeIcon(which){
-    if (which === 'fav') return (favOn() && !isIdle()) ? 'ic-star' : 'ic-star-line';
+    if (which === 'fav') return (favOn() && !isIdle()) ? 'ic-heart' : 'ic-heart-line';
     return 'ic-note';
   }
 
@@ -744,7 +744,7 @@ table.big td b{color:var(--ink);font-weight:600}
       + '<div class="w44-time"><span class="wtime-cur">'+(idle?'0:00':fmt(st.pos))+'</span><span class="wtime-dur">'+(idle?'0:00':fmt(song().dur))+'</span></div>'
       + '<div class="w44-ctrl">'+ctrl+'</div>'
       + '<div class="w44-bottom">'
-      + '<button type="button" '+actAttr(idle?'open':'mode','模式 44×44','wbtn txt hit'+disabledClass())+' aria-label="播放模式：'+MODE_NAMES[st.mode]+'">'+MODE_NAMES[st.mode]+'</button>'
+      + '<button type="button" '+actAttr(idle?'open':'mode','模式 44×44','wbtn hit'+disabledClass())+' aria-label="播放模式：'+MODE_FULL[st.mode]+'">'+icon(MODE_ICONS[st.mode])+'</button>'
       + nextup
       + '<button type="button" '+actAttr(idle?'open':'queue','队列 44×44','wbtn hit'+disabledClass())+' aria-label="打开播放队列">'+icon('ic-queue')+'</button>'
       + '</div>'
@@ -802,14 +802,14 @@ table.big td b{color:var(--ink);font-weight:600}
   }
 
   function renderInfo(){
-    var modeTxt = MODE_NAMES[st.mode];
+    var modeTxt = MODE_FULL[st.mode];
     var s = isIdle()
       ? '未播放（空态）'
       : (song().t + ' · ' + song().a);
     var html = ''
       + '<div><span class="dot"></span>状态：<b>'+(st.state==='playing'?'播放中':st.state==='paused'?'已暂停':'未播放')+'</b></div>'
       + '<div>当前歌曲：<b>'+s+'</b></div>'
-      + '<div>收藏：<b>'+(isIdle()?'—':(favOn()?'已收藏 ★':'未收藏 ☆'))+'</b>　播放模式：<b>'+modeTxt+'</b></div>'
+      + '<div>收藏：<b>'+(isIdle()?'—':(favOn()?'已收藏 ♥':'未收藏 ♡'))+'</b>　播放模式：<b>'+modeTxt+'</b></div>'
       + '<div>定时关闭：<b>'+(st.sleep?'已开启（15 分钟）':'未开启')+'</b>　进度：<b>'+(isIdle()?'0:00':fmt(st.pos))+' / '+(isIdle()?'0:00':fmt(song().dur))+'</b></div>';
     $('stateReadout').innerHTML = html;
   }
@@ -896,7 +896,7 @@ table.big td b{color:var(--ink);font-weight:600}
     } else if (act === 'fav') {
       st.favs[st.idx] = !st.favs[st.idx];
     } else if (act === 'mode') {
-      st.mode = (st.mode + 1) % MODE_NAMES.length;
+      st.mode = (st.mode + 1) % MODE_FULL.length;
     } else if (act === 'sleep') {
       st.sleep = !st.sleep;
     }
