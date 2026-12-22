@@ -150,6 +150,7 @@ class WidgetStateTest {
         assertNull(snapshot.nextTitle)
         assertFalse(snapshot.sleepTimerActive)
         assertNull(snapshot.coverKey)
+        assertNull(snapshot.lyricLine)
     }
 
     @Test
@@ -167,6 +168,7 @@ class WidgetStateTest {
             nextTitle = "下一首歌",
             sleepTimerActive = true,
             coverKey = "1|http://cover",
+            lyricLine = "当前歌词",
         )
 
         assertEquals("song-1", snapshot.title)
@@ -177,6 +179,7 @@ class WidgetStateTest {
         assertEquals("下一首歌", snapshot.nextTitle)
         assertTrue(snapshot.sleepTimerActive)
         assertEquals("1|http://cover", snapshot.coverKey)
+        assertEquals("当前歌词", snapshot.lyricLine)
         assertEquals(PlayMode.REPEAT_ALL, snapshot.playMode)
         assertTrue(snapshot.hasQueue)
     }

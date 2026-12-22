@@ -30,6 +30,6 @@ enum class WidgetSize(
         MusicWidget4x4Provider::class.java,
         hasProgress = true,
         hasNextUp = true,
-        coverPx = 288,
+        coverPx = 384,
     ),
 }

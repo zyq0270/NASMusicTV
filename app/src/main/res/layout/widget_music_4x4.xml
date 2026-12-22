@@ -18,7 +18,7 @@
 
         <FrameLayout
             android:layout_width="112dp"
-            android:layout_height="match_parent"
+            android:layout_height="112dp"
             android:layout_gravity="center"
             android:background="@drawable/bg_widget_cover"
             android:clipToOutline="true"
@@ -71,6 +71,19 @@
         android:textSize="12sp"
         android:textColor="@color/widget_text_secondary"
         android:text="@string/widget_idle_subtitle" />
+
+    <TextView
+        android:id="@+id/widget44_lyric"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:visibility="gone"
+        android:textSize="13sp"
+        android:textColor="@color/widget_text_primary" />
 
     <ProgressBar
         android:id="@+id/widget44_progress"

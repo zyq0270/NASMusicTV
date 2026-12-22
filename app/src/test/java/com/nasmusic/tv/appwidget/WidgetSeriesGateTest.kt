@@ -112,7 +112,7 @@ class WidgetSeriesGateTest {
 
         assertEquals(384, WidgetSize.S2x2.coverPx)
         assertEquals(192, WidgetSize.S4x2.coverPx)
-        assertEquals(288, WidgetSize.S4x4.coverPx)
+        assertEquals(384, WidgetSize.S4x4.coverPx)
 
         assertFalse(WidgetSize.S2x2.hasProgress)
         assertTrue(WidgetSize.S4x2.hasProgress)

@@ -17,6 +17,8 @@ data class WidgetSnapshot(
     val nextTitle: String? = null,
     val sleepTimerActive: Boolean = false,
     val coverKey: String? = null,
+    /** 4×4 当前歌词行；无歌词 / 空行 / 切歌瞬间为 null */
+    val lyricLine: String? = null,
 ) {
     val isIdle: Boolean get() = title.isNullOrBlank()
 }
@@ -35,6 +37,7 @@ object WidgetState {
         nextTitle: String? = null,
         sleepTimerActive: Boolean = false,
         coverKey: String? = null,
+        lyricLine: String? = null,
     ): WidgetSnapshot = WidgetSnapshot(
         title = song?.title,
         subtitle = song?.let { listOfNotNull(it.artist, it.album).filter(String::isNotBlank).joinToString(" · ") }
@@ -50,6 +53,7 @@ object WidgetState {
         nextTitle = nextTitle,
         sleepTimerActive = sleepTimerActive,
         coverKey = coverKey,
+        lyricLine = lyricLine,
     )
 
     /** 0..1000；dur<=0 返回 0；pos 越界钳制 */

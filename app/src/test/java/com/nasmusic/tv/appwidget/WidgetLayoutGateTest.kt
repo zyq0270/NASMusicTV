@@ -184,4 +184,59 @@ class WidgetLayoutGateTest {
         assertEquals("@android:dimen/system_app_widget_background_radius", v31["widget_radius"])
         assertEquals("@android:dimen/system_app_widget_inner_radius", v31["widget_inner_radius"])
     }
+
+    private fun viewAttrs(xml: String, id: String): Map<String, String> {
+        val marker = "@+id/$id"
+        val idx = xml.indexOf(marker)
+        assertTrue("missing $marker", idx >= 0)
+        val open = xml.lastIndexOf('<', idx)
+        val close = xml.indexOf('>', idx)
+        return attrs(xml.substring(open, close))
+    }
+
+    private fun attrs(tag: String): Map<String, String> =
+        Regex("android:([A-Za-z_]+)=\"([^\"]*)\"")
+            .findAll(tag)
+            .associate { it.groupValues[1] to it.groupValues[2] }
+
+    private fun coverContainerAttrs(xml: String, coverId: String): Map<String, String> {
+        val marker = "@+id/$coverId"
+        val idx = xml.indexOf(marker)
+        assertTrue("missing $marker", idx >= 0)
+        val frameOpen = xml.lastIndexOf("<FrameLayout", idx)
+        assertTrue("missing cover FrameLayout around $coverId", frameOpen >= 0)
+        val close = xml.indexOf('>', frameOpen)
+        return attrs(xml.substring(frameOpen, close))
+    }
+
+    @Test
+    fun `4x2 and 4x4 cover containers are fixed squares`() {
+        val cover42 = coverContainerAttrs(text("app/src/main/res/layout/widget_remote_4x2.xml"), "widget42_cover")
+        assertEquals("56dp", cover42["layout_width"])
+        assertEquals("56dp", cover42["layout_height"])
+
+        val cover44 = coverContainerAttrs(text("app/src/main/res/layout/widget_music_4x4.xml"), "widget44_cover")
+        assertEquals("112dp", cover44["layout_width"])
+        assertEquals("112dp", cover44["layout_height"])
+    }
+
+    @Test
+    fun `4x4 layout exposes a single line lyric row between subtitle and progress`() {
+        val xml = text("app/src/main/res/layout/widget_music_4x4.xml")
+        val attrs = viewAttrs(xml, "widget44_lyric")
+
+        assertEquals("match_parent", attrs["layout_width"])
+        assertEquals("wrap_content", attrs["layout_height"])
+        assertEquals("1", attrs["maxLines"])
+        assertEquals("end", attrs["ellipsize"])
+        assertEquals("gone", attrs["visibility"])
+        assertEquals("13sp", attrs["textSize"])
+        assertEquals("@color/widget_text_primary", attrs["textColor"])
+
+        val subtitleIdx = xml.indexOf("@+id/widget44_subtitle")
+        val lyricIdx = xml.indexOf("@+id/widget44_lyric")
+        val progressIdx = xml.indexOf("@+id/widget44_progress")
+        assertTrue("lyric row must sit after subtitle", lyricIdx > subtitleIdx)
+        assertTrue("lyric row must sit before progress", lyricIdx < progressIdx)
+    }
 }

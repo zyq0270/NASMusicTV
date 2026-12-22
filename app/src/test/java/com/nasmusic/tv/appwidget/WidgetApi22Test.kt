@@ -63,6 +63,7 @@ class WidgetApi22Test {
             textIds = listOf(
                 R.id.widget44_title,
                 R.id.widget44_subtitle,
+                R.id.widget44_lyric,
                 R.id.widget44_time_cur,
                 R.id.widget44_time_total,
                 R.id.widget44_nextup,

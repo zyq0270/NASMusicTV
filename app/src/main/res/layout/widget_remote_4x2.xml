@@ -21,7 +21,8 @@
 
         <FrameLayout
             android:layout_width="56dp"
-            android:layout_height="match_parent"
+            android:layout_height="56dp"
+            android:layout_gravity="center_vertical"
             android:background="@drawable/bg_widget_cover"
             android:clipToOutline="true"
             android:padding="1dp">

@@ -95,6 +95,7 @@ import com.nasmusic.tv.backend.radio.SmartRadioManager
 import com.nasmusic.tv.backend.playlist.PlaylistEnricher
 import com.nasmusic.tv.backend.playlist.PlaylistParsers
 import com.nasmusic.tv.backend.playlist.UrlReachabilityChecker
+import com.nasmusic.tv.lyrics.CurrentLyricsStore
 import com.nasmusic.tv.lyrics.LyricsManager
 import com.nasmusic.tv.lyrics.LrcParser
 import com.nasmusic.tv.player.PlayerManager
@@ -2065,6 +2066,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
     val visualizerVM = VisualizerViewModel(app, playerManager, prefs)
 
     init {
+        // 把当前歌词同步给桌面小组件（4×4 当前歌词行）；歌词异步加载完成 / 切歌 / 切来源时刷新一次组件。
+        viewModelScope.launch {
+            _currentLyrics.collect { lyrics ->
+                CurrentLyricsStore.update(lyrics)
+                nasMusicApp.externalPlaybackController.requestWidgetUpdate()
+            }
+        }
+
         viewModelScope.launch {
             // 初始化播放模式（B-13: 从预设置恢复）——R-1 后由 PlayerViewModel 持有
             val settings = prefs.appSettings.first()

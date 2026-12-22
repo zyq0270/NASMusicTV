@@ -15,6 +15,7 @@ object WidgetType {
     const val TITLE_BODY_SP = 17f // 4×2 / 4×4 歌名
     const val TITLE_SMALL_SP = 14f // 2×2 歌名
     const val META_SP = 12f // 副标题 / 时间 / 预告
+    const val LYRIC_SP = 13f // 4×4 当前歌词行
 
     /** 截断上限（§4.3）：2×2 = 6（顶栏胶囊同值），4×2 / 4×4 = 12，预告 = 8 */
     fun clampTitle(raw: String?, maxChars: Int): String? =
@@ -43,6 +44,7 @@ object WidgetType {
         WidgetSize.S4x4 -> listOf(
             R.id.widget44_title to TITLE_BODY_SP,
             R.id.widget44_subtitle to META_SP,
+            R.id.widget44_lyric to LYRIC_SP,
             R.id.widget44_time_cur to META_SP,
             R.id.widget44_time_total to META_SP,
             R.id.widget44_nextup to META_SP,

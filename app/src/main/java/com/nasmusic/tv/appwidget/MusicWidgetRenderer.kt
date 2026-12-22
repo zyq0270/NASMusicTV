@@ -16,6 +16,7 @@ import com.nasmusic.tv.NasMusicApp
 import com.nasmusic.tv.R
 import com.nasmusic.tv.data.model.PlayMode
 import com.nasmusic.tv.util.AppLog
+import com.nasmusic.tv.lyrics.CurrentLyricsStore
 
 object MusicWidgetRenderer {
     /**
@@ -122,6 +123,7 @@ object MusicWidgetRenderer {
             nextTitle = WidgetState.nextTitle(st.queue, st.currentIndex),
             sleepTimerActive = pm.sleepTimer.isRunning(),
             coverKey = song?.let { WidgetState.coverKey(it) },
+            lyricLine = song?.let { CurrentLyricsStore.lineFor(it.id, pm.progress.value) },
         )
     }
 
@@ -287,6 +289,13 @@ object MusicWidgetRenderer {
         } else {
             v.setViewVisibility(R.id.widget44_cover, View.GONE)
             v.setViewVisibility(R.id.widget44_cover_note, View.VISIBLE)
+        }
+        val lyric = s.lyricLine?.takeIf { it.isNotBlank() }
+        if (lyric != null) {
+            v.setTextViewText(R.id.widget44_lyric, lyric)
+            v.setViewVisibility(R.id.widget44_lyric, View.VISIBLE)
+        } else {
+            v.setViewVisibility(R.id.widget44_lyric, View.GONE)
         }
         val posMs = if (idle) 0L else s.positionMs
         val durMs = if (idle) 0L else s.durationMs

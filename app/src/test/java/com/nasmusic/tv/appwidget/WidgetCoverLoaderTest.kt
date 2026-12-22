@@ -37,7 +37,7 @@ class WidgetCoverLoaderTest {
         assertEquals(3, WidgetSize.entries.size)
         assertEquals(384, WidgetSize.S2x2.coverPx)
         assertEquals(192, WidgetSize.S4x2.coverPx)
-        assertEquals(288, WidgetSize.S4x4.coverPx)
+        assertEquals(384, WidgetSize.S4x4.coverPx)
     }
 
     @Test
