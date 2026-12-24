@@ -1,0 +1,206 @@
+<!DOCTYPE html><html lang='zh-CN'><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1'>
+<title>NASMusicTV 代码审查报告 · 2026-12-24</title>
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#1f2329;--sub:#5c6672;--line:#e3e6ea;
+--crit:#b42318;--high:#d92d20;--med:#b47b00;--low:#3a7d44;--accent:#2b5cff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:28px;margin:0 0 8px;letter-spacing:-.3px}
+h2{font-size:20px;margin:44px 0 16px;padding-bottom:8px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:0}
+.sub{color:var(--sub);font-size:13px;margin-bottom:24px}
+.cards{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0 28px}
+.card{flex:1;min-width:130px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card .n{font-size:30px;font-weight:700;line-height:1.1}
+.card .l{color:var(--sub);font-size:12px;margin-top:4px}
+.c-Critical .n{color:var(--crit)}.c-High .n{color:var(--high)}.c-Medium .n{color:var(--med)}.c-Low .n{color:var(--low)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 26px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5}
+button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 16px;cursor:pointer;font-size:13px}
+button.on,button:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+.item{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:14px}
+.item.Critical{border-left-color:var(--crit)}.item.High{border-left-color:var(--high)}
+.item.Medium{border-left-color:var(--med)}.item.Low{border-left-color:var(--low)}
+.item .head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.tag{font-size:11px;font-weight:700;padding:2px 9px;border-radius:99px;background:#eef0f3;color:var(--sub)}
+.tag.High{background:#fee4e2;color:var(--crit)}.tag.Medium{background:#fef0c7;color:#8a5a00}
+.tag.Low{background:#e7f4e9;color:var(--low)}.tag.Critical{background:#fee4e2;color:var(--crit)}
+.gid{font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:15px;color:var(--accent)}
+.grp{color:var(--sub);font-size:12px}
+.loc{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#354052;background:#f2f4f7;border-radius:5px;padding:3px 7px;display:inline-block;margin:4px 0 10px}
+.row{margin:8px 0}.row b{color:var(--sub);font-weight:600;font-size:12px;display:block;margin-bottom:2px}
+pre{background:#f4f6f8;border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow:auto;font:12px/1.5 ui-monospace,Consolas,monospace;margin:6px 0 10px;color:#26303e}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:12px 0}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;font-size:13px}
+th{background:#f2f4f7;font-weight:600;color:var(--sub)}
+tr:last-child td{border-bottom:0}
+.ok{color:var(--low);font-weight:600}.part{color:var(--med);font-weight:600}.no{color:var(--high);font-weight:600}
+ol,ul{padding-left:22px;margin:8px 0}.note{background:#fff8e6;border:1px solid #f2d999;border-radius:8px;padding:12px 16px;font-size:13px}
+.foot{margin-top:50px;color:var(--sub);font-size:12px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head><body><div class='wrap'>
+<h1>NASMusicTV v2.40.6 代码审查报告（E52「旷野公路」性能优化 · 第三轮）</h1>
+<div class='sub'>2026-12-24 · <code>feat/e51-private</code> @ <code>386e543</code>（覆盖层 <code>app/src/e51-overlay</code> 与之一致，<code>sync_private_overlay.py --check</code> 漂移 0）· v2.40.6 / versionCode 246 · 范围 <code>149a5cc~1..386e543</code> · <b>37 文件 / +7847 −702</b>（highway 源码 13 文件 +3271 −568、测试 16 文件 +2675 −118、脚本 3、文档 2）</div>
+<div class='cards'>
+<div class='card c-High'><div class='n'>1</div><div class='l'>High（新发现）</div></div>
+<div class='card c-Medium'><div class='n'>0</div><div class='l'>Medium</div></div>
+<div class='card c-Low'><div class='n'>5</div><div class='l'>Low</div></div>
+<div class='card'><div class='n'>6</div><div class='l'>本轮有效发现</div></div>
+<div class='card'><div class='n'>14</div><div class='l'>嫌疑项已验算排除</div></div>
+<div class='card'><div class='n'>12</div><div class='l'>上轮修复复核（全部仍在码）</div></div>
+</div>
+<h2>1. 执行摘要</h2>
+<p>本轮只审 v2.40.6 的 E52 改动（批 0–6 + 三轮审阅修复），以 §10.484 与方案文档附录 F/G 为<b>已知基线</b>，不重复报已记录的修复。做法：通读 <code>149a5cc~1..386e543</code> 的 13 个 highway 源码改动 + 16 个门禁测试，对每条嫌疑做全仓 grep 调用点 + 逐行读实现 + 等价性逐值推导。</p>
+<p><b>最值得关注的一件事</b>：<code>bakeWallBatches()</code> 第一行调用 <code>releaseWallBatches()</code>，而后者末尾会把 <code>wallSources</code> 清空 ⇒ 紧随其后的 <code>if (wallSources.isEmpty()) return</code> 恒真 ⇒ <code>wallBatches</code> 永远为空 ⇒ <b>护墙 / 桥墙 / 护栏 / 桥影整层不画</b>，而 <code>scene stats</code> 里的 <code>wallMeshes</code> 仍报非 0（验收会被误导）。这是 A5（静态烘焙合批）引入的功能性回归，现有门禁只做源码字符串扫描，抓不到「顺序错」。</p>
+<p>其余 5 条都是 Low（度量口径错位、降档不重打包、一处漏置 0、一处理论数据竞争、boot 帧未排除），均不影响渲染正确性。另逐条验算了 14 个嫌疑点（A7 恒等采样、B1 噪声坐标、A8 水面偏移、模型/墙烘焙公式、自适应状态机不变式、槽位 swap-remove 等）并<b>判定非缺陷</b>，列入第 4 节备查。上一轮（三轮修复）的 12 组修复点全部仍在码，未发现回退。</p>
+<div class='note'>统计口径：新发现 6 条（High 1 / Medium 0 / Low 5）；与上轮报告（2026-12-12，40 条）不重复；本报告只读审阅，未改任何源码、未跑 Gradle、未操作电视。</div>
+<h2>2. 严重度筛选</h2>
+<div class='bar'>
+<button class='on' data-f='all'>全部 6</button>
+<button data-f='High'>High 1</button>
+<button data-f='Medium'>Medium 0</button>
+<button data-f='Low'>Low 5</button>
+</div>
+<h2>3. 发现明细</h2>
+<div class='group' data-sev='High'><h3>High · 1 条</h3>
+<div class='item High' data-sev='High'>
+<div class='head'><span class='gid'>H01</span><span class='tag High'>High</span><span class='grp'>E52 · 渲染 / 墙合批（A5）</span></div>
+<h3>`bakeWallBatches()` 第一行先 `releaseWallBatches()` 清空 `wallSources` ⇒ 墙批恒空，护墙 / 桥墙 / 护栏 / 桥影整层不画</h3>
+<div class='loc'>app/src/main/java/com/nasmusic/tv/visualizer/highway/HighwayGlScene.kt:3630 / :3638-3641 / :3684-3695 / :3731 / :3923</div>
+<div class='row'><b>机制</b><code>buildWallMeshes()</code> 入口先 <code>releaseWallMeshes()</code>（:3543，内部也调 <code>releaseWallBatches()</code> → 清 <code>wallSources</code>），随后逐段把打包顶点 <code>wallSources.add(WallSource(...))</code>（:3610）并收尾调 <code>bakeWallBatches()</code>（:3630）。但 <code>bakeWallBatches()</code> 的<b>第一行</b>就是 <code>releaseWallBatches()</code>（:3639），而后者末尾有 <code>wallSources.clear()</code>（:3694）⇒ 紧接的 <code>if (wallSources.isEmpty()) return</code>（:3640）<b>恒真</b> ⇒ <code>HighwayWallBatcher.bake(wallSources)</code>（:3641）永不调用、<code>wallBatches.add(...)</code>（:3658）永不执行。全仓 <code>wallSources.add</code> 只有 :3610 一处、<code>bakeWallBatches()</code> 只有 :3630 一处调用点、<code>wallBatches</code> 只有 :3658 一处写入点 ⇒ 不是「偶发为空」，是<b>恒为空</b>。</div>
+
+private fun bakeWallBatches() {
+    releaseWallBatches()                 // :3639 → 末尾 wallSources.clear() (:3694)
+    if (wallSources.isEmpty()) return    // :3640 → 恒真
+    for (b in HighwayWallBatcher.bake(wallSources)) {   // :3641 永不执行
+        ...
+        wallBatches.add(WallDrawBatch(...))              // :3658 唯一写入点
+    }
+    wallSources.clear()
+}
+
+private fun releaseWallBatches() {       // :3684-3695
+    for (b in wallBatches) { ... glDeleteBuffers ... }
+    wallBatches.clear()
+    wallSources.clear()                  // :3694  ← 把 buildWallMeshes 刚填的源清空
+}
+
+// :3630 唯一调用点（buildWallMeshes 末尾）
+
+<div class='row'><b>后果链</b><code>drawWalls()</code> 首行 <code>if (wallBatches.isEmpty()) return</code>（:3731）⇒ 纯色（<code>modelProgram</code>）与贴图（<code>modelSignProgram</code>）两趟都不执行 ⇒ <b>护墙 / 桥墙 / 护栏全部消失</b>；<code>drawBridgeShadow()</code> 只遍历 <code>wallBatches</code> 的 <code>translucent</code>（:3923 / :3964）⇒ <b>桥影也消失</b>；<code>gpuPass(4)</code> 与 <code>gpuPass(8)</code> 每帧空转。<br>连带误导：<code>statsJson()</code> 的 <code>wallMeshes</code>（:4923）读的是 <code>wallMeshes.size</code>（:3628 仍在 add）⇒ 真机验收看 <code>scene stats</code> 会显示墙网格数 &gt; 0，误以为墙在画；<code>translucentWalls</code>（:574）从此只剩 :3704 的 <code>clear()</code>，成为死字段。另注：<code>buildWallMeshes</code> 已不再给每段单独上传 VBO（:3608-3610 注释），<b>没有旧路径兜底</b>。</div>
+<div class='row'><b>为什么门禁没抓到</b><code>HighwayBakeBatchParityGateTest</code> 对场景只做字符串扫描（<code>contains("HighwayWallBatcher.bake(")</code>、<code>contains("releaseWallBatches()")</code>）——两者都能命中，只是<b>顺序错</b>；而 <code>HighwayWallBatcher</code> 的纯逻辑用例直接喂 <code>WallSource</code> 列表，绕开了场景接线 ⇒ 合批算法本身是对的、接线是断的。</div>
+<div class='row'><b>修复</b>① 删掉 <code>bakeWallBatches()</code> 里的 <code>releaseWallBatches()</code>（调用方 <code>buildWallMeshes()</code> 已在入口 <code>releaseWallMeshes()</code> 清过；若担心 <code>setQualityTier</code> 等其它路径直接调 <code>bakeWallBatches()</code>，可拆出只清 <code>wallBatches</code> 与 GL 缓冲、<b>不动 <code>wallSources</code></b> 的 <code>clearWallBatchBuffers()</code>），函数末尾的 <code>wallSources.clear()</code> 保留。<br>② 补门禁（缺一条就还会复发）：源码扫描 <code>bakeWallBatches()</code> 函数体内、<code>HighwayWallBatcher.bake(</code> 之前不得出现 <code>releaseWallBatches(</code> 或 <code>wallSources.clear(</code>；再加一条<b>接线级</b>断言：对 1 个合法 <code>WallSource</code> 走「releaseWallMeshes → add → bakeWallBatches」等价序列后 <code>wallBatches</code> 非空（纯逻辑可测部分放 <code>HighwayWallBatcher</code> 层或把序列抽成 internal 函数）。<br>③ 顺手删 <code>translucentWalls</code> 死字段，或把它并入 <code>statsJson</code> 的口径说明。</div>
+</div>
+</div>
+<div class='group' data-sev='Low'><h3>Low · 5 条</h3>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>L01</span><span class='tag Low'>Low</span><span class='grp'>E52 · 自适应画质（E0）</span></div>
+<h3>「干净帧」判据里的 `VEG_CLEAN_MS` 量的是植被**绘制提交**相位，不是植被**重打包**</h3>
+<div class='loc'>HighwayGlScene.kt:1576-1581 / :1819 / :1854 / :1867 / :5327-5328 / :1203 / :7062-7065</div>
+<div class='row'><b>机制</b><code>onDrawFrame</code> 开头（:1578-1581）用<b>上一帧</b>的 <code>phaseNs[PHASE_MESH]</code>、<code>phaseNs[PHASE_VEG]</code> 做干净帧闸。<code>PHASE_MESH</code> 在 :1819 打点（<code>maybeRebuildMesh</code> + <code>prefetchNearCell</code> 之后）⇒ <code>uploadVegetation()</code>（:5327）的<b>重打包耗时实际记在 <code>PHASE_MESH</code> 里</b>；<code>PHASE_VEG</code> 在 :1867 打点，覆盖的是 :1854 → :1867 之间的 <b>绘制提交</b>（<code>drawModels / drawWalls / drawCatsEyes / drawVegetation</code>）。而 :1574-1577 的注释写的是「mesh / veg 相位超过阈值 ⇒ 这帧含建格 / 植被重打包」——对 <code>PHASE_VEG</code> 不成立。</div>
+<div class='row'><b>后果</b>重打包仍被 <code>MESH_CLEAN_MS</code> 兜住，<b>结论不受影响</b>；但 <code>VEG_CLEAN_MS</code> 这条实际判的是「植被绘制提交 &gt; 3 ms」——每帧只有 3 个 instanced draw，几乎不可能触发 ⇒ 该条件近似恒真（冗余）；若某天真触发，被排除的却是<b>真实慢帧</b>（与「排除一次性重活」的初衷相反）。</div>
+<div class='row'><b>修复</b>把判据换成已有字段 <code>lastVegMs</code>（:1203 声明、:5328 赋值）：<code>lastVegMs &lt; VEG_CLEAN_MS.toLong()</code>；或收敛成单一 <code>meshMs</code> 判据并删掉 <code>VEG_CLEAN_MS</code>（连带 :7065 常量与注释）。改完同步 <code>HighwayPerfBudgetGateTest</code> 里对两个常量的断言。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>L02</span><span class='tag Low'>Low</span><span class='grp'>E52 · 植被（C2 / D3）</span></div>
+<h3>`vegCellValid` 只处理「升档失效」：格从近景降为走廊后不重打包，长期保留 res20 密度</h3>
+<div class='loc'>HighwayGlScene.kt:4624-4638 / :4681-4715</div>
+<div class='row'><b>机制</b><code>if ((vegCellTier[key] ?: 0) &lt; vegTier(cx, cz)) return false</code>（:4627）只升不降；<code>packedVegCell</code> 写 <code>vegCellTier[key] = want</code> 后不再回落。格从近景窗（tier 1，res20）移出后作为走廊格（tier 0）仍命中旧 pack。</div>
+<div class='row'><b>后果</b>无渲染错误（草裁减翻转仍由 :4629-4631 的 <code>grassCut</code> 两条判据正确处理），但走廊格会继续带着近景分辨率/密度的实例（草、灌木更多）⇒ 实例数偏高、D3 槽位（<code>VEG_*_SLOT_COUNT</code>）更容易吃满，长时间巡航后 <code>vegPackedCache</code> 里混着两套分辨率。</div>
+<div class='row'><b>修复</b>低优先。若修：把 :4627 改成 <code>vegCellTier[key] != want</code> 即失效（需同步 <code>HighwayVegetationGateTest</code> 的剪枝用例）；若不修，在 <code>vegCellValid</code> KDoc 里注明「降档刻意不重打包，避免边界抖动」这一取舍。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>L03</span><span class='tag Low'>Low</span><span class='grp'>E52 · 资源生命周期（A8）</span></div>
+<h3>`release()` 删除了水面缓冲但漏置 0（其余 15 个缓冲都置 0）</h3>
+<div class='loc'>HighwayGlScene.kt:2387-2396 / :2397-2411 / :1473-1474 / :2880-2883</div>
+<div class='row'><b>机制</b><code>release()</code> 的删除清单包含 <code>waterVertexBuffer, waterIndexBuffer</code>（:2391），但随后的置 0 清单（:2397-2411）里<b>没有</b>这两项；<code>rebuildGlResources()</code> 里是对称的（:1473-1474 两行都置 0）。</div>
+<div class='row'><b>后果</b><code>HighwayGLSurfaceView.kt:88</code> 的 <code>scene</code> 是 <code>val</code>（整个 View 生命周期同一实例）；若 <code>releaseGlResources()</code> 之后同一实例再次 <code>onSurfaceCreated</code>，<code>buildWaterMesh()</code> 的 <code>if (waterVertexBuffer == 0) glGenBuffers</code>（:2880）会被跳过 ⇒ 水面绑到已删除的缓冲名（GL 错误 / 水面不画）。当前入口/退出路径多半重建 View，所以属潜在缺陷而非现网故障。</div>
+<div class='row'><b>修复</b>在 :2406 之后补 <code>waterVertexBuffer = 0; waterIndexBuffer = 0</code>（两行）。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>L04</span><span class='tag Low'>Low</span><span class='grp'>E52 · 并行建格（D1）× 道路链</span></div>
+<h3>worker 快照共享节点 `ps/ns` 列表引用，而 GL 线程会就地改写其中元素（无同步共享可变状态）</h3>
+<div class='loc'>HighwayCellBuildWorkers.kt:384-385 · world/HighwayRoadChain.kt:1395 / :579-586 / :1321-1329 / :185</div>
+<div class='row'><b>机制</b><code>snapshotNodes</code> 深拷节点字段，但 <code>c.ps = n.ps; c.ns = n.ns</code>（:384-385）是<b>引用共享</b>；<code>HighwayRoadChain.stitchNormals</code>（:1395）会就地写 <code>e.ns!![e.ps!!.size - 1] = …</code>（<code>e = discretisedTail</code>）；<code>maintain()</code>（:579-586）在 <code>dt.index &lt; vehicleIndex + IE(110)</code>（:185）时推进 <code>discretiseNext()</code>。worker 侧远景预取看前方 <code>FAR_PREFETCH_NODES = 70</code>（:7261）个节点、再铺 3×3 个 700 m 格窗 ⇒ 查询范围可覆盖到「正在被就地写」的那一段。（<code>discretiseNext()</code> 本身是整体替换 <code>nextTail.ps/ns</code> 引用（:1326-1327），这一半是安全的。）</div>
+<div class='row'><b>后果</b>JMM 下对 <code>ArrayList</code> 元素的无同步读/写，worker 可能读到旧值；实际只影响 1 个法线值，而且上游本身就把末法线算成 <code>NaN</code>（:1334-1337 注释）⇒ 观感影响可忽略。属「理论竞态、窄窗、低影响」。</div>
+<div class='row'><b>修复</b>低优先。<code>snapshotNodes</code> 里改成 <code>ArrayList(n.ps)</code> / <code>ArrayList(n.ns)</code> 拷贝（每节点一次性，节点数几百，成本可忽略）；或让 <code>stitchNormals</code> 复制列表后替换引用，不再就地写已发布列表。</div>
+</div>
+<div class='item Low' data-sev='Low'>
+<div class='head'><span class='gid'>L05</span><span class='tag Low'>Low</span><span class='grp'>E52 · 自适应画质（E0）× 分阶段引导</span></div>
+<h3>boot 阶段的编译 / 建世界帧没有从自适应喂帧中排除，目前只靠 `WARM_UP_FRAMES = 8` 吸收</h3>
+<div class='loc'>HighwayGlScene.kt:1576-1581 / :1640-1706 · HighwayAdaptiveQuality.kt（WARM_UP_FRAMES）</div>
+<div class='row'><b>机制</b>喂帧闸（:1576）只看 <code>pinnedAdaptiveLevel &lt; 0</code>，不看 <code>bootStage</code>。而 <code>onDrawFrame</code> 开头就先结算 <code>frameMs</code> 并调 <code>adaptive.onFrame</code>，之后才走 <code>when (bootStage)</code>（:1680+）的 <code>BOOT_PROGRAMS</code>（编译 6 个 PBR 变体 ≈600 ms）/ <code>BOOT_WORLD</code>（<code>buildWorld</code> ≈200 ms）分支并提前 <code>return</code>。这两帧的 <code>phaseNs[PHASE_MESH] / [PHASE_VEG]</code> 还是更早的旧值（boot 分支没打点）⇒ 只要旧值 &lt; 3 ms 就通过干净帧闸，把几百 ms 的启动帧喂进窗口。</div>
+<div class='row'><b>后果</b>当前被 <code>WARM_UP_FRAMES = 8</code> 热身帧吸收（boot 占 3 帧 + 首个建格帧被 <code>MESH_CLEAN_MS</code> 拦），<b>实际风险低</b>；但这是隐式依赖：以后调小热身帧数、或 boot 再加阶段，就会把启动编译帧算进「平均帧时间」而误降档。</div>
+<div class='row'><b>修复</b>闸里补一个条件 <code>bootStage == BOOT_DONE</code>（或 <code>&& diagFrames &gt; 3</code>），一行。</div>
+</div>
+</div>
+<h2>4. 已核对无误（本轮排查后判定非缺陷）</h2>
+<p>以下 14 项在本轮被当作嫌疑逐条核到源码/数值，结论是<b>不是缺陷</b>（或属已接受的已知取舍），列出以免下轮重复排查。</p>
+<table><tr><th>嫌疑点</th><th>核对结论</th></tr>
+<tr><td>A7 删 `uRockMapBump`</td><td>`rockTex.a = 1.0` / `0.0` 与原 `1.0 - black.r` / `black.r` 逐值等价（`HighwayTextures.black()` = `0xFF000000`，r=0）；`HILLS_SAMPLERS`(9) / `ALL_SAMPLERS`(14) 均不含 `uRockMapBump`，无残留绑定；GLSL 里该 uniform 与两处采样已删干净。</td></tr>
+<tr><td>B1 噪声前移到顶点属性</td><td>CPU 侧 `packInstances` 写 `data[o+18..21]` = `bilinear(px/100, pz/100)`、`/800`、`/6400`、`/1200`，与 GRASS/BUSH 着色器里被替换的 4 处 `texture(uNoiseMap, …)` 的缩放逐项一致；`VEG_INSTANCE_STRIDE=22` 与 `bindInstAttrib` 偏移 0/16/32/48/64/68/72/76/80/84（stride 88 B）对齐。</td></tr>
+<tr><td>A8 水面按行 `glBufferSubData`</td><td>`refreshed` 仅在 `row` 前进时为真 ⇒ 上传长度恒 &gt; 0；`while (row &lt;= RES && budget &gt; 0)` 保证 `startFloat + (row-firstRow)*floatsPerRow ≤ waterStaging.size`；锚点变化 / 新分配 / 扩容都会把 `waterUploadAll` 置真走整块重传。</td></tr>
+<tr><td>A5 模型 / 牌面烘焙等价性</td><td>`HighwayModelBatcher.bakeList` 的 `wx = c*lx + s*lz + tx; wy = ly + ty; wz = -s*lx + c*lz + tz` 与旧 `modelMatrix`（`m[0]=c, m[2]=-s, m[8]=s, m[10]=c, m[12..14]=p`）逐值等价；法线同旋转；包围圆心取旋转后 AABB 中点 + 最大水平半径，剔除偏保守。</td></tr>
+<tr><td>A5 墙合批分片与索引</td><td>`plan.verts + src.vertexCount > MAX_BATCH_VERTICES(65535)` 才新开 plan、`sources.size >= MAX_BATCH_MESHES(24)` 新开 plan、半透明源强制独占 plan；`indices[i] + vBase` 最大 65534 ⇒ `toShort()` 安全；`sort*` 对单源批取源原点、多源批取包围圆心（半透明批恒为单源 ⇒ 桥影排序口径正确）。<b>但该函数在本轮代码里从未被调用，见 H01。</b></td></tr>
+<tr><td>E0 自适应末档分支不可达</td><td>`mean > downMs` 且 `index >= ladder.lastIndex` 的分支里 `probing` 不可能为真（`Up` 要求 `index > 0`，升档后 `index ≤ lastIndex-1` 才置 `probing = true`）⇒ 不会出现「探测态卡在最低档」的状态机死锁。</td></tr>
+<tr><td>E0 `forbidden` 拉黑不变式</td><td>`Up` 只检查 `!forbidden[index-1]`，`Down` 只向下跳；被拉黑的档位一旦离开就再也回不去（要回到它必须 `Up` 且它正好是 `index-1`）⇒ 不会落回已拉黑档位。`reportedSteady` 在普通 `Down` 后不清零，只影响「新档是否再打一次 Steady 日志」，属日志口径、不影响决策。</td></tr>
+<tr><td>`maybeRebuildMesh` 提前 return 与 `vegCutEyeX/Z`</td><td>`:5075` 的提前 return 条件含全部 pending 标志；只要有一项 pending 或跨格就会执行到 `:5077` 更新眼位，且 `uploadVegetation()`（:5327）只在非早退帧运行 ⇒ 不存在「用过期眼位打包」。</td></tr>
+<tr><td>`syncVegSlotTable` swap-remove</td><td>槽位 ① 清理循环里 `lp == null` 时虽未重传，但被搬入的 `lastKey` 不在 `lastVegKeys` 中（缓存已按 `vegKeys` 剪枝），下一轮同一 `i` 会立即判死再删 ⇒ 不会留下带旧数据的「僵尸槽」；`used` 与槽键数组保持一致。</td></tr>
+<tr><td>`HighwayCellBuildWorkers` 队列语义</td><td>`offerDone` 在 `synchronized(done)` 内按 `submittedNs` 找最小者移除（丢最旧），`poll()` 仍为 `-submittedNs` 最近优先；`failed` 队列的 `while (failed.size >= failedCap) failed.poll()` 非原子但多 worker 下只会轻微超 cap，无害。</td></tr>
+<tr><td>`jobKey` 位宽</td><td>`lx = cx + 2^20` 占 21 位、`shl 23` 后最高到 bit 43；`lz shl 2` 占 bit 2..22，无重叠；场景内 `cx/cz` 量级 ±2000，不会溢出 `Int`。</td></tr>
+<tr><td>`HighwayNoiseSampler` 与 GL 上传口径</td><td>`NOISE`（`crossfade_fine.jpg`）不在 `isSizeCapProtected` 名单 ⇒ LOW 档被 `decodeAsset` 压到 512，与 GL 上传同一函数同一参数；CPU 只复刻 level0 双线性（KDoc 已自述，mip/各向异性残差已知），不计为缺陷。</td></tr>
+<tr><td>E2 就地缩放的风险</td><td>`setFixedSize` 后 GL 对象是否存活已在方案 §12.5 与 §10.484「取舍与未决」里显式记为待真机确认项，并留有 `nasmusic_e52_inplace_scale=0` 退路 ⇒ 属已接受的已知风险，不重复立项。</td></tr>
+<tr><td>`onSurfaceCreated` 的 featureMask 恢复</td><td>`featureOverrideMask`（:1367）先赋值、再 `applyCurrentRungFeatureMask()`（:1379 / :1387），未钉档时为 `featureOverrideMask and rungMask`，钉档时为 `rungMask`；EGL 重建后按当前档位恢复，第二轮修复有效。</td></tr>
+</table>
+<h2>5. 上轮修复状态复核</h2>
+<p>基线 = §10.484 记录的三轮修复（<code>fe4d8c3</code> / <code>56711a8</code> / <code>386e543</code>）。逐组核对：<b>11 组已修且无回退，1 组（R2-5）修复本身在码但同一批的 A5 墙合批接线存在 H01</b>。</p>
+<table><tr><th>编号</th><th>原级别</th><th>结论</th><th>当前证据</th></tr>
+<tr><td>R1-1</td><td>Medium</td><td class='ok'>已修</td><td>`HighwayAdaptiveQuality.kt:198-206` `restartWindow(warmFrames, keepProbeState)`；`HighwayGlScene.kt:256/275` `Up` 传 `true`、`Down` 传 `d.probeFallback || d.probeAbort`；`probeFrom` 见 :142 / :241 / :250-253。</td></tr>
+<tr><td>R1-2</td><td>Medium</td><td class='ok'>已修</td><td>`HighwayCellBuildWorkers.kt:107 / :332` `offerDone(done, doneCap, …)` 在 `synchronized(done)` 内丢最旧；`poll()` 保持 `-submittedNs` 最近优先。</td></tr>
+<tr><td>R1-3</td><td>Medium</td><td class='ok'>已修</td><td>`HighwayCellBuildWorkers.kt:185 / :201 / :235` `joinOrInterrupt` + `start()` 回滚；场景侧 `rebuildCellWorkers` catch 先 `w?.shutdown()` 再 `cellWorkers = null` 降级 inline。</td></tr>
+<tr><td>R1-4</td><td>Medium</td><td class='ok'>已修</td><td>`HighwayGlScene.kt:4681+` `packedVegCell` 缺格时 `submitCellJob` 并返回 null；`corridorKeep` 并入 `vegKeys`（且按 R1.5 只收 tier0，:5286-5291）。</td></tr>
+<tr><td>R1-5</td><td>Low</td><td class='ok'>已修</td><td>`vegTruncateLogged: BooleanArray(3)` 每类一次告警；`VEG_BUSH_SLOT_CAP = 192`（:7089），草 448 / 树 8 / 灌木 192；槽数 64 / 112 / 128（:7092-7098）。</td></tr>
+<tr><td>R1-6</td><td>Low</td><td class='ok'>已修</td><td>`drainWorkerResults`（:5489-5515）去掉 `farOnly` 提前 break、上限 `cellWorkerCount * 2`（每帧两次）；`pollFailed()`（:175）清 `farInflightKeys`；`vegCellTier.keys.retainAll(vegKeys)`。</td></tr>
+<tr><td>R1.5</td><td>Low</td><td class='ok'>已修</td><td>`probeFrom` / `probeAbort` 单跳落回原档不重复打 Steady（:250-253）；`corridorKeep` 只并入 `vegTier == 0`（:5286-5291）；注释口径与测试等待 150 ms 已落。</td></tr>
+<tr><td>R2-1</td><td>Medium</td><td class='ok'>已修</td><td>`runLoop` 包 `try/catch(Throwable)/finally`（:275-287）、`isAlive()` 逐线程（:253）、`joinOrInterrupt`（:201）、仅测试注入的 `jobRunner`（:76）；场景侧 `ensureCellWorkersAlive()`（:5460-5468）接入 `maybeRebuildMesh` :5063 / `drainWorkerResults` :5490 / `prefetchFarCells` :5412 / `submitCellJob` :5452。</td></tr>
+<tr><td>R2-2</td><td>Low</td><td class='ok'>已修</td><td>`HighwayGlScene.kt:1559-1568` `glClientWaitSync` 未完成 ⇒ `gpuMs = -1.0` 并累计 `gpuFenceTimeouts`，日志追加 `gpuFenceMiss=`；探针关闭时清理悬挂 fence。</td></tr>
+<tr><td>R2-3</td><td>Low</td><td class='ok'>已修</td><td>`syncVegSlots`（:4401-4443）按槽位实际数量 `min(count, SLOT_CAP)` 统计 `vegTreeCount / vegGrassCount / vegBushCount`。</td></tr>
+<tr><td>R2-4</td><td>Low</td><td class='ok'>已修</td><td>`featureOverrideMask` + `applyCurrentRungFeatureMask()`（:208 / :231-233 / :1367 / :1379）；`prefetchNearCell` 跳过在途且不占预算（:5412）；`submitCellJob` 返回 `Boolean`（:5452）；worker 先摘 `inflight`（:284）再入 done/failed；`HighwayWallBatcher.bake` 跳过超大单源。</td></tr>
+<tr><td>R2-5</td><td>—</td><td class='part'>已修（但接线引入 H01）</td><td>上述加固逐条仍在码；但 A5 墙合批的「清源 → 填源 → 烘批」顺序被 `bakeWallBatches()` 自清打断 ⇒ 墙批恒空（本轮 **H01**）。</td></tr>
+</table>
+<h2>6. 建议的修复顺序</h2>
+<ol>
+<li><b>H01（High）</b>：删 `bakeWallBatches()` 首行 `releaseWallBatches()`（或改调不清源的 `clearWallBatchBuffers()`），并补两条门禁（源码顺序扫描 + 接线后 `wallBatches` 非空）。<b>建议先修再上机验收</b>——否则真机 `scene stats` 会显示 `wallMeshes &gt; 0` 而画面没有护栏/桥影，验收结论会被带偏。</li>
+<li><b>L03（Low）</b>：`release()` 补两行 `waterVertexBuffer = 0; waterIndexBuffer = 0`（:2406 后）。与 H01 同一批改，成本最低。</li>
+<li><b>L01（Low）</b>：干净帧判据改用 `lastVegMs`（或收敛为单一 `meshMs`），同步注释与 `HighwayPerfBudgetGateTest` 断言。</li>
+<li><b>L04（Low）</b>：`snapshotNodes` 对 `ps/ns` 做 `ArrayList(...)` 拷贝（2 行），消掉唯一一处无同步共享可变列表。</li>
+<li><b>L05（Low）</b>：喂帧闸加 `bootStage == BOOT_DONE`（1 行），去掉对 `WARM_UP_FRAMES = 8` 的隐式依赖。</li>
+<li><b>L02（Low）</b>：可延后：`vegCellTier[key] != want` 即失效，需同步 `HighwayVegetationGateTest` 剪枝用例；不改就在 KDoc 里写明取舍。</li>
+</ol>
+<pre>修复后本地验证（Windows PowerShell；`-P` 参数必须带引号，否则被拆成任务名）：
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat testDebugUnitTest --no-daemon "-Pkotlin.compiler.execution.strategy=in-process" "-Plofi.city=true" --tests "com.nasmusic.tv.visualizer.highway.*GateTest"
+.\gradlew.bat assembleRelease --no-daemon "-Pkotlin.compiler.execution.strategy=in-process" "-Plofi.city=true"
+python scripts/sync_private_overlay.py ; python scripts/sync_private_overlay.py --check
+（修复类改动默认不升版本号，并入 v2.40.6 当前版本小节；以上命令本轮未执行，由所有者执行。）</pre>
+<h2>7. 复核方法与可信度</h2>
+<ul>
+<li><b>方式</b>：只读静态审阅。基线（§10.484 + 方案 v1.8 附录 F/G + CHANGELOG v2.40.6）→ 通读 <code>149a5cc~1..386e543</code> 全量 diff（37 文件）→ 对 highway 13 个源码文件逐文件核对（覆盖层副本与私有分支 <code>386e543</code> 漂移 0，测试文件用 <code>git show 386e543:app/src/test/...</code> 读）→ 每条嫌疑全仓 grep 调用点 + 逐行读实现 → 等价性类嫌疑做逐值推导 → 剔除误报。主审（High）另做了一轮独立复核：<code>wallSources.add</code> 仅 :3610、<code>bakeWallBatches()</code> 调用仅 :3630、<code>wallBatches.add</code> 仅 :3658、<code>wallBatches</code> 读取仅 <code>drawWalls</code>/<code>drawBridgeShadow</code>/<code>statsJson</code>，四处交叉确认。</li>
+<li><b>可信度</b>：H01 <b>高</b>（纯代码路径推理，不依赖运行时）；L01 / L02 / L03 / L05 <b>高</b>（代码事实确定，影响面小）；L04 <b>中</b>（JMM 理论竞态，未实测复现，且上游末法线本就为 NaN）。</li>
+<li><b>局限</b>：未编译、未跑单测/lint、未上电视或手机；<code>HighwayGlScene.kt</code> 共 7365 行，本轮聚焦 E52 改动函数及其直接调用链，非本轮改动的既有代码只做模式扫描（<code>HighwayRoadChain.kt</code> / <code>HighwayRoadQuery.kt</code> 未在 diff 内，只在 L04 里读了与 <code>ps/ns</code> 写回相关的段）；<code>scripts/e52/</code> 3 个脚本未逐行审。报告未包含真机帧率/画面证据（需所有者本人按方案 §12.8 抓取）。</li>
+</ul>
+<h2>8. 覆盖自证</h2>
+<table><tr><th>范围</th><th>覆盖</th><th>说明</th></tr>
+<tr><td>HighwayGlScene.kt（7365 行，本轮改 2096 行）</td><td>改动函数逐行 + 非改动区模式扫描</td><td>自适应/引导/墙批/模型批/植被槽位/水面/剔除/stats/释放 全部逐行读；<code>drawTerrain*</code>、<code>drawRoad</code>、<code>buildRibbon</code> 等未改函数读关键段</td></tr>
+<tr><td>其余 12 个 highway 源码</td><td>12/12</td><td>CellBuildWorkers(396) / AdaptiveQuality(302) / DeviceOverrides(323) / WallBatcher(213) / ModelBatcher(240) / NoiseSampler(104) / DrawCull(94) / Textures(435) / GLSurfaceView(843) / TerrainMesh(744) / Vegetation(差异) / Glsl(差异) 全量或差异逐行</td></tr>
+<tr><td>未改动的链相关文件</td><td>关键段</td><td>HighwayRoadChain.kt（<code>maintain</code>/<code>discretiseNext</code>/<code>stitchNormals</code>）、HighwayRoadQuery.kt（<code>qe</code>）——为核 L04 读</td></tr>
+<tr><td>门禁测试（私有分支 16 文件）</td><td>逐条读断言</td><td>重点核 <code>HighwayBakeBatchParityGateTest</code> / <code>HighwayPerfBudgetGateTest</code> / <code>HighwayPerfStatsGateTest</code> / <code>HighwayAdaptiveQualityGateTest</code> / <code>HighwayCellWorkerParityGateTest</code> / <code>HighwayVegetationGateTest</code> 能/不能抓到哪些缺陷</td></tr>
+<tr><td>文档 / 版本号</td><td>基线</td><td>§10.484（:30933-30974）、<code>docs/e52-highway-performance-plan.md</code>、<code>CHANGELOG.md</code> v2.40.6、<code>app/build.gradle.kts</code> versionCode 246 / 2.40.6</td></tr>
+<tr><td>scripts/e52/ 3 个脚本</td><td>未审</td><td>不在本轮源码范围（E52 运行期代码）</td></tr>
+</table>
+<div class='foot'>只读审查 · 未运行 Gradle / lint / 单测，未操作电视或手机，未修改或提交任何业务代码。报告生成脚本：logs_temp/gen_review_20261224.py。审阅对象：v2.40.6 / versionCode 246（<code>feat/e51-private</code> @ 386e543）。</div>
+</div>
+<script>
+document.querySelectorAll('.bar button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.bar button').forEach(x=>x.classList.remove('on'));b.classList.add('on');const f=b.dataset.f;document.querySelectorAll('.item').forEach(el=>{el.style.display=(f==='all'||el.dataset.sev===f)?'':'none'});document.querySelectorAll('.group').forEach(g=>{const n=[...g.querySelectorAll('.item')].filter(e=>e.style.display!=='none').length;g.style.display=n?'':'none'});}));
+</script></body></html>
