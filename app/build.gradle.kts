@@ -280,8 +280,10 @@ android {
         //    回落兜底，无覆盖层时可独立编译。
         // ⚠️ 2026-12-22 所有者指示：E60 手机性能调整（恢复自动适配 + 触屏流畅档）不升版本号，沿用 v2.40.4（无新功能）。
         // ⭐ v2.40.5：手机桌面小组件三规格（2×2 / 4×2 / 4×4，方案 docs/archive/phone-widget-plan.md）。
-        versionCode = 245
-        versionName = "2.40.5"
+        // ⭐ v2.40.6：E52「旷野公路」电视端性能优化（5–9 fps → ≥30 fps；方案 docs/e52-highway-performance-plan.md，
+        //    施工批次随本版本并入；所有者 2026-12-23 指示本轮优化升号）。
+        versionCode = 246
+        versionName = "2.40.6"
 
         // 洛雪宿主的引擎测试依赖 native 库，只能在设备上跑（见文件末尾 androidTestImplementation 注释）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
