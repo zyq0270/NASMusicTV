@@ -1,7 +1,7 @@
 # E52「旷野公路」电视性能优化开发方案（5–9 fps → 30 fps）
 
-> **状态**：**v2.40.6 施工中** —— 批 0–6 已落地私有分支（最新提交 `5cd3668`），覆盖层同步 0 漂移；真机验收数字**待实测**（附录 D 待在电视上填）；条件项批 7 待批 0–6 实测后决定
-> **版本**：v1.7 —— 2026-12-23：v1.1 首轮源码核对 · v1.2 D4 线程安全核实 · v1.3 E 类重写为 E0 · v1.4 所有者五项裁决回填 · v1.5 补「§12 施工细则」（可直接开发，见附录 E.6） · **v1.6 第五轮审阅（附录 F：S1 出口缺失等 10 项订正）** · **v1.7 第六轮审阅（附录 G：A3 门禁口径等 7 项 + 1 项本轮初判已撕回，并补 v2.40.6 收口版本）**
+> **状态**：**v2.40.6 代码已落码、待真机验收** —— 批 0–6 已落地私有分支 `feat/e51-private`（代码最新提交 `386e543`，含两轮代码审阅修复；文档同步 `a3a114b`），覆盖层同步 0 漂移，定向门禁 5 类 43 例 0 失败；真机验收数字**待实测**（附录 D 待在电视上填）；批 7 条件项中 **C4 已落码（默认关）**、**C3 / C5 未写码**；**D4 上 worker 未做**（pack 仍在 GL 线程，走 4 ms 预算退路）
+> **版本**：v1.8 —— 2026-12-24：状态回填（批 0–6 落码 + 两轮代码审阅修复 `386e543`；§7 勾选、Q5 回填、附录 E.3 过期表述订正；真机数字保持「待实测」不预填） · v1.7 —— 2026-12-23：v1.1 首轮源码核对 · v1.2 D4 线程安全核实 · v1.3 E 类重写为 E0 · v1.4 所有者五项裁决回填 · v1.5 补「§12 施工细则」（可直接开发，见附录 E.6） · **v1.6 第五轮审阅（附录 F：S1 出口缺失等 10 项订正）** · **v1.7 第六轮审阅（附录 G：A3 门禁口径等 7 项 + 1 项本轮初判已撕回，并补 v2.40.6 收口版本）**
 > **日期**：2026-12-23
 > **触发**：所有者真机反馈——「HIGHWAY 旷野公路 这个效果在电视上只能跑 5–9 帧/秒，太慢了，要达到 30 帧/秒」
 > **基准代码**：`feat/e51-private` 当前 HEAD（= 本机覆盖层 `app/src/e51-overlay/ovl/...`，`sync_private_overlay.py --check` 退出码 0）。
@@ -587,45 +587,45 @@ frameMs 现在 110–200 ms
 
 ### M0 · 归因（不改画面）
 - [ ] `logs_temp/e52_perf_m0.md`：写入 §4 抓到的日志 + AB 表（`hw_mask` 6 档 + `e52_feat` + `hw_scale` 扫 + `tier low`）
-- [ ] 代码：`statsJson` 加 `drawCalls` / `modelPlacements` / `wallMeshes` / `signs` / `corridorRows` / `cpuMs` / `gpuMs`（字段名/做法见 §12.1 S1）；`frame stats` 行加 `cpuMs` / `gpuMs`（`glFenceSync`）
-- [ ] 逐 pass GPU 计时（`nasmusic_e52_gpupass=1` 才开；`glFinish` 只在诊断路径）
+- [x] 代码：`statsJson` 加 `drawCalls` / `modelPlacements` / `wallMeshes` / `signs` / `corridorRows` / `cpuMs` / `gpuMs`（字段名/做法见 §12.1 S1）；`frame stats` 行加 `cpuMs` / `gpuMs`（`glFenceSync`）
+- [x] 逐 pass GPU 计时（`nasmusic_e52_gpupass=1` 才开；`glFinish` 只在诊断路径）
 - [ ] **DoD**：结论写进本文档的「附录 D · M0 实测记录」（待填）
 
 ### M1 · 消肿（A1–A4 / A7 / A8）
-- [ ] `A1` `HighwayGlScene.kt`：`initTerrainProg` 缓存 10 个采样器 loc；`bindTexture` 不再 `glGetUniformLocation`
-- [ ] `A2` `HighwayGlScene.kt`：`ctxGen` 代次字段 + `signFaceTextures`/`wallTextures` 存代次；热路径不调 `glIsTexture`
-- [ ] `A3` 常量数组提为 `val`；水面直接缓冲复用；`WallMesh` 存自己的矩阵
-- [ ] `A4` `logFrameStats` 慢帧节流（连续慢帧每 30 帧 1 条）；`terrain rebuilt` 节流；`Settings` 读取降到 5 s 或挪线程
-- [ ] `A7` 生成器：删 `uRockMapBump` 采样（常量替换）→ 重跑生成 → 跑 GLSL 编译门禁
-- [ ] `A8` `updateWaterMesh` 行级 `glBufferSubData`
-- [ ] **DoD**：`cpuMs`（常态）≤ 之前；`hitch` 日志不再每帧一条；画面 diff = 0；单测全绿
+- [x] `A1` `HighwayGlScene.kt`：`initTerrainProg` 缓存 10 个采样器 loc；`bindTexture` 不再 `glGetUniformLocation`
+- [x] `A2` `HighwayGlScene.kt`：`ctxGen` 代次字段 + `signFaceTextures`/`wallTextures` 存代次；热路径不调 `glIsTexture`
+- [x] `A3` 常量数组提为 `val`；水面直接缓冲复用；`WallMesh` 存自己的矩阵
+- [x] `A4` `logFrameStats` 慢帧节流（连续慢帧每 30 帧 1 条）；`terrain rebuilt` 节流；`Settings` 读取降到 5 s 或挪线程
+- [x] `A7` 生成器：删 `uRockMapBump` 采样（常量替换）→ 重跑生成 → 跑 GLSL 编译门禁
+- [x] `A8` `updateWaterMesh` 行级 `glBufferSubData`
+- [ ] **DoD**：`cpuMs`（常态）≤ 之前；`hitch` 日志不再每帧一条；画面 diff = 0；单测全绿（**单测已绿；真机验收待实测**）
 
 ### M2 · 剔除与合批（A6 → A5）
-- [ ] A6：距离 + 视锥剔除——模型/墙/反光片/桥影按世界位置剔 `> PE + margin` 与相机背后的；**先只做这一项**上电视量（它不改任何顶点数据，风险最低）
-- [ ] A5：新增 `HighwayModelBatcher`（把 placements 烘成 per-kind 世界空间 VBO，建模世界时做）；`drawModels` 改成按 kind 的 1 次 draw
-- [ ] A5：新增 `HighwayWallBatcher`（墙按材质分组烘进世界空间 VBO）；牌面按 variant 分组（或图集）
-- [ ] **DoD**：`drawCalls` 从 100+ → ≤ 12；同机位截图 / G18 不回退；单测新增（烘焙 == 逐实例变换，逐 float 相等）
+- [x] A6：距离 + 视锥剔除——模型/墙/反光片/桥影按世界位置剔 `> PE + margin` 与相机背后的；**先只做这一项**上电视量（它不改任何顶点数据，风险最低）
+- [x] A5：新增 `HighwayModelBatcher`（把 placements 烘成 per-kind 世界空间 VBO，建模世界时做）；`drawModels` 改成按 kind 的 1 次 draw
+- [x] A5：新增 `HighwayWallBatcher`（墙按材质分组烘进世界空间 VBO）；牌面按 variant 分组（或图集）
+- [ ] **DoD**：`drawCalls` 从 100+ → ≤ 12；同机位截图 / G18 不回退；单测新增（烘焙 == 逐实例变换，逐 float 相等）（**逐 float 相等门禁已落；真机 drawCalls / 截图待实测**）
 
 ### M3 · 断环路（D1–D5）
-- [ ] 新建 `HighwayCellBuildWorkers`（2–3 线程；任务=格键+快照；结果=几何）；`HighwayHeightMap` 缓存线程安全（先试 `ConcurrentHashMap`）；worker 的 `HighwayTerrainMeshBuilder` 独立实例
-- [ ] `maybeRebuildMesh` 拆成「决策 / 提交 / 取用 / 上传」四段；**时间预算**（GL 线程 ≤ 2 ms）
-- [ ] 植被实例槽位化（环形槽 + 退化实例）；`VEG_PACK_BUDGET_MS` 80 → 4 且非 GL 线程
-- [ ] 远景格走 worker + 提前量（前方 700 m 预建）
-- [ ] **DoD**：`terrain rebuilt` 峰值 ≤ 20 ms；稳态 `newlyBuilt near=0`；worker 建成 == 串行建成（逐 float 相等门禁）；30 min 无 OOM
+- [x] 新建 `HighwayCellBuildWorkers`（2–3 线程；任务=格键+快照；结果=几何）；`HighwayHeightMap` 缓存线程安全（先试 `ConcurrentHashMap`）；worker 的 `HighwayTerrainMeshBuilder` 独立实例
+- [x] `maybeRebuildMesh` 拆成「决策 / 提交 / 取用 / 上传」四段；**时间预算**（GL 线程 ≤ 2 ms）
+- [ ] 植被实例槽位化（环形槽 + 退化实例）；`VEG_PACK_BUDGET_MS` 80 → 4 且非 GL 线程 —— **槽位化（D3）与 4 ms 预算已落码；「非 GL 线程」（D4 上 worker）未做，pack 仍在 GL 线程（D4 退路）**
+- [x] 远景格走 worker + 提前量（前方 700 m 预建）
+- [ ] **DoD**：`terrain rebuilt` 峰值 ≤ 20 ms；稳态 `newlyBuilt near=0`；worker 建成 == 串行建成（逐 float 相等门禁）；30 min 无 OOM（**逐 float 相等门禁已落；峰值 / OOM 待真机实测**）
 
 ### M4 · 植被（B1 + C2，C2 已批）
-- [ ] B1 噪声采样搬 CPU（`VEG_INSTANCE_STRIDE` 18 → 22；`packInstances` 里算 `fade/fade0/fade1/heightVal`）
-- [ ] C2 草距离裁减（≥ 50–60 m 不生成草实例；不够再上密度 ×0.6）
+- [x] B1 噪声采样搬 CPU（`VEG_INSTANCE_STRIDE` 18 → 22；`packInstances` 里算 `fade/fade0/fade1/heightVal`）
+- [x] C2 草距离裁减（≥ 50–60 m 不生成草实例；不够再上密度 ×0.6）
 - [ ] ~~C1 电视默认 LOW 几何~~ — **所有者裁决 2026-12-23：不行**，已删（TV 保持 MEDIUM 20/10/70+贴图不限）
-- [ ] **DoD**：同机位 diff（B1 ≤ 1 级）；`fps ≥ 30`（若仍未达，进 M5 条件项——**先测再开**）
+- [ ] **DoD**：同机位 diff（B1 ≤ 1 级）；`fps ≥ 30`（若仍未达，进 M5 条件项——**先测再开**）（**待真机实测**）
 
 ### M5 · 收口（条件项 C4/C3/C5 + E0/E2；每项都默关、可随时恢复）
-- [ ] E2 先验「`setFixedSize` 后 GL 对象是否存活」，再决定删 `rebuildGlResources` 还是挪白帧
-- [ ] E0 照灯塔重写 `HighwayAdaptiveQuality`：时间窗（≥4 帧且 ≥1.5 s / ≤50 帧）/ 平均 / 多跳（4×→2 档、12×→4 档）/ 升档探测 + 拉黑 / 换档后 `restartWindow` / **只喂干净帧** / 阶梯（**已去几何/贴图深档**，见 E0 修订表）/ `nasmusic_e52_level` 钉档开关 / 改表驱动 gate test
-- [ ] C4（条件）renderScale 阶梯下探 0.20/0.18（E2 已落）+ 开关默关 + `nasmusic_hw_scale` 随时钉回 0.35
+- [ ] E2 先验「`setFixedSize` 后 GL 对象是否存活」，再决定删 `rebuildGlResources` 还是挪白帧 —— **代码已落码（`5cd3668`：改档只改视口不重建）；真机「GL 对象存活」确认待实测**
+- [x] E0 照灯塔重写 `HighwayAdaptiveQuality`：时间窗（≥4 帧且 ≥1.5 s / ≤50 帧）/ 平均 / 多跳（4×→2 档、12×→4 档）/ 升档探测 + 拉黑 / 换档后 `restartWindow` / **只喂干净帧** / 阶梯（**已去几何/贴图深档**，见 E0 修订表）/ `nasmusic_e52_level` 钉档开关 / 改表驱动 gate test
+- [x] C4（条件）renderScale 阶梯下探 0.20/0.18（E2 已落）+ 开关默关 + `nasmusic_hw_scale` 随时钉回 0.35 —— **已落码（`cond` 位 2，默认关）**
 - [ ] C3（条件）地形弱着色器：两套 program 预编、换绑不重编；开关默关，切回 normal 即恢复
 - [ ] C5（条件）远景 `farRes` 70→35：**先改 `check(subCells==res)` 与 `HighwayFarHole` 映射**（不是改常数）
-- [ ] 上面三项均需：**逐项开启、逐项量帧时（A/B）、逐项留 diff**；任何一项无收益就关回去
+- [ ] 上面三项均需：**逐项开启、逐项量帧时（A/B）、逐项留 diff**；任何一项无收益就关回去 —— **C4 已落码待量；C3 / C5 未写码**
 - [ ] **DoD**：§1.2 全部判据；`E52 adaptive` 稳态不出现；恢复路径实测（开关关 ⇒ 回原画质，无需重建）
 
 ---
@@ -717,7 +717,7 @@ python scripts/sync_private_overlay.py --check      # 退出码 0
 | Q3 (=C3) | 要不要「电视弱档地形着色器」？ | A. 做 B. 不做 | 等 M0 逐 pass 计时再定 | **⚠ 条件同意**：影响观感大 → 其他无效才试；**两套 program 换绑，开关默关，随时可恢复** |
 | Q4 (=C4) | `renderScale` 阶梯要不要下探到 0.25 以下？ | A. 下探 0.20 B. 保持 0.25 | 先靠 C1/D1 达成 | **⚠ 条件同意**：其他无效才试；E2 必先；`nasmusic_hw_scale` 可随时钉回 0.35 |
 | Q6 (=C5) | 远景 `farRes` 70 → 35？ | A. 做（需改 FarHole 映射） B. 不做 | — | **⚠ 条件同意**：其他无效才试；不是改常数，需改 `check(subCells==res)` 与 `HighwayFarHole` 映射 |
-| Q5 | 自适应要不要照灯塔做成「多杠杆深阶梯」（E0）？ | A. 做（照灯塔 9 档式） B. 只做时间窗/多跳 C. 维持现状 | **A** | ⏳ **未裁决**（注：阶梯里的几何/贴图深档已按 Q1 去掉） |
+| Q5 | 自适应要不要照灯塔做成「多杠杆深阶梯」（E0）？ | A. 做（照灯塔 9 档式） B. 只做时间窗/多跳 C. 维持现状 | **A** | **✔ 已按 A 落码**（批 6 `5cd3668` + 审阅修复 `386e543`；阶梯已按 Q1 去掉几何/贴图深档；真机验收待实测） |
 
 ---
 
@@ -1053,7 +1053,7 @@ python scripts/sync_private_overlay.py --check      # 退出码 0
 | 批 4 | B1 + C2（植被，C2 已批） | `veg` 相位与 `gpuMs` 降；diff ≤ 1 级 | 批 1 |
 | 批 5 | D3 + D4 + D5（槽位 / pack / 远景） | `mesh` 相位稳态 ≤ 8 ms | 批 3、4 |
 | 批 6 | E2 + E0（自适应） | `E52 adaptive` 日志正常；稳态不出现 | 批 2、3 |
-| 批 7（条件） | C4 → C3 → C5（逐项开位、逐项量） | 开位前/后帧时对比 + 同机位 diff；无收益就关回去 | 批 0–6 后仍 <30 fps |
+| 批 7（条件） | C4 → C3 → C5（逐项开位、逐项量；**C4 已落码，C3 / C5 未写码**） | 开位前/后帧时对比 + 同机位 diff；无收益就关回去 | 批 0–6 后仍 <30 fps |
 
 > 每批结束把 `frame stats` 的 `avg` 记进附录 D（这一段就是交付的验收记录）。
 
@@ -1147,7 +1147,7 @@ grep -E "surface buffer|stats |scene stats|frame stats|hitch|terrain rebuilt|E52
 | renderScale | `hw_scale 40 / 30 / 25 / 20` | 待填 | 待填 | 看线性度 |
 | 几何降档 | `tier low` | 待填 | 待填 | `res 12/6/70` + 贴图 512²；**仅诊断测量用**（C1 已否默认走 LOW） |
 | 草裁减开关 | `e52_grass 0 / 1` | 待填 | 待填 | C2（默认 1；`0` 供 AB，批 4 验收用） |
-| 条件位 | `e52_cond 1 / 2 / 4` | 待填 | 待填 | C3 / C4 / C5（批 7；开位前/后各抓一条） |
+| 条件位 | `e52_cond 1 / 2 / 4` | 待填 | 待填 | C3 / C4 / C5（批 7；开位前/后各抓一条；**C4 已落码、默认关；C3 / C5 未写码**） |
 | 逐 pass GPU | `e52_gpupass 1` | 待填 | — | sky/terrain/road/models/walls/catseyes/veg/water/shadow |
 
 > 批 0 落地后，每行同时记 `scene stats` 行的 7 个键（`drawCalls` / `modelPlacements` / `wallMeshes` / `signs` / `corridorRows` / `cpuMs` / `gpuMs`）。
@@ -1185,7 +1185,7 @@ grep -E "surface buffer|stats |scene stats|frame stats|hitch|terrain rebuilt|E52
 
 ### E.3 仍未核（只能上电视，保持「待实测」，不预填通过）
 * §4 的 M0 AB 表全部数字（含 `surface buffer` 实际尺寸：1080p 屏下 672×378 是**推定**）。
-* `glFenceSync` 探针与逐 pass GPU 计时（§4.3）尚未写代码。
+* `glFenceSync` 探针与逐 pass GPU 计时（§4.3）：**代码已落码**（S2：`nasmusic_e52_gpupass=1` 时帧末 `glFenceSync`、下帧 `glClientWaitSync(0)` 结算 `gpuMs`，超时记 `-1` 并计 `gpuFenceMiss`；`386e543` 加固）；**真机数字待实测**。
 * E2 的「`setFixedSize` 后 GL 对象是否存活」（需真机）。
 ### E.4 本轮新增：E 类按「像灯塔那样做自适应」重写（v1.3，2026-12-23）
 
@@ -1327,4 +1327,4 @@ grep -E "surface buffer|stats |scene stats|frame stats|hitch|terrain rebuilt|E52
 * **文档内 `:数字` 的其他可疑项**经复核为**串档假警报**（脚本按"最近文件名"归属，把 `HighwayRenderer.kt:166-171`、`e52-progress.md:543/909`、`LighthouseGlScene.kt:1415` 误判成 HighwayGlScene/HighwayGlsl）⇒ 原文带文件名，无误。
 
 **校验**：`check_docs_links.py` 退出码 0（死链 0）；`sync_private_overlay.py --check` 退出码 0；`git diff --check` 无空白错误。
-**仍未核（保持「待实测」）**：附录 D 全部数字、`glFenceSync` 探针（未写码）、E2「`setFixedSize` 后 GL 对象是否存活」（需真机）、`HighwayDamp` 逐 float 等值性。
+**仍未核（保持「待实测」）**：附录 D 全部数字、`glFenceSync` 探针（代码已落码 S2；真机数字待实测）、E2「`setFixedSize` 后 GL 对象是否存活」（代码已落码 `5cd3668`；需真机确认）、`HighwayDamp` 逐 float 等值性。
