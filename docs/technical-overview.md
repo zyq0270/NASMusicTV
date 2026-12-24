@@ -30956,4 +30956,4 @@ if (existingTier && tier == ArtistCoverTier.SONG_COVER) continue
   - 文档：`python scripts/check_doc_parity.py` 退出 0（白名单外零差异，7 项私有仅上游衍生件）；`scripts/check_docs_links.py` 退出 0（193 个 docs 引用：186 ok / 7 private-only / 0 dead）。
   - **真机验收：待实测** —— 需所有者按方案 §12.8 在电视上抓 `logs_temp/e52_batch.txt`，把 `frame stats` avg 与 `scene stats` 七键填进方案附录 D；本轮未操作电视。
 - **文档**：`AGENTS.md` 本地构建命令改 PowerShell 下 `-P` 参数一律加双引号（裸写 `-Pkotlin.compiler.execution.strategy=in-process` 会被拆成任务名，Gradle 报 Task not found；2026-12-24 复现后落定）；`CHANGELOG.md` v2.40.6 并入批 0–6 条目；方案文档状态行更新为「v2.40.6 施工中（批 0–6 已落码，真机验收待实测）」。
-- **提交**：`main` 本次文档收尾提交（含批 0–6 记录、versionCode 246、方案文档入库）；`feat/e51-private` 批 0–6 依次 `149a5cc` / `984ee89` / `94027a2` / `192b154` / `3ec2051` / `a5eaef4` / `5cd3668`，`docs/` 按 `git checkout main -- <path>` 覆盖同步。
+- **提交**：`main` `4e10cce`（§10.484 记录、CHANGELOG v2.40.6 条目、方案文档入库、versionCode 246、AGENTS.md `-P` 引号规则）；`feat/e51-private` 批 0–6 依次 `149a5cc` / `984ee89` / `94027a2` / `192b154` / `3ec2051` / `2ae2948` / `a5eaef4` / `5cd3668`，文档同步 `50533a2`（`docs/` 按 `git checkout main -- <path>` 覆盖）。
