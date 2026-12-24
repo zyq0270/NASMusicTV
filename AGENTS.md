@@ -59,14 +59,14 @@ $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 **adb 不在 PATH** — 完整路径：`C:\Users\hxzha\AppData\Local\Android\Sdk\platform-tools\adb.exe`。安装到电视（无线连接）：
 
 ```powershell
-& "C:\Users\hxzha\AppData\Local\Android\Sdk\platform-tools\adb.exe" connect 192.168.0.114:5555
-& "C:\Users\hxzha\AppData\Local\Android\Sdk\platform-tools\adb.exe" -s 192.168.0.114:5555 install -r app\build\outputs\apk\release\app-release.apk
+& "C:\Users\hxzha\AppData\Local\Android\Sdk\platform-tools\adb.exe" connect 192.168.0.113:5555
+& "C:\Users\hxzha\AppData\Local\Android\Sdk\platform-tools\adb.exe" -s 192.168.0.113:5555 install -r app\build\outputs\apk\release\app-release.apk
 ```
 
 > 电视上若已装 debug 版（签名不同），`install -r` 会报 `INSTALL_FAILED_UPDATE_INCOMPATIBLE`，需先 `uninstall com.nasmusic.tv` 再安装。Release 切到独立签名（`release-key.jks`）后，旧的 debug 签名 release 包同理也需先卸载。
 
 > ⛔ **设备操作边界（所有者 2026-11-07 明示：「不要直接操作电视」）**
-> - **电视**（创维 9R54_G8S，`192.168.0.114:5555`）⇒ **代理不得自主操作**：
+> - **电视**（创维 9R54_G8S，`192.168.0.113:5555`）⇒ **代理不得自主操作**：
 >   ⛔ 不主动 `adb connect` / `install` / `input` / `screencap` / `shell`；
 >   ⛔ **不启动应用**（电视在客厅、是共享的 ⇒ 会打断别人；「装得上」不等于「该装」）。
 >   ✅ **唯一的例外**：所有者**明确要求**时，可以做**安装类**动作 ——

@@ -231,9 +231,9 @@ flowchart TD
 
 ```bash
 ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
-"$ADB" -s 192.168.0.114:5555 logcat -c
+"$ADB" -s 192.168.0.113:5555 logcat -c
 # …在电视上让「旷野公路」跑 20 秒…
-"$ADB" -s 192.168.0.114:5555 logcat -d -s Highway > logs_temp/e52_perf_m0.txt
+"$ADB" -s 192.168.0.113:5555 logcat -d -s Highway > logs_temp/e52_perf_m0.txt
 grep -E "surface buffer|stats |scene stats|frame stats|hitch|terrain rebuilt|E52: 植被|e52ab|E52 adaptive|水" logs_temp/e52_perf_m0.txt
 ```
 
@@ -1060,7 +1060,7 @@ python scripts/sync_private_overlay.py --check      # 退出码 0
 ### 12.8 上电视验收脚本（可直接粘贴）
 
 ```bash
-ADB="adb -s 192.168.0.114:5555"
+ADB="adb -s 192.168.0.113:5555"
 # 0) 先清残留开关（历史踩过）
 for k in nasmusic_env nasmusic_tier nasmusic_res nasmusic_e52_feat nasmusic_e52_ab \
          nasmusic_e52_ab_period_ms nasmusic_hw_mask nasmusic_hw_scale \
