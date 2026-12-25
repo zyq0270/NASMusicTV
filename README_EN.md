@@ -48,6 +48,7 @@ Product homepage: https://nasmusictv-10j3m3sd.maozi.io/
 - Favorites, recently played, custom playlists
 - Playlist import: M3u / NetEase / JSON / TXT, with in-playlist HTTP direct links playable directly; import enrichment matches in NAS → Baidu Netdisk → public online music order
 - Hi-Res audio: DSD (DSF / DFF) playback supported (decoded to PCM for devices without native DSD decoders)
+- Song info panel: shows codec and container format (DSD/DSF/DFF with DSD64/128 rate label, plus FLAC, MP3, WAV, AAC/ALAC, etc.), also for online and Baidu Netdisk tracks
 
 ### TV experience
 
