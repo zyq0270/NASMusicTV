@@ -287,4 +287,101 @@ class PlaylistEnricherTest {
         assertFalse(enricher.onPlaybackFailure(stub, checker))
         assertTrue(prefs.getSongReachability().isEmpty())
     }
+
+    // ---------- enrichSong：百度网盘优先于网络音乐（2026-12-25 裁决） ----------
+
+    @Test
+    fun `baidu hit wins over network music and skips network search`() = runBlocking {
+        val baiduHit = Song(
+            id = "ntwk_baidu_1001", title = "海阔天空", artist = "Beyond",
+            isNetworkSong = true, networkSource = "baidu", networkId = "1001",
+            streamUrl = "https://d.pcs.baidu.com/dlink-expires-soon.mp3",
+        )
+        val netHit = Song(
+            id = "ntwk_meting_b1", title = "海阔天空", artist = "Beyond",
+            isNetworkSong = true, networkSource = "meting",
+        )
+        `when`(adapter.searchSongs(anyString())).thenReturn(emptyList())
+        `when`(networkMusicManager.search(anyString(), anyBoolean())).thenReturn(listOf(netHit))
+
+        val e = PlaylistEnricher(
+            backendRegistry, networkMusicManager, prefs,
+            baiduSearch = { listOf(baiduHit) },
+        )
+        val result = e.enrichSong(stubSong("海阔天空", "Beyond"))
+
+        assertEquals("ntwk_baidu_1001", result?.id)
+        assertTrue(result?.isNetworkSong == true)
+        assertEquals("baidu", result?.networkSource)
+        assertNull(result?.streamUrl)   // dlink 时效性 → 持久化置空，播放时实时解析
+    }
+
+    @Test
+    fun `nas still wins over baidu`() = runBlocking {
+        val nasHit = Song(
+            id = "nas-b1", title = "海阔天空", artist = "Beyond",
+            streamUrl = "http://nas/audio/b1.mp3",
+        )
+        `when`(adapter.searchSongs(anyString())).thenReturn(listOf(nasHit))
+        val baidu = PlaylistEnricher(
+            backendRegistry, networkMusicManager, prefs,
+            baiduSearch = {
+                listOf(
+                    Song(
+                        id = "ntwk_baidu_1002", title = "海阔天空", artist = "Beyond",
+                        isNetworkSong = true, networkSource = "baidu",
+                    )
+                )
+            },
+        )
+        assertEquals("nas-b1", baidu.enrichSong(stubSong("海阔天空", "Beyond"))?.id)
+    }
+
+    @Test
+    fun `baidu miss or wrong artist falls back to network music`() = runBlocking {
+        val netHit = Song(
+            id = "ntwk_meting_b2", title = "光辉岁月", artist = "Beyond",
+            isNetworkSong = true, networkSource = "meting",
+        )
+        `when`(adapter.searchSongs(anyString())).thenReturn(emptyList())
+        `when`(networkMusicManager.search(anyString(), anyBoolean())).thenReturn(listOf(netHit))
+
+        // 百度返回同标题不同歌手 ⇒ 不匹配，落到网络音乐
+        val e = PlaylistEnricher(
+            backendRegistry, networkMusicManager, prefs,
+            baiduSearch = {
+                listOf(
+                    Song(
+                        id = "ntwk_baidu_1003", title = "光辉岁月", artist = "别人",
+                        isNetworkSong = true, networkSource = "baidu",
+                    )
+                )
+            },
+        )
+        assertEquals("ntwk_meting_b2", e.enrichSong(stubSong("光辉岁月", "Beyond"))?.id)
+    }
+
+    @Test
+    fun `baidu search exception falls back to network music`() = runBlocking {
+        val netHit = Song(
+            id = "ntwk_meting_b3", title = "冷雨夜", artist = "Beyond",
+            isNetworkSong = true, networkSource = "meting",
+        )
+        `when`(adapter.searchSongs(anyString())).thenReturn(emptyList())
+        `when`(networkMusicManager.search(anyString(), anyBoolean())).thenReturn(listOf(netHit))
+
+        val e = PlaylistEnricher(
+            backendRegistry, networkMusicManager, prefs,
+            baiduSearch = { throw RuntimeException("baidu offline") },
+        )
+        assertEquals("ntwk_meting_b3", e.enrichSong(stubSong("冷雨夜", "Beyond"))?.id)
+    }
+
+    @Test
+    fun `default enricher without baiduSearch never queries baidu`() = runBlocking {
+        // 默认参数 = null（兼容既有调用点/单测），行为与改造前一致：只查 NAS + 网络音乐
+        `when`(adapter.searchSongs(anyString())).thenReturn(emptyList())
+        `when`(networkMusicManager.search(anyString(), anyBoolean())).thenReturn(emptyList())
+        assertNull(enricher.enrichSong(stubSong("海阔天空", "Beyond")))
+    }
 }

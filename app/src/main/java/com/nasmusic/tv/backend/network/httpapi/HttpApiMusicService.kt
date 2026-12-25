@@ -40,11 +40,18 @@ class HttpApiMusicService(
     companion object {
         private const val TAG = "HttpApiMusicService"
 
-        /** 生产环境的四个内置后端（方案 §9.1 架构图）。 */
+        /**
+         * 生产环境的内置后端（方案 §9.1 架构图 + 2026-12-25 增补）。
+         *
+         * Satania 前置：原四个后端集体失效（GD 521 / 煎饼搜证书 / 小白 DNS /
+         * TuneHub 不覆盖 netease），新后端必须排在默认与 fallback 首位才能在
+         * 冷启动首次搜索/取链就命中，旧四个保留不删（用户既有选择不失效）。
+         */
         fun defaultBackends(httpClient: OkHttpClient = GdBackend.defaultHttpClient()): List<HttpApiBackend> =
-            // N10（2026-12-12 审查）：四个后端共用同一个 OkHttpClient，
+            // N10（2026-12-12 审查）：四个旧后端共用同一个 OkHttpClient，
             // 避免多套常驻 Dispatcher/连接池在电视端压垮 WiFi 栈。
             listOf(
+                SataniaBackend(),
                 GdBackend(client = httpClient),
                 JbsouBackend(client = httpClient),
                 XiaoBaiBackend(client = httpClient),

@@ -120,7 +120,9 @@ class AppPreferences internal constructor(private val context: Context) {
         /** 洛雪取链通道：**不是 service**，是 Meting 的增强层（§7.5 / §8） */
         const val SOURCE_LX = "lx"
         /** 【HTTP API】默认后端（方案 §9.3 阶段三；缺省 "gd" ⇒ 老用户零感知） */
-        const val DEFAULT_HTTP_API_BACKEND = "gd"
+        // 2026-12-25：旧默认 gd 已失效（521/超时），切到实测可用的 Satania；
+        // 旧四个后端仍全在 normalizeHttpApiBackend 白名单里，用户既有选择不失效。
+        const val DEFAULT_HTTP_API_BACKEND = "satania"
 
         /**
          * 写真轮播间隔的合法档位（秒）：15 / 30 / 60，`0` = 关闭（写真方案 §6.6）。
@@ -2831,14 +2833,15 @@ private fun normalizeNetworkSourceKey(raw: String?): String {
 /**
  * 【HTTP API】默认后端 key 归一化（方案 §9.3 阶段三 / §9.7 迁移义务 3）。
  *
- * 只认四个后端名（`gd` / `jbsou` / `xiaobai` / `tunehub`），其余一律回退 "gd"：
+ * 只认五个后端名（`satania` / `gd` / `jbsou` / `xiaobai` / `tunehub`），
+ * 其余一律回退 [DEFAULT_HTTP_API_BACKEND]：
  * 备份恢复 / 手工改配置都可能带进脏值，而默认后端写错 ⇒ 该后端不注册 ⇒
  * 整条 HTTP API 链路静默降级 ⇒ 归一化是唯一安全方向。
  */
 private fun normalizeHttpApiBackend(raw: String?): String {
     val v = raw?.trim().orEmpty()
     return when (v) {
-        "gd", "jbsou", "xiaobai", "tunehub" -> v
+        "gd", "jbsou", "xiaobai", "tunehub", "satania" -> v
         else -> AppPreferences.DEFAULT_HTTP_API_BACKEND
     }
 }

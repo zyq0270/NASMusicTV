@@ -473,6 +473,7 @@ private fun backendDisplayName(name: String): String = when (name) {
     "jbsou" -> stringResource(R.string.settings_http_api_backend_jbsou)
     "xiaobai" -> stringResource(R.string.settings_http_api_backend_xiaobai)
     "tunehub" -> stringResource(R.string.settings_http_api_backend_tunehub)
+    "satania" -> stringResource(R.string.settings_http_api_backend_satania)
     else -> name
 }
 

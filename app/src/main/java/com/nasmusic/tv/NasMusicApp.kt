@@ -743,6 +743,17 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
             backendRegistry = backendRegistry,
             networkMusicManager = networkMusicManager,
             prefs = appPreferences,
+            // 2026-12-25 所有者裁决：补全优先级 NAS → 百度网盘 → 网络音乐（Meting/LX/Jamendo）。
+            // 仅在百度源已启用且已注册时查询；百度搜索内部已含本地索引 + search API 合并。
+            baiduSearch = { keyword ->
+                if (appPreferences.isSourceEnabledSync(AppPreferences.SOURCE_BAIDU) &&
+                    networkMusicManager.isServiceRegistered(AppPreferences.SOURCE_BAIDU)
+                ) {
+                    baiduNetdiskService.search(keyword)
+                } else {
+                    emptyList()
+                }
+            },
         )
 
         // MV（音乐视频）搜索管理器：Bilibili 在线 + 百度本地 MV（百度优先）

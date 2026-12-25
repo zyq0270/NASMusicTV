@@ -46,7 +46,8 @@ Product homepage: https://nasmusictv-10j3m3sd.maozi.io/
 - Discover page: six-dimension filters — language / instrumental / decade / nostalgia / genre / theme
 - Album / artist / genre / decade grid browsing with detail pages
 - Favorites, recently played, custom playlists
-- Playlist import: M3u / NetEase / JSON / TXT, with in-playlist HTTP direct links playable directly
+- Playlist import: M3u / NetEase / JSON / TXT, with in-playlist HTTP direct links playable directly; import enrichment matches in NAS → Baidu Netdisk → public online music order
+- Hi-Res audio: DSD (DSF / DFF) playback supported (decoded to PCM for devices without native DSD decoders)
 
 ### TV experience
 

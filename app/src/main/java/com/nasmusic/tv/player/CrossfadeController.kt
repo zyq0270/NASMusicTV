@@ -271,9 +271,12 @@ class CrossfadeController(
         // ⛔ 2026-11-11 电视崩溃修正：副播放器**同样**要熔断 FLAC
         //（老电视的厂商 OMX 一 configure FLAC 解码器就触发框架断言 ⇒ 整进程猝死）。
         // ⇒ 与主播放器用同一套解封装熔断（见 DeviceAudioCaps）。
-        val extractors = FlacGuard.extractorsFactory(
+        val flacGuarded = FlacGuard.extractorsFactory(
             androidx.media3.extractor.DefaultExtractorsFactory()
         )
+        // 2026-12-25：副播放器同样接入 DSD 解封装（主副播放器必须对称，否则 crossfade
+        // 切到 DSD 曲目照样 UnrecognizedInputFormatException）。见 DsdExtractors。
+        val extractors = com.nasmusic.tv.player.dsd.DsdExtractors.extractorsFactory(flacGuarded)
         val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context, extractors)
         return ExoPlayer.Builder(context)
             .setMediaSourceFactory(mediaSourceFactory)

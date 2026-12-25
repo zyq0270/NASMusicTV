@@ -164,8 +164,9 @@ class MetingApiService(
 
         /** 剩余预算低于此值不再发起新请求（连连接建立都不够）。 */
         private const val MIN_REQUEST_BUDGET_MS = 600L
-        // 默认公共 Meting-API 端点
-        const val DEFAULT_BASE_URL = "https://meting.api.redcha.cn/api"
+        // 默认公共 Meting-API 端点（2026-12-25：旧默认 redcha 已失效，切到实测可用的 Satania；
+        // 旧端点仍全留在 PRESET_ENDPOINTS 供用户选择，不影响既有自定义端点设置）
+        const val DEFAULT_BASE_URL = "https://mt.satania.work/api"
 
         /** 搜索响应上限（8 MB 足够；超限按本次端点失败，见 G3-01 的循环读取） */
         private const val MAX_BODY_BYTES_SEARCH = 8L * 1024 * 1024
@@ -187,6 +188,13 @@ class MetingApiService(
          * 这些端点由社区维护，可能随时间失效。用户也可自建端点或输入其他公共端点。
          */
         val PRESET_ENDPOINTS: List<Pair<Int, String>> = listOf(
+            // 2026-12-25 增补：旧 5 个社区端点集体失效（DNS / 521 / 401 / 超时），
+            // 新增两个实测可用端点并**前置**——旧项全保留不删（用户既有选择/收藏不失效），
+            // 但必须排在最前，否则 12s RESOLVE_BUDGET_MS 在遍历到新端点前就耗尽。
+            // 两者证书链均交叉签至 Android 5.1（API 22）信任的 GlobalSign / USERTrust 根，
+            // type=url 返回标准 302 Location，type=search 返回 JSON 数组，与本类协议逐字节兼容。
+            R.string.meting_endpoint_satania to "https://mt.satania.work/api",
+            R.string.meting_endpoint_qijieya_v1 to "https://api.qijieya.cn/meting/",
             R.string.meting_endpoint_mikus to "https://meting.mikus.ink/api",
             R.string.meting_endpoint_redcha to "https://meting.api.redcha.cn/api",
             // 三轮订正：qijieya 迁到新域名（同一服务，不算新增）

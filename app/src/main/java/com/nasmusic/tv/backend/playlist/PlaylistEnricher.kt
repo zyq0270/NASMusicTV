@@ -14,8 +14,10 @@ import com.nasmusic.tv.util.AppLog
  *
  * 职责：把导入歌单里的裸 stub（id 以 "imported_" 开头）升级为可播放的真 Song：
  * 1) [enrichSong]：已连 NAS → [com.nasmusic.tv.backend.BackendAdapter.searchSongs]
- *    精确匹配（normalizeKey title+artist 相等）；未命中 → NetworkMusicManager.search
- *    多源 fallback。artist 为空的条目按 §4.1.7 (6) 退化：优先 title 精确匹配，失败取 Top1。
+ *    精确匹配（normalizeKey title+artist 相等）；未命中 → 百度网盘（[baiduSearch]，
+ *    2026-12-25 所有者裁决：自有网盘曲目稳定、不受公网 Meting/LX 端点失效影响，
+ *    **优先于公网网络音乐**）；再未命中 → NetworkMusicManager.search 多源 fallback。
+ *    artist 为空的条目按 §4.1.7 (6) 退化：优先 title 精确匹配，失败取 Top1。
  * 2) [onPlaybackFailure]：§4.1.8 (5) 播放失败回退——复测 URL 可达性，
  *    真不可达（NOT_FOUND/DNS_FAILED/REDIRECT_LOOP）才走补全写回；
  *    暂时不可达（TIMEOUT/SERVER_ERROR）只标记 Unreachable，不打扰用户。
@@ -27,14 +29,21 @@ class PlaylistEnricher(
     private val backendRegistry: BackendRegistry,
     private val networkMusicManager: NetworkMusicManager,
     private val prefs: AppPreferences,
+    /**
+     * 百度网盘搜索入口（补全优先级：NAS → 百度网盘 → 网络音乐）。
+     *
+     * 生产由 `NasMusicApp` 注入（内部判断百度源已启用/已注册后调 `BaiduNetdiskService.search`）；
+     * 默认 `null` = 不走百度，保持既有单测语义不变。
+     */
+    private val baiduSearch: (suspend (String) -> List<Song>)? = null,
 ) {
     companion object {
         private const val TAG = "PlaylistEnricher"
     }
 
     /**
-     * 算法 A（§4.3.2）：stub → 真 Song。
-     * @return 命中的 NAS / 网络 Song；未命中或非 stub 返回 null（保留裸条目，UI 标「待补全」）
+     * 算法 A（§4.3.2 + 2026-12-25 百度优先裁决）：stub → 真 Song。
+     * @return 命中的 NAS / 百度 / 网络 Song；未命中或非 stub 返回 null（保留裸条目，UI 标「待补全」）
      */
     suspend fun enrichSong(stub: Song): Song? {
         if (!stub.id.startsWith(PlaylistParsers.IMPORTED_ID_PREFIX)) return null
@@ -59,25 +68,38 @@ class PlaylistEnricher(
         }
         if (nasMatch != null) return nasMatch
 
-        // 2) NetworkMusicManager.search（多源 fallback）
+        // 2) 百度网盘优先（自有曲目稳定、不依赖公网 Meting/LX 端点；播放时实时解析 dlink）
+        val searchBaidu = baiduSearch
+        if (searchBaidu != null) {
+            val baiduHits = runCatching { searchBaidu(stub.title) }
+                .onFailure { AppLog.w(TAG, "enrichSong: baidu search failed: ${it.message}") }
+                .getOrNull().orEmpty()
+            matchFromHits(baiduHits, stub)?.let { return it }
+        }
+
+        // 3) NetworkMusicManager.search（多源 fallback：lx_http / meting / jamendo）
         val hits = runCatching { networkMusicManager.search(stub.title) }
             .onFailure { AppLog.w(TAG, "enrichSong: network search failed: ${it.message}") }
             .getOrNull().orEmpty()
+        return matchFromHits(hits, stub)
+    }
 
+    /**
+     * 从候选列表里挑匹配项（百度网盘与公网网络音乐**共用同一谓词**，保证优先级只在顺序上体现）。
+     * artist 空 → §4.1.7 (6) 优先 title 精确匹配，失败取 Top1；否则要求 title+artist 都相等。
+     */
+    private fun matchFromHits(hits: List<Song>, stub: Song): Song? {
         if (stub.artist.isBlank()) {
-            // §4.1.7 (6)：artist 空 → 优先 title 精确匹配；失败退而取搜索 Top1
             return hits.firstOrNull { hit ->
                 PlaylistParsers.normalizeKey(hit.title, "") == PlaylistParsers.normalizeKey(stub.title, "")
             }?.let { it.asPersistableNetworkSong() }
                 ?: hits.firstOrNull()?.asPersistableNetworkSong()
         }
 
-        hits.firstOrNull { hit ->
+        return hits.firstOrNull { hit ->
             PlaylistParsers.normalizeKey(hit.title, hit.artist) ==
                 PlaylistParsers.normalizeKey(stub.title, stub.artist)
-        }?.let { return it.asPersistableNetworkSong() }
-
-        return null
+        }?.asPersistableNetworkSong()
     }
 
     /** 网络命中转为可持久化形态：isNetworkSong 保持 true，streamUrl 置空（播放时解析） */
