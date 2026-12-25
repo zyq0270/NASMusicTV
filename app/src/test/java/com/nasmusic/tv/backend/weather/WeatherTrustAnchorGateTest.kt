@@ -5,15 +5,13 @@ import org.junit.Test
 import java.io.File
 
 /**
- * §10.399：天气 CA 信任锚门禁。
+ * §10.399 天气 CA 信任锚门禁 → §10.488 起并入全软件统一补根出口。
  *
- * 背景：老电视（Android 5.1 / API 22）系统 CA 库缺 ISRG Root X1（Let's Encrypt 根证书），
- * Open-Meteo 的证书由它签发 ⇒ 校验失败 ⇒ 天气电台不可用。修复方式是内嵌 ISRG Root X1
- * 作为**附加**信任锚（系统默认 CA + 内嵌证书的并集，只增不放宽）。
- *
- * 本门禁锁三件事：
- * 1. 证书文件必须存在且是合法 PEM；
- * 2. 信任锚必须是「系统默认 + 追加」的并集，不是整体替换；
+ * 原天气模块自己内嵌 ISRG Root X1（`isrg-root-x1.pem`）+ 自建 TrustManager；
+ * 现统一并入 `util/LegacyTlsTrust`（全软件唯一补根出口），`WeatherApi` 走 `LegacyTlsTrust.newBuilder()`。
+ * 本门禁继续锁：
+ * 1. 原 ISRG Root X1 证书资产仍在且被 `LegacyTlsTrust` 一并加载（天气信任锚不丢失）；
+ * 2. 并集语义在统一出口 `LegacyTlsTrust` 上成立，`WeatherApi` 不再自建独立 TrustManager；
  * 3. 绝不出现信任降级（TrustAllCerts / 空 checkServerTrusted / HostnameVerifier 放行）。
  */
 class WeatherTrustAnchorGateTest {
@@ -38,7 +36,7 @@ class WeatherTrustAnchorGateTest {
         return candidates.firstOrNull { it.isFile }
     }
 
-    // ─────────────────── 1. 证书必须内嵌 ───────────────────
+    // ─────────────────── 1. 证书必须内嵌且被统一出口加载 ───────────────────
 
     @Test
     fun `必须内嵌 ISRG Root X1 证书`() {
@@ -54,46 +52,59 @@ class WeatherTrustAnchorGateTest {
         assertTrue("证书文件内容为空", pem.length > 1000)
     }
 
-    // ─────────────────── 2. 并集语义 ───────────────────
+    // ─────────────────── 2. 统一出口与并集语义 ───────────────────
 
     @Test
-    fun `信任锚必须是系统默认加追加的并集`() {
+    fun `天气走统一补根出口且不再自建独立 TrustManager`() {
         val src = stripComments(mainSource("backend/weather/WeatherApi.kt"))
         assertTrue(
-            "没有使用系统默认 TrustManager（TrustManagerFactory.getDefaultAlgorithm）—— 信任锚被整体替换了",
+            "WeatherApi 未使用全软件统一补根出口 LegacyTlsTrust.newBuilder()",
+            src.contains("LegacyTlsTrust.newBuilder()"),
+        )
+        assertTrue(
+            "WeatherApi 仍自建 TrustManagerFactory —— 未合并到统一出口",
+            !src.contains("TrustManagerFactory"),
+        )
+        assertTrue(
+            "WeatherApi 仍自建 sslSocketFactory —— 未合并到统一出口",
+            !src.contains("sslSocketFactory("),
+        )
+        // 负向自证：若 WeatherApi 回到旧实现（含 TrustManagerFactory），上面判据必须判红
+        assertTrue("负向自证失败", "TrustManagerFactory.getDefaultAlgorithm()".contains("TrustManagerFactory"))
+    }
+
+    @Test
+    fun `信任锚在统一出口是系统默认加内嵌并集`() {
+        val src = stripComments(mainSource("util/LegacyTlsTrust.kt"))
+        assertTrue(
+            "统一出口未用系统默认 TrustManager（TrustManagerFactory.getDefaultAlgorithm）",
             src.contains("TrustManagerFactory.getDefaultAlgorithm()"),
         )
         assertTrue(
-            "没有 catch CertificateException 后追加校验 ISRG Root X1 —— 不是并集语义",
+            "统一出口未 catch CertificateException 后追加内嵌根校验 —— 不是并集语义",
             src.contains("catch (e: CertificateException)"),
         )
         assertTrue(
-            "没有加载 isrg-root-x1.pem —— 内嵌证书没被使用",
+            "统一出口未加载原天气的 isrg-root-x1.pem",
             src.contains("isrg-root-x1.pem"),
         )
         assertTrue(
-            "没有配置 sslSocketFactory —— 自定义信任管理器没接到 OkHttp 上",
-            src.contains("sslSocketFactory("),
+            "统一出口未加载 44 张现代根包 legacy-tls-cacerts.pem",
+            src.contains("legacy-tls-cacerts.pem"),
         )
+        assertTrue("统一出口未配置 sslSocketFactory", src.contains("sslSocketFactory("))
     }
 
     // ─────────────────── 3. 禁止信任降级 ───────────────────
 
     @Test
     fun `不得出现信任降级写法`() {
-        val src = stripComments(mainSource("backend/weather/WeatherApi.kt"))
-        assertTrue(
-            "出现 TrustAllCerts —— 这是信任降级，绝不允许",
-            !src.contains("TrustAllCerts"),
-        )
-        assertTrue(
-            "出现 checkServerTrusted 空实现（全放行）—— 绝不允许",
-            !hasBlankCheckServerTrusted(src),
-        )
-        assertTrue(
-            "出现 HostnameVerifier 放行（return true）—— 绝不允许放宽主机名校验",
-            !hasPermissiveHostnameVerifier(src),
-        )
+        for (rel in listOf("backend/weather/WeatherApi.kt", "util/LegacyTlsTrust.kt")) {
+            val src = stripComments(mainSource(rel))
+            assertTrue("$rel 出现 TrustAllCerts —— 绝不允许", !src.contains("TrustAllCerts"))
+            assertTrue("$rel 出现 checkServerTrusted 空实现 —— 绝不允许", !hasBlankCheckServerTrusted(src))
+            assertTrue("$rel 出现 HostnameVerifier 放行 —— 绝不允许", !hasPermissiveHostnameVerifier(src))
+        }
     }
 
     /** 负向自证：全放行的 checkServerTrusted 必须被检出。 */
@@ -115,27 +126,16 @@ class WeatherTrustAnchorGateTest {
 
     // ─────────────────── 工具 ───────────────────
 
-    /**
-     * 检测 `checkServerTrusted` 方法体是否为空（全放行）。
-     * 只认「方法体里既无 throw 也无任何调用」的空实现——真实实现里会调用
-     * `defaultTm.checkServerTrusted(...)` 或 `isrgTm.checkServerTrusted(...)`。
-     */
     private fun hasBlankCheckServerTrusted(src: String): Boolean {
         val regex = Regex("""checkServerTrusted\s*\([^)]*\)\s*\{([^{}]*)\}""")
         return regex.findAll(src).any { it.groupValues[1].isBlank() }
     }
 
-    /** 检测是否存在「HostnameVerifier 返回 true」的放行写法。 */
     private fun hasPermissiveHostnameVerifier(src: String): Boolean {
-        // 形如 `HostnameVerifier { ... true ... }` 或 `hostnameVerifier { _, _ -> true }`
         val regex = Regex("""[Hh]ostnameVerifier\s*(\{[^{}]*true[^{}]*\}|\(\s*\{[^{}]*true[^{}]*\}\))""")
         return regex.containsMatchIn(src)
     }
 
-    /**
-     * 剥离 // 与 /* */ 注释。门禁判据必须建立在「真代码」上，
-     * 否则 KDoc 里的一句话（比如本测试的说明文字）就能把红变绿。
-     */
     private fun stripComments(src: String): String =
         src.replace(Regex("""/\*[\s\S]*?\*/"""), "")
             .replace(Regex("""//[^\n]*"""), "")

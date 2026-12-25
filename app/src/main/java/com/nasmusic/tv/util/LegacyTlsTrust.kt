@@ -25,9 +25,17 @@ import javax.net.ssl.X509TrustManager
  * - ⛔ 绝不做「信任所有证书」，⛔ 不设置 `hostnameVerifier`（OkHttp 默认严格校验主机名），
  *   与历史安全修复 C-1 的严格校验口径一致；
  * - 由 [install] 在 `NasMusicApp.onCreate` 早期一次性加载，进程级缓存，避免每个客户端重复读 assets。
+ * - **全软件唯一补根出口**：原天气 §10.399 的 `isrg-root-x1.pem` 也合并进内嵌 KeyStore 统一加载，
+ *   天气与其它所有 OkHttp 客户端一律经 [newBuilder] / [apply] 装配，不再保留独立 TrustManager。
  */
 object LegacyTlsTrust {
     const val BUNDLE_ASSET = "legacy-tls-cacerts.pem"
+
+    /**
+     * 天气 §10.399 原独立内嵌的 ISRG Root X1，并入统一出口一并加载（与 bundle 合并进同一 KeyStore）。
+     * 全软件只此一个补根出口，不再有天气独立 TrustManager。
+     */
+    const val ISRG_ASSET = "isrg-root-x1.pem"
 
     @Volatile
     private var appContext: Context? = null
@@ -80,7 +88,7 @@ object LegacyTlsTrust {
             .firstOrNull()
             ?: throw IllegalStateException("no default X509TrustManager")
 
-        val extraCerts = loadBundleCertificates(context)
+        val extraCerts = listOf(BUNDLE_ASSET, ISRG_ASSET).flatMap { loadPemCertificates(context, it) }
         val extraKeyStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
             load(null, null)
             extraCerts.forEachIndexed { idx, cert -> setCertificateEntry("legacy-root-$idx", cert) }
@@ -111,9 +119,9 @@ object LegacyTlsTrust {
         }
     }
 
-    /** 解析 PEM bundle（逐段 BEGIN/END，兼容注释行与 CRLF）。 */
-    internal fun loadBundleCertificates(context: Context): List<X509Certificate> {
-        val pem = context.assets.open(BUNDLE_ASSET).use { it.readBytes().toString(Charsets.UTF_8) }
+    /** 解析指定 PEM 资产（逐段 BEGIN/END，兼容注释行与 CRLF）。 */
+    internal fun loadPemCertificates(context: Context, assetName: String): List<X509Certificate> {
+        val pem = context.assets.open(assetName).use { it.readBytes().toString(Charsets.UTF_8) }
         val factory = CertificateFactory.getInstance("X.509")
         val begin = "-----BEGIN CERTIFICATE-----"
         val end = "-----END CERTIFICATE-----"

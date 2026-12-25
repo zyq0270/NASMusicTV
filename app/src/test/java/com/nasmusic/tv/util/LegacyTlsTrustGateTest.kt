@@ -15,8 +15,8 @@ import java.security.cert.X509Certificate
  *    且都能被标准 X.509 CertificateFactory 解析；
  * 2. 信任管理器是「系统默认 CA + 内嵌根包」**并集**，不放宽主机名、不做 TrustAll；
  * 3. `NasMusicApp.onCreate` 在任何 OkHttpClient 构造前安装补根；
- * 4. 全 app 公网客户端一律走 `LegacyTlsTrust.newBuilder()`（WeatherApi 的既有 ISRG X1
- *    专用实现除外），不留裸 `OkHttpClient.Builder()`。
+ * 4. 全 app 公网客户端（含 WeatherApi）一律走 `LegacyTlsTrust.newBuilder()`，不留裸
+ *    `OkHttpClient.Builder()`。
  */
 class LegacyTlsTrustGateTest {
 
@@ -72,6 +72,7 @@ class LegacyTlsTrustGateTest {
     fun `信任管理器是系统加内嵌并集且不放宽校验`() {
         val src = stripComments(mainKt("util/LegacyTlsTrust.kt"))
         assertTrue("未加载 legacy-tls-cacerts.pem", src.contains("BUNDLE_ASSET = \"legacy-tls-cacerts.pem\""))
+        assertTrue("未把天气的 isrg-root-x1.pem 并入统一出口", src.contains("ISRG_ASSET = \"isrg-root-x1.pem\""))
         assertTrue("未先走系统默认 TrustManager", src.contains("defaultTm.checkServerTrusted"))
         assertTrue("未追加内嵌根 TrustManager", src.contains("extraTm.checkServerTrusted"))
         assertTrue("getAcceptedIssuers 未取并集", src.contains("defaultTm.acceptedIssuers + extraTm.acceptedIssuers"))
@@ -98,7 +99,6 @@ class LegacyTlsTrustGateTest {
         assertTrue("找不到 app/src/main/java", root != null)
         val exempt = setOf(
             "com/nasmusic/tv/util/LegacyTlsTrust.kt",
-            "com/nasmusic/tv/backend/weather/WeatherApi.kt",
         )
         var totalClients = 0
         root!!.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
@@ -122,6 +122,7 @@ class LegacyTlsTrustGateTest {
             "backend/network/httpapi/AggregatorFormBackend.kt",
             "backend/network/baidu/BaiduHttpDataSourceFactory.kt",
             "backend/network/PlayabilityProbe.kt",
+            "backend/weather/WeatherApi.kt",
         )) {
             assertTrue("$rel 未接补根 Builder", mainKt(rel).contains("LegacyTlsTrust.newBuilder()"))
         }
