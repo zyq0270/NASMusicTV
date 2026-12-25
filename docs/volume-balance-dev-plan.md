@@ -1,7 +1,7 @@
 # 音量平衡（目标响度归一）开发方案
 
-> **状态**：方案 v1.4 —— **Q1–Q4 已裁决（2026-12-25）**；**Q5–Q8 仍待所有者裁决**——本文只定方案，**未写任何代码**
-> **版本**：v1.4 —— 2026-12-25：Q4 裁决回填（无标签曲目＝开播按需抽样 L2：抽样期间原声播放、测得参数后瞬时平滑切换并写缓存、缓存上限 5000 首 FIFO 淘汰；不做全库后台扫描与网络流抽样；删 `volume_balance_auto_analyze`；§〇 / §三 / §4.2–§4.5 / §4.8 / §五–§十） · v1.3 —— 2026-12-25：Q2 裁决回填（主刻度改「目标响度 LUFS 整数档」-23…-12、默认 -16、步进 1 + 预设芯片；百分比仅派生显示/迁移换算；`volume_balance_target_lufs` 取代 `volume_balance_target_pct`） · v1.2 —— 2026-12-25：Q3 裁决回填（允许扩大、调到目标值；取消 +6 dB 小帽、增益范围对称 ±24 dB；削波由末端前视峰值限幅器保护） · v1.1 —— 2026-12-25：Q1 裁决回填（合并为单一「音量平衡」+ 旧开关迁移 + 删旧入口） · v1.0 —— 2026-12-25：初稿
+> **状态**：方案 v1.5 —— **Q1–Q8 全部已裁决（2026-12-25）**；本文只定方案，**未写任何代码**
+> **版本**：v1.5 —— 2026-12-25：Q5–Q8 裁决回填（Q7：播放页不增加控件、仅设置页开关 + 拉杆且开关打开即自动生效；Q5 按推荐 A：K 加权 30 s 抽样 LUFS + 峰值；Q6 按推荐：主播放器 + 跨淡副播放器、MV 不纳入；Q8 按推荐：默认 OFF；§〇 / §一 R3 / §三 A9/B / §4.7 / §五–§十） · v1.4 —— 2026-12-25：Q4 裁决回填（无标签曲目＝开播按需抽样 L2：抽样期间原声播放、测得参数后瞬时平滑切换并写缓存、缓存上限 5000 首 FIFO 淘汰；不做全库后台扫描与网络流抽样；删 `volume_balance_auto_analyze`） · v1.3 —— 2026-12-25：Q2 裁决回填（主刻度改「目标响度 LUFS 整数档」-23…-12、默认 -16、步进 1 + 预设芯片；百分比仅派生显示/迁移换算） · v1.2 —— 2026-12-25：Q3 裁决回填（允许扩大、调到目标值；取消 +6 dB 小帽、增益范围对称 ±24 dB；削波由末端前视峰值限幅器保护） · v1.1 —— 2026-12-25：Q1 裁决回填（合并为单一「音量平衡」+ 旧开关迁移 + 删旧入口） · v1.0 —— 2026-12-25：初稿
 > **日期**：2026-12-25
 > **触发**：所有者需求：
 > 1. 做音量平衡：设定一个基础音乐音量值（可用百分比），声音大的音乐和声音小的音乐，都扩大或缩小到这个设定值；
@@ -35,12 +35,12 @@
      不可读/不可测（网络流等）保持原声 0 dB。
    - 必须同步配：**末端前视峰值限幅器**（Q3 已裁决：允许扩大、调到目标值 ⇒ 增益不按峰值截断，靠限幅保不削波）、
      把既有「响度归一」（ReplayGain 标签路径）**并入同一功能并迁移旧开关**（Q1 已裁决）、
-     与「应用内音量」「系统音量」的**命名区分**、备份导入导出字段、中英双语文案、设置页/播放页既有门禁适配。
+     与「应用内音量」「系统音量」的**命名区分**、备份导入导出字段、中英双语文案、设置页既有门禁适配（Q7 已裁决：播放页不加控件）。
 4. **UI 仓库里没有现成 Material Slider**（`PlayerSettingsSection.kt:150` 注释明确倾向离散芯片）⇒
    按需求做**自定义拉杆组件**：TV 单焦点 + `onPreviewKeyEvent` 左右键 **1 LUFS 步进** + 细进度条（`VolumeFillBar` 同款）+ 右侧 `"-16 LUFS"`；
    另配**预设芯片**（广播 -23 / 参考 -18 / 标准 -16 / 流行 -14 / 响 -12，复用 `SettingsChipRow<T>`）；
-   手机端步进按钮（触控目标 ≥48dp）。设置页放 PLAYBACK 卡②（应用内音量行下方）；
-   播放页横屏放歌词工具条（`VolumeControl` 旁，`:685`）、竖屏放图标行/更多菜单。
+   手机端步进按钮（触控目标 ≥48dp）。设置页放 PLAYBACK 卡②（应用内音量行下方）。
+   **Q7 已裁决（2026-12-25）：播放页不增加任何控件** —— 只要设置页开关打开（或拉杆调整）即全局自动生效。
 5. **Q1 已裁决（2026-12-25）：响度归一的功能并入音量平衡** —— 对外只剩「音量平衡」一个开关 / 一套增益；
    旧「响度归一」开关行与文案退场；旧 `replayGainEnabled=true` 首次读取一次性迁移为
    音量平衡 ON + 目标 `-18 LUFS`（旧 RG 参考口径）+ 其余按新默认；标签读取、RG 口径与门禁保留作内部底座（§4.4.1）。
@@ -68,7 +68,7 @@
 |---|---|---|
 | R1 | 设定一个基础音乐音量值（可以用百分比） | 新偏好 `volume_balance_target_lufs`：Int，`-23 … -12 LUFS`、步进 1、默认 **-16**（Q2 已裁决改 LUFS 刻度；百分比仅派生显示 `pct=(lufs+24)/15×100`）。它**不是**系统音量，也**不是**现有「应用内音量」（`settings_app_volume`，0–1，默认 1） |
 | R2 | 声音大的缩小、声音小的扩大到这个值 | 每曲 `gainDb = clamp(targetLufs − trackLufs, −24, +24)` → 线性 `10^(gainDb/20)` 乘到 PCM；**必到目标值**，末端前视限幅保不削波（§4.1 / §4.3，Q3 已裁决） |
-| R3 | 设置页、播放页各有开关 + 拉杆（右侧显示数值） | 两页都新增：开关 + 拉杆行（滑轨 + 右侧 `"-16 LUFS"` 文本；设置页另有预设芯片）；共享同一 prefs，任一页改另一页即时同步（§4.7） |
+| R3 | 设置页、播放页各有开关 + 拉杆（右侧显示数值） | **Q7 已裁决（2026-12-25）：仅设置页提供** —— 开关 + 预设芯片 + 拉杆行（滑轨 + 右侧 `"-16 LUFS"` 文本）；**播放页不增加控件**，设置页开关打开（或拉杆调整）即全局自动生效（协调者订同一 prefs 即时应用，§4.7） |
 | R4 | 同步必须增加什么功能、什么设置项 | §三 单列（A 必须功能 10 项、B 必须设置项、C 建议可选 4 项） |
 
 ---
@@ -91,7 +91,7 @@
 | 设置页组件 | `ui/screens/settings/SettingsComponents.kt`：`SectionTitle` `:63`、`SettingsGroupCard` `:79`、`SettingSwitch` `:229`、`AdjustButton` `:649`、`SettingsChipRow<T>` `:743`、`SettingsHint` | 无 Slider | 开关直接复用 `SettingSwitch`；拉杆需新组件 |
 | 设置页样例行 | `PlayerSettingsSection.kt:38-70`（`PlayerSettingsState/Actions`）、`:88-92`（`writePref` 直写快捷方式）、`:171-208`（应用内音量 `− / 60% / +` 行） | 参数已收窄，注释禁止再给 `SettingsBranch` 加巨型参数 | 新行沿用 `writePref`；需上行的状态才加 `PlayerSettingsState` 字段 |
 | 播放页样例 | `NowPlayingScreen.kt:630-690`（横屏歌词工具条，`VolumeControl` 在 `:685`）、`:246`（`appVolume` 参数）、`:1762`（`NowPlayingPortrait`）、`:1900-1912`（竖屏图标行）、`:2699`（`PortraitMoreMenu`）；`NowPlayingBranch.kt:216` | `VolumeControl` 已有 TV 单焦点/手机步进两种形态 | 新控件复用该交互模型 |
-| 音量 OSD 控件 | `ui/components/VolumeControl.kt:45,75,94-124,286` | TV：单 `FocusableSurface`，聚焦展开、`onPreviewKeyEvent` 左右 5% 步进、边界返回 false 释放焦点；手机：展开成 `− / % / +` 真按钮、3 s 自动收起；`VolumeFillBar` `:286` | 拉杆/播放页平衡控件的直接模板 |
+| 音量 OSD 控件 | `ui/components/VolumeControl.kt:45,75,94-124,286` | TV：单 `FocusableSurface`，聚焦展开、`onPreviewKeyEvent` 左右 5% 步进、边界返回 false 释放焦点；手机：展开成 `− / % / +` 真按钮、3 s 自动收起；`VolumeFillBar` `:286` | 设置页拉杆控件（`SettingSliderRow`）的直接交互模板（Q7：播放页不加控件） |
 | 门禁 | `SettingsCoverageGateTest`（12 分区 / 3 组 / 48 分组卡硬计数）、`SettingsValueWidthGateTest`、`SettingsSectionWiringGateTest`、`SettingsRowWidthScanTest`、`SettingsGroupCoverageTest`、`NowPlayingLandscapeGateTest`、`PortraitNowPlayingGateTest`、`TvNowPlayingFeedbackGateTest`、`SmallTouchTargetScanTest`（≥48dp）、`StringsKeyParityTest`（中英键集+占位符一致） | — | 新增行/控件必须全部跑绿（§八） |
 | 其它 | 无 LUFS/RMS 响度分析；无 `LoudnessEnhancer` / `DynamicsProcessing`；无派生音频数据的 Room 表；Media3 **1.2.1** | — | 测量/缓存均为新增 |
 
@@ -120,15 +120,15 @@
 8. **持久化 + 备份导入导出**（§4.6）——新 prefs 进 `AppPreferences` + `SettingsData` 导出/导入；
    响度缓存**不进**备份（可再生）。
 9. **中英双语文案 + 触控/门禁适配**（§4.7 / §八）——`values/strings.xml` 与 `values-en/strings.xml` 同批加；
-   手机端 ≥48dp 触控；设置页/播放页既有 source-regex 门禁同步。
+   手机端 ≥48dp 触控；设置页既有 source-regex 门禁同步（Q7 已裁决播放页不新增控件 ⇒ 播放页门禁无需改动）。
 10. **诊断日志**（§4.8）——每曲决定一条 `AppLog`；旁路/格式不支持打一次日志，便于 TV 真机排障。
 
 ### B. 必须新增/调整的设置项
 
 | 偏好键 | 类型 / 范围 | 默认 | 位置 | 备份 |
 |---|---|---|---|---|
-| `volume_balance_enabled` | Bool | **false** | 设置页开关 + 播放页开关（共享） | ✅ 进 `SettingsData` |
-| `volume_balance_target_lufs` | Int，`-23 … -12`（LUFS），步进 1 | **-16** | 设置页：预设芯片 + 拉杆；播放页拉杆（同键，右侧显示 `"-16 LUFS"`） | ✅ |
+| `volume_balance_enabled` | Bool | **false** | 设置页开关（Q7 已裁决：播放页无控件；打开即全局自动生效） | ✅ 进 `SettingsData` |
+| `volume_balance_target_lufs` | Int，`-23 … -12`（LUFS），步进 1 | **-16** | 设置页：预设芯片 + 拉杆（右侧显示 `"-16 LUFS"`）；播放页无入口 | ✅ |
 | `volume_balance_max_boost_db` | Int dB，0–24（默认 24 = 不额外限制） | **24** | **可选高级**（默认不露 UI；暴露时作「最大提升」档位 6/12/24） | ✅ |
 | `volume_balance_loudness_map`（DataStore 缓存，非设置，Q4 已裁决） | JSON map `songKey → {lufs, peakDb?, source, algoVer, addedAt}`；上限 **`LOUDNESS_CACHE_MAX = 5000`** 条 | 空 | 开播测量后自动写入；设置页「清除响度分析缓存」动作（可选） | ❌ 不进备份 |
 | 既有 `replayGainEnabled`（旧） | Bool | false | **退场**：首读迁移到 `volume_balance_enabled`（true → ON + 目标 -18 LUFS，§4.4.1）；旧开关行/文案删除 | 旧 key 留在 DataStore 不读，一个版本后清；不进备份 |
@@ -303,13 +303,9 @@ pct = (lufs + 24) / 15 × 100          // 仅派生显示/旧口径换算：-18 
 3. 行内写入走 `writePref { p -> p.setXxx(...) }`（`PlayerSettingsSection.kt:88-92`）；需要显示的状态（`volumeBalanceEnabled` / `volumeBalanceTargetLufs`）加入 `PlayerSettingsState`（有默认值）并由 `SettingsBranch` 收 Flow 传入（同 `appVolume` 先例 `SettingsBranch.kt:279,492-493`）。
 4. **不新建分区/分组卡** ⇒ 不触发 `SettingsCoverageGateTest` 的 12 分区 / 3 组 / 48 卡硬计数；`SettingsValueWidthGateTest` / `SettingsRowWidthScanTest` / `SettingsGroupCoverageTest` / `SettingsSectionWiringGateTest` 须跑绿。
 
-**播放页**（`NowPlayingScreen`）：
-- 横屏：歌词工具条行（`NowPlayingScreen.kt:630-690`，`VolumeControl` 在 `:685`）追加 `VolumeBalanceControl` chip：
-  - 未聚焦：紧凑 chip（如「平衡 -16 LUFS」/「平衡 关」，可缩写「平衡 -16」）；聚焦展开成 `− [-16 LUFS + 细轨] +`，左右键 ±1 LUFS 步进（-23…-12）；
-  - 开关切换：OK/点击切换开关（或独立小 chip，Q7 定）；失焦自动收起。
-  - 复用 `VolumeControl` 的交互模型（单焦点面 + 展开/收起，手机构型 3 s 自动收起）。
-- 竖屏：图标行（`:1900-1912`）或 `PortraitMoreMenu`（`:2699`）放入口；触控目标 ≥48dp。
-- 与设置页共享 prefs，任一页改另一页实时同步；`NowPlayingBranch.kt:216` 传值（同 `appVolume` 先例）。
+**播放页（Q7 已裁决，2026-12-25）：不增加任何控件** ——
+- 设置页开关打开 / 拉杆调整后全局即时生效（协调者订阅同一 prefs → 写 `BalanceGainProcessor.linearGain`），播放页无需开关或拉杆；
+- `NowPlayingScreen.kt` / `NowPlayingBranch.kt` **零改动**；不新建 `VolumeBalanceControl.kt`；既有 NowPlaying 门禁保持绿；
 - 中英双语文案同批加（`StringsKeyParityTest`）；涉及占位符（如 `%1$d LUFS`）时中英占位符元数一致。
 
 ### 4.8 诊断与可观测
@@ -322,9 +318,9 @@ pct = (lufs + 24) / 15 × 100          // 仅派生显示/旧口径换算：-18 
 
 ---
 
-## 五、待所有者裁决（Q1–Q4 已裁决；Q5–Q8 待定）
+## 五、裁决记录（Q1–Q8 全部已裁决，2026-12-25）
 
-> Q1（v1.1）、Q3（v1.2）、Q2（v1.3）、Q4（v1.4）已裁决并回填；Q5–Q8 未回复前，实施按「推荐」列执行；裁决后回填本文（v1.5）。
+> Q1（v1.1）、Q3（v1.2）、Q2（v1.3）、Q4（v1.4）已裁决回填；Q5、Q6、Q7、Q8 已裁决/按推荐采纳并回填 v1.5。**无待裁决项**，实施按本文执行。
 
 | 编号 | 问题 | 选项 | 推荐 / 未裁定默认 |
 |---|---|---|---|
@@ -332,18 +328,18 @@ pct = (lufs + 24) / 15 × 100          // 仅派生显示/旧口径换算：-18 
 | Q2 | 目标响度刻度与默认值 | ~~A 百分比线性映射（-24…-9 LUFS、默认 60%、步进 5）~~ / ~~B 其他~~ | ✅ **已裁决（2026-12-25）：改用「目标响度（LUFS）整数档」** —— `volume_balance_target_lufs ∈ [-23, -12]`、步进 1 LUFS、默认 **-16**；预设芯片 广播 -23 / 参考 -18 / 标准 -16 / 流行 -14 / 响 -12；百分比仅派生显示 `pct=(lufs+24)/15×100`（-18 ⇔ 40%），旧百分比口径只用于迁移换算（§4.1 / §4.4.1） |
 | Q3 | 是否允许「扩大」（>0 dB）及上限 / 削波策略 | ~~A 不允许~~ / ~~B 允许 +6 dB 帽~~ / ~~C +12 dB 帽~~ | ✅ **已裁决（2026-12-25）：允许扩大，并调到指定的目标值** —— 不按峰值截断增益、不设 +6 dB 小帽（`±24 dB` 对称）；削波由末端前视峰值限幅器（ceiling `-1 dBFS`）保（§4.1 / §4.3）；`volume_balance_max_boost_db` 默认 24，仅作可选高级上限 |
 | Q4 | 无标签曲目怎么办 | ~~A 完全不处理（只有 L1）~~ / ~~C 全库后台扫描~~ / ~~D 网络流抽样~~ | ✅ **已裁决（2026-12-25）：B 细化 —— 开播时按需抽样（L2）四步**：① 打开播放该曲时抽样获取参数；② 抽样期间按**原始音量**播放，测得参数后立即平滑切到平衡增益（不重播不 seek）；③ 参数写入缓存，下次播放**不再抽样**；④ 缓存上限 **5 000 首**、**FIFO 淘汰**（`addedAt` 最旧先删、重播不刷新）。不做全库后台扫描与网络流抽样；不设 `volume_balance_auto_analyze`（§4.2） |
-| Q5 | 响度测量算法 | A K 加权集成 LUFS（30 s 抽样）+ 样本峰值，纯 Kotlin（推荐）；B 简单 RMS 近似（更糙） | **A**（无需新依赖，实现 ~百行） |
-| Q6 | 生效范围 | 主播放器 + 跨淡副播放器；MV 不纳入；天气/网络走主播放器但通常无数据 | **按此默认** |
-| Q7 | 播放页控件形态与位置 | A 横屏歌词条 chip（聚焦展开拉杆、OK 切开关）+ 竖屏图标行/更多菜单；B 播放页只放开关键开关、拉杆只在设置页（⚠ 与需求 2「播放页加拉杆」不符）；C 其他 | **A** |
-| Q8 | 默认开关状态 | A 默认 OFF（沿用「响度归一」默认 OFF 先例）；B 默认 ON | **A**（默认 OFF） |
+| Q5 | 响度测量算法 | ~~B 简单 RMS 近似（更糙）~~ | ✅ **已裁决（2026-12-25，按推荐 A）**：K 加权集成 LUFS（30 s 抽样）+ 样本峰值，纯 Kotlin、无新依赖（§4.2） |
+| Q6 | 生效范围 | — | ✅ **已裁决（2026-12-25，按推荐）**：主播放器 + 跨淡副播放器；MV 不纳入；天气/网络走主播放器但通常无数据（§4.3–§4.4） |
+| Q7 | 播放页控件形态与位置 | ~~A 横屏 chip + 竖屏入口~~ / ~~B 仅关键开关~~ | ✅ **已裁决（2026-12-25）：播放页不增加控件** —— 只在设置页提供开关（+ 预设芯片 + 拉杆）；设置页开关打开即全局自动生效（覆盖原需求 2 的播放页入口部分；§4.7） |
+| Q8 | 默认开关状态 | ~~B 默认 ON~~ | ✅ **已裁决（2026-12-25，按推荐 A）**：默认 **OFF**（沿用旧响度归一默认 OFF 先例） |
 
 ---
 
 ## 六、分阶段施工计划
 
-### 阶段 0 — 口径锁定（0.5 天）
-- 所有者回答 §五 Q5–Q8；回填本文升 v1.5（Q1 v1.1、Q3 v1.2、Q2 v1.3、Q4 v1.4 已回填）。
-- 无此裁决也可先做阶段 1–2（参数化实现）；Q5 影响阶段 3 算法，Q6/Q7 影响阶段 2/4 范围与 UI。
+### 阶段 0 — 口径锁定（已完成）
+- Q1–Q8 已全部裁决并回填本文（v1.1–v1.5）；无待裁决项。
+- 可直接进入阶段 1；其余阶段按本文口径执行。
 
 ### 阶段 1 — 增益模型 + 偏好 + 接线（1 天）
 - 纯逻辑：`data/model/VolumeBalance.kt`（或同类文件）：`TARGET_MIN_LUFS = -23` / `TARGET_MAX_LUFS = -12` / `TARGET_DEFAULT_LUFS = -16`、档位夹取/校验、`pctFromLufs`（仅派生显示/迁移换算）、`trackLufsFromReplayGainDb`、`balanceGainDb`（±24 dB 对称上下限、可选 maxBoost 上限、**不按峰值截断**）、`estLimitDb`（限幅深度预估）、`linearFromDb`、异常防护。
@@ -364,10 +360,10 @@ pct = (lufs + 24) / 15 × 100          // 仅派生显示/旧口径换算：-18 
 - 开播触发（`commit`/起播）+ `prepareFor` 预读优化：IO 单线程队列、并发 1、可取消；测得后回调协调者（同曲 → 斜坡应用；已切曲 → 仅写缓存）。
 - 单测：已知信号（正弦/方波）对照响度、门限行为、`algoVer` 失效、FIFO 淘汰顺序（含重播不刷新、超限只删最旧）、开播原声 → 测得后应用时序、迟到结果仅写缓存不覆新曲。
 
-### 阶段 4 — UI（设置页 + 播放页）（1.5 天）
-- 新组件：`SettingSliderRow`（设置页拉杆）+ `VolumeBalanceControl`（播放页 chip/拉杆）。
+### 阶段 4 — UI（仅设置页；Q7 已裁决播放页不加控件）（1 天）
+- 新组件：`SettingSliderRow`（设置页拉杆；轨道 + 右侧 `"-16 LUFS"` + 预设芯片 + TV/手机交互）。
 - 设置页 `PlayerSettingsSection` 卡②**删旧「响度归一」行与文案**，加 开关 + 预设芯片 + 拉杆（含禁用态）；`PlayerSettingsState/Actions` 加字段、删 `replayGainEnabled` 接线。
-- 播放页 `NowPlayingScreen` 横屏工具条 + 竖屏入口；`NowPlayingBranch` 接线。
+- **不改播放页**（`NowPlayingScreen` / `NowPlayingBranch` 零改动；改设置页开关即全局自动生效）。
 - 字符串双语、触控 ≥48dp、既有门禁跑绿。
 
 ### 阶段 5 — 验证与收尾（0.5–1 天）
@@ -390,7 +386,6 @@ pct = (lufs + 24) / 15 × 100          // 仅派生显示/旧口径换算：-18 
 | `app/src/main/java/com/nasmusic/tv/player/BalanceGainProcessor.kt` | 新 | Media3 AudioProcessor：PCM 增益 + 斜坡平滑 + 前视峰值限幅（ceiling -1 dBFS）+ 旁路 |
 | `app/src/main/java/com/nasmusic/tv/backend/local/LoudnessAnalyzer.kt` | 新（阶段 3） | 开播按需抽样解码 + K 加权 LUFS/峰值 + 缓存写入（`algoVer` / FIFO 淘汰） |
 | `app/src/main/java/com/nasmusic/tv/ui/components/SettingSliderRow.kt`（或并入 `SettingsComponents.kt`） | 新 | 设置页拉杆行（轨道 + 右侧 `"-16 LUFS"` + 预设芯片 + TV/手机交互） |
-| `app/src/main/java/com/nasmusic/tv/ui/components/VolumeBalanceControl.kt` | 新 | 播放页平衡控件（chip 展开拉杆 / 竖屏入口） |
 | `player/PlaybackService.kt` | 改 | 主 sink 处理器链追加 BalanceGainProcessor；媒体会话快照删 `replayGainEnabled`（`146,460,468`） |
 | `player/CrossfadeController.kt` | 改 | 副播放器装同款处理器 |
 | `player/PlayerManager.kt` | 改 | 接线/状态传递（不改现有 `applyAppVolume` 语义） |
@@ -399,8 +394,7 @@ pct = (lufs + 24) / 15 × 100          // 仅派生显示/旧口径换算：-18 
 | `data/prefs/AppPreferences.kt`、`PlayerPrefs.kt` | 改 | 新 keys/flow/setter + `SettingsData` 导出导入 |
 | `data/prefs/RoadmapPreferences.kt` | 改 | 响度缓存 map（`addedAt`、上限 5000 FIFO 淘汰）；旧 `replayGainEnabled` 只读（供迁移） |
 | `ui/screens/settings/PlayerSettingsSection.kt` | 改 | 卡②新行（开关 + 拉杆） |
-| `ui/components/branches/SettingsBranch.kt`、`NowPlayingBranch.kt`、`PlayerViewModel.kt` | 改 | Flow/回调接线（或沿用 `PlayerSettingsState` 加字段） |
-| `ui/screens/NowPlayingScreen.kt` | 改 | 横屏工具条 + 竖屏入口 |
+| `ui/components/branches/SettingsBranch.kt`、`PlayerViewModel.kt` | 改 | Flow/回调接线（或沿用 `PlayerSettingsState` 加字段）；`NowPlayingBranch.kt` **不改**（Q7） |
 | `res/values/strings.xml`、`res/values-en/strings.xml` | 改 | 新文案（中英同批）；删旧 `settings_replay_gain` / `settings_replay_gain_desc` 两份 |
 | `data/model/ReplayGainInfo.kt`（可选） | 改 | 若需要峰值：加 `peakDb: Float? = null` |
 | `app/src/test/.../player/VolumeBalanceMathTest.kt`、`VolumeBalanceStateTest.kt`、`BalanceGainProcessorTest.kt`、`VolumeBalanceGateTest.kt`、`LoudnessAnalyzerTest.kt`、`VolumeBalancePrefsTest.kt`、`VolumeBalanceMigrationTest.kt` | 新 | 见 §八 |
@@ -459,9 +453,9 @@ pct = (lufs + 24) / 15 × 100          // 仅派生显示/旧口径换算：-18 
 - [ ] Q1（已裁决：合并）已落地：旧「响度归一」开关行/文案/公开面已删，旧 `replayGainEnabled=true` 迁移为 音量平衡 ON + 目标 -18 LUFS（单测覆盖）
 - [ ] Q2（已裁决：LUFS 整数档）已落地：`volume_balance_target_lufs`（-23…-12、默认 -16）取代百分比键；预设芯片 + 1 LUFS 步进拉杆
 - [ ] Q4（已裁决：开播按需抽样 + 原声兜底 + 缓存 FIFO）已落地：无标签本地曲目开播先原声 → 测得后不重播平滑切到目标增益并写缓存；再次播放命中缓存 0 抽样；缓存上限 5 000 首按 `addedAt` FIFO 淘汰；迟到结果只写缓存不覆新曲；不可测曲目保持原声
-- [ ] Q5–Q8 已裁决并回填本文（v1.5）
+- [ ] Q5–Q8（已裁决：Q7 播放页不加控件、仅设置页且开关即全局生效；其余按推荐）已落地：K 加权 30 s 抽样 LUFS + 峰值；主播放器 + 跨淡副播放器；默认 OFF
 - [ ] 设置页：开关 + 预设芯片 + 拉杆（右侧 `"-16 LUFS"`、1 LUFS 步进）可操作；TV D-pad 与手机触屏可用；关闭时拉杆置灰
-- [ ] 播放页：横屏 chip/拉杆 + 竖屏入口可操作；与设置页实时同步
+- [ ] 设置页开关打开即全局自动生效（播放页不加控件；`NowPlayingScreen` / `NowPlayingBranch` 零改动、不建 `VolumeBalanceControl`）
 - [ ] 默认值与默认开关按裁决；重启保持；备份/恢复包含新设置
 - [ ] 大声曲衰减、小声曲提升**到目标值**（Q3：不被峰值截断；有一组可复现的两曲对比记录/日志）
 - [ ] 末端限幅器生效：满幅峰值 + 提升增益时输出样本 ≤ -1 dBFS（无硬削波）；限幅深度日志可查
@@ -494,3 +488,7 @@ pct = (lufs + 24) / 15 × 100          // 仅派生显示/旧口径换算：-18 
 ## V1.4 (2026-12-25)
 - **变更类型**: 修改（裁决回填）
 - **变更内容**: Q4 裁决「无标签曲目＝开播按需抽样（L2）四步」——① 打开/切到该曲播放时抽样参数；② 抽样期间按原声（0 dB）播放、测得后不重播平滑切到目标增益；③ 测得参数写入缓存、下次播放不再抽样；④ 缓存上限 `LOUDNESS_CACHE_MAX = 5000` 首、**FIFO 淘汰**（`addedAt` 最旧先删、重播不刷新）；不做全库后台扫描与网络流抽样（删 `volume_balance_auto_analyze` 设置项）；同步更新 §〇 摘要（新增第 8 条、重编号）、§三 A1/A7/B 表/C、§4.2（L2/L3 与 Q4 流程）、§4.3 协调者、§4.4 关系表、§4.5 边界、§4.8 日志、§五 Q4（已裁决）、§六阶段 0/2/3、§七文件清单、§八单测与真机验收、§九风险、§十 DoD。
+
+## V1.5 (2026-12-25)
+- **变更类型**: 修改（裁决回填）
+- **变更内容**: Q5–Q8 裁决回填——**Q7：播放页不增加任何控件**，仅设置页提供开关 + 预设芯片 + 拉杆，开关打开（或拉杆调整）即全局自动生效；Q5 按推荐 A（K 加权集成 LUFS 30 s 抽样 + 样本峰值，纯 Kotlin）；Q6 按推荐（主播放器 + 跨淡副播放器、MV 不纳入）；Q8 按推荐（默认 OFF）；同步更新 §〇 摘要（第 4 条与第 3 条门禁表述）、§一 R3、§三 A9/B 表、§4.7（播放页块改为「零改动、不建 VolumeBalanceControl」）、§五（全部已裁决、无待裁决项）、§六阶段 0（已完成）/阶段 4（仅设置页）、§七文件清单（删 VolumeBalanceControl.kt / NowPlayingScreen.kt 改动，NowPlayingBranch 不改）、§十 DoD。本文自此 Q1–Q8 全部裁决完毕，按本文实施。
