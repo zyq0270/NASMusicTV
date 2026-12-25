@@ -1,7 +1,7 @@
 # 音量平衡（目标响度归一）开发方案
 
-> **状态**：方案 v1.1 —— **Q1 已裁决（2026-12-25：响度归一并入音量平衡）**；**Q2–Q8 仍待所有者裁决**——本文只定方案，**未写任何代码**
-> **版本**：v1.1 —— 2026-12-25：Q1 裁决回填（合并为单一「音量平衡」+ 旧开关迁移 + 删旧入口；§〇 / §三 / §4.3 / §4.4.1 / §五–§十） · v1.0 —— 2026-12-25：初稿
+> **状态**：方案 v1.2 —— **Q1、Q3 已裁决（2026-12-25）**；**Q2、Q4–Q8 仍待所有者裁决**——本文只定方案，**未写任何代码**
+> **版本**：v1.2 —— 2026-12-25：Q3 裁决回填（允许扩大、调到目标值；取消 +6 dB 小帽、增益范围对称 ±24 dB；削波由末端前视峰值限幅器保护；§〇 / §三 / §4.1 / §4.3 / §4.4.1 / §4.5 / §五–§十） · v1.1 —— 2026-12-25：Q1 裁决回填（合并为单一「音量平衡」+ 旧开关迁移 + 删旧入口） · v1.0 —— 2026-12-25：初稿
 > **日期**：2026-12-25
 > **触发**：所有者需求：
 > 1. 做音量平衡：设定一个基础音乐音量值（可用百分比），声音大的音乐和声音小的音乐，都扩大或缩小到这个设定值；
@@ -30,7 +30,8 @@
      新建 `BalanceGainProcessor`，装进**主播放器 + 跨淡副播放器**两条 sink 链（后者现在用默认 sink，不带任何处理器）。
    - 标签只覆盖带标签的曲目（NAS/网络曲目多数没有）⇒ 需要**自测响度**（本地抽样解码 + K 加权 LUFS + 峰值）
      与缓存；**没测得的曲目只能不处理**（0 dB），并把这一事实告知用户。
-   - 必须同步配：**峰值/削波保护**、把既有「响度归一」（ReplayGain 标签路径）**并入同一功能并迁移旧开关**（Q1 已裁决）、
+   - 必须同步配：**末端前视峰值限幅器**（Q3 已裁决：允许扩大、调到目标值 ⇒ 增益不按峰值截断，靠限幅保不削波）、
+     把既有「响度归一」（ReplayGain 标签路径）**并入同一功能并迁移旧开关**（Q1 已裁决）、
      与「应用内音量」「系统音量」的**命名区分**、备份导入导出字段、中英双语文案、设置页/播放页既有门禁适配。
 4. **UI 仓库里没有现成 Material Slider**（`PlayerSettingsSection.kt:150` 注释明确倾向离散芯片）⇒
    按需求做**自定义拉杆组件**：TV 单焦点 + `onPreviewKeyEvent` 左右键 5% 步进 + 细进度条（`VolumeFillBar` 同款）+ 右侧 `"60%"`；
@@ -39,7 +40,11 @@
 5. **Q1 已裁决（2026-12-25）：响度归一的功能并入音量平衡** —— 对外只剩「音量平衡」一个开关 / 一套增益；
    旧「响度归一」开关行与文案退场；旧 `replayGainEnabled=true` 首次读取一次性迁移为
    音量平衡 ON + 目标 40%（= 旧 -18 LUFS 参考口径）+ 其余按新默认；标签读取、RG 口径与门禁保留作内部底座（§4.4.1）。
-6. 施工分 5 阶段（§六），预计 5–7 人日；**默认不开**（沿用旧响度归一默认 OFF 先例）；
+6. **Q3 已裁决（2026-12-25）：允许「扩大」，并把每首曲调到指定的目标值** ——
+   增益范围与衰减对称 `±24 dB`（`MAX_BOOST_DB = 24`，取消 +6 dB 默认小帽，不按峰值截断增益）；
+   削波由 `BalanceGainProcessor` 末端的**前视峰值限幅器**保护（ceiling `-1 dBFS`、前视 ~5 ms、释放 ~120 ms），
+   输出永不过限；限幅介入深度进日志（§4.1 / §4.3）。
+7. 施工分 5 阶段（§六），预计 6–8 人日（含限幅器与限幅单测）；**默认不开**（沿用旧响度归一默认 OFF 先例）；
    关闭开关 / 删新 key 即可无痛回滚。
 
 ---
@@ -49,7 +54,7 @@
 | 编号 | 需求原话 | 本文口径 |
 |---|---|---|
 | R1 | 设定一个基础音乐音量值（可以用百分比） | 新偏好 `volume_balance_target_pct`：0–100 整数、步进 5、默认 **60**；映射到目标响度（§4.1）。它**不是**系统音量，也**不是**现有「应用内音量」（`settings_app_volume`，0–1，默认 1） |
-| R2 | 声音大的缩小、声音小的扩大到这个值 | 每曲 `gainDb = clamp(targetLufs − trackLufs, −MAX_CUT_DB, +MAX_BOOST_DB)` → 线性 `10^(gainDb/20)` 乘到 PCM（§4.1 / §4.3） |
+| R2 | 声音大的缩小、声音小的扩大到这个值 | 每曲 `gainDb = clamp(targetLufs − trackLufs, −24, +24)` → 线性 `10^(gainDb/20)` 乘到 PCM；**必到目标值**，末端前视限幅保不削波（§4.1 / §4.3，Q3 已裁决） |
 | R3 | 设置页、播放页各有开关 + 拉杆（右侧显示数值） | 两页都新增：开关 + 拉杆行（滑轨 + 右侧 `"60%"` 文本）；共享同一 prefs，任一页改另一页即时同步（§4.7） |
 | R4 | 同步必须增加什么功能、什么设置项 | §三 单列（A 必须功能 10 项、B 必须设置项、C 建议可选 4 项） |
 
@@ -88,7 +93,8 @@
 2. **增益计算与限幅**（纯函数，§4.1）——`目标响度 − 曲目响度`、衰减/提升上下限、NaN/∞/越界一律回 1.0。
 3. **增益施加管线 `BalanceGainProcessor`**（Media3 `AudioProcessor`，§4.3）——
    提升（>0 dB）无法通过 `player.volume`（上限 1.0）；主播放器**与跨淡副播放器**两条 sink 链都要装。
-4. **削波/峰值保护**（§4.3）——提升必须有上限；峰值已知时按峰值留 1 dB 余量，未知时保守上限（或软限幅）。
+4. **削波/峰值保护 = 前视峰值限幅器**（§4.3，Q3 已裁决）—— 增益按目标算足（可 >0 dB，±24 dB 对称上限），
+   峰值由末端限幅器压到 `-1 dBFS` 以下；限幅介入深度写 `AppLog.w`。
 5. **并入既有「响度归一」+ 旧开关迁移**（§4.4.1 / Q1 已裁决「合并」）—— 旧「响度归一」不再单独存在：
    标签读取（`ReplayGainTagReader`）与 RG 参考口径（-18 LUFS ⇔ 40%）成为音量平衡的 L1 来源与换算基准；
    旧 `settings_replay_gain` 开关行与中英文案删除；旧 `replayGainEnabled=true` 一次性迁移。
@@ -107,7 +113,7 @@
 |---|---|---|---|---|
 | `volume_balance_enabled` | Bool | **false** | 设置页开关 + 播放页开关（共享） | ✅ 进 `SettingsData` |
 | `volume_balance_target_pct` | Int，0–100，步进 5 | **60** | 设置页拉杆 + 播放页拉杆（共享，右侧显示 `"60%"`） | ✅ |
-| `volume_balance_max_boost_db` | Int dB 档位（0/3/6/9/12） | 6（若 Q3 选「允许放大」） | 设置页（同卡下方；选「不允许放大」可不暴露 UI，固定 0） | ✅ |
+| `volume_balance_max_boost_db` | Int dB，0–24（默认 24 = 不额外限制） | **24** | **可选高级**（默认不露 UI；暴露时作「最大提升」档位 6/12/24） | ✅ |
 | `volume_balance_auto_analyze` | Bool | false | 设置页（仅 Q4 选 C 时） | ✅ |
 | `volume_balance_loudness_map`（DataStore 缓存，非设置） | JSON map `songKey → {lufs, peakDb?, source, algoVer}` | 空 | 设置页「清除响度分析缓存」动作（可选，选 B 中一并加） | ❌ 不进备份 |
 | 既有 `replayGainEnabled`（旧） | Bool | false | **退场**：首读迁移到 `volume_balance_enabled`（true → ON + 目标 40%，§4.4.1）；旧开关行/文案删除 | 旧 key 留在 DataStore 不读，一个版本后清；不进备份 |
@@ -117,7 +123,7 @@
 ### C. 建议 / 可选（v1 可裁剪，需所有者拍板）
 
 - 设置页显示「已测响度 N 首 / 未处理 M 首」状态行（可观测）。
-- 带动画/确定的**最大提升档位**（`volume_balance_max_boost_db`）暴露到设置页（Q3）。
+- **最大提升上限**（`volume_balance_max_boost_db`，默认 24、与衰减对称）作为可选高级项暴露到设置页（Q3 已裁决允许扩大，默认不设小帽）。
 - 全库**后台扫描**本地曲目（Q4-C：可取消、并发 1、只在开关开时跑）。
 - 网络流**抽样拉取**测响度（Q4-D，耗流量；默认不做）。
 - 峰值写入 `ReplayGainInfo.peakDb: Float? = null`（JSON 加字段有默认值，向后兼容）。
@@ -136,11 +142,11 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 - 标签换算（复用 `ReplayGainTagReader` 输出）：`REPLAYGAIN_*_GAIN` 的语义是「把该曲调到 ReplayGain 参考口径」，
   代码注释写明参考为 -18 dBFS（R128 已 +5 dB 对齐）。记常数 `RG_REF_LUFS = -18f`：
   `trackLufs ≈ RG_REF_LUFS − gainDb`；`目标增益 = gainDb + (targetLufs − RG_REF_LUFS)`。
-- 限幅：
-  - 衰减上限 `MAX_CUT_DB = 24`（与 RG 合法域一致）；
-  - 提升上限 = `volume_balance_max_boost_db`（默认 6；0 = 只衰减不放大）；
-  - 已知峰值：`gainDb ≤ −1.0 − peakDb`（留 1 dB 余量，防削波）；
-  - 未知峰值且允许提升：按全局上限 + 处理器末端的限幅保护（Q3）。
+- 增益上下限（**Q3 已裁决：允许扩大、调到指定值**）：
+  - `MAX_CUT_DB = 24`；`MAX_BOOST_DB = 24`（与衰减**对称**；不再有 +6 dB 默认小帽）；
+  - 到达目标后**不再按峰值截断**（截断会让静曲到不了「指定的值」）；峰值/削波改由末端限幅器保护（§4.3）；
+  - `volume_balance_max_boost_db`（默认 24）只是可选高级上限（想保守的用户可调低到 6/12）；
+  - 峰值 `peakDb` 仍记录/使用：只用于**预估限幅深度** `estLimitDb = max(0, peakDb + gainDb − CEIL_DB)`（`CEIL_DB = −1.0`），写日志/可选状态行，不参与截断增益。
 - 线性倍数 `linear = 10^(gainDb/20)`；`gainDb` 非有限 / 越界 → `linear = 1`（不猜）。
 - **缓存里存「曲目响度（LUFS）+ 峰值」，不存增益**：拉杆一动不需要重扫缓存；同一曲只测一次。
 
@@ -185,7 +191,17 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
   - `writeLocked`：平衡 ON 时 `player.volume` 只含 `appVolume × fade`（标签推导的 RG 增益已折算进 `balanceGainDb`，不再另乘）；
     OFF 时即 `appVolume × fade`（原声）；
   - `ReplayGainGateTest` 不受影响（`player.volume` 写点未增）。
-- **削波/峰值保护**：见 §4.1；Q3 选「允许放大」时处理器末端对超出 ±1.0 的样本做保守限幅（软限幅或硬限幅按 Q3 定）；峰值已知时优先靠增益上限避免进入限幅区。
+- **削波/峰值保护 = 末端前视峰值限幅器（Q3 裁决：允许扩大、必到目标值）**：
+  - 位置：`BalanceGainProcessor` 内部顺序 = ① 平滑增益应用（斜坡 ~20 ms）→ ② **前视峰值限幅器** → 输出；其后无其他 PCM 增益。
+  - 参数：ceiling `CEIL_DB = −1.0 dBFS`（线性 0.891）；前视 ~5 ms（@48 kHz ≈ 240 帧，短环形缓冲、零分配）；
+    attack 由前视窗口内最小所需衰减保证（无过冲）；release ~120 ms（指数恢复）；16-bit / float 同一逻辑。
+  - 行为：把乘完增益的样本按需乘 `0 ≤ g ≤ 1`，**输出永不超过 ceiling** ⇒ 下游转 16-bit 不硬削波；
+    未超 ceiling 时完全透明（g ≡ 1，不改波形）。
+  - 报告：每曲记录限幅最大深度 `limitMaxDb = max(0, peakAfterGainDb − CEIL_DB)`；> 0.1 dB 时该曲打一次 `AppLog.w`
+    （songKey、目标增益、限幅深度）；可选设置页状态行显示。
+  - 语义：限幅 = 达到目标响度的代价（静曲大幅提升时动态被压）；**不因削波把增益截回**（否则不满足「调到指定值」）；
+    介意失真的用户可调低可选「最大提升」上限（§三 B）。
+  - 延迟：前视带来 ~5 ms 固定延迟（音乐播放无感；实现时确认 Media3 1.2.1 的 seek/时间戳无异常，单测覆盖）。
 
 ### 4.4 与既有功能/控件的关系
 
@@ -215,20 +231,20 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 - **一次性迁移**（偏好层，幂等；标记 `volume_balance_migrated`）：
   - 旧 `replayGainEnabled == true` 且新 `volume_balance_enabled` 从未写过 ⇒ 写 `volume_balance_enabled = true`、
     `volume_balance_target_pct = 40`（`-24 + 15×0.4 = -18 LUFS`，对齐旧 RG 参考）、
-    `volume_balance_max_boost_db` 取新默认（Q3 推荐 +6；若要旧用户逐输出等价，填 0 即可——一行常量）；
+    `volume_balance_max_boost_db` 取新默认 24（Q3 已裁决允许扩大；若要旧用户逐输出等价，迁移常量填 0 即可）；
   - 旧 `false` / 从未写过 ⇒ 新值保持默认（OFF）；最后置 migrate 标记。
 - **接线清理**：删除 `MainViewModel.replayGainEnabled` 公开面（`MainViewModel.kt:2197-2198,2286,6294-6296`）、
   `SettingsBranch.kt:277,490-491` 的 `replayGainEnabled` / `onToggleReplayGain` 传递、
   `PlaybackService.kt:146,460,468` 媒体会话快照里的旧字段；统一改走 `volume_balance_*`。
 - **与旧行为对照**：旧 ON 用户迁移后（目标 40%）在「负增益曲目」上与今天逐 dB 一致；差异只在
-  「静曲可提升」（Q3）与「无标签曲目可自测」（Q4）。
+  「静曲可提升」（Q3 已裁决：允许，末端限幅保削波）与「无标签曲目可自测」（Q4）。
 - **回滚**：旧 key 不删、只是不读；回退代码后旧开关值仍在。新开关关掉即原声。
 
 ### 4.5 换曲 / 切换 / 边界行为
 
-- 换曲：新曲 `commit` 前写好 `linearGain`；未测得 → 1.0。
-- seek / 重载 / `flush`：处理器清斜坡、保留目标增益。
-- 开关切换 / 拉杆步进：1.0 ↔ 目标之间平滑过渡（≤30 ms），不跳变、不咔哒。
+- 换曲：新曲 `commit` 前写好 `linearGain`；未测得 → 1.0；限幅器状态（前视缓冲 / release 包络）清零。
+- seek / 重载 / `flush`：处理器清斜坡 + 清限幅器前视缓冲、保留目标增益与 ceiling。
+- 开关切换 / 拉杆步进：1.0 ↔ 目标之间平滑过渡（≤30 ms），不跳变、不咔哒；限幅器按需介入。
 - 拉杆按 **5% 步进**（离散，同 `VolumeControl`），不逐像素。
 - 播放结束/停播：清 assignments；处理器回 1.0。
 - 未知/异常值：非有限、越界一律 1.0，不猜默认增益（沿用 RG 口径）。
@@ -270,15 +286,15 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 
 ---
 
-## 五、待所有者裁决（Q1 已裁决：合并；Q2–Q8 待定）
+## 五、待所有者裁决（Q1、Q3 已裁决；Q2、Q4–Q8 待定）
 
-> Q1 已裁决并回填（v1.1）；Q2–Q8 未回复前，实施按「推荐」列执行；裁决后回填本文（v1.2）。
+> Q1（v1.1）、Q3（v1.2）已裁决并回填；Q2、Q4–Q8 未回复前，实施按「推荐」列执行；裁决后回填本文（v1.3）。
 
 | 编号 | 问题 | 选项 | 推荐 / 未裁定默认 |
 |---|---|---|---|
 | Q1 | 与既有「响度归一（ReplayGain）」的关系 | ~~A 互斥~~ / ~~B 合并~~ / ~~C 并存~~ | ✅ **已裁决（2026-12-25）：合并** —— 响度归一功能直接并入音量平衡，只留「音量平衡」一个入口，旧 prefs 一次性迁移（§4.4.1） |
 | Q2 | 百分比 → 目标响度映射与默认值 | A 线性 `-24 … -9 LUFS`（§4.1）、默认 60%、步进 5；B 其他范围/默认值 | **A**（默认 60 ⇒ -15 LUFS） |
-| Q3 | 是否允许「扩大」（>0 dB）及上限 / 削波策略 | A 不允许（0 dB，只减不增，最保守）；B 允许，默认上限 **+6 dB**（档位 0/3/6/9/12），峰值已知留 1 dB 余量、未知时按上限 + 末端限幅；C 上限 +12 dB | **B**（满足「声音小的扩大」原话） |
+| Q3 | 是否允许「扩大」（>0 dB）及上限 / 削波策略 | ~~A 不允许~~ / ~~B 允许 +6 dB 帽~~ / ~~C +12 dB 帽~~ | ✅ **已裁决（2026-12-25）：允许扩大，并调到指定的目标值** —— 不按峰值截断增益、不设 +6 dB 小帽（`±24 dB` 对称）；削波由末端前视峰值限幅器（ceiling `-1 dBFS`）保（§4.1 / §4.3）；`volume_balance_max_boost_db` 默认 24，仅作可选高级上限 |
 | Q4 | 无标签曲目怎么办 | A 完全不处理（只有 L1）；B 本地/离线可读文件按需自测（L2，推荐）；C B + 可选「全库后台扫描」开关；D C + 网络流抽样 | **B**（默认按需测本地文件）；C 作为可选设置 |
 | Q5 | 响度测量算法 | A K 加权集成 LUFS（30 s 抽样）+ 样本峰值，纯 Kotlin（推荐）；B 简单 RMS 近似（更糙） | **A**（无需新依赖，实现 ~百行） |
 | Q6 | 生效范围 | 主播放器 + 跨淡副播放器；MV 不纳入；天气/网络走主播放器但通常无数据 | **按此默认** |
@@ -290,21 +306,21 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 ## 六、分阶段施工计划
 
 ### 阶段 0 — 口径锁定（0.5 天）
-- 所有者回答 §五 Q2–Q8；回填本文升 v1.2（Q1 已裁决：合并，v1.1 已回填）。
+- 所有者回答 §五 Q2、Q4–Q8；回填本文升 v1.3（Q1 v1.1、Q3 v1.2 已回填）。
 - 无此裁决也可先做阶段 1–2（参数化实现），但 UI 文案与是否做测量受 Q4 影响。
 
 ### 阶段 1 — 增益模型 + 偏好 + 接线（1 天）
-- 纯逻辑：`data/model/VolumeBalance.kt`（或同类文件）：`targetLufsForPct`、`trackLufsFromReplayGainDb`、`balanceGainDb`（含上下限/峰值约束）、`linearFromDb`、异常防护。
+- 纯逻辑：`data/model/VolumeBalance.kt`（或同类文件）：`targetLufsForPct`、`trackLufsFromReplayGainDb`、`balanceGainDb`（±24 dB 对称上下限、可选 maxBoost 上限、**不按峰值截断**）、`estLimitDb`（限幅深度预估）、`linearFromDb`、异常防护。
 - 偏好：`AppPreferences` 新 keys + `PlayerPrefs` 门面 + `RoadmapPreferences` 响度 map + `SettingsData` 备份字段。
 - 接线：`PlayerViewModel` stateIn/setter/collect → `PlayerManager` / `ReplayGainController`（同 `appVolume` 三件套）；
   旧 `replayGainEnabled` 一次性迁移（§4.4.1）+ 删除旧公开面/接线/快照字段（`MainViewModel`、`SettingsBranch`、`PlaybackService`）。
-- 单测：数学（单调、边界、NaN、标签换算、限幅、峰值约束）、prefs 往返/默认值、备份导出导入、迁移（旧 ON/OFF/未写/幂等）。
+- 单测：数学（单调、边界、NaN、标签换算、±24 dB 对称上下限、maxBoost 覆盖、`estLimitDb`、**提升不被峰值截断**）、prefs 往返/默认值、备份导出导入、迁移（旧 ON/OFF/未写/幂等）。
 
 ### 阶段 2 — 音频管线（1.5 天）
-- `player/BalanceGainProcessor.kt`（AudioProcessor：16-bit/float、多声道、斜坡、flush/reset、旁路）。
+- `player/BalanceGainProcessor.kt`（AudioProcessor：16-bit/float、多声道、斜坡、**前视峰值限幅器（ceiling -1 dBFS、~5 ms 前视、~120 ms 释放、零分配）**、flush/reset、旁路）。
 - `PlaybackService.kt` 主 sink 装链尾；`CrossfadeController.kt` 副播放器装同款；`ReplayGainController` 扩展协调逻辑（§4.3）。
-- 单测：处理器（正弦 × 增益数值断言、斜坡、禁用旁路、格式旁路、flush 保留目标）；
-  控制器状态（开关/拉杆即时生效、换曲隔离、跨淡两播放器独立、关闭回 1.0；按目标 40% 对齐旧响度归一输出）。
+- 单测：处理器（正弦 × 增益数值断言、斜坡、**静曲提升到目标 + 满幅峰值 ⇒ 限幅后样本 ≤ ceiling 且无硬削波**、未超限时透明、禁用旁路、格式旁路、flush/reset）；
+  控制器状态（开关/拉杆即时生效、换曲隔离、跨淡两播放器独立、关闭回 1.0；按目标 40% 对齐旧响度归一输出；静曲增益算足到目标）。
 
 ### 阶段 3 — 响度测量与缓存（1.5–2 天；Q4=A 时跳过）
 - `LoudnessAnalyzer`：K 加权 + 门限 + 集成 LUFS + 峰值（纯函数核心与 IO/解码壳分离）；采样解码复用 MediaExtractor/MediaCodec 套路。
@@ -333,8 +349,8 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 
 | 路径 | 动作 | 内容 |
 |---|---|---|
-| `app/src/main/java/com/nasmusic/tv/data/model/VolumeBalance.kt` | 新 | 目标 LUFS 映射、标签→LUFS 换算、增益/限幅/线性换算（纯函数） |
-| `app/src/main/java/com/nasmusic/tv/player/BalanceGainProcessor.kt` | 新 | Media3 AudioProcessor：PCM 增益 + 平滑 + 限幅 + 旁路 |
+| `app/src/main/java/com/nasmusic/tv/data/model/VolumeBalance.kt` | 新 | 目标 LUFS 映射、标签→LUFS 换算、增益（±24 dB 对称 + 可选上限）/线性换算/限幅深度预估（纯函数） |
+| `app/src/main/java/com/nasmusic/tv/player/BalanceGainProcessor.kt` | 新 | Media3 AudioProcessor：PCM 增益 + 斜坡平滑 + 前视峰值限幅（ceiling -1 dBFS）+ 旁路 |
 | `app/src/main/java/com/nasmusic/tv/backend/local/LoudnessAnalyzer.kt` | 新（阶段 3） | 抽样解码 + K 加权 LUFS/峰值 |
 | `app/src/main/java/com/nasmusic/tv/ui/components/SettingSliderRow.kt`（或并入 `SettingsComponents.kt`） | 新 | 设置页拉杆行（轨道 + 右侧数值 + TV/手机交互） |
 | `app/src/main/java/com/nasmusic/tv/ui/components/VolumeBalanceControl.kt` | 新 | 播放页平衡控件（chip 展开拉杆 / 竖屏入口） |
@@ -361,11 +377,11 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 
 | 文件 | 覆盖 |
 |---|---|
-| `VolumeBalanceMathTest` | 百分比→目标响度单调/端点；标签 dB→LUFS 换算；衰减/提升限幅；峰值约束；NaN/∞/越界 → 1.0；`linearFromDb` 精度 |
+| `VolumeBalanceMathTest` | 百分比→目标响度单调/端点；标签 dB→LUFS 换算；衰减/提升上下限（±24 dB、maxBoost 覆盖）；**不按峰值截断**；`estLimitDb` 预估；NaN/∞/越界 → 1.0；`linearFromDb` 精度 |
 | `VolumeBalancePrefsTest` | 默认值；DataStore 读写往返；`SettingsData` 导出/导入含新键；缓存不进备份 |
 | `VolumeBalanceMigrationTest` | 旧 `replayGainEnabled=true` → `volume_balance_enabled=true` + 目标 40% + 新默认；旧 false/未写 → OFF；幂等（只迁一次，旧 key 未写不产生多余写入）；已写过新值时不被覆盖 |
-| `BalanceGainProcessorTest` | 16-bit/float × 单/立体声正弦乘增益后的采样数值断言；斜坡趋近；禁用/不支持格式旁路；`flush` 保留目标、`reset` 归 1.0 |
-| `VolumeBalanceStateTest` | 开关/拉杆即时生效；换曲隔离（旧曲迟到结果不覆盖新曲）；跨淡两播放器独立增益；并入旧响度归一后按目标 40% 对齐旧输出（§4.4.1）；关闭回 1.0 |
+| `BalanceGainProcessorTest` | 16-bit/float × 单/立体声正弦乘增益后的采样数值断言；斜坡趋近；**静曲提升到目标 + 近满幅峰值 ⇒ 输出样本 ≤ ceiling（-1 dBFS）、无硬削波**；未超限时逐样本透明；限幅器 flush 复位；禁用/不支持格式旁路；`flush` 保留目标、`reset` 归 1.0 |
+| `VolumeBalanceStateTest` | 开关/拉杆即时生效；换曲隔离（旧曲迟到结果不覆盖新曲）；跨淡两播放器独立增益；并入旧响度归一后按目标 40% 对齐旧输出（§4.4.1）；**静曲按目标算足增益（不被峰值截断）**；关闭回 1.0 |
 | `LoudnessAnalyzerTest` | 已知幅度正弦 → 预期 LUFS（校准）；-70/-10 门限；`algoVer` 失效重测；缓存淘汰 |
 | `VolumeBalanceGateTest` | 主/跨淡两处 sink 均装了处理器；`BalanceGainProcessor` 的增益只来自控制器；`player.volume` 写点仍只在 `ReplayGainController` |
 
@@ -386,7 +402,8 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 | 风险 | 影响 | 缓解 |
 |---|---|---|
 | 现代流行母带（-8…-10 LUFS）目标 -15 时被砍 5–7 dB，用户觉得「声音变小」 | 误以为功能坏了 | 预期行为（归一化本质）；文案说明 + 默认值 60% 可调；切片对比演示 |
-| 峰值数据缺失时提升导致削波 | 失真/爆音 | Q3 默认上限 + 末端限幅；优先用已知峰值留 1 dB 余量 |
+| 提升后峰值过满导致削波（有无峰值数据都成立） | 失真/爆音 | **末端前视峰值限幅器（ceiling -1 dBFS）**保证输出不过限；单测断言样本 ≤ ceiling；不按峰值截断增益（Q3） |
+| 静曲大幅提升（如 +14 dB）+ 限幅 ⇒ 动态压缩/失真感 | 听感变「扁」 | 限幅深度打 `AppLog.w` + 可选状态行；可选高级「最大提升」上限可调低；文案说明限幅代价，不隐瞒 |
 | 标签值脏/异常 | 增益乱跳 | `±24 dB` 合法域 + 限幅 + 异常一律 1.0 |
 | 处理器与输出格式不匹配（float/高解析） | 平衡不生效 | 支持 16-bit 与 float；其它旁路并打日志；实现时实测确认 `DefaultAudioSink` 实际编码 |
 | 跨淡副播放器漏装处理器 | 跨淡期间失衡 | `VolumeBalanceGateTest` 硬断言两处安装 |
@@ -401,11 +418,12 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 ## 十、交付 DoD（验收清单）
 
 - [ ] Q1（已裁决：合并）已落地：旧「响度归一」开关行/文案/公开面已删，旧 `replayGainEnabled=true` 迁移为 音量平衡 ON + 40%（单测覆盖）
-- [ ] Q2–Q8 已裁决并回填本文（v1.2）
+- [ ] Q2、Q4–Q8 已裁决并回填本文（v1.3）
 - [ ] 设置页：开关 + 拉杆（右侧数值、5% 步进）可操作；TV D-pad 与手机触屏可用；关闭时拉杆置灰
 - [ ] 播放页：横屏 chip/拉杆 + 竖屏入口可操作；与设置页实时同步
 - [ ] 默认值与默认开关按裁决；重启保持；备份/恢复包含新设置
-- [ ] 大声曲衰减、小声曲提升到目标（有一组可复现的两曲对比记录/日志）
+- [ ] 大声曲衰减、小声曲提升**到目标值**（Q3：不被峰值截断；有一组可复现的两曲对比记录/日志）
+- [ ] 末端限幅器生效：满幅峰值 + 提升增益时输出样本 ≤ -1 dBFS（无硬削波）；限幅深度日志可查
 - [ ] 换曲/开关/拖杆无爆音；跨淡两曲各自平衡；关闭后与原声一致
 - [ ] 无标签/无数据曲目不被乱处理（0 dB）；日志可查每曲决定
 - [ ] 新增单测全绿；既有门禁全绿；lint 0 error；全量单测通过
@@ -423,3 +441,7 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 ## V1.1 (2026-12-25)
 - **变更类型**: 修改（裁决回填）
 - **变更内容**: Q1 裁决「响度归并（并入）音量平衡」——新增 §4.4.1（旧 `settings_replay_gain` 行/文案/公开面/快照字段删除、旧 `replayGainEnabled=true` 一次性迁移为 ON + 目标 40% = -18 LUFS、内部标签底座与门禁保留、回滚方式）；同步更新 §〇 摘要、§三 A5/B 表、§4.3 增益路径表与 `writeLocked`、§4.4 关系表、§五 Q1、§六阶段 1/2/4、§七文件清单、§八测试（新增 `VolumeBalanceMigrationTest`）、§九风险回滚、§十 DoD。
+
+## V1.2 (2026-12-25)
+- **变更类型**: 修改（裁决回填）
+- **变更内容**: Q3 裁决「允许扩大、调到指定的目标值」——提升上限与衰减对称 ±24 dB（取消 +6 dB 默认帽与「按峰值截断增益」；`volume_balance_max_boost_db` 默认 24，仅可选高级）；削波保护改为 `BalanceGainProcessor` 末端前视峰值限幅器（ceiling -1 dBFS、前视 ~5 ms、释放 ~120 ms、零分配、输出永不过限）+ 限幅深度日志/`estLimitDb`；同步更新 §〇 摘要（新增第 6 条）、R2、§三 A4/B/C、§4.1、§4.3、§4.4.1、§4.5、§五 Q3（已裁决）、§六阶段 0/1/2、§七文件清单、§八单测、§九风险、§十 DoD。
