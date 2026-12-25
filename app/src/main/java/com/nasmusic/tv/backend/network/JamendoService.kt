@@ -40,7 +40,7 @@ class JamendoService(
         private const val SEARCH_CACHE_CAPACITY = 30
         private const val SEARCH_CACHE_TTL_MS = 10 * 60 * 1000L
 
-        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        fun defaultHttpClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build()

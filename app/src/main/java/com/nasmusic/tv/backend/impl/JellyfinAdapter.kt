@@ -105,7 +105,7 @@ class JellyfinAdapter : BackendAdapter {
 
     private val client: OkHttpClient by lazy {
         // R-6：注入共享连接池/Dispatcher（BackendRegistry 持有，切后端不再累积线程池）
-        OkHttpClient.Builder()
+        com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .apply {
                 // 日志拦截器仅在 debug 构建启用，避免 release 中 URL（含 api_key token）写入 logcat
                 if (com.nasmusic.tv.BuildConfig.DEBUG) {

@@ -166,7 +166,7 @@ class GdBackend(
         const val NAME = "gd"
         const val DEFAULT_BASE_URL = "https://music-api.gdstudio.xyz/api.php"
 
-        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        fun defaultHttpClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .connectTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .callTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)

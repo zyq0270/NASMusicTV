@@ -195,7 +195,7 @@ class SataniaBackend(
         /** 搜索响应上限（防第三方回超大正文 OOM），与其它后端同口径。 */
         private const val MAX_BODY_BYTES = 1L * 1024 * 1024
 
-        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        fun defaultHttpClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .dispatcher(BackendRegistry.sharedDispatcher)
             .connectionPool(BackendRegistry.sharedConnectionPool)
             .connectTimeout(12, TimeUnit.SECONDS)

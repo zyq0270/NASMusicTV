@@ -50,7 +50,7 @@ class BilibiliMvService(
     // 安全修复（C-1）：移除 trust-all，使用系统默认证书校验（详见 BaiduOAuthClient.buildClient 注释）。
 
     private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+        com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .dispatcher(okhttp3.Dispatcher(daemonExecutor))
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)

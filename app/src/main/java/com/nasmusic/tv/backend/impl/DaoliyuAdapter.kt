@@ -57,7 +57,7 @@ class DaoliyuAdapter : BackendAdapter {
 
     private val client: OkHttpClient by lazy {
         // R-6：注入共享连接池/Dispatcher（BackendRegistry 持有，切后端不再累积线程池）
-        OkHttpClient.Builder()
+        com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .dispatcher(com.nasmusic.tv.backend.BackendRegistry.sharedDispatcher)
             .connectionPool(com.nasmusic.tv.backend.BackendRegistry.sharedConnectionPool)
             .connectTimeout(15, TimeUnit.SECONDS)

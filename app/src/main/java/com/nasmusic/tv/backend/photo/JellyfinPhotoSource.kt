@@ -388,7 +388,7 @@ class JellyfinPhotoSource(
 
         // 「未知总数」常量已移到 [PhotoScanVerdict]（判定器与来源共用同一份口径）
 
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+        fun defaultClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build()

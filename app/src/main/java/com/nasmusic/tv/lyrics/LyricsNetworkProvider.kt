@@ -88,7 +88,7 @@ class LyricsNetworkProvider(
     }
 
     private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+        com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .dispatcher(Dispatcher(daemonExecutor))
             .apply {
                 // 日志拦截器仅在 debug 构建启用，避免 release 中 URL 写入 logcat

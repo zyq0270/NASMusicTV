@@ -302,7 +302,7 @@ abstract class AggregatorFormBackend(
     companion object {
         private const val TAG = "HttpApiBackend"
 
-        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        fun defaultHttpClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .connectTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .callTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)

@@ -98,7 +98,7 @@ internal open class LxUrlInspector(
 
         /** P1：剩余预算不足这么多就不再发起新的一跳（避免 0ms 超时无意义打点） */
         const val MIN_HOP_MS = 150L
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+        fun defaultClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .dispatcher(com.nasmusic.tv.backend.BackendRegistry.sharedDispatcher)
             .connectionPool(com.nasmusic.tv.backend.BackendRegistry.sharedConnectionPool)
             .connectTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)

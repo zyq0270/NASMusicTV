@@ -45,7 +45,7 @@ class NeteaseOpenApi(
 
         val EMPTY_PAGE = ArtistSongsPage(emptyList(), 0, false, emptySet())
 
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+        fun defaultClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .dispatcher(com.nasmusic.tv.backend.BackendRegistry.sharedDispatcher)
             .connectionPool(com.nasmusic.tv.backend.BackendRegistry.sharedConnectionPool)
             .connectTimeout(CONNECT_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)

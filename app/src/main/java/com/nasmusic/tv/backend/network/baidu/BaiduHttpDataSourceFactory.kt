@@ -102,10 +102,10 @@ object BaiduHttpDataSourceFactory {
             }
             response
         }
-        // 安全修复（C-1）：移除 trust-all，恢复系统默认证书校验。
-        // 百度/B 站等端点均为正规 CA 证书；老设备若遇 Let's Encrypt 端点握手失败，
-        // 属可见的 SSLHandshakeException（改用 http 端点即可），不再静默放宽校验。
-        return OkHttpClient.Builder()
+        // 安全修复（C-1）：移除 trust-all，保持严格证书校验。
+        // 百度/B 站等端点均为正规 CA 证书；老电视 SDK 22 缺的现代根由 LegacyTlsTrust
+        // 以「系统 CA + 内嵌根包」并集补齐（只增不放宽、不放宽主机名校验）。
+        return com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .dispatcher(okhttp3.Dispatcher(daemonExecutor))
             .addInterceptor(baiduInterceptor)
             .connectTimeout(15, TimeUnit.SECONDS)

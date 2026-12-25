@@ -39,7 +39,7 @@ class RadioBrowserClient(
         /** 预置快捷分类标签（电台页顶部筛选行） */
         val PRESET_TAGS = listOf("pop", "rock", "classical", "jazz", "instrumental", "news", "chinese")
 
-        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        fun defaultHttpClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .build()

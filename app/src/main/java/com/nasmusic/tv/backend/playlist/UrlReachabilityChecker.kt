@@ -185,7 +185,7 @@ class UrlReachabilityChecker(
         const val PERSISTED_TTL_MS = 24 * 60 * 60 * 1000L
 
         /** 默认 client：连读超时 5s、跟随重定向、失败重连（与 SongDownloadManager 同风格，不注入认证头——公网 URL 无鉴权语义）。 */
-        private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+        private fun defaultClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .connectTimeout(5, TimeUnit.SECONDS)
             .readTimeout(5, TimeUnit.SECONDS)
             .followRedirects(true)

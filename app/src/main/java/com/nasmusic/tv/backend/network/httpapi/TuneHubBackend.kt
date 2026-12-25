@@ -301,7 +301,7 @@ class TuneHubBackend(
         const val KUWO_SEARCH_URL = "http://search.kuwo.cn/r.s"
         const val QQ_SEARCH_URL = "https://u.y.qq.com/cgi-bin/musicu.fcg"
 
-        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
+        fun defaultHttpClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .connectTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .callTimeout(REQUEST_TIMEOUT_MS, TimeUnit.MILLISECONDS)

@@ -74,7 +74,7 @@ class SongDownloadManager(
      * 播放链路经 BaiduHttpDataSourceFactory 拦截器注入，而下载此前用独立裸 client → 401。
      * 此处复用 BackendAuthHeaders.forHost（host 精确匹配，令牌不随 302 泄漏到第三方域）。
      */
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    private val client: OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
         .addInterceptor { chain ->
             val req = chain.request()
             val headers = com.nasmusic.tv.backend.BackendAuthHeaders.forHost(req.url.host)

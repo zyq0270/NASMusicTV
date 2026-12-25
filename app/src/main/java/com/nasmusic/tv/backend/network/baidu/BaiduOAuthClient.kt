@@ -333,7 +333,7 @@ class BaiduOAuthClient(
             val daemonExecutor = java.util.concurrent.Executors.newCachedThreadPool { r ->
                 Thread(r, "Baidu-OkHttp").apply { isDaemon = true }
             }
-            return OkHttpClient.Builder()
+            return com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
                 .dispatcher(okhttp3.Dispatcher(daemonExecutor))
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(20, TimeUnit.SECONDS)

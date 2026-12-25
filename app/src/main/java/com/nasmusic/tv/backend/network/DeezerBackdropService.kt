@@ -23,7 +23,7 @@ class DeezerBackdropService(
         private const val TAG = "DeezerBackdrop"
         private const val BASE_URL = "https://api.deezer.com"
 
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+        fun defaultClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .connectTimeout(2_500L, TimeUnit.MILLISECONDS)
             .readTimeout(2_500L, TimeUnit.MILLISECONDS)
             .build()

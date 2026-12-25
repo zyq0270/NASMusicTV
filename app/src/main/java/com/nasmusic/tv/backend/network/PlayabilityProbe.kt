@@ -55,7 +55,7 @@ class HttpPlayabilityProbe(
         private const val DIAG = "MetingDiag"
         private const val PROBE_TIMEOUT_MS = 3_000L
 
-        internal fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+        internal fun defaultClient(): OkHttpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
             .dispatcher(com.nasmusic.tv.backend.BackendRegistry.sharedDispatcher)
             .connectionPool(com.nasmusic.tv.backend.BackendRegistry.sharedConnectionPool)
             .connectTimeout(PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)

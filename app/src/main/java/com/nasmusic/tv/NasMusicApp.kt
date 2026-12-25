@@ -502,6 +502,9 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
         // ⚠️ 必须在其他初始化之前：越早装好，越能接住启动期的闪退。
         LogStore.init(filesDir)
         installCrashLogger()
+        // SDK 22 老电视系统 CA 库缺 44 张现代公共根（ISRG/GTS/Amazon/ZeroSSL…），
+        // 必须在任何 OkHttpClient 构造前装好「系统 CA + 内嵌根包」并集信任管理器。
+        com.nasmusic.tv.util.LegacyTlsTrust.install(applicationContext)
         appPreferences = AppPreferences.getInstance(this)
         roadmapPreferences = RoadmapPreferences.getInstance(this)
         // v2.35.0 多码率：单曲覆盖存储（须在 networkMusicManager 构造前初始化，供 provider 闭包使用）
@@ -629,7 +632,7 @@ val baiduOAuthClient: BaiduOAuthClient by lazy { BaiduOAuthClient(this, baiduOkH
         lxHostPool = LxHostPool(
             repo = lxScriptRepo,
             // 与脚本下载 / 探测共用同一个连接池；脚本侧要跑十几秒的长请求，超时单独给
-            httpClient = OkHttpClient.Builder()
+            httpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
                 .dispatcher(BackendRegistry.sharedDispatcher)
                 .connectionPool(BackendRegistry.sharedConnectionPool)
                 .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)

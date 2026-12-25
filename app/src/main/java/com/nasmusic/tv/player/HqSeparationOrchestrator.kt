@@ -112,7 +112,7 @@ class HqSeparationOrchestrator(
     }
 
     /** 网络下载用的 HTTP 客户端（HQ 模式下载 streamUrl 到本地文件） */
-    private val httpClient = OkHttpClient.Builder()
+    private val httpClient = com.nasmusic.tv.util.LegacyTlsTrust.newBuilder()
         .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
         .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
         .callTimeout(5, java.util.concurrent.TimeUnit.MINUTES)  // 整体超时，防止卡死
