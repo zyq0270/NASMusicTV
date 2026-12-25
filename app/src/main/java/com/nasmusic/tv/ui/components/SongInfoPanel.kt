@@ -27,7 +27,9 @@ import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.data.model.SongTechnicalInfo
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import com.nasmusic.tv.util.AudioFormatCatalog
 import com.nasmusic.tv.util.TimeUtils
+import androidx.compose.runtime.LaunchedEffect
 import com.nasmusic.tv.ui.theme.FlatShape
 import com.nasmusic.tv.ui.theme.FlatSpace
 import com.nasmusic.tv.ui.theme.FlatMotion
@@ -44,9 +46,15 @@ fun SongInfoPanel(
     song: Song?,
     technicalInfo: SongTechnicalInfo?,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLoadTechnicalInfo: () -> Unit = {},
 ) {
     if (song == null) return
+
+    // 打开面板或切歌时自动加载（TV 端原先仅点按钮时加载一次，开着面板切歌不会刷新）
+    LaunchedEffect(song.id) {
+        onLoadTechnicalInfo()
+    }
 
     Box(
         modifier = modifier
@@ -96,7 +104,8 @@ fun SongInfoPanel(
             InfoRow(stringResource(R.string.song_info_album_label), song.album.ifBlank { "—" })
             if (song.year != null) InfoRow(stringResource(R.string.song_info_year_label), "${song.year}")
             if (song.genre != null) InfoRow(stringResource(R.string.song_info_genre_label), song.genre)
-            InfoRow(stringResource(R.string.song_info_duration_label), TimeUtils.formatDuration(song.durationMs))
+            val durationMs = if (song.durationMs > 0L) song.durationMs else (technicalInfo?.durationMs ?: 0L)
+            InfoRow(stringResource(R.string.song_info_duration_label), TimeUtils.formatDuration(durationMs))
             InfoRow(stringResource(R.string.song_info_track_label), if (song.trackNumber > 0) "${song.trackNumber}" else "—")
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -113,7 +122,7 @@ fun SongInfoPanel(
 
                 InfoRow(stringResource(R.string.song_info_codec_label), technicalInfo.codec.ifBlank { "—" })
                 InfoRow(stringResource(R.string.song_info_bitrate_label), if (technicalInfo.bitrate > 0) "${technicalInfo.bitrate} kbps" else "—")
-                InfoRow(stringResource(R.string.song_info_sample_rate_label), if (technicalInfo.sampleRate > 0) "${technicalInfo.sampleRate / 1000} kHz" else "—")
+                InfoRow(stringResource(R.string.song_info_sample_rate_label), AudioFormatCatalog.formatSampleRate(technicalInfo.sampleRate))
 
                 val channelText = when (technicalInfo.channels) {
                     1 -> stringResource(R.string.song_info_channels_mono)

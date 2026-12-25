@@ -218,6 +218,35 @@ internal class LocalSongRawIndex(private val songs: () -> List<Song>) {
 }
 
 /**
+ * 歌曲信息「流头探测」共享资源：进程级单例 OkHttpClient（复用补根与按域名注入 UA/鉴权的拦截器，
+ * 避免反复 newBuilder 之外的全新客户端带来的线程池膨胀）+ 有界 LRU 结果缓存。
+ */
+private object SongTechProbeHolder {
+    val httpClient: okhttp3.OkHttpClient by lazy {
+        com.nasmusic.tv.backend.network.baidu.BaiduHttpDataSourceFactory.createOkHttpClientForCoil()
+            .newBuilder()
+            .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
+    }
+
+    private const val CACHE_MAX = 64
+    private val cache = object : LinkedHashMap<String, com.nasmusic.tv.util.AudioHeaderProbe.Parsed>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, com.nasmusic.tv.util.AudioHeaderProbe.Parsed>?): Boolean =
+            size > CACHE_MAX
+    }
+
+    @Synchronized
+    fun getCached(key: String): com.nasmusic.tv.util.AudioHeaderProbe.Parsed? = cache[key]
+
+    @Synchronized
+    fun putCached(key: String, value: com.nasmusic.tv.util.AudioHeaderProbe.Parsed) {
+        cache[key] = value
+    }
+}
+
+/**
  * 应用主 ViewModel
  * 管理播放器、歌曲队列、曲库数据、设置等
  */
@@ -1825,6 +1854,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
     // --- 歌曲技术信息（编码格式、比特率等）---
     private val _songTechnicalInfo = MutableStateFlow<com.nasmusic.tv.data.model.SongTechnicalInfo?>(null)
     val songTechnicalInfo: StateFlow<com.nasmusic.tv.data.model.SongTechnicalInfo?> = _songTechnicalInfo.asStateFlow()
+    private var songTechnicalInfoJob: Job? = null
 
     // --- 播放统计（R-1 第四步：已迁至 PlayHistoryViewModel，此处转发）---
     val playHistoryVM = PlayHistoryViewModel(app)
@@ -1834,25 +1864,199 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
 
 
     /**
-     * 异步获取当前歌曲的技术信息
+     * 异步获取当前歌曲的技术信息（编码格式、容器格式、码率、采样率、声道等）。
+     *
+     * 覆盖全部来源（NAS / 本地 / 下载 / 网络 / 百度网盘）：
+     * - 立即按文件后缀 / 播放 URL / NAS 元数据给出基础信息（DSD/DSF/DFF、FLAC、MP3、WAV 等）；
+     * - 再在后台做最多 64KB 的流头魔数探测（复用 DsdCodec 解析 DSF/DFF 真实位采样率与声道），
+     *   解决网络 / 百度 dlink 等 URL 无后缀或后缀不可信时编码不显示的问题。
      */
     fun loadSongTechnicalInfo() {
-        viewModelScope.launch {
-            val song = playerVM.playerState.value.currentSong ?: return@launch
-            if (song.isNetworkSong) {
+        songTechnicalInfoJob?.cancel()
+        songTechnicalInfoJob = viewModelScope.launch {
+            val song = playerVM.playerState.value.currentSong ?: run {
                 _songTechnicalInfo.value = null
                 return@launch
             }
-            try {
-                val adapter = backendRegistry.getAdapter()
-                val info = adapter?.getSongTechnicalInfo(song.id)
-                _songTechnicalInfo.value = info
+            // ExoPlayer 对象只能在播放线程读取；在主线程先取好 URL 再切到 IO 线程做网络探测
+            val playerUrl = runCatching {
+                playerManager.getPlayer()?.currentMediaItem?.localConfiguration?.uri?.toString()
+            }.getOrNull()
+            val fallbackUrl = playerUrl ?: song.streamUrl
+            val initialLabels = com.nasmusic.tv.util.AudioFormatCatalog.resolveLabels(
+                path = song.path,
+                url = fallbackUrl,
+            )
+            var base = com.nasmusic.tv.data.model.SongTechnicalInfo(
+                codec = initialLabels.codec,
+                format = initialLabels.container,
+                bitrate = song.bitrate,
+                durationMs = song.durationMs,
+            )
+            var labels = initialLabels
+
+            if (song.sourceType == MusicSourceType.NAS && !song.isLocalSong) {
+                try {
+                    val nasInfo = backendRegistry.getAdapter()?.getSongTechnicalInfo(song.id)
+                    if (nasInfo != null) {
+                        labels = com.nasmusic.tv.util.AudioFormatCatalog.resolveLabels(
+                            codecHint = nasInfo.codec,
+                            formatHint = nasInfo.format,
+                            path = song.path,
+                            url = fallbackUrl,
+                        )
+                        base = nasInfo.copy(
+                            codec = labels.codec,
+                            format = labels.container,
+                            bitrate = if (nasInfo.bitrate > 0) nasInfo.bitrate else song.bitrate,
+                            durationMs = if (nasInfo.durationMs > 0L) nasInfo.durationMs else song.durationMs,
+                        )
+                    }
+                } catch (e: Exception) {
+                    e.rethrowIfCancellation()
+                    AppLog.w("MainViewModel", "NAS getSongTechnicalInfo failed, fallback to path/stream probe", e)
+                }
+            }
+
+            // 先把基线发出去，面板立即有编码 / 容器可读；探测成功后再补齐精确参数
+            if (playerVM.playerState.value.currentSong?.id == song.id) {
+                _songTechnicalInfo.value = base
+            }
+
+            val isRadio = song.networkSource.isRadioSong() || song.sourceType == MusicSourceType.RADIO ||
+                song.sourceType == MusicSourceType.WEATHER_RADIO
+            if (isRadio) return@launch
+
+            val probe = try {
+                withContext(Dispatchers.IO) {
+                    probeSongAudioPrefix(song, playerUrl)
+                }
             } catch (e: Exception) {
                 e.rethrowIfCancellation()
-                AppLog.e("MainViewModel", "loadSongTechnicalInfo failed", e)
-                _songTechnicalInfo.value = null
+                AppLog.w("MainViewModel", "audio header probe failed", e)
+                null
+            } ?: return@launch
+
+            val merged = com.nasmusic.tv.util.AudioFormatCatalog.merge(base, labels, probe)
+            val withBitrate = if (merged.bitrate <= 0 && song.bitrate > 0) merged.copy(bitrate = song.bitrate) else merged
+            if (playerVM.playerState.value.currentSong?.id == song.id) {
+                _songTechnicalInfo.value = withBitrate
             }
         }
+    }
+
+    /** 本地文件 / content URI / HTTP(S) Range 三通道读取最多 64KB 流头并解析；成功结果按来源键缓存。 */
+    private fun probeSongAudioPrefix(song: Song, playerUrl: String?): com.nasmusic.tv.util.AudioHeaderProbe.Parsed? {
+        val localPath = song.path
+        if (!localPath.isNullOrBlank() && (!song.isNetworkSong || song.isLocalSong || song.storageType == "DOWNLOAD")) {
+            val key = "file:$localPath"
+            SongTechProbeHolder.getCached(key)?.let { return it }
+            try {
+                val f = java.io.File(localPath)
+                if (f.isFile) {
+                    val buf = ByteArray(com.nasmusic.tv.util.AudioHeaderProbe.PREFIX_BYTES)
+                    val read = java.io.FileInputStream(f).use { input ->
+                        var off = 0
+                        while (off < buf.size) {
+                            val r = input.read(buf, off, buf.size - off)
+                            if (r < 0) break
+                            off += r
+                        }
+                        off
+                    }
+                    val labels = com.nasmusic.tv.util.AudioFormatCatalog.resolveLabels(path = localPath)
+                    val parsed = com.nasmusic.tv.util.AudioHeaderProbe.parsePrefix(buf, read, f.length(), null, labels)
+                    if (parsed != null) {
+                        SongTechProbeHolder.putCached(key, parsed)
+                        return parsed
+                    }
+                }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.d("MainViewModel", "local file header read failed: $localPath", e)
+            }
+        }
+
+        if ((song.isLocalSong || song.storageType == "DOWNLOAD") && song.streamUrl?.startsWith("content://") == true) {
+            val uriStr = song.streamUrl
+            val key = "content:$uriStr"
+            SongTechProbeHolder.getCached(key)?.let { return it }
+            try {
+                val uri = android.net.Uri.parse(uriStr)
+                getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
+                    val buf = ByteArray(com.nasmusic.tv.util.AudioHeaderProbe.PREFIX_BYTES)
+                    var off = 0
+                    while (off < buf.size) {
+                        val r = input.read(buf, off, buf.size - off)
+                        if (r < 0) break
+                        off += r
+                    }
+                    val labels = com.nasmusic.tv.util.AudioFormatCatalog.resolveLabels(path = localPath)
+                    val parsed = com.nasmusic.tv.util.AudioHeaderProbe.parsePrefix(buf, off, 0L, null, labels)
+                    if (parsed != null) {
+                        SongTechProbeHolder.putCached(key, parsed)
+                        return parsed
+                    }
+                }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.d("MainViewModel", "content:// header read failed: $uriStr", e)
+            }
+        }
+
+        val candidates = listOfNotNull(playerUrl, song.streamUrl)
+            .distinct()
+            .filter { it.startsWith("http://") || it.startsWith("https://") }
+            .take(2)
+        for (url in candidates) {
+            val key = "http:$url"
+            SongTechProbeHolder.getCached(key)?.let { return it }
+            try {
+                val req = okhttp3.Request.Builder()
+                    .url(url)
+                    .header("Range", "bytes=0-${com.nasmusic.tv.util.AudioHeaderProbe.PREFIX_BYTES - 1}")
+                    // 禁用透明 gzip，保证 Range 字节偏移与 Content-Range 一致
+                    .header("Accept-Encoding", "identity")
+                    .build()
+                SongTechProbeHolder.httpClient.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        AppLog.d("MainViewModel", "header probe HTTP ${resp.code} for $url")
+                        return@use null
+                    }
+                    val totalFromRange = com.nasmusic.tv.util.AudioHeaderProbe.parseContentRangeTotal(resp.header("Content-Range"))
+                    val body = resp.body ?: return@use null
+                    val buf = ByteArray(com.nasmusic.tv.util.AudioHeaderProbe.PREFIX_BYTES)
+                    // 流式限读 64KB：即使服务端忽略 Range 返回 200，也绝不会把整个大文件拉下来
+                    val read = body.byteStream().use { input ->
+                        var off = 0
+                        while (off < buf.size) {
+                            val r = input.read(buf, off, buf.size - off)
+                            if (r < 0) break
+                            off += r
+                        }
+                        off
+                    }
+                    val totalSize = when {
+                        totalFromRange > 0L -> totalFromRange
+                        resp.code == 200 && body.contentLength() > 0L -> body.contentLength()
+                        else -> 0L
+                    }
+                    val labels = com.nasmusic.tv.util.AudioFormatCatalog.resolveLabels(path = song.path, url = url)
+                    val parsed = com.nasmusic.tv.util.AudioHeaderProbe.parsePrefix(
+                        buf, read, totalSize, resp.header("Content-Type"), labels,
+                    )
+                    if (parsed != null) {
+                        SongTechProbeHolder.putCached(key, parsed)
+                        return parsed
+                    }
+                    null
+                }?.let { return it }
+            } catch (e: Exception) {
+                e.rethrowIfCancellation()
+                AppLog.d("MainViewModel", "http header probe failed for $url", e)
+            }
+        }
+        return null
     }
 
     // --- B-13: 播放器状态（R-1 第四步：已迁至 PlayerViewModel，此处转发）---

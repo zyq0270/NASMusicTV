@@ -1182,7 +1182,8 @@ private fun CoverColumn(
                 song = currentSong,
                 technicalInfo = technicalInfo,
                 onDismiss = onToggleInfoPanel,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                onLoadTechnicalInfo = onLoadTechnicalInfo,
             )
         } else {
             // 可聚焦的封面容器 — OK 键切换沉浸模式
@@ -2686,8 +2687,8 @@ private fun PortraitInfoOverlay(
                 technicalInfo = technicalInfo,
                 onDismiss = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
+                onLoadTechnicalInfo = onLoadTechnicalInfo,
             )
-            LaunchedEffect(currentSong?.id) { onLoadTechnicalInfo() }
         }
     }
 }
