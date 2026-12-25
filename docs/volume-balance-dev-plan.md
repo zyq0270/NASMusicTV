@@ -1,7 +1,7 @@
 # 音量平衡（目标响度归一）开发方案
 
-> **状态**：方案初稿，**待所有者裁决（§五 Q1–Q8）**——本文只定方案，**未写任何代码**
-> **版本**：v1.0 —— 2026-12-25：初稿
+> **状态**：方案 v1.1 —— **Q1 已裁决（2026-12-25：响度归一并入音量平衡）**；**Q2–Q8 仍待所有者裁决**——本文只定方案，**未写任何代码**
+> **版本**：v1.1 —— 2026-12-25：Q1 裁决回填（合并为单一「音量平衡」+ 旧开关迁移 + 删旧入口；§〇 / §三 / §4.3 / §4.4.1 / §五–§十） · v1.0 —— 2026-12-25：初稿
 > **日期**：2026-12-25
 > **触发**：所有者需求：
 > 1. 做音量平衡：设定一个基础音乐音量值（可用百分比），声音大的音乐和声音小的音乐，都扩大或缩小到这个设定值；
@@ -30,13 +30,16 @@
      新建 `BalanceGainProcessor`，装进**主播放器 + 跨淡副播放器**两条 sink 链（后者现在用默认 sink，不带任何处理器）。
    - 标签只覆盖带标签的曲目（NAS/网络曲目多数没有）⇒ 需要**自测响度**（本地抽样解码 + K 加权 LUFS + 峰值）
      与缓存；**没测得的曲目只能不处理**（0 dB），并把这一事实告知用户。
-   - 必须同步配：**峰值/削波保护**、与既有「响度归一」的**互斥规则**、与「应用内音量」「系统音量」的**命名区分**、
-     备份导入导出字段、中英双语文案、设置页/播放页既有门禁适配。
+   - 必须同步配：**峰值/削波保护**、把既有「响度归一」（ReplayGain 标签路径）**并入同一功能并迁移旧开关**（Q1 已裁决）、
+     与「应用内音量」「系统音量」的**命名区分**、备份导入导出字段、中英双语文案、设置页/播放页既有门禁适配。
 4. **UI 仓库里没有现成 Material Slider**（`PlayerSettingsSection.kt:150` 注释明确倾向离散芯片）⇒
    按需求做**自定义拉杆组件**：TV 单焦点 + `onPreviewKeyEvent` 左右键 5% 步进 + 细进度条（`VolumeFillBar` 同款）+ 右侧 `"60%"`；
    手机端步进按钮（触控目标 ≥48dp）。设置页放 PLAYBACK 卡②（应用内音量行下方）；
    播放页横屏放歌词工具条（`VolumeControl` 旁，`:685`）、竖屏放图标行/更多菜单。
-5. 施工分 5 阶段（§六），预计 5–7 人日；**默认不开**（沿用 `replayGainEnabled` 默认 OFF 先例）；
+5. **Q1 已裁决（2026-12-25）：响度归一的功能并入音量平衡** —— 对外只剩「音量平衡」一个开关 / 一套增益；
+   旧「响度归一」开关行与文案退场；旧 `replayGainEnabled=true` 首次读取一次性迁移为
+   音量平衡 ON + 目标 40%（= 旧 -18 LUFS 参考口径）+ 其余按新默认；标签读取、RG 口径与门禁保留作内部底座（§4.4.1）。
+6. 施工分 5 阶段（§六），预计 5–7 人日；**默认不开**（沿用旧响度归一默认 OFF 先例）；
    关闭开关 / 删新 key 即可无痛回滚。
 
 ---
@@ -65,7 +68,7 @@
 | 曲目持久化 map | `data/prefs/RoadmapPreferences.kt:40-59,252-253` | `replayGainMapFlow()` / `putReplayGain(key, info)`：DataStore JSON map，键 = `SongKeys.stableKey(song, SongSourceIdentity)` | 新响度缓存走**同款** key 与 map 模式 |
 | 偏好与备份 | `data/prefs/AppPreferences.kt:1535-1542`（`keyAppVolume` DataStore float）；`PlayerPrefs.kt:21-22`；`SettingsData` 导出/导入 `:2543-2735`；Gson `data/model/AppSettings.kt` | 新字段必须有默认值 | 新 prefs + 备份字段按此模板 |
 | 接入示例 | `PlayerViewModel.kt:78-84,114`（`appVolume` stateIn + setter + collect → `PlayerManager.applyAppVolume`）；`PlayerManager.kt:158,502-506` | Flow→ViewModel→Manager 的既有三件套 | 新 prefs 照搬 |
-| 响度归一开关 | `RoadmapPreferences.replayGainEnabledFlow()`；UI `PlayerSettingsSection.kt:108-113`（字符串 `settings_replay_gain`「响度归一」） | 默认 OFF；只有衰减、只有标签来源 | 与音量平衡的关系待裁决（Q1） |
+| 响度归一开关 | `RoadmapPreferences.replayGainEnabledFlow()`；UI `PlayerSettingsSection.kt:108-113`（字符串 `settings_replay_gain`「响度归一」） | 默认 OFF；只有衰减、只有标签来源 | **已并入音量平衡（Q1 裁决：合并，§4.4.1）**；旧开关行/文案/公开面删除 + 一次性迁移 |
 | 离线解码先例 | `player/DemucsSeparator.kt:597`（`decodeAudioToTempFile`：MediaExtractor + MediaCodec → 44100 立体声 PCM） | 已有成熟解码路径 | 响度抽样测量复用此做法 |
 | 设置页组件 | `ui/screens/settings/SettingsComponents.kt`：`SectionTitle` `:63`、`SettingsGroupCard` `:79`、`SettingSwitch` `:229`、`AdjustButton` `:649`、`SettingsChipRow<T>` `:743`、`SettingsHint` | 无 Slider | 开关直接复用 `SettingSwitch`；拉杆需新组件 |
 | 设置页样例行 | `PlayerSettingsSection.kt:38-70`（`PlayerSettingsState/Actions`）、`:88-92`（`writePref` 直写快捷方式）、`:171-208`（应用内音量 `− / 60% / +` 行） | 参数已收窄，注释禁止再给 `SettingsBranch` 加巨型参数 | 新行沿用 `writePref`；需上行的状态才加 `PlayerSettingsState` 字段 |
@@ -86,7 +89,9 @@
 3. **增益施加管线 `BalanceGainProcessor`**（Media3 `AudioProcessor`，§4.3）——
    提升（>0 dB）无法通过 `player.volume`（上限 1.0）；主播放器**与跨淡副播放器**两条 sink 链都要装。
 4. **削波/峰值保护**（§4.3）——提升必须有上限；峰值已知时按峰值留 1 dB 余量，未知时保守上限（或软限幅）。
-5. **与既有「响度归一」的互斥规则**（§4.4 / Q1）——两套增益不能同时叠加；默认「音量平衡优先」，平衡 ON 时旧开关不参与计算。
+5. **并入既有「响度归一」+ 旧开关迁移**（§4.4.1 / Q1 已裁决「合并」）—— 旧「响度归一」不再单独存在：
+   标签读取（`ReplayGainTagReader`）与 RG 参考口径（-18 LUFS ⇔ 40%）成为音量平衡的 L1 来源与换算基准；
+   旧 `settings_replay_gain` 开关行与中英文案删除；旧 `replayGainEnabled=true` 一次性迁移。
 6. **实时生效 + 无爆音平滑 + 换曲/跨淡一致性**（§4.5）——拉杆/开关/换曲时增益平滑斜坡（~20 ms）；
    换曲在新曲首帧前就位；跨淡两首各按各的响度平衡。
 7. **未测得曲目的明确行为**（§4.2 / §4.4）——保持 0 dB 原样，不猜、不默认套标签；描述文案说明。
@@ -105,7 +110,7 @@
 | `volume_balance_max_boost_db` | Int dB 档位（0/3/6/9/12） | 6（若 Q3 选「允许放大」） | 设置页（同卡下方；选「不允许放大」可不暴露 UI，固定 0） | ✅ |
 | `volume_balance_auto_analyze` | Bool | false | 设置页（仅 Q4 选 C 时） | ✅ |
 | `volume_balance_loudness_map`（DataStore 缓存，非设置） | JSON map `songKey → {lufs, peakDb?, source, algoVer}` | 空 | 设置页「清除响度分析缓存」动作（可选，选 B 中一并加） | ❌ 不进备份 |
-| 既有 `replayGainEnabled` | 不变 | false | 与音量平衡**互斥**（UI 文案写明；Q1 定是否合并入口） | 不变 |
+| 既有 `replayGainEnabled`（旧） | Bool | false | **退场**：首读迁移到 `volume_balance_enabled`（true → ON + 目标 40%，§4.4.1）；旧开关行/文案删除 | 旧 key 留在 DataStore 不读，一个版本后清；不进备份 |
 
 > 表格口径：`volume_balance_*` 键名以实际落码为准，但**键数/默认值/备份属性**按本表核对。
 
@@ -163,8 +168,8 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 
 | 状态 | `player.volume`（音量） | `BalanceGainProcessor`（PCM） |
 |---|---|---|
-| 音量平衡 **OFF** | 照现状：`appVolume × RG增益(若开) × fade` | 旁路（增益 1.0） |
-| 音量平衡 **ON** | `appVolume × fade`（**不乘** RG 增益；旧 RG 开关按 Q1 停用/忽略） | `linear = 10^(balanceGainDb/20)`（衰减与提升都走它） |
+| 音量平衡 **OFF** | `appVolume × fade`（原声） | 旁路（增益 1.0） |
+| 音量平衡 **ON** | `appVolume × fade`（RG 标签路径已并入 `balanceGainDb`，不再另乘） | `linear = 10^(balanceGainDb/20)`（衰减与提升都走它） |
 
 - **`BalanceGainProcessor`（新，`player/BalanceGainProcessor.kt`）**：Media3 `AudioProcessor`。
   - 装在力处理器链**末尾**：`PlaybackService.kt:416-428` → `arrayOf(pcmTap.processor, spectralMaskProcessor, balanceGainProcessor)`；
@@ -177,7 +182,8 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 - **协调者 = 扩展 `ReplayGainController`**（保持「唯一同时掌握播放器音量/增益状态」角色）：
   - 新增收集 `volume_balance_enabled` / `volume_balance_target_pct` / `max_boost` 与响度 map；
   - `prepareFor`：额外触发 L2 测量；`commit(songKey, player, appVolume)` / `writeVolume`：平衡 ON 时给该播放器的处理器句柄写 `linearGain`；
-  - `writeLocked`：平衡 ON 时**不乘** RG 增益；OFF 时行为与今日逐字节一致；
+  - `writeLocked`：平衡 ON 时 `player.volume` 只含 `appVolume × fade`（标签推导的 RG 增益已折算进 `balanceGainDb`，不再另乘）；
+    OFF 时即 `appVolume × fade`（原声）；
   - `ReplayGainGateTest` 不受影响（`player.volume` 写点未增）。
 - **削波/峰值保护**：见 §4.1；Q3 选「允许放大」时处理器末端对超出 ±1.0 的样本做保守限幅（软限幅或硬限幅按 Q3 定）；峰值已知时优先靠增益上限避免进入限幅区。
 
@@ -185,7 +191,7 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 
 | 功能 | 关系 / 规则 |
 |---|---|
-| 「响度归一」`replayGainEnabled`（`settings_replay_gain`） | **互斥，音量平衡优先**（Q1 推荐）：平衡 ON 时 RG 增益不参与；两者 OFF 都是原声。设置页相邻摆放并在描述里讲清关系（或按 Q1 合并为单一入口并迁移旧 prefs） |
+| 「响度归一」`replayGainEnabled`（`settings_replay_gain`） | **已并入音量平衡（Q1 裁决 2026-12-25）**：不再有独立开关；`ReplayGainTagReader` 标签读取与 RG 参考口径（-18 LUFS ⇔ 目标 40%）成为音量平衡的 L1 来源；旧 ON 用户一次性迁移（§4.4.1） |
 | 「应用内音量」`appVolume` | **乘法叠加**：`总增益 = appVolume × 淡入淡出系数 × 平衡线性增益`。应用内音量是「总音量」，音量平衡是「曲间相对响度」；文案/命名必须区分，避免用户混淆两个百分比 |
 | 系统音量 / 遥控器音量键 | 外部，与本次无关 |
 | 跨淡 Crossfade | 副播放器装处理器（§4.3）；两曲各自平衡 |
@@ -197,6 +203,26 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 | MV 播放器（`MvPlaybackScreen`） | 独立 ExoPlayer，**不纳入**（除非所有者另行要求） |
 | 天气电台 / 网络音乐 | 走同一主 ExoPlayer，有响度数据就生效；网络流多数无标签 → 默认不处理（除非 Q4-D） |
 | 本地 / 离线下载曲目 | 走主播放器；可被 L2 自测覆盖 |
+
+#### 4.4.1 响度归一并入与旧开关迁移（Q1 裁决，2026-12-25）
+
+- **对外单一入口**：设置页「播放设置 → 过渡与音量」只保留「音量平衡」开关 + 拉杆；
+  旧「响度归一」`SettingSwitch` 行（`PlayerSettingsSection.kt:108-113`）与中英文案 `settings_replay_gain` / `settings_replay_gain_desc`
+  （`values/strings.xml:1868-1869` 及 `values-en` 对应项）**删除**（死 key 不残留，守 `SettingsGroupCoverageTest` G7-D 口径）。
+- **内部底座不删**：`ReplayGainTagReader`、`ReplayGainController`（仍是唯一 `player.volume` 写者）、
+  `RoadmapPreferences.replayGainMapFlow()`、`ReplayGainGateTest` / `ReplayGainMathTest` 保留；
+  仅 `replayGainEnabled` 不再作为独立行为开关。
+- **一次性迁移**（偏好层，幂等；标记 `volume_balance_migrated`）：
+  - 旧 `replayGainEnabled == true` 且新 `volume_balance_enabled` 从未写过 ⇒ 写 `volume_balance_enabled = true`、
+    `volume_balance_target_pct = 40`（`-24 + 15×0.4 = -18 LUFS`，对齐旧 RG 参考）、
+    `volume_balance_max_boost_db` 取新默认（Q3 推荐 +6；若要旧用户逐输出等价，填 0 即可——一行常量）；
+  - 旧 `false` / 从未写过 ⇒ 新值保持默认（OFF）；最后置 migrate 标记。
+- **接线清理**：删除 `MainViewModel.replayGainEnabled` 公开面（`MainViewModel.kt:2197-2198,2286,6294-6296`）、
+  `SettingsBranch.kt:277,490-491` 的 `replayGainEnabled` / `onToggleReplayGain` 传递、
+  `PlaybackService.kt:146,460,468` 媒体会话快照里的旧字段；统一改走 `volume_balance_*`。
+- **与旧行为对照**：旧 ON 用户迁移后（目标 40%）在「负增益曲目」上与今天逐 dB 一致；差异只在
+  「静曲可提升」（Q3）与「无标签曲目可自测」（Q4）。
+- **回滚**：旧 key 不删、只是不读；回退代码后旧开关值仍在。新开关关掉即原声。
 
 ### 4.5 换曲 / 切换 / 边界行为
 
@@ -244,13 +270,13 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 
 ---
 
-## 五、待所有者裁决（Q1–Q8）
+## 五、待所有者裁决（Q1 已裁决：合并；Q2–Q8 待定）
 
-> 未回复前，实施按「推荐」列执行；裁决后回填本文（v1.1）。
+> Q1 已裁决并回填（v1.1）；Q2–Q8 未回复前，实施按「推荐」列执行；裁决后回填本文（v1.2）。
 
 | 编号 | 问题 | 选项 | 推荐 / 未裁定默认 |
 |---|---|---|---|
-| Q1 | 与既有「响度归一（ReplayGain）」的关系 | A 互斥：音量平衡开着时旧开关停用（UI 写明），关掉后旧行为原样；B 合并：只留「音量平衡」一个入口，迁移旧 prefs；C 同时存在且叠加 | **A**（改动最小、可回滚、不破坏既有用户设置） |
+| Q1 | 与既有「响度归一（ReplayGain）」的关系 | ~~A 互斥~~ / ~~B 合并~~ / ~~C 并存~~ | ✅ **已裁决（2026-12-25）：合并** —— 响度归一功能直接并入音量平衡，只留「音量平衡」一个入口，旧 prefs 一次性迁移（§4.4.1） |
 | Q2 | 百分比 → 目标响度映射与默认值 | A 线性 `-24 … -9 LUFS`（§4.1）、默认 60%、步进 5；B 其他范围/默认值 | **A**（默认 60 ⇒ -15 LUFS） |
 | Q3 | 是否允许「扩大」（>0 dB）及上限 / 削波策略 | A 不允许（0 dB，只减不增，最保守）；B 允许，默认上限 **+6 dB**（档位 0/3/6/9/12），峰值已知留 1 dB 余量、未知时按上限 + 末端限幅；C 上限 +12 dB | **B**（满足「声音小的扩大」原话） |
 | Q4 | 无标签曲目怎么办 | A 完全不处理（只有 L1）；B 本地/离线可读文件按需自测（L2，推荐）；C B + 可选「全库后台扫描」开关；D C + 网络流抽样 | **B**（默认按需测本地文件）；C 作为可选设置 |
@@ -264,20 +290,21 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 ## 六、分阶段施工计划
 
 ### 阶段 0 — 口径锁定（0.5 天）
-- 所有者回答 §五 Q1–Q8；回填本文升 v1.1。
+- 所有者回答 §五 Q2–Q8；回填本文升 v1.2（Q1 已裁决：合并，v1.1 已回填）。
 - 无此裁决也可先做阶段 1–2（参数化实现），但 UI 文案与是否做测量受 Q4 影响。
 
 ### 阶段 1 — 增益模型 + 偏好 + 接线（1 天）
 - 纯逻辑：`data/model/VolumeBalance.kt`（或同类文件）：`targetLufsForPct`、`trackLufsFromReplayGainDb`、`balanceGainDb`（含上下限/峰值约束）、`linearFromDb`、异常防护。
 - 偏好：`AppPreferences` 新 keys + `PlayerPrefs` 门面 + `RoadmapPreferences` 响度 map + `SettingsData` 备份字段。
-- 接线：`PlayerViewModel` stateIn/setter/collect → `PlayerManager` / `ReplayGainController`（同 `appVolume` 三件套）。
-- 单测：数学（单调、边界、NaN、标签换算、限幅、峰值约束）、prefs 往返/默认值、备份导出导入。
+- 接线：`PlayerViewModel` stateIn/setter/collect → `PlayerManager` / `ReplayGainController`（同 `appVolume` 三件套）；
+  旧 `replayGainEnabled` 一次性迁移（§4.4.1）+ 删除旧公开面/接线/快照字段（`MainViewModel`、`SettingsBranch`、`PlaybackService`）。
+- 单测：数学（单调、边界、NaN、标签换算、限幅、峰值约束）、prefs 往返/默认值、备份导出导入、迁移（旧 ON/OFF/未写/幂等）。
 
 ### 阶段 2 — 音频管线（1.5 天）
 - `player/BalanceGainProcessor.kt`（AudioProcessor：16-bit/float、多声道、斜坡、flush/reset、旁路）。
 - `PlaybackService.kt` 主 sink 装链尾；`CrossfadeController.kt` 副播放器装同款；`ReplayGainController` 扩展协调逻辑（§4.3）。
 - 单测：处理器（正弦 × 增益数值断言、斜坡、禁用旁路、格式旁路、flush 保留目标）；
-  控制器状态（开关/拉杆即时生效、换曲隔离、跨淡两播放器独立、关闭回 1.0、与 RG 互斥）。
+  控制器状态（开关/拉杆即时生效、换曲隔离、跨淡两播放器独立、关闭回 1.0；按目标 40% 对齐旧响度归一输出）。
 
 ### 阶段 3 — 响度测量与缓存（1.5–2 天；Q4=A 时跳过）
 - `LoudnessAnalyzer`：K 加权 + 门限 + 集成 LUFS + 峰值（纯函数核心与 IO/解码壳分离）；采样解码复用 MediaExtractor/MediaCodec 套路。
@@ -286,7 +313,7 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 
 ### 阶段 4 — UI（设置页 + 播放页）（1.5 天）
 - 新组件：`SettingSliderRow`（设置页拉杆）+ `VolumeBalanceControl`（播放页 chip/拉杆）。
-- 设置页 `PlayerSettingsSection` 卡②加 开关 + 拉杆（含禁用态）；`PlayerSettingsState/Actions` 加字段。
+- 设置页 `PlayerSettingsSection` 卡②**删旧「响度归一」行与文案**，加 开关 + 拉杆（含禁用态）；`PlayerSettingsState/Actions` 加字段、删 `replayGainEnabled` 接线。
 - 播放页 `NowPlayingScreen` 横屏工具条 + 竖屏入口；`NowPlayingBranch` 接线。
 - 字符串双语、触控 ≥48dp、既有门禁跑绿。
 
@@ -311,18 +338,19 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 | `app/src/main/java/com/nasmusic/tv/backend/local/LoudnessAnalyzer.kt` | 新（阶段 3） | 抽样解码 + K 加权 LUFS/峰值 |
 | `app/src/main/java/com/nasmusic/tv/ui/components/SettingSliderRow.kt`（或并入 `SettingsComponents.kt`） | 新 | 设置页拉杆行（轨道 + 右侧数值 + TV/手机交互） |
 | `app/src/main/java/com/nasmusic/tv/ui/components/VolumeBalanceControl.kt` | 新 | 播放页平衡控件（chip 展开拉杆 / 竖屏入口） |
-| `player/PlaybackService.kt` | 改 | 主 sink 处理器链追加 BalanceGainProcessor |
+| `player/PlaybackService.kt` | 改 | 主 sink 处理器链追加 BalanceGainProcessor；媒体会话快照删 `replayGainEnabled`（`146,460,468`） |
 | `player/CrossfadeController.kt` | 改 | 副播放器装同款处理器 |
 | `player/PlayerManager.kt` | 改 | 接线/状态传递（不改现有 `applyAppVolume` 语义） |
-| `player/ReplayGainController.kt` | 改 | 收集新 prefs 与响度 map；平衡 ON 时的增益协调与 `writeLocked` 分支 |
+| `player/ReplayGainController.kt` | 改 | 收集新 prefs 与响度 map；平衡 ON 时的增益协调与 `writeLocked` 分支；旧 `replayGainEnabled` 分支退场（标签读取/RG 口径底座保留） |
+| `ui/viewmodel/MainViewModel.kt` | 改 | 删 `replayGainEnabled` 公开面（`2197-2198,2286,6294-6296`）；迁移/接新 prefs |
 | `data/prefs/AppPreferences.kt`、`PlayerPrefs.kt` | 改 | 新 keys/flow/setter + `SettingsData` 导出导入 |
-| `data/prefs/RoadmapPreferences.kt` | 改 | 响度缓存 map + 可能的新开关 flow（若归 roadmap 域） |
+| `data/prefs/RoadmapPreferences.kt` | 改 | 响度缓存 map；旧 `replayGainEnabled` 只读（供迁移） |
 | `ui/screens/settings/PlayerSettingsSection.kt` | 改 | 卡②新行（开关 + 拉杆） |
 | `ui/components/branches/SettingsBranch.kt`、`NowPlayingBranch.kt`、`PlayerViewModel.kt` | 改 | Flow/回调接线（或沿用 `PlayerSettingsState` 加字段） |
 | `ui/screens/NowPlayingScreen.kt` | 改 | 横屏工具条 + 竖屏入口 |
-| `res/values/strings.xml`、`res/values-en/strings.xml` | 改 | 新文案（中英同批） |
+| `res/values/strings.xml`、`res/values-en/strings.xml` | 改 | 新文案（中英同批）；删旧 `settings_replay_gain` / `settings_replay_gain_desc` 两份 |
 | `data/model/ReplayGainInfo.kt`（可选） | 改 | 若需要峰值：加 `peakDb: Float? = null` |
-| `app/src/test/.../player/VolumeBalanceMathTest.kt`、`VolumeBalanceStateTest.kt`、`BalanceGainProcessorTest.kt`、`VolumeBalanceGateTest.kt`、`LoudnessAnalyzerTest.kt`、`VolumeBalancePrefsTest.kt` | 新 | 见 §八 |
+| `app/src/test/.../player/VolumeBalanceMathTest.kt`、`VolumeBalanceStateTest.kt`、`BalanceGainProcessorTest.kt`、`VolumeBalanceGateTest.kt`、`LoudnessAnalyzerTest.kt`、`VolumeBalancePrefsTest.kt`、`VolumeBalanceMigrationTest.kt` | 新 | 见 §八 |
 | 文档 | 改/新 | 本文、`CHANGELOG.md`、`docs/technical-overview.md` |
 
 ---
@@ -335,14 +363,15 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 |---|---|
 | `VolumeBalanceMathTest` | 百分比→目标响度单调/端点；标签 dB→LUFS 换算；衰减/提升限幅；峰值约束；NaN/∞/越界 → 1.0；`linearFromDb` 精度 |
 | `VolumeBalancePrefsTest` | 默认值；DataStore 读写往返；`SettingsData` 导出/导入含新键；缓存不进备份 |
+| `VolumeBalanceMigrationTest` | 旧 `replayGainEnabled=true` → `volume_balance_enabled=true` + 目标 40% + 新默认；旧 false/未写 → OFF；幂等（只迁一次，旧 key 未写不产生多余写入）；已写过新值时不被覆盖 |
 | `BalanceGainProcessorTest` | 16-bit/float × 单/立体声正弦乘增益后的采样数值断言；斜坡趋近；禁用/不支持格式旁路；`flush` 保留目标、`reset` 归 1.0 |
-| `VolumeBalanceStateTest` | 开关/拉杆即时生效；换曲隔离（旧曲迟到结果不覆盖新曲）；跨淡两播放器独立增益；与 RG 互斥（平衡 ON 时 RG 不乘）；关闭回 1.0 |
+| `VolumeBalanceStateTest` | 开关/拉杆即时生效；换曲隔离（旧曲迟到结果不覆盖新曲）；跨淡两播放器独立增益；并入旧响度归一后按目标 40% 对齐旧输出（§4.4.1）；关闭回 1.0 |
 | `LoudnessAnalyzerTest` | 已知幅度正弦 → 预期 LUFS（校准）；-70/-10 门限；`algoVer` 失效重测；缓存淘汰 |
 | `VolumeBalanceGateTest` | 主/跨淡两处 sink 均装了处理器；`BalanceGainProcessor` 的增益只来自控制器；`player.volume` 写点仍只在 `ReplayGainController` |
 
 **既有必须保持绿**
 
-- `ReplayGainGateTest`、`ReplayGainMathTest`、`ReplayGainStateTest`、`ReplayGainTagReaderTest`
+- `ReplayGainGateTest`、`ReplayGainMathTest`、`ReplayGainTagReaderTest`；`ReplayGainStateTest` 适配合并后语义（不再有旧独立开关；标签路径由音量平衡驱动）
 - `SettingsCoverageGateTest`（12 分区/3 组/48 卡）、`SettingsValueWidthGateTest`、`SettingsSectionWiringGateTest`、`SettingsRowWidthScanTest`、`SettingsGroupCoverageTest`、`SettingsGroupCardContractTest`
 - `NowPlayingLandscapeGateTest`、`PortraitNowPlayingGateTest`、`TvNowPlayingFeedbackGateTest`、`NowPlayingTopGapGateTest`
 - `SmallTouchTargetScanTest`（≥48dp）、`StringsKeyParityTest`（中英键+占位符）
@@ -364,13 +393,15 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 | 与「应用内音量」混淆 | 用户调错旋钮 | 命名/描述区分（「音量平衡」vs「应用内音量」）、相邻摆放、拉杆右侧带数值；本文与设置文案讲清 |
 | DataStore JSON map 膨胀 | 启动/写入变慢 | 条目上限 + 淘汰；缓存不进备份 |
 | 老设备 API 22 兼容 | 老电视不可用 | 只用既有 Media3 AudioProcessor API 与既有解码路径；不引入新系统 API/权限；Q4 默认不测网络流 |
-| **回滚** | — | 开关默认 OFF；删新 keys/缓存不伤旧数据；旧「响度归一」路径不动（Q1 选 A 时零迁移风险） |
+| 旧用户迁移出错（旧 ON 变 OFF / 目标档错） | 升级后原响度归一失效或音量骤变 | 迁移单测四象限（ON/OFF/未写/幂等）+ 目标 40% 的公式断言；旧 key 保留可回退 |
+| **回滚** | — | 开关默认 OFF；删新 keys/缓存不伤旧数据；旧 `replayGainEnabled` key 保留不读 ⇒ 回退代码即恢复旧开关值；新开关关掉即原声 |
 
 ---
 
 ## 十、交付 DoD（验收清单）
 
-- [ ] Q1–Q8 已裁决并回填本文（v1.1）
+- [ ] Q1（已裁决：合并）已落地：旧「响度归一」开关行/文案/公开面已删，旧 `replayGainEnabled=true` 迁移为 音量平衡 ON + 40%（单测覆盖）
+- [ ] Q2–Q8 已裁决并回填本文（v1.2）
 - [ ] 设置页：开关 + 拉杆（右侧数值、5% 步进）可操作；TV D-pad 与手机触屏可用；关闭时拉杆置灰
 - [ ] 播放页：横屏 chip/拉杆 + 竖屏入口可操作；与设置页实时同步
 - [ ] 默认值与默认开关按裁决；重启保持；备份/恢复包含新设置
@@ -388,3 +419,7 @@ targetLufs(pct) = -24 + 15 × pct / 100          // pct=0 ⇒ -24 LUFS；50 ⇒ 
 ## V1.0 (2026-12-25)
 - **变更类型**: 新增文档
 - **变更内容**: 初稿——音量平衡（目标响度归一）开发方案：需求口径、现状盘点、必须同步补齐的功能/设置项、增益与管线/测量/缓存/UI 设计、待裁决 Q1–Q8、分阶段施工、文件清单、测试门禁、风险回滚与 DoD。
+
+## V1.1 (2026-12-25)
+- **变更类型**: 修改（裁决回填）
+- **变更内容**: Q1 裁决「响度归并（并入）音量平衡」——新增 §4.4.1（旧 `settings_replay_gain` 行/文案/公开面/快照字段删除、旧 `replayGainEnabled=true` 一次性迁移为 ON + 目标 40% = -18 LUFS、内部标签底座与门禁保留、回滚方式）；同步更新 §〇 摘要、§三 A5/B 表、§4.3 增益路径表与 `writeLocked`、§4.4 关系表、§五 Q1、§六阶段 1/2/4、§七文件清单、§八测试（新增 `VolumeBalanceMigrationTest`）、§九风险回滚、§十 DoD。
