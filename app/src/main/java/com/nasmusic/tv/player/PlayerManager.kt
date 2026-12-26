@@ -19,6 +19,7 @@ import com.nasmusic.tv.backend.local.Media3AudioHeaderSource
 import com.nasmusic.tv.data.prefs.AppPreferences
 import com.nasmusic.tv.data.prefs.RoadmapPreferences
 import com.nasmusic.tv.util.AppLog
+import com.nasmusic.tv.util.AudioPlaybackSupport
 import com.nasmusic.tv.util.SongKeys
 import android.net.Uri
 import android.widget.Toast
@@ -347,8 +348,18 @@ class PlayerManager(private val applicationContext: Context) {
             currentIndex = _playerState.value.currentIndex,
             nextMediaItemFactory = { nextIdx ->
                 val next = _playerState.value.queue.getOrNull(nextIdx)
-                if (next == null || next.streamUrl.isNullOrBlank()) null
-                else buildMediaItem(next, next.streamUrl)
+                // 2026-12-26：不支持格式（APE / WMA / AIFF…）不进副播放器。
+                // ⛔ 副播放器自己的错误不走 [onPlayerError]（那是主 player 的 listener），
+                //    进去只会在淡变窗口内静默失败或报源码级英文。返回 null ⇒ 放弃 crossfade，
+                //    走普通切歌，由主 player 的错误兜底给「该格式不支持，已跳过」。
+                if (next != null && AudioPlaybackSupport.isUnsupported(next)) {
+                    AppLog.w("PlayerManager", "crossfade: skip unsupported format '${next.title}'")
+                    null
+                } else if (next == null || next.streamUrl.isNullOrBlank()) {
+                    null
+                } else {
+                    buildMediaItem(next, next.streamUrl)
+                }
             }
         )
     }
@@ -424,6 +435,13 @@ class PlayerManager(private val applicationContext: Context) {
      */
     @Volatile
     private var flacNoticeShown = false
+
+    /**
+     * 「格式不支持」Toast 是否已弹过（与 [flacNoticeShown] 同一口径）。
+     *
+     * 队列里连续多首 APE 时，每首都报 UnrecognizedInputFormat 会刷屏；只提示首次，其余记日志。
+     */
+    private var formatNoticeShown = false
 
     // 人声消除处理器引用（由 PlaybackService 注入）
     private var vocalRemovalProcessor: SpectralMaskProcessor? = null
@@ -810,6 +828,34 @@ class PlayerManager(private val applicationContext: Context) {
                 // ② 无网络源（NAS/本地 FLAC 文件）⇒ 无法降级，只能提示 + 跳过
                 AppLog.e("PlayerManager", "onPlayerError: FLAC 无网络源可降级，跳过本曲（${currentSong?.title ?: "?"}）")
                 flacFallbackNotice()
+                return
+            }
+            // 2026-12-26：容器/格式本机解不了（APE / WMA / AIFF…）——点播前拦截漏网时的兜底。
+            // 不再给用户「播放失败: None of the available extractors ...」这种源码级英文，
+            // 换成「X 格式不支持播放，已跳过」，并直接跳下一首（重解析对格式问题只会再失败一次）。
+            if (error.isUnrecognizedFormat()) {
+                val label = currentSong?.let { AudioPlaybackSupport.of(it).formatLabel }.orEmpty()
+                val text = if (label.isBlank()) {
+                    applicationContext.getString(R.string.player_error_format_unsupported_generic)
+                } else {
+                    applicationContext.getString(R.string.player_error_format_unsupported, label)
+                }
+                AppLog.e(
+                    "PlayerManager",
+                    "onPlayerError: unsupported format '${currentSong?.title ?: "?"}' label=$label"
+                )
+                _playerError.value = text
+                // ⛔ 与 FLAC 同一口径：`playerError` 这个 StateFlow 全仓无 UI 消费 ⇒ 必须走 Toast；
+                // ⛔ 只提示一次（队列里连续多首不支持格式会刷屏），其余次只记日志。
+                if (!formatNoticeShown) {
+                    formatNoticeShown = true
+                    mainHandler.post {
+                        Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
+                    }
+                }
+                val p = player
+                val mode = if (p != null) derivePlayMode(p) else PlayMode.REPEAT_ALL
+                next(mode)
                 return
             }
             // 本地已下载音频文件丢失（ENOENT，2026-12-03 release 实机）：卸载重装后系统清空

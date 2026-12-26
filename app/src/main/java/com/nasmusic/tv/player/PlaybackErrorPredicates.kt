@@ -35,3 +35,32 @@ internal fun PlaybackException.isLocalFileMissing(): Boolean {
     }
     return false
 }
+
+/**
+ * 判断一个播放错误**是不是**「容器/格式本机解不了」：
+ *
+ * APE / WMA / AIFF 这类格式没有对应的解封装器，Media3 在没有匹配的 `Extractor` 时会抛
+ * `UnrecognizedInputFormatException("None of the available extractors ... could read the stream")`，
+ * 并被包进 `PlaybackException(errorCode=ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED)`。
+ *
+ * ## 为什么需要
+ *
+ * 点播前的 [com.nasmusic.tv.util.AudioPlaybackSupport] 已经拦掉了「后缀可判」的情况；
+ * 这条是**兜底**——后缀伪装、无后缀直链、或将来新增的冷门格式漏网时，
+ * 用户不该看到笼统的「播放失败」，而应看到「该格式不支持播放」。
+ *
+ * ⚠️ 只匹配 `UNSUPPORTED` 语义：`CONTAINER_MALFORMED`（文件损坏）不算，那是另一条提示。
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+internal fun PlaybackException.isUnrecognizedFormat(): Boolean {
+    if (errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED) return true
+    var cause: Throwable? = this.cause
+    var depth = 0
+    while (cause != null && depth < MAX_CAUSE_DEPTH) {
+        // Media3 1.2.1 里它在 exoplayer.source（不是 extractor 包）——import 错包会 Unresolved reference。
+        if (cause is androidx.media3.exoplayer.source.UnrecognizedInputFormatException) return true
+        cause = cause.cause
+        depth++
+    }
+    return false
+}

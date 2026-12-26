@@ -10,6 +10,7 @@ import com.nasmusic.tv.data.model.PlayMode
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.data.model.PlaylistSongRef
 import com.nasmusic.tv.data.model.SongSourceKind
+import com.nasmusic.tv.util.AudioPlaybackSupport
 import com.nasmusic.tv.util.SongKeys
 import com.nasmusic.tv.player.PlayerManager
 import com.nasmusic.tv.player.PlayerState
@@ -169,6 +170,17 @@ class PlayerViewModel(
     fun playSong(displayedSong: Song) {
         val song = queueInputNormalizer?.invoke(displayedSong) ?: displayedSong
         AppLog.d("PlayerViewModel", "playSong: ${song.title}, coverUrl=${song.coverUrl ?: "null"}")
+        // 点播前拦截（2026-12-26）：能**确定**判定的不支持格式（APE/WMA/AIFF…）不进 ExoPlayer。
+        // ⛔ 否则要等 Media3 抛 UnrecognizedInputFormatException，用户看到的是笼统的「播放失败」，
+        //    还会被 onPlayerError 的重解析链再试一遍（对格式问题只会再失败一次）。
+        if (AudioPlaybackSupport.isUnsupported(song)) {
+            AppLog.w(
+                "PlayerViewModel",
+                "playSong: unsupported format, refuse '${song.title}' (${song.path ?: song.streamUrl})"
+            )
+            showMessage?.invoke(formatUnsupportedMessage(song))
+            return
+        }
         // 2026-11-19 修复：空 streamUrl 时 PlayerManager.playSong 会在 `streamUrl ?: return`
         // 静默丢弃——连 MediaItem 都不 set，onMediaItemTransition(AUTO) 兜底解析链也不会触发，
         // 但本方法仍调 onRecordPlay（记录了播放却没出声）。委托给 playQueue 的 needsResolve
@@ -189,12 +201,31 @@ class PlayerViewModel(
     fun playQueue(displayedSongs: List<Song>, startIndex: Int = 0) {
         val songs = queueInputNormalizer?.let { normalize -> displayedSongs.map(normalize) } ?: displayedSongs
         if (songs.isEmpty()) return
+        // 点播前拦截（2026-12-26）：起点是**确定不支持**的格式时，向后找第一个能播的曲目；
+        // 整段都没有能播的就提示后直接返回，不动播放器（不切掉用户正在听的歌）。
+        // ⛔ 只跳过 UNSUPPORTED，UNKNOWN 一律放行——NAS 源可能由服务端转码（Jellyfin universal）。
+        val startFrom = startIndex.coerceIn(0, songs.lastIndex)
+        val start = playableStartOrNull(songs, startFrom)
+        if (start == null) {
+            AppLog.w("PlayerViewModel", "playQueue: all songs unsupported, refuse (size=${songs.size})")
+            showMessage?.invoke(formatUnsupportedMessage(songs[startFrom]))
+            return
+        }
+        if (start != startFrom) {
+            AppLog.w("PlayerViewModel", "playQueue: skip unsupported start $startFrom -> $start")
+            showMessage?.invoke(
+                getApplication<Application>().getString(
+                    R.string.player_error_format_skipped,
+                    AudioPlaybackSupport.of(songs[startFrom]).formatLabel
+                )
+            )
+        }
         // 2026-09-25 审查修复（#9 旧快照覆盖）：进入即递增代数，needsResolve 分支的异步解析
         // 在回写 playQueue 前比对代数，期间用户再次 playQueue/playSong/切歌解析则丢弃本次结果
         //（与 resolveAndPlayByIndex 的 P4 守卫同机制）。
         val generation = ++resolveGeneration
-        val firstSong = songs[startIndex.coerceIn(0, songs.lastIndex)]
-        AppLog.d("PlayerViewModel", "playQueue: ${songs.size} songs, start=$startIndex, first=${firstSong.title}, coverUrl=${firstSong.coverUrl ?: "null"}")
+        val firstSong = songs[start]
+        AppLog.d("PlayerViewModel", "playQueue: ${songs.size} songs, start=$start, first=${firstSong.title}, coverUrl=${firstSong.coverUrl ?: "null"}")
 
         // 网络/本地歌曲的 streamUrl 为空时需要先回填（历史持久化数据曾统一置空 streamUrl），
         // 否则 ExoPlayer 收到空 URI 不会开始播放。
@@ -210,7 +241,7 @@ class PlayerViewModel(
             // 原实现逐首解析所有歌曲（songs.map），30 首可能耗时 30-90s 才开始播放。
             AppLog.d("PlayerViewModel", "playQueue: needsResolve, resolving first song only: ${firstSong.title}")
             // 立即更新队列状态，避免异步解析期间 UI 读到旧的队列数据
-            playerManager.restoreQueue(songs, startIndex)
+            playerManager.restoreQueue(songs, start)
 
             // 2026-11-19：cancel 在途解析（快速连续 playQueue 时旧的首曲解析+公网请求无谓跑完），
             // 代数闸门保留作最后防线。cancel 落在挂起点，不影响已发布的状态。
@@ -298,23 +329,45 @@ class PlayerViewModel(
                 }
                 // 只更新第一首歌的 streamUrl，其余歌曲保持空 URL，在播放器过渡时按需解析
                 val resolved = songs.toMutableList()
-                resolved[startIndex.coerceIn(0, songs.lastIndex)] = resolvedFirst
+                resolved[start] = resolvedFirst
                 // 2026-09-25 审查修复（#9）：解析期间用户换队列/切歌 → 丢弃旧快照回写
                 if (generation != resolveGeneration) {
                     AppLog.d("PlayerViewModel", "playQueue: generation stale ($generation != $resolveGeneration), drop resolved queue")
                     return@launch
                 }
                 AppLog.d("PlayerViewModel", "playQueue: first song resolved, starting playback (url=${resolvedFirst.streamUrl?.take(30)}...)")
-                playerManager.playQueue(resolved, startIndex)
+                playerManager.playQueue(resolved, start)
                 onRecordPlay?.invoke(firstSong)
             }
         } else {
             // 队列 song 均已有 URL、同步播放：在途解析 job 已被上面的 ++resolveGeneration
             // 作废，主动 cancel 省掉其公网请求（与 needsResolve 分支同款）。
             resolveJob?.cancel()
-            playerManager.playQueue(songs, startIndex)
+            playerManager.playQueue(songs, start)
             onRecordPlay?.invoke(firstSong)
         }
+    }
+
+    /**
+     * 从 [startIndex] 起找第一个**能播**的曲目下标；全部不支持时返回 null。
+     *
+     * ⛔ 只跳过 [AudioPlaybackSupport.Support.UNSUPPORTED]；`UNKNOWN` 放行，
+     * 因为 NAS 源（Jellyfin universal / Navidrome 转码）可能由服务端决定能不能播。
+     */
+    private fun playableStartOrNull(songs: List<Song>, startIndex: Int): Int? {
+        val from = startIndex.coerceIn(0, songs.lastIndex)
+        for (i in from..songs.lastIndex) {
+            if (!AudioPlaybackSupport.isUnsupported(songs[i])) return i
+        }
+        return null
+    }
+
+    /** 不支持格式的统一提示（带格式名；判不出格式时用通用文案）。 */
+    private fun formatUnsupportedMessage(song: Song): String {
+        val label = AudioPlaybackSupport.of(song).formatLabel
+        val app = getApplication<Application>()
+        return if (label.isBlank()) app.getString(R.string.player_error_format_unsupported_generic)
+        else app.getString(R.string.player_error_format_unsupported, label)
     }
 
     fun playPause() {

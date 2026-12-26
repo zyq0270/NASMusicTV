@@ -84,6 +84,7 @@ import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.LocalUiMode
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import com.nasmusic.tv.ui.theme.UiMode
+import com.nasmusic.tv.util.AudioPlaybackSupport
 import com.nasmusic.tv.util.TimeUtils
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -352,6 +353,12 @@ private fun SongRowModeRow(
         // v2.36.0 竖屏体验修复：外层用 Column 承载「第二行（时长 + 操作按钮）」。
         // 非竖屏下 Column 只有原 Row 一个子项 → 渲染结果与改动前逐字等价（B1）。
         Column(modifier = Modifier.fillMaxWidth()) {
+        // 2026-12-26：格式能力表（[AudioPlaybackSupport] 是唯一真值源）——
+        // 列表上就把「确定放不了」的格式标出来（APE / WMA / AIFF…），
+        // 不让用户点到之后才发现；点播拦截由 PlayerViewModel 统一做。
+        val formatUnsupported = remember(
+            song.id, song.path, song.streamUrl, song.isLocalSong, song.storageType, song.networkSource
+        ) { AudioPlaybackSupport.isUnsupported(song) }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -489,6 +496,16 @@ private fun SongRowModeRow(
                                     CopyrightSuspectMark()
                                 }
                             }
+                        }
+                        // 格式不支持角标：**确定放不了**才显示（UNKNOWN 一律不标——NAS 可能服务端转码）。
+                        // 位置放在来源徽标 / 版权存疑之后、码率徽标之前，窄屏时先被压缩的是它。
+                        if (formatUnsupported) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.song_row_format_unsupported),
+                                color = NasMusicColors.Warning,
+                                fontSize = FontSize.small()
+                            )
                         }
                         // v2.35.0 多码率（§5.2.3）：已下载歌曲显示**实际落盘档位**徽标。
                         // 同曲多档并存时（无损 FLAC / 极高 320 / 标准 128 各一行），

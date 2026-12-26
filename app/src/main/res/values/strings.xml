@@ -134,6 +134,10 @@
     <string name="song_info_channels_format">%d 声道</string>
     <string name="song_info_file_size_label">文件大小</string>
     <string name="song_info_container_label">容器格式</string>
+    <string name="song_info_playback_label">播放</string>
+    <string name="song_info_playback_supported">支持</string>
+    <string name="song_info_playback_unsupported">不支持</string>
+    <string name="song_info_playback_unknown">由服务端决定</string>
     <string name="song_info_network_source_label">歌曲来源</string>
 
     <!-- Settings Screen -->
@@ -1069,6 +1073,9 @@
     <string name="player_error_flac_unsupported">本机不支持 FLAC 音频（该设备解码 FLAC 会崩溃），已自动跳过该曲目；如需播放请在服务端转码为 MP3</string>
     <string name="player_error_local_file_missing">本地已下载的音频文件已丢失（如卸载重装后被系统清除），已自动转在线播放</string>
     <string name="player_error_local_file_missing_no_online">本地音频文件已丢失，且该歌曲无在线来源可回退；请重新下载后再试，已自动跳过该曲目</string>
+    <string name="player_error_format_unsupported">该歌曲为 %1$s 格式，当前版本不支持播放，已跳过</string>
+    <string name="player_error_format_unsupported_generic">该歌曲格式当前版本不支持播放，已跳过</string>
+    <string name="player_error_format_skipped">已跳过 %1$s 格式的歌曲（当前版本不支持播放）</string>
     <string name="player_flac_downgraded_playing">本机不支持 FLAC 音频，已自动降级为 MP3 档继续播放</string>
     <string name="player_flac_quality_downgraded">本机不支持 FLAC 音频（解码会崩溃），「无损」档已自动降级为 320kbps 播放</string>
     <string name="hq_error_component_not_ready">分离组件未就绪，已切换快速模式</string>
@@ -1222,6 +1229,7 @@
     <string name="cross_source_replace_playing">《%1$s》链接失效，已用 %2$s 源版本替换播放</string>
     <string name="same_source_replace_playing">《%1$s》链接失效，已改播另一版本《%2$s》</string>
     <string name="song_row_unplayable_badge">版权存疑</string>
+    <string name="song_row_format_unsupported">不支持</string>
 
     <!-- Play (MainViewModel) -->
     <string name="play_failed_with_msg">播放失败: %s</string>

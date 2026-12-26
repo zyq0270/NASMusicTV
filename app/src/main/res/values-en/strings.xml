@@ -130,6 +130,10 @@
     <string name="song_info_channels_format">%d Channels</string>
     <string name="song_info_file_size_label">File Size</string>
     <string name="song_info_container_label">Container</string>
+    <string name="song_info_playback_label">Playback</string>
+    <string name="song_info_playback_supported">Supported</string>
+    <string name="song_info_playback_unsupported">Not supported</string>
+    <string name="song_info_playback_unknown">Server-dependent</string>
     <string name="song_info_network_source_label">Song Source</string>
 
     <!-- Settings Screen -->
@@ -1019,6 +1023,9 @@
     <string name="player_error_flac_unsupported">FLAC is not supported on this device (its FLAC decoder crashes), the track was skipped; transcode to MP3 on the server to play it</string>
     <string name="player_error_local_file_missing">The downloaded audio file is missing (e.g. cleared by the system after reinstall), switched to online playback</string>
     <string name="player_error_local_file_missing_no_online">The local audio file is missing and this track has no online source to fall back to; please re-download it. The track was skipped</string>
+    <string name="player_error_format_unsupported">%1$s is not supported by this version and was skipped</string>
+    <string name="player_error_format_unsupported_generic">This audio format is not supported by this version and was skipped</string>
+    <string name="player_error_format_skipped">Skipped a %1$s track (not supported by this version)</string>
     <string name="player_flac_downgraded_playing">FLAC is not supported on this device; switched to MP3 quality and continuing playback</string>
     <string name="player_flac_quality_downgraded">FLAC is not supported on this device (its FLAC decoder crashes); the lossless tier was downgraded to 320 kbps</string>
     <string name="hq_error_component_not_ready">Separation component not ready, switched to fast mode</string>
@@ -1364,6 +1371,7 @@
     <string name="cross_source_replace_playing">"%1$s" link expired, playing replacement from %2$s source</string>
     <string name="same_source_replace_playing">"%1$s" link expired, playing another version "%2$s"</string>
     <string name="song_row_unplayable_badge">Rights unclear</string>
+    <string name="song_row_format_unsupported">Unsupported</string>
     <!-- Playlist import -->
     <string name="settings_import_playlist">Import Playlist</string>
     <string name="settings_import_playlist_desc">Import from m3u / txt / json / NetEase Cloud playlist file (URL direct links supported)</string>

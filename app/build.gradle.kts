@@ -282,8 +282,11 @@ android {
         // ⭐ v2.40.5：手机桌面小组件三规格（2×2 / 4×2 / 4×4，方案 docs/archive/phone-widget-plan.md）。
         // ⭐ v2.40.6：E52「旷野公路」电视端性能优化（5–9 fps → ≥30 fps；方案 docs/e52-highway-performance-plan.md，
         //    施工批次随本版本并入；所有者 2026-12-23 指示本轮优化升号）。
-        versionCode = 246
-        versionName = "2.40.6"
+        // ⭐ v2.40.7：音频格式可播放性判定与点播前拦截（APE/WMA/AIFF 等明确识别为「不支持」并告知）：
+        //    util/AudioPlaybackSupport 三态能力表 + 列表「不支持」角标 + 信息面板「播放」行 +
+        //    onPlayerError 兜底文案；方案与工作记录 docs/ape-format-unsupported-plan.md。
+        versionCode = 247
+        versionName = "2.40.7"
 
         // 洛雪宿主的引擎测试依赖 native 库，只能在设备上跑（见文件末尾 androidTestImplementation 注释）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

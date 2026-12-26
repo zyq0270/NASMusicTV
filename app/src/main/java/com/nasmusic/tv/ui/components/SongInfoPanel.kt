@@ -27,7 +27,9 @@ import com.nasmusic.tv.ui.components.FocusableSurface
 import com.nasmusic.tv.data.model.SongTechnicalInfo
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
+import androidx.compose.runtime.remember
 import com.nasmusic.tv.util.AudioFormatCatalog
+import com.nasmusic.tv.util.AudioPlaybackSupport
 import com.nasmusic.tv.util.TimeUtils
 import androidx.compose.runtime.LaunchedEffect
 import com.nasmusic.tv.ui.theme.FlatShape
@@ -140,6 +142,23 @@ fun SongInfoPanel(
 
                 InfoRow(stringResource(R.string.song_info_container_label), technicalInfo.format.ifBlank { "—" })
             }
+
+            // 可播放性（2026-12-26）：与列表角标 / 点播前拦截同一套 [AudioPlaybackSupport] 真值源。
+            // ⛔ 不放在 `technicalInfo != null` 块内：APE 等格式拿不到技术参数时反而最需要这一行。
+            val playbackVerdict = remember(
+                song.id, song.path, song.streamUrl, song.isLocalSong, song.storageType, song.networkSource
+            ) { AudioPlaybackSupport.of(song) }
+            InfoRow(
+                stringResource(R.string.song_info_playback_label),
+                when (playbackVerdict.support) {
+                    AudioPlaybackSupport.Support.SUPPORTED ->
+                        stringResource(R.string.song_info_playback_supported)
+                    AudioPlaybackSupport.Support.UNSUPPORTED ->
+                        stringResource(R.string.song_info_playback_unsupported)
+                    AudioPlaybackSupport.Support.UNKNOWN ->
+                        stringResource(R.string.song_info_playback_unknown)
+                }
+            )
 
             // 歌曲来源（统一走 MusicSourceType 体系，与列表 SourceBadge 文案一致；
             // 原实现显示 networkSource 原始大写标识（BAIDU/METING 等），文案不统一）
