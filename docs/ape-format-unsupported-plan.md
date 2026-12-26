@@ -64,15 +64,17 @@
 - M1（语义）：`song_info_playback_unknown` 原为「由服务端决定」，本地/网盘无后缀文件也显示它，
   语义错；改为「未知 / Unknown」。
 
-未改、留待裁决：
-- M2：`playableStartOrNull` 只向后找不回绕（顺序/循环模式下点队列靠后的 APE 且其后全不支持时，
-  会提示不支持并中止，而队列前面有能播的）。
-- M3：媒体库/车机通道（PlaybackService.onSetMediaItems、MediaSession）与
-  `ShortTrackReplacementCoordinator` 直调 `playerManager.playQueue` 绕过 VM 拦截，只靠兑底。
-- L1：`formatNoticeShown` 只提示一次（与 FLAC 同口径）。
-- L2：`content://` 本地 URI 无后缀 ⇒ UNKNOWN 放行，漏网靠兑底。
-- L3：`playSong` 拦截不取消在途 resolveJob（语义为「不动当前播放」）。
-- L4：VM 层拦截/重定位无单测（纯 JVM 能力表已覆盖 9 组）。
+所有者裁决（2026-12-26）与处置：
+- M2 不回绕（裁决）：起点选择逻辑抽为纯函数 `AudioPlaybackSupport.firstPlayableIndex`，
+  KDoc 显式写明「有意不回绕」并注明裁决来源；新增单测 `firstPlayableIndexDoesNotWrapAround`
+  把裁决钉死（起点之后全不支持 ⇒ null，即使前面有能播的）。VM 侧只调用该纯函数，删除私有包装。
+- M3 不改（建议口径）：媒体库/车机通道（PlaybackService.onSetMediaItems、MediaSession）与
+  `ShortTrackReplacementCoordinator` 直调 `playerManager.playQueue` 绕过 VM 拦截，只靠兑底；
+  补需在 MediaSession 回调另建提示通道，本轮不动，已记本文为已知边界。
+- L1 不改：`formatNoticeShown` 只提示一次，与 FLAC 口径一致（一致性优先）。
+- L2 不改：`content://` 本地 URI 无后缀 ⇒ UNKNOWN 放行，漏网靠兑底。
+- L3 不改：`playSong` 拦截不取消在途 resolveJob（语义为「不动当前播放」）。
+- L4 已补：单测从 9 组增至 13 组（新增 firstPlayableIndex 4 例）。
 
 DSD（217d368）审阅结论：DFF 时长 `aligned / ch * 8L` 修正正确（原漏 ×8）、`MAX_PCM_RATE` 48k
 与 decimation 方向正确、seek 映射先整秒后余微秒避免溢出（1.5e8 字节 ×8×1e6 ≈ 1.2e15 仍在 Long 内），

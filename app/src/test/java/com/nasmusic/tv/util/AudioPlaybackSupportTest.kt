@@ -3,6 +3,7 @@ package com.nasmusic.tv.util
 import com.nasmusic.tv.data.model.Song
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -130,5 +131,41 @@ class AudioPlaybackSupportTest {
         assertEquals("DSF", AudioPlaybackSupport.labelOfExtension("dsf"))
         assertEquals("WMA", AudioPlaybackSupport.labelOfExtension("wma"))
         assertEquals("", AudioPlaybackSupport.labelOfExtension(null))
+    }
+
+    @Test
+    fun firstPlayableIndexReturnsStartWhenItIsPlayable() {
+        val songs = listOf(localSong("/m/a.flac"), localSong("/m/b.ape"))
+        assertEquals(0, AudioPlaybackSupport.firstPlayableIndex(songs, 0))
+    }
+
+    @Test
+    fun firstPlayableIndexSkipsUnsupportedPrefix() {
+        val songs = listOf(
+            localSong("/m/a.ape"),
+            localSong("/m/b.wma"),
+            localSong("/m/c.flac"),
+        )
+        assertEquals(2, AudioPlaybackSupport.firstPlayableIndex(songs, 0))
+    }
+
+    @Test
+    fun firstPlayableIndexDoesNotWrapAround() {
+        // ⛔ 所有者 2026-12-26 裁决「不回绕」：起点之后全不支持就返回 null，
+        // 即使起点之前有能播的。这条断言把裁决钉死，防止将来被"顺手"改成回绕。
+        val songs = listOf(
+            localSong("/m/a.flac"),
+            localSong("/m/b.ape"),
+            localSong("/m/c.aiff"),
+        )
+        assertNull(AudioPlaybackSupport.firstPlayableIndex(songs, 1))
+    }
+
+    @Test
+    fun firstPlayableIndexClampsIndexAndHandlesEmptyQueue() {
+        val songs = listOf(localSong("/m/a.flac"))
+        assertEquals(0, AudioPlaybackSupport.firstPlayableIndex(songs, 99))
+        assertEquals(0, AudioPlaybackSupport.firstPlayableIndex(songs, -5))
+        assertNull(AudioPlaybackSupport.firstPlayableIndex(emptyList(), 0))
     }
 }

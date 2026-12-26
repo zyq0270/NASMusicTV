@@ -118,6 +118,27 @@ object AudioPlaybackSupport {
     fun isUnsupported(song: Song): Boolean = of(song).support == Support.UNSUPPORTED
 
     /**
+     * 从 [startIndex] 起**向后**找第一个能播的曲目下标；找不到返回 null。
+     *
+     * 纯函数（无 Android / Player 依赖），供 `PlayerViewModel.playQueue` 的起点重定位与单测共用。
+     * 只跳过 [Support.UNSUPPORTED]；`UNKNOWN` 一律放行（NAS 源可能由服务端转码）。
+     *
+     * ## ⛔ 有意**不回绕**（所有者 2026-12-26 裁决）
+     *
+     * 起点之后全是不支持格式时返回 null，**即使起点之前有能播的**。理由：顺序/循环语义下
+     * 「点哪首就从哪首往后」，回绕会让用户听到一首不在预期位置的歌；宁可提示「不支持」并保持不动。
+     * ⛔ 不要"顺手"改成回绕——那是产品决策，不是实现缺陷。
+     */
+    fun firstPlayableIndex(songs: List<Song>, startIndex: Int): Int? {
+        if (songs.isEmpty()) return null
+        val from = startIndex.coerceIn(0, songs.lastIndex)
+        for (i in from..songs.lastIndex) {
+            if (!isUnsupported(songs[i])) return i
+        }
+        return null
+    }
+
+    /**
      * 后缀判定（不做源类型降级）。
      *
      * @param raw 文件名、路径或 URL；`?query` 与 `#fragment` 先剥离

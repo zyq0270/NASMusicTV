@@ -205,7 +205,7 @@ class PlayerViewModel(
         // 整段都没有能播的就提示后直接返回，不动播放器（不切掉用户正在听的歌）。
         // ⛔ 只跳过 UNSUPPORTED，UNKNOWN 一律放行——NAS 源可能由服务端转码（Jellyfin universal）。
         val startFrom = startIndex.coerceIn(0, songs.lastIndex)
-        val start = playableStartOrNull(songs, startFrom)
+        val start = AudioPlaybackSupport.firstPlayableIndex(songs, startFrom)
         if (start == null) {
             AppLog.w("PlayerViewModel", "playQueue: all songs unsupported, refuse (size=${songs.size})")
             showMessage?.invoke(formatUnsupportedMessage(songs[startFrom]))
@@ -346,20 +346,6 @@ class PlayerViewModel(
             playerManager.playQueue(songs, start)
             onRecordPlay?.invoke(firstSong)
         }
-    }
-
-    /**
-     * 从 [startIndex] 起找第一个**能播**的曲目下标；全部不支持时返回 null。
-     *
-     * ⛔ 只跳过 [AudioPlaybackSupport.Support.UNSUPPORTED]；`UNKNOWN` 放行，
-     * 因为 NAS 源（Jellyfin universal / Navidrome 转码）可能由服务端决定能不能播。
-     */
-    private fun playableStartOrNull(songs: List<Song>, startIndex: Int): Int? {
-        val from = startIndex.coerceIn(0, songs.lastIndex)
-        for (i in from..songs.lastIndex) {
-            if (!AudioPlaybackSupport.isUnsupported(songs[i])) return i
-        }
-        return null
     }
 
     /** 不支持格式的统一提示（带格式名；判不出格式时用通用文案）。 */
