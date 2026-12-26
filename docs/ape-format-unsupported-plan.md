@@ -51,16 +51,21 @@
   dex 校验 classes5/6 命中 `AudioPlaybackSupport`（release 未开混淆）
 - [x] 升版本号 2.40.7 / 247、CHANGELOG 新增 `[v2.40.7]`、main 本地提交 e7b0e46、私有分支 e1c8a7e（均为本地，未推送）；
   `check_doc_parity.py --check` 0 差异、`sync_private_overlay.py --check` 漂移 0
+- [x] 工作区全量收口（所有者 2026-12-26 追加要求「全部本地提交，包括非本次修改的」）：
+  main `217d368`（DSD 解码/头探测 5 个文件 + docs/e52 性能方案 + 工作记录）、
+  main `44df174`（23 个未跟踪条目）；私有分支 `fb305c5`；`git status` 已 0 项、parity 仍 0 差异
 
 ### 未解决项与下一步
 
-- 版本号号段冲突（未解决，需所有者裁决）：`docs/volume-balance-dev-plan.md` 阶段 5 预留 `2.40.7 / 247`
-  （该文档自述「最终号由所有者确认」）。本轮已按连续 patch 占用 2.40.7 / 247，
-  该计划后续实施需顺延为 2.40.8 / 248。
+- 号段裁决（所有者 2026-12-26）：「`docs/volume-balance-dev-plan.md` 还用 2.40.7 / 247」——
+  该计划文档**不改号段**，本轮格式判定与音量平衡**合并为同一版本 2.40.7（247）**，不另占号。
+  实施音量平衡时：`build.gradle.kts` 已是 `247 / "2.40.7"`，其阶段 5 的升号步骤届时为空操作，
+  只需在 CHANGELOG `[v2.40.7]` 追加音量平衡条目与 §10.490；无需改本文与号段。
 - 魔数确认（r5 的「读 `MAC ` 头」）本轮未做：后缀可信度已足够，读文件头对网盘 / 流式 URL
   需要额外 Range 请求；已在 `AudioPlaybackSupport` KDoc 里注明该取舍。
-- 工作区另有不属于本批次的未提交改动（DsdCodec/DsdExtractor/AudioHeaderProbe 与其单测、
-  docs/e52-highway-performance-plan.md），提交时只 add 本批次文件。
+- 23 个历史遗留空壳条目：所有者 2026-12-26 确认「删，都不保留一起删」→ 已 `git rm` 并提交
+  `5bdbf2c`（22 个 0 字节文档片段 + 1 个 `查找歌曲信息.miora`；`23 files changed, 0 insertions, 0 deletions`）。
+  这些路径只存在于 main（当时在 44df174 入库），私有分支无对应文件，无需同步。
 
 ## 关键证据及证据分析
 
@@ -81,8 +86,11 @@
 - 单测证据：`app/build/test-results/testDebugUnitTest/` 共 511 个 XML、4217 例、0 失败。
 - release 证据：`NASMusicTV-release-v2-40-7.apk` 60,740,735 字节；`unzip -p ... classes5.dex | grep -a` 命中 3 次、
   classes6.dex 命中 10 次（`isMinifyEnabled = false`，类名未混淆）。
-- 提交证据：main `e7b0e46`、feat/e51-private `e1c8a7e`；worktree 同步只 add 本批文件，
-  未触碰该 worktree 里 E52 的 5 个未提交改动。
+- 提交证据：main `e7b0e46` / `217d368` / `44df174`，feat/e51-private `e1c8a7e` / `fb305c5`；
+  均只 add 指定路径，未触碰 `.wt-e51-merge` worktree 里 E52 的 5 个未提交改动。
+- 23 个未跟踪条目实查（python 逐个读）：22 个为 0 字节、文件名为文档片段（`⚠️`、`交付物`、
+  `版本：v2.14.0`、含私有区字符 U+F02A 的片段等），1 个为 `查找歌曲信息.miora`（726 B 二进制）；
+  判断为历史误创建，按所有者「全部提交」指令已入库（未删除，删除属不可逆操作）。
 
 ## 中间产物与文档
 
