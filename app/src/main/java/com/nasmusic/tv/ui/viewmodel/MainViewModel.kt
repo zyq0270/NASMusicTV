@@ -2194,8 +2194,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
         roadmapPrefs.cacheLimitsFlow().stateIn(viewModelScope, SharingStarted.Eagerly, com.nasmusic.tv.data.cache.CacheLimits.current())
     val offlinePolicy: StateFlow<com.nasmusic.tv.data.model.OfflinePolicy> =
         roadmapPrefs.offlinePolicyFlow().stateIn(viewModelScope, SharingStarted.Eagerly, com.nasmusic.tv.data.model.OfflinePolicy.OFF)
-    val replayGainEnabled: StateFlow<Boolean> =
-        roadmapPrefs.replayGainEnabledFlow().stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val seamlessMode: StateFlow<com.nasmusic.tv.data.model.SeamlessMode> =
         roadmapPrefs.seamlessModeFlow().stateIn(viewModelScope, SharingStarted.Eagerly, com.nasmusic.tv.data.model.SeamlessMode.OFF)
     val appSettings: StateFlow<AppSettings> = prefs.appSettings.stateIn(
@@ -2283,7 +2281,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app), RemoteCallbacks {
             val settings = prefs.appSettings.first()
             playerVM.initPlayModeFromSettings(settings.defaultPlayMode)
             playerManager.seamlessMode = roadmapPrefs.seamlessModeFlow().first()
-            playerManager.replayGainEnabled = roadmapPrefs.replayGainEnabledFlow().first()
 
             // 升降调/变速是 K 歌会话内的临时效果（退出 K 歌页复位）：冷启动强制原调原速，
             // 不从持久化恢复历史值，VM 初值本身也是 0 / 1.0。这里复位播放器，避免老版本
@@ -6291,10 +6288,6 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
         viewModelScope.launch { roadmapPrefs.setOfflinePolicy(policy) }
     }
 
-    fun setReplayGainEnabled(enabled: Boolean) {
-        playerManager.replayGainEnabled = enabled
-    }
-
     fun setSeamlessMode(mode: com.nasmusic.tv.data.model.SeamlessMode) {
         viewModelScope.launch {
             roadmapPrefs.setSeamlessMode(mode)
@@ -6321,6 +6314,20 @@ showError(getApplication<Application>().getString(R.string.toggle_favorite_error
             nasMusicApp.coverUrlPersistentCache.clear()
             postLocalConnectMessage(
                 getApplication<Application>().getString(R.string.status_cover_url_cache_cleared))
+        }
+    }
+
+    /**
+     * 清除响度分析缓存（缓存管理页 卡⑥；v2.40.7 / Q9）
+     * 只删 L2 实测 map 键 `roadmap_volume_balance_loudness_map` —— L1 标签 map（`roadmap_replay_gain_map`）不动。
+     * 生效链：DataStore 键移除 → `volumeBalanceLoudnessFlow()` 发射空 map → `ReplayGainController` 收集器
+     *        `loudness.clear(); loudness.putAll(map)` → 命中曲 `writeLocked` ⇒ 增益回 1.0（原声）。
+     */
+    fun clearLoudnessCache() {
+        viewModelScope.launch {
+            roadmapPrefs.clearVolumeBalanceLoudness()
+            postLocalConnectMessage(
+                getApplication<Application>().getString(R.string.status_loudness_cache_cleared))
         }
     }
 

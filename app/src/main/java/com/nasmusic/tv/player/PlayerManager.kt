@@ -126,6 +126,8 @@ class PlayerManager(private val applicationContext: Context) {
                 playMode = p?.let(::derivePlayMode) ?: PlayMode.SEQUENTIAL,
             )
         },
+        onProcessorAttach = { p, target -> replayGainController.registerProcessor(p, target) },
+        onProcessorDetach = { p -> replayGainController.unregisterProcessor(p) },
     )
 
     /** F2-5：crossfade 设置（PlayerViewModel/AppPreferences 收集后注入，避免 PlayerManager 依赖 prefs） */
@@ -145,13 +147,6 @@ class PlayerManager(private val applicationContext: Context) {
                 shortFadeIn.cancel()
                 pendingShortFade = false
             }
-        }
-
-    @Volatile
-    var replayGainEnabled: Boolean = false
-        set(value) {
-            field = value
-            replayGainController.setEnabled(value)
         }
 
     /** 应用内音量（0.0–1.0，独立于系统音量；经 applyAppVolume 应用，跨淡由 CrossfadeController 按比例缩放） */
@@ -606,8 +601,10 @@ class PlayerManager(private val applicationContext: Context) {
     private fun commitCurrentReplayGain() {
         val p = player ?: return
         val key = currentSongKey()
-        replayGainController.commit(key.orEmpty(), p, appVolume)
+        // v2.40.7：先 prepareFor —— 它同步把 key 记进 reading；随后 commit 触发的
+        // maybeScheduleSampling 看到 reading 命中 ⇒ 等 L1 定论；否则带标签曲目会被白排一次 L2 抽样。
         _playerState.value.currentSong?.let(::prepareReplayGain)
+        replayGainController.commit(key.orEmpty(), p, appVolume)
     }
 
     /** Prefetch only; result is consumed when that item actually transitions. */

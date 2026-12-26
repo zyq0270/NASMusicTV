@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,9 +24,11 @@ import com.nasmusic.tv.backend.network.QualityTiers
 import com.nasmusic.tv.data.model.AppSettings
 import com.nasmusic.tv.data.model.PlayMode
 import com.nasmusic.tv.data.model.SeamlessMode
+import com.nasmusic.tv.data.model.VolumeBalance
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import com.nasmusic.tv.ui.theme.FlatSpace
 
@@ -42,7 +46,6 @@ data class PlayerSettingsState(
     val crossfadeDurationSec: Int = 4,
     /** P0-1：三态单一真相源；OFF = 跟随 legacy crossfadeEnabled。 */
     val seamlessMode: SeamlessMode = SeamlessMode.OFF,
-    val replayGainEnabled: Boolean = false,
     /** F2-7：应用内音量（应用级增益 0.0–1.0，独立于系统音量） */
     val appVolume: Float = 1f,
     /** F2-6：音质档位（AUTO=0/999/320/128） */
@@ -60,7 +63,6 @@ data class PlayerSettingsActions(
     val onToggleCrossfade: (Boolean) -> Unit = {},
     val onChangeCrossfadeDuration: (Int) -> Unit = {},
     val onChangeSeamlessMode: (SeamlessMode) -> Unit = {},
-    val onToggleReplayGain: (Boolean) -> Unit = {},
     /** F2-7：应用内音量（应用级增益 0.0–1.0，独立于系统音量） */
     val onChangeAppVolume: (Float) -> Unit = {},
     /** F2-6：音质档位 */
@@ -68,6 +70,37 @@ data class PlayerSettingsActions(
     /** v2.35.0 多码率：清除全部单曲音质覆盖（方案 §5.3） */
     val onClearQualityOverrides: (() -> Unit)? = null,
 )
+
+/**
+ * 音量平衡开关（v2.40.7）：直采 AppPreferences 的 `volumeBalanceEnabled` Flow。
+ * ⛔ 不进 PlayerSettingsState / SettingsBranch（后者主函数体已逼近 64KB 方法数上限，§12.7.5）。
+ */
+@Composable
+private fun rememberVolumeBalanceEnabled(): Boolean {
+    val app = LocalContext.current.applicationContext as? com.nasmusic.tv.NasMusicApp
+    val flow = remember(app) { app?.appPreferences?.volumeBalanceEnabled ?: flowOf(false) }
+    return flow.collectAsState(initial = false).value
+}
+
+/** 音量平衡目标响度（LUFS 整数档）：直采 AppPreferences 的 `volumeBalanceTargetLufs` Flow。 */
+@Composable
+private fun rememberVolumeBalanceTarget(): Int {
+    val app = LocalContext.current.applicationContext as? com.nasmusic.tv.NasMusicApp
+    val flow = remember(app) {
+        app?.appPreferences?.volumeBalanceTargetLufs ?: flowOf(VolumeBalance.TARGET_DEFAULT_LUFS)
+    }
+    return flow.collectAsState(initial = VolumeBalance.TARGET_DEFAULT_LUFS).value
+}
+
+/** 预设芯片文案资源：-23 广播 / -18 参考 / -16 标准 / -14 流行 / -12 响。 */
+private fun presetNameRes(lufs: Int): Int = when (lufs) {
+    -23 -> R.string.volume_balance_preset_broadcast
+    -18 -> R.string.volume_balance_preset_reference
+    -16 -> R.string.volume_balance_preset_standard
+    -14 -> R.string.volume_balance_preset_pop
+    -12 -> R.string.volume_balance_preset_loud
+    else -> R.string.volume_balance_preset_standard
+}
 
 /**
  * 播放设置分区（原 SettingsScreen PLAYBACK 分支，逻辑逐行搬迁；四卡构成见方案 §3.2）。
@@ -105,12 +138,6 @@ internal fun PlayerSettingsSection(
         }
         // 卡② 过渡与音量（crossfade + 时长档位 + 应用内音量）
         SettingsGroupCard(title = stringResource(R.string.settings_group_transition_volume)) {
-            SettingSwitch(
-                label = stringResource(R.string.settings_replay_gain),
-                description = stringResource(R.string.settings_replay_gain_desc),
-                checked = state.replayGainEnabled,
-                onClick = { actions.onToggleReplayGain(!state.replayGainEnabled) }
-            )
             Text(
                 text = stringResource(R.string.settings_seamless_mode),
                 color = NasMusicColors.TextPrimary,
@@ -205,6 +232,35 @@ internal fun PlayerSettingsSection(
                     val pct = (state.appVolume * 100).roundToInt()
                     actions.onChangeAppVolume((pct + 5).coerceAtMost(100) / 100f)
                 })
+            }
+            // ── 音量平衡（v2.40.7；方案 §12.7.5）：显示状态在节内直采两个 AppPreferences Flow ──
+            val vbEnabled = rememberVolumeBalanceEnabled()
+            val vbTarget = rememberVolumeBalanceTarget()
+            SettingSwitch(
+                label = stringResource(R.string.settings_volume_balance),
+                description = stringResource(R.string.settings_volume_balance_desc),
+                checked = vbEnabled,
+                onClick = { writePref { p -> p.setVolumeBalanceEnabled(!vbEnabled) } }
+            )
+            SettingSliderRow(
+                label = stringResource(R.string.settings_volume_balance_target),
+                hint = stringResource(R.string.settings_volume_balance_target_hint),
+                value = vbTarget,
+                enabled = vbEnabled,
+                valueText = stringResource(R.string.settings_volume_balance_value, vbTarget),
+                // v1.15：派生百分比副显示（需求 R1「可用百分比」的 UI 落点；不额外存 key）
+                valueSubText = stringResource(R.string.settings_volume_balance_value_pct,
+                    VolumeBalance.pctFromLufs(vbTarget).roundToInt()),
+                onChange = { lu -> writePref { p -> p.setVolumeBalanceTargetLufs(lu) } }
+            )
+            SettingsChipRow(items = VolumeBalance.PRESETS, tv = 5, phonePortrait = 3,
+                modifier = Modifier.padding(start = FlatSpace.s4, top = FlatSpace.s1)) { lufs ->
+                SettingsChip(
+                    label = stringResource(R.string.volume_balance_preset_format,
+                        stringResource(presetNameRes(lufs)), lufs),
+                    selected = vbTarget == lufs,
+                    onClick = { writePref { p -> p.setVolumeBalanceTargetLufs(lufs) } }
+                )
             }
         }
         // 卡③ 音质（全局档位 + 卡片级说明 + 清除逐曲覆盖）

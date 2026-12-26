@@ -18,7 +18,7 @@ class SettingsCoverageGateTest {
     private fun src(rel: String): String = File(repoRoot, "app/src/main/java/com/nasmusic/tv/$rel").readText(Charsets.UTF_8)
 
     @Test
-    fun `设置必须有 12 分区 3 组与 48 张分组卡`() {
+    fun `设置必须有 12 分区 3 组与 49 张分组卡`() {
         val section = src("ui/screens/settings/SettingsSection.kt")
         assertTrue("缺 SettingsGroup 三组",
             Regex("""enum class SettingsGroup\([^)]*\)\s*\{[^}]*PLAYBACK_EXPERIENCE[^}]*CONTENT_SOURCES[^}]*SYSTEM_MAINTENANCE""", RegexOption.DOT_MATCHES_ALL).containsMatchIn(section))
@@ -33,7 +33,7 @@ class SettingsCoverageGateTest {
             val t = f.readText(Charsets.UTF_8)
             Regex("""SettingsGroupCard\(""").findAll(t).count() - Regex("""fun SettingsGroupCard\(""").findAll(t).count()
         }
-        assertTrue("设置分组卡必须 48 张（当前 $calls）", calls == 48)
+        assertTrue("设置分组卡必须 49 张（当前 $calls）", calls == 49)
         assertTrue("侧栏宽度必须 264dp", src("ui/screens/SettingsScreen.kt").contains(".width(264.dp)"))
     }
 

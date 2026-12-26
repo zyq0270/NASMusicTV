@@ -6,7 +6,10 @@ import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.nasmusic.tv.data.model.PlayMode
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.util.AppLog
@@ -46,6 +49,8 @@ class CrossfadeController(
     private val nextSongKeyProvider: (Int) -> String? = { null },
     private val queueIdentityProvider: () -> Any = { Unit },
     private val crossfadePlayerFactory: (() -> ExoPlayer)? = null,
+    private val onProcessorAttach: (ExoPlayer, GainTarget) -> Unit = { _, _ -> },
+    private val onProcessorDetach: (ExoPlayer) -> Unit = {},
 ) {
     // P03（2026-12-12 审查）：identity 只判断「队列/播放模式是否仍是发起淡变时的那个」。
     // currentIndex/playWhenReady/isPlaying 在曲终自动推进时必然翻转，导致 complete() 永远 abort；
@@ -249,6 +254,7 @@ class CrossfadeController(
         readinessTimeout?.let { handler.removeCallbacks(it) }
         readinessTimeout = null
         crossfadePlayer?.let { p ->
+            onProcessorDetach(p) // v2.40.7：先注销处理器句柄，再释放 player
             try {
                 p.stop()
                 p.release()
@@ -278,10 +284,24 @@ class CrossfadeController(
         // 切到 DSD 曲目照样 UnrecognizedInputFormatException）。见 DsdExtractors。
         val extractors = com.nasmusic.tv.player.dsd.DsdExtractors.extractorsFactory(flacGuarded)
         val mediaSourceFactory = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context, extractors)
-        return ExoPlayer.Builder(context)
+        // ▼ v2.40.7 音量平衡：每个副播放器新建一个处理器（不共享实例，否则两曲交叉时互相覆盖增益）
+        val processor = BalanceGainProcessor()
+        val renderersFactory = object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(
+                context: android.content.Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                .setAudioProcessors(arrayOf(processor)) // ⛔ 只装平衡处理器：副播放器不需要 K 歌/频谱链
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .build()
+        }
+        return ExoPlayer.Builder(context, renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
             .setAudioAttributes(audioAttributes, false) // 焦点由主 player 独占
             .build()
+            .also { onProcessorAttach(it, processor) } // ▼ 注册进协调者
     }
 
     /** 是否正在准备或淡化 crossfade */

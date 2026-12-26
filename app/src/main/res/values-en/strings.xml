@@ -706,6 +706,14 @@
     <string name="settings_baidu_index_group">Baidu Netdisk Index</string>
     <string name="settings_baidu_index_clear">Clear Index Cache</string>
     <string name="settings_baidu_index_clear_desc">Delete the local index files; the next search rescans by directory</string>
+    <!-- Volume balance: loudness analysis cache (v2.40.7 / Q9; Cache page card 6) -->
+    <string name="settings_loudness_cache_group">Loudness analysis cache</string>
+    <string name="settings_loudness_cache_group_desc">Track loudness measured for volume balance; capped at 5000 tracks, oldest evicted first</string>
+    <string name="settings_loudness_cache_info">Measured %1$d tracks · about %2$s (cap 5000)</string>
+    <string name="settings_loudness_cache_empty">No cache yet — untagged tracks are measured when playback starts</string>
+    <string name="settings_loudness_cache_clear">Clear loudness analysis cache</string>
+    <string name="settings_loudness_cache_clear_desc">Untagged tracks are re-measured on next play (about 30 s of original sound first)</string>
+    <string name="status_loudness_cache_cleared">Loudness analysis cache cleared</string>
     <string name="settings_netdisk_hint_dir">Enter netdisk directory path (starting with /)</string>
     <string name="netdisk_auth_copy">Copy</string>
     <string name="netdisk_auth_title">Baidu Netdisk Authorization</string>
@@ -1859,8 +1867,20 @@
     <string name="settings_cache_limit_save_failed">Could not save. Try again.</string>
     <string name="settings_search_offline_only">Search local music only</string>
     <string name="settings_search_offline_only_desc">Cross-source search keeps only local and downloaded music; playback, lyrics, and covers are unaffected</string>
-    <string name="settings_replay_gain">ReplayGain</string>
-    <string name="settings_replay_gain_desc">Adjust volume from ReplayGain tags to reduce loudness differences between tracks</string>
+    <!-- Volume balance (v2.40.7) -->
+    <string name="settings_volume_balance">Volume balance</string>
+    <string name="settings_volume_balance_desc">Even out track loudness: louder songs get quieter, quieter ones get louder</string>
+    <string name="settings_volume_balance_target">Target loudness</string>
+    <string name="settings_volume_balance_target_hint">Higher is louder: -23 is lightest, -12 is loudest</string>
+    <string name="settings_volume_balance_value">%1$d LUFS</string>
+    <!-- v1.15: derived percentage sub-label (requirement R1 "percentage" UI landing; %% = literal percent) -->
+    <string name="settings_volume_balance_value_pct">≈ %1$d%%</string>
+    <string name="volume_balance_preset_format">%1$s %2$d</string>
+    <string name="volume_balance_preset_broadcast">Broadcast</string>
+    <string name="volume_balance_preset_reference">Reference</string>
+    <string name="volume_balance_preset_standard">Standard</string>
+    <string name="volume_balance_preset_pop">Pop</string>
+    <string name="volume_balance_preset_loud">Loud</string>
     <string name="settings_seamless_mode">Seamless playback</string>
     <string name="settings_seamless_mode_desc">Off follows the legacy crossfade setting; native gapless and crossfade are mutually exclusive</string>
     <string name="settings_seamless_off">Off</string>

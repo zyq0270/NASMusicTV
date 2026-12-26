@@ -143,7 +143,6 @@ class PlaybackService : MediaLibraryService() {
 
     private data class PlaybackPreferencesSnapshot(
         val seamlessMode: SeamlessMode,
-        val replayGainEnabled: Boolean,
         val crossfadeEnabled: Boolean,
         val crossfadeDurationSec: Int,
         val playMode: PlayMode,
@@ -412,6 +411,9 @@ class PlaybackService : MediaLibraryService() {
         // 挂在链最前，取人声消除之前的原始信号。
         val pcmFallback = com.nasmusic.tv.player.PcmFallbackChannel()
 
+        // 音量平衡处理器（v2.40.7）：装在链末尾，平衡增益与末端限幅都在这里。
+        val balanceGainProcessor = com.nasmusic.tv.player.BalanceGainProcessor()
+
         // 自定义 RenderersFactory，注入人声消除处理器 SpectralMaskProcessor 到 AudioSink
         val renderersFactory = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
@@ -420,7 +422,7 @@ class PlaybackService : MediaLibraryService() {
                 enableAudioTrackPlaybackParams: Boolean
             ): AudioSink {
                 return DefaultAudioSink.Builder(context)
-                    .setAudioProcessors(arrayOf(pcmFallback.processor, spectralMaskProcessor))
+                    .setAudioProcessors(arrayOf(pcmFallback.processor, spectralMaskProcessor, balanceGainProcessor))
                     .setEnableFloatOutput(enableFloatOutput)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .build()
@@ -457,15 +459,13 @@ class PlaybackService : MediaLibraryService() {
         serviceScope.launch {
             combine(
                 app.roadmapPreferences.seamlessModeFlow(),
-                app.roadmapPreferences.replayGainEnabledFlow(),
                 app.appPreferences.crossfadeEnabled,
                 app.appPreferences.crossfadeDurationSec,
                 app.appPreferences.appSettings,
-            ) { mode, replayGain, crossfade, duration, settings ->
-                PlaybackPreferencesSnapshot(mode, replayGain, crossfade, duration, settings.defaultPlayMode)
+            ) { mode, crossfade, duration, settings ->
+                PlaybackPreferencesSnapshot(mode, crossfade, duration, settings.defaultPlayMode)
             }.collect { snapshot ->
                 app.playerManager.seamlessMode = snapshot.seamlessMode
-                app.playerManager.replayGainEnabled = snapshot.replayGainEnabled
                 app.playerManager.crossfadeEnabled = snapshot.crossfadeEnabled
                 app.playerManager.crossfadeDurationSec = snapshot.crossfadeDurationSec
                 app.externalPlaybackController.initializePlayMode(snapshot.playMode)
@@ -476,6 +476,9 @@ class PlaybackService : MediaLibraryService() {
         // 顺序关键：PCM 频谱通道必须先于 setPlayer 注入 —— setPlayer 内部会触发
         // initSpectrumAnalyzer→start，start 需要 pcmFallback 已注入。
         (application as NasMusicApp).playerManager.setPcmFallbackChannel(pcmFallback)
+        // 音量平衡（v2.40.7）：处理器注册必须在 setPlayer 之前 —— setPlayer 内的 commit →
+        // writeLocked 会按 player 取处理器句柄写增益。
+        (application as NasMusicApp).playerManager.replayGainController.registerProcessor(player, balanceGainProcessor)
         (application as NasMusicApp).playerManager.setPlayer(player)
         // A-13：注册无 UI 依赖的 streamUrl 解析器。
         // Android Auto / Wear OS / 蓝牙唤起等场景下 MainActivity 可能从未启动，

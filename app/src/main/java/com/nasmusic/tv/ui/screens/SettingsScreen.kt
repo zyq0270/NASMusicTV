@@ -152,6 +152,8 @@ internal data class SettingsScreenParams(
     val onClearNasCache: () -> Unit = {},
     /** v2.39.45：百度网盘索引缓存「清除」（删索引文件 + 失效内存缓存） */
     val onClearBaiduIndexCache: () -> Unit = {},
+    /** v2.40.7 / Q9：响度分析缓存清除（缓存管理页 卡⑥）；统计由 CacheSettingsSection 直采 Flow，不走参数 */
+    val onClearLoudnessCache: () -> Unit = {},
     val storageAvailableBytes: Long = 0L,
     val cacheLimits: com.nasmusic.tv.data.cache.CacheLimitsSnapshot = com.nasmusic.tv.data.cache.CacheLimits.current(),
     val offlinePolicy: com.nasmusic.tv.data.model.OfflinePolicy = com.nasmusic.tv.data.model.OfflinePolicy.OFF,
@@ -172,8 +174,6 @@ internal data class SettingsScreenParams(
     val onChangeCrossfadeDuration: (Int) -> Unit = {},
     val seamlessMode: com.nasmusic.tv.data.model.SeamlessMode = com.nasmusic.tv.data.model.SeamlessMode.OFF,
     val onChangeSeamlessMode: (com.nasmusic.tv.data.model.SeamlessMode) -> Unit = {},
-    val replayGainEnabled: Boolean = false,
-    val onToggleReplayGain: (Boolean) -> Unit = {},
     val appVolume: Float = 1f,
     val onChangeAppVolume: (Float) -> Unit = {},
     val qualityTier: Int = 0,
@@ -581,8 +581,6 @@ internal fun SettingsSectionRouter(
                 onChangeCrossfadeDuration = params.onChangeCrossfadeDuration,
                 seamlessMode = params.seamlessMode,
                 onChangeSeamlessMode = params.onChangeSeamlessMode,
-                replayGainEnabled = params.replayGainEnabled,
-                onToggleReplayGain = params.onToggleReplayGain,
                 appVolume = params.appVolume,
                 onChangeAppVolume = params.onChangeAppVolume,
                 qualityTier = params.qualityTier,
@@ -777,6 +775,7 @@ internal fun SettingsSectionRouter(
                 nasCacheRebuild = params.nasCacheRebuild,
                 onClearNasCache = params.onClearNasCache,
                 onClearBaiduIndexCache = params.onClearBaiduIndexCache,
+                onClearLoudnessCache = params.onClearLoudnessCache,
             )
                 }
                 SettingsSection.ABOUT -> item {
@@ -913,6 +912,7 @@ internal fun SettingsSectionRouter(
                 nasCacheRebuild = params.nasCacheRebuild,
                 onClearNasCache = params.onClearNasCache,
                 onClearBaiduIndexCache = params.onClearBaiduIndexCache,
+                onClearLoudnessCache = params.onClearLoudnessCache,
             )
                 }
                 SettingsSection.NETWORK -> item {
@@ -1049,6 +1049,7 @@ internal fun SettingsSectionRouter(
                 nasCacheRebuild = params.nasCacheRebuild,
                 onClearNasCache = params.onClearNasCache,
                 onClearBaiduIndexCache = params.onClearBaiduIndexCache,
+                onClearLoudnessCache = params.onClearLoudnessCache,
             )
                 }
                 SettingsSection.LOGS -> item {
@@ -1121,6 +1122,7 @@ internal fun SettingsSectionRouter(
                 nasCacheRebuild = params.nasCacheRebuild,
                 onClearNasCache = params.onClearNasCache,
                 onClearBaiduIndexCache = params.onClearBaiduIndexCache,
+                onClearLoudnessCache = params.onClearLoudnessCache,
             )
                 }
         }
@@ -1192,8 +1194,6 @@ internal fun SettingsPlaybackSection(
     onChangeCrossfadeDuration: (Int) -> Unit = {},
     seamlessMode: com.nasmusic.tv.data.model.SeamlessMode = com.nasmusic.tv.data.model.SeamlessMode.OFF,
     onChangeSeamlessMode: (com.nasmusic.tv.data.model.SeamlessMode) -> Unit = {},
-    replayGainEnabled: Boolean = false,
-    onToggleReplayGain: (Boolean) -> Unit = {},
     appVolume: Float = 1f,
     onChangeAppVolume: (Float) -> Unit = {},
     qualityTier: Int = 0,
@@ -1208,7 +1208,6 @@ internal fun SettingsPlaybackSection(
                     crossfadeEnabled = crossfadeEnabled,
                     crossfadeDurationSec = crossfadeDurationSec,
                     seamlessMode = seamlessMode,
-                    replayGainEnabled = replayGainEnabled,
                     // F2-7：应用内音量
                     appVolume = appVolume,
                     // F2-6：音质档位
@@ -1222,7 +1221,6 @@ internal fun SettingsPlaybackSection(
                     onToggleCrossfade = onToggleCrossfade,
                     onChangeCrossfadeDuration = onChangeCrossfadeDuration,
                     onChangeSeamlessMode = onChangeSeamlessMode,
-                    onToggleReplayGain = onToggleReplayGain,
                     onChangeAppVolume = onChangeAppVolume,
                     onChangeQualityTier = onChangeQualityTier,
                     onClearQualityOverrides = onClearQualityOverrides,
@@ -1873,6 +1871,7 @@ internal fun SettingsScreenDataTail(
     /** v2.39.45：缓存管理页动作（NAS 清除 + 百度索引清除） */
     onClearNasCache: () -> Unit = {},
     onClearBaiduIndexCache: () -> Unit = {},
+    onClearLoudnessCache: () -> Unit = {},
     displaySection: SettingsSection,
     sectionListState: LazyListState,
 ) {
@@ -2008,6 +2007,7 @@ internal fun SettingsScreenDataTail(
                     // v2.39.45：NAS 缓存清除 + 百度索引缓存清除
                     onClearNasCache = onClearNasCache,
                     onClearBaiduIndexCache = onClearBaiduIndexCache,
+                    onClearLoudnessCache = onClearLoudnessCache,
                 )
             )
 

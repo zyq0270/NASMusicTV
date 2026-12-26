@@ -713,6 +713,14 @@
     <!-- v2.39.45：缓存管理页「百度网盘索引」卡的清除按钮 -->
     <string name="settings_baidu_index_clear">清除索引缓存</string>
     <string name="settings_baidu_index_clear_desc">删除本地索引文件，下次搜索时按目录重新扫描</string>
+    <!-- 音量平衡：响度分析缓存（v2.40.7 / Q9；缓存管理页 卡⑥）-->
+    <string name="settings_loudness_cache_group">响度分析缓存</string>
+    <string name="settings_loudness_cache_group_desc">音量平衡实测的曲目响度；上限 5000 首，超出按写入时间淘汰最旧</string>
+    <string name="settings_loudness_cache_info">已测 %1$d 首 · 约 %2$s（上限 5000 首）</string>
+    <string name="settings_loudness_cache_empty">暂无缓存 —— 无标签曲目开播时会自动测量</string>
+    <string name="settings_loudness_cache_clear">清除响度分析缓存</string>
+    <string name="settings_loudness_cache_clear_desc">清后无标签曲目下次开播重新测量（约 30 秒原声后再平衡）</string>
+    <string name="status_loudness_cache_cleared">响度分析缓存已清除</string>
     <string name="settings_netdisk_index_rebuild_desc">重新扫描音乐根目录建立歌曲索引</string>
     <string name="settings_netdisk_hint_dir">请输入网盘目录路径（以 / 开头）</string>
     <string name="netdisk_auth_title">百度网盘授权</string>
@@ -1873,8 +1881,20 @@
     <string name="settings_cache_limit_save_failed">保存失败，请重试</string>
     <string name="settings_search_offline_only">仅搜索本地音乐</string>
     <string name="settings_search_offline_only_desc">跨源搜索只保留本地与已下载音乐；播放、歌词和封面不受影响</string>
-    <string name="settings_replay_gain">响度归一</string>
-    <string name="settings_replay_gain_desc">按歌曲标签中的 ReplayGain 调整音量，减少曲目间响度差异</string>
+    <!-- 音量平衡（v2.40.7）-->
+    <string name="settings_volume_balance">音量平衡</string>
+    <string name="settings_volume_balance_desc">统一曲间响度：声音大的变小、声音小的变大</string>
+    <string name="settings_volume_balance_target">目标响度</string>
+    <string name="settings_volume_balance_target_hint">数值越大越响：-23 最轻，-12 最响</string>
+    <string name="settings_volume_balance_value">%1$d LUFS</string>
+    <!-- v1.15：派生百分比副显示（需求 R1「可用百分比」的 UI 落点；%% = 字面量百分号）-->
+    <string name="settings_volume_balance_value_pct">≈ %1$d%%</string>
+    <string name="volume_balance_preset_format">%1$s %2$d</string>
+    <string name="volume_balance_preset_broadcast">广播</string>
+    <string name="volume_balance_preset_reference">参考</string>
+    <string name="volume_balance_preset_standard">标准</string>
+    <string name="volume_balance_preset_pop">流行</string>
+    <string name="volume_balance_preset_loud">响</string>
     <string name="settings_seamless_mode">无缝播放</string>
     <string name="settings_seamless_mode_desc">关闭时沿用交叉淡入淡出设置；原生 gapless 与交叉淡入淡出互斥</string>
     <string name="settings_seamless_off">关闭</string>

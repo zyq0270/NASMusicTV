@@ -28,10 +28,10 @@ import java.util.concurrent.TimeUnit
 class ReplayGainStateTest {
     private fun fixture(): Pair<ReplayGainController, ExoPlayer> {
         val prefs = Mockito.mock(RoadmapPreferences::class.java)
-        Mockito.`when`(prefs.replayGainEnabledFlow()).thenReturn(MutableStateFlow(false))
         Mockito.`when`(prefs.replayGainMapFlow()).thenReturn(MutableStateFlow(emptyMap()))
+        Mockito.`when`(prefs.volumeBalanceLoudnessFlow()).thenReturn(MutableStateFlow(emptyMap()))
         Mockito.`when`(prefs.seamlessModeFlow()).thenReturn(MutableStateFlow(com.nasmusic.tv.data.model.SeamlessMode.OFF))
-        val controller = ReplayGainController(RuntimeEnvironment.getApplication(), prefs)
+        val controller = ReplayGainController(RuntimeEnvironment.getApplication(), prefs, appPrefs = null)
         return controller to Mockito.mock(ExoPlayer::class.java)
     }
 
@@ -52,20 +52,29 @@ class ReplayGainStateTest {
     @Test fun `per player keys retain independent gains`() {
         val (controller, main) = fixture()
         val secondary = Mockito.mock(ExoPlayer::class.java)
-        val enabled = ReplayGainController::class.java.getDeclaredField("enabled")
+        val enabled = ReplayGainController::class.java.getDeclaredField("balanceEnabled")
         enabled.isAccessible = true
         enabled.setBoolean(controller, true)
+        val target = ReplayGainController::class.java.getDeclaredField("targetLufs")
+        target.isAccessible = true
+        target.setInt(controller, -18)
         val field = ReplayGainController::class.java.getDeclaredField("gains")
         field.isAccessible = true
         @Suppress("UNCHECKED_CAST")
         val gains = field.get(controller) as MutableMap<String, ReplayGainInfo>
         gains["quiet"] = ReplayGainInfo(-6f, ReplayGainSource.TAG_ID3)
         gains["loud"] = ReplayGainInfo(0f, ReplayGainSource.TAG_ID3)
+        val mainTarget = FakeGainTarget()
+        val secondaryTarget = FakeGainTarget()
+        controller.registerProcessor(main, mainTarget)
+        controller.registerProcessor(secondary, secondaryTarget)
         controller.commit("quiet", main, 1f)
         controller.commit("loud", secondary, 1f)
-        val captor = ArgumentCaptor.forClass(Float::class.java)
-        Mockito.verify(main).volume = captor.capture()
-        assertEquals(0.5011872f, captor.value, 0.0001f)
+        // Balance ON: gain moves to the processor; volume only carries appVolume × fade (= 1f).
+        assertEquals(0.5011872f, mainTarget.lastGain, 0.0001f)
+        assertEquals(1f, secondaryTarget.lastGain, 0.0001f)
+        assertTrue(mainTarget.limiterOn)
+        Mockito.verify(main).volume = 1f
         Mockito.verify(secondary).volume = 1f
         controller.release()
     }
@@ -99,4 +108,11 @@ class ReplayGainStateTest {
 
     private fun song(id: String) = Song(id = "local_$id", title = id, path = "/music/$id.mp3", streamUrl = "/music/$id.mp3", isLocalSong = true)
     private fun identity(id: String) = SongSourceIdentity(SongSourceKind.LOCAL, id, canonicalUri = "/music/$id.mp3")
+
+    private class FakeGainTarget : GainTarget {
+        var lastGain: Float = Float.NaN
+        var limiterOn: Boolean = false
+        override fun setTargetGain(linear: Float) { lastGain = linear }
+        override fun setLimiterEnabled(enabled: Boolean) { limiterOn = enabled }
+    }
 }

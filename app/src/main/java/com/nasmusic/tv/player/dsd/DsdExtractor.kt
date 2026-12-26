@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.ParsableByteArray
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
@@ -29,6 +30,7 @@ import java.io.IOException
  * [androidx.media3.extractor.DefaultExtractorsFactory] 之前（其 `sniff` 严格匹配 DSF/DFF 魔数，
  * 不会误伤 MP3/FLAC/WAV）。见 [DsdExtractors.extractorsFactory]。
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 internal class DsdExtractor : Extractor {
 
     private var output: ExtractorOutput? = null

@@ -21,6 +21,14 @@ class PlayerPrefs internal constructor(private val prefs: AppPreferences) {
     val appVolume = prefs.appVolume
     suspend fun setAppVolume(volume: Float) = prefs.setAppVolume(volume)
 
+    // 音量平衡（方案 docs/volume-balance-dev-plan.md §12）
+    val volumeBalanceEnabled = prefs.volumeBalanceEnabled
+    val volumeBalanceTargetLufs = prefs.volumeBalanceTargetLufs
+    val volumeBalanceMaxBoostDb = prefs.volumeBalanceMaxBoostDb
+    suspend fun setVolumeBalanceEnabled(enabled: Boolean) = prefs.setVolumeBalanceEnabled(enabled)
+    suspend fun setVolumeBalanceTargetLufs(lufs: Int) = prefs.setVolumeBalanceTargetLufs(lufs)
+    suspend fun setVolumeBalanceMaxBoostDb(db: Int) = prefs.setVolumeBalanceMaxBoostDb(db)
+
     // F2-6：音质档位（AUTO=0/无损999/高音质320/标准128）
     val qualityTier = prefs.qualityTier
     suspend fun setQualityTier(tier: Int) = prefs.setQualityTier(tier)

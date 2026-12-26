@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,11 +34,13 @@ import com.nasmusic.tv.data.cache.CacheLimits
 import com.nasmusic.tv.data.cache.CacheLimitsSnapshot
 import com.nasmusic.tv.data.cache.CacheSize
 import com.nasmusic.tv.data.model.AppSettings
+import com.nasmusic.tv.data.model.LoudnessCacheStats
 import com.nasmusic.tv.data.model.OfflinePolicy
 import com.nasmusic.tv.ui.theme.FlatShape
 import com.nasmusic.tv.ui.theme.FontSize
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 import com.nasmusic.tv.ui.theme.FlatSpace
 
 /** 缓存分区状态 */
@@ -82,6 +85,8 @@ data class CacheSettingsActions(
     val onClearNasCache: () -> Unit = {},
     /** v2.39.45：百度网盘索引缓存「清除」（删索引文件 + 失效内存缓存） */
     val onClearBaiduIndexCache: () -> Unit = {},
+    /** v2.40.7 / Q9：清除响度分析缓存（卡⑥；只删 L2 实测 map，不动 L1 标签 map） */
+    val onClearLoudnessCache: () -> Unit = {},
 )
 
 /** 数量输入的纯校验：非整数/越界均失败，绝不 clamp 后悄悄保存。 */
@@ -94,7 +99,20 @@ internal fun parseCacheLimitInput(kind: CacheLimitKind, text: String): Result<In
 }
 
 /**
- * 缓存分区（三卡：缓存策略 / 占用与存储 / 缓存清理）。
+ * 响度分析缓存概况（卡⑥；v2.40.7 / Q9）。直采 RoadmapPreferences 的 stats Flow：
+ * ⛔ 不在 SettingsBranch 里 collectAsState（主函数体逼近 64KB 线，§12.7.5 同因），也不为统计加 VM StateFlow。
+ */
+@Composable
+private fun rememberLoudnessCacheStats(): LoudnessCacheStats {
+    val app = LocalContext.current.applicationContext as? com.nasmusic.tv.NasMusicApp
+    val flow = remember(app) {
+        app?.roadmapPreferences?.volumeBalanceLoudnessStatsFlow() ?: flowOf(LoudnessCacheStats())
+    }
+    return flow.collectAsState(initial = LoudnessCacheStats()).value
+}
+
+/**
+ * 缓存分区（六卡：缓存策略 / 占用与存储 / 缓存清理 / NAS 曲库缓存 / 百度网盘索引 / 响度分析缓存）。
  *
  * T8 只把原 CACHE 分支包成两张卡（形态变更）；T8b 在这里补**内容**：占用一览从
  * 「`cacheDir` 一个数字」扩成「剩余空间 + 5 组 + 19 条落盘位置」，清理按钮从 4 个补到 6 个，
@@ -111,6 +129,7 @@ internal fun CacheSettingsSection(
     actions: CacheSettingsActions
 ) {
     val context = LocalContext.current
+    val loudnessStats = rememberLoudnessCacheStats()
     // 占用快照：进分区算一次；任一清理按钮点过（refreshKey++）后重算。
     var snapshot by remember { mutableStateOf<Map<CacheEntry, CacheSize>>(emptyMap()) }
     // 2026-09-26 审查补修（#11 Low）：分区内清理缓存后数字不刷新。加 refreshKey 触发
@@ -328,6 +347,31 @@ internal fun CacheSettingsSection(
                 // 扫描进行中禁用（VM 侧另有幂等守卫；扫描中清索引会被进度回写复活）
                 enabled = !state.baiduIndexScanning,
                 danger = true,
+            )
+        }
+        // 卡⑥ 响度分析缓存（v2.40.7 / Q9：音量平衡的统计与清除统一放本页，不放音量平衡设置区）
+        SettingsGroupCard(
+            title = stringResource(R.string.settings_loudness_cache_group),
+            description = stringResource(R.string.settings_loudness_cache_group_desc),
+        ) {
+            Text(
+                text = if (loudnessStats.count > 0) {
+                    stringResource(R.string.settings_loudness_cache_info, loudnessStats.count, formatBytes(loudnessStats.bytes))
+                } else {
+                    stringResource(R.string.settings_loudness_cache_empty)
+                },
+                color = NasMusicColors.TextSecondary,
+                fontSize = FontSize.small(),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            SettingActionButton(
+                label = stringResource(R.string.settings_loudness_cache_clear),
+                description = stringResource(R.string.settings_loudness_cache_clear_desc),
+                // 🔴 `enabled = false` 只置灰视觉，FocusableSurface 仍可聚焦、遥控器 OK 仍会触发 onClick
+                //     （`SettingActionButton` KDoc 明示「onClick 里必须判一次」）⇒ 必须自判，
+                //     否则空缓存按 OK 会弹「已清除」toast 骗用户。
+                onClick = { if (loudnessStats.count > 0) actions.onClearLoudnessCache() },
+                enabled = loudnessStats.count > 0,
             )
         }
     }

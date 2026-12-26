@@ -33,6 +33,7 @@ import com.nasmusic.tv.data.model.SearchHistoryItem
 import com.nasmusic.tv.data.model.ServerConfig
 import com.nasmusic.tv.data.model.VisualizerTheme
 import com.nasmusic.tv.data.model.VisualQuality
+import com.nasmusic.tv.data.model.VolumeBalance
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.data.model.ThemeMode
 import com.nasmusic.tv.data.model.resolveThemeMode
@@ -271,6 +272,7 @@ class AppPreferences internal constructor(private val context: Context) {
         }
         // F-7：先做天气 Key 明文→加密一次性迁移（幂等），镜像再从加密键读
         scope.launch { migrateWeatherApiKeyIfNeeded() }
+        scope.launch { migrateVolumeBalanceIfNeeded() }
         scope.launch {
             dataStore.data.map { prefs ->
                 val enc = prefs[keyWeatherApiKeyEnc]
@@ -1463,6 +1465,24 @@ class AppPreferences internal constructor(private val context: Context) {
         }
     }
 
+    /**
+     * v2.40.7 一次性迁移（Q1）：旧「响度归一」ON ⇒ 音量平衡 ON + 目标 -18 LUFS（旧 RG 参考口径）。
+     * 旧键在 roadmap DataStore（RoadmapPreferences），新键在本 DataStore ⇒ 跨库读；幂等（migrate 标记同事务写）。
+     */
+    suspend fun migrateVolumeBalanceIfNeeded() {
+        val legacyOn = RoadmapPreferences.getInstance(context).replayGainEnabledFlow().first()
+        dataStore.edit { prefs ->
+            if (prefs[keyVolumeBalanceMigrated] == true) return@edit
+            // 「从未写过」必须用 contains 判 —— 不能用 ?: false 读默认值代替（分不清「写过 false」与「没写过」）
+            if (legacyOn && !prefs.contains(keyVolumeBalanceEnabled)) {
+                prefs[keyVolumeBalanceEnabled] = true
+                prefs[keyVolumeBalanceTargetLufs] = VolumeBalance.RG_REF_LUFS.toInt() // -18
+                prefs[keyVolumeBalanceMaxBoostDb] = VolumeBalance.MAX_BOOST_LIMIT   // 24
+            }
+            prefs[keyVolumeBalanceMigrated] = true
+        }
+    }
+
     // --- 腾讯位置服务 key（IP 定位，§10.409）---
 
     val tencentMapKey: Flow<String> = dataStore.data.map { prefs ->
@@ -1539,6 +1559,34 @@ class AppPreferences internal constructor(private val context: Context) {
 
     suspend fun setAppVolume(volume: Float) {
         dataStore.edit { it[keyAppVolume] = volume.coerceIn(0f, 1f) }
+    }
+
+    // --- 音量平衡（v2.40.7，方案 docs/volume-balance-dev-plan.md §12）---
+    private val keyVolumeBalanceEnabled = booleanPreferencesKey("settings_volume_balance_enabled")
+    private val keyVolumeBalanceTargetLufs = intPreferencesKey("settings_volume_balance_target_lufs")
+    private val keyVolumeBalanceMaxBoostDb = intPreferencesKey("settings_volume_balance_max_boost_db")
+    private val keyVolumeBalanceMigrated = booleanPreferencesKey("settings_volume_balance_migrated")
+
+    val volumeBalanceEnabled: Flow<Boolean> = dataStore.data.map { it[keyVolumeBalanceEnabled] ?: false }
+
+    val volumeBalanceTargetLufs: Flow<Int> = dataStore.data.map {
+        VolumeBalance.clampTarget(it[keyVolumeBalanceTargetLufs] ?: VolumeBalance.TARGET_DEFAULT_LUFS)
+    }
+
+    val volumeBalanceMaxBoostDb: Flow<Int> = dataStore.data.map {
+        (it[keyVolumeBalanceMaxBoostDb] ?: VolumeBalance.MAX_BOOST_LIMIT).coerceIn(0, VolumeBalance.MAX_BOOST_LIMIT)
+    }
+
+    suspend fun setVolumeBalanceEnabled(enabled: Boolean) {
+        dataStore.edit { it[keyVolumeBalanceEnabled] = enabled }
+    }
+
+    suspend fun setVolumeBalanceTargetLufs(lufs: Int) {
+        dataStore.edit { it[keyVolumeBalanceTargetLufs] = VolumeBalance.clampTarget(lufs) }
+    }
+
+    suspend fun setVolumeBalanceMaxBoostDb(db: Int) {
+        dataStore.edit { it[keyVolumeBalanceMaxBoostDb] = db.coerceIn(0, VolumeBalance.MAX_BOOST_LIMIT) }
     }
 
     /** F2-6：音质档位（Meting br 参数；AUTO 时不传由 BandwidthEstimator 决策） */
@@ -2558,7 +2606,11 @@ class AppPreferences internal constructor(private val context: Context) {
         // 新备份导出时保持 null（Gson 默认跳过 null，不会把旧键写出来）。
         val lxHttpEnabled: Boolean? = null,
         // 【HTTP API】默认后端（方案 §9.3 阶段三；旧备份缺字段 ⇒ null ⇒ 不动本机）
-        val httpApiDefaultBackend: String? = null
+        val httpApiDefaultBackend: String? = null,
+        // v2.40.7 音量平衡（可空：旧备份缺字段 ⇒ 导入不动本机）
+        val volumeBalanceEnabled: Boolean? = null,
+        val volumeBalanceTargetLufs: Int? = null,
+        val volumeBalanceMaxBoostDb: Int? = null
     )
 
     /**
@@ -2604,7 +2656,11 @@ class AppPreferences internal constructor(private val context: Context) {
             // F8：HTTP API 源开关（2026-12-09 更名；新键优先、旧键兜底 ⇒ 旧备份也能带出开关状态）
             httpApiEnabled = ds[keyHttpApiEnabled] ?: ds[keyLxHttpEnabled],
             // 【HTTP API】默认后端（方案 §9.3 阶段三）
-            httpApiDefaultBackend = ds[keyHttpApiDefaultBackend]
+            httpApiDefaultBackend = ds[keyHttpApiDefaultBackend],
+            // v2.40.7 音量平衡（导出总写有效值，不写 null）
+            volumeBalanceEnabled = ds[keyVolumeBalanceEnabled] ?: false,
+            volumeBalanceTargetLufs = ds[keyVolumeBalanceTargetLufs] ?: VolumeBalance.TARGET_DEFAULT_LUFS,
+            volumeBalanceMaxBoostDb = ds[keyVolumeBalanceMaxBoostDb] ?: VolumeBalance.MAX_BOOST_LIMIT
         )
     }
 
@@ -2761,6 +2817,10 @@ class AppPreferences internal constructor(private val context: Context) {
             }
             // 【HTTP API】默认后端（方案 §9.3；旧备份缺字段 ⇒ 不动本机；非法值归一到 "gd"）
             data.httpApiDefaultBackend?.let { prefs[keyHttpApiDefaultBackend] = normalizeHttpApiBackend(it) }
+            // v2.40.7 音量平衡：缺字段 = 不动本机；越界值夹回合法域
+            data.volumeBalanceEnabled?.let { prefs[keyVolumeBalanceEnabled] = it }
+            data.volumeBalanceTargetLufs?.let { prefs[keyVolumeBalanceTargetLufs] = VolumeBalance.clampTarget(it) }
+            data.volumeBalanceMaxBoostDb?.let { prefs[keyVolumeBalanceMaxBoostDb] = it.coerceIn(0, VolumeBalance.MAX_BOOST_LIMIT) }
         }
     }
 }

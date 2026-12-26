@@ -18,13 +18,17 @@ import com.nasmusic.tv.backend.playlist.PlaylistPushCheckpoint
 import com.nasmusic.tv.data.cache.CacheLimitKind
 import com.nasmusic.tv.data.cache.CacheLimitsSnapshot
 import com.nasmusic.tv.data.model.DuplicateResolution
+import com.nasmusic.tv.data.model.LoudnessCacheStats
+import com.nasmusic.tv.data.model.LoudnessEntry
 import com.nasmusic.tv.data.model.MetadataOverride
 import com.nasmusic.tv.data.model.OfflinePolicy
 import com.nasmusic.tv.data.model.ReplayGainInfo
 import com.nasmusic.tv.data.model.SeamlessMode
 import com.nasmusic.tv.data.model.YearlyStats
 import com.nasmusic.tv.util.AppLog
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.io.File
 
@@ -34,15 +38,11 @@ private val Context.roadmapDataStore by preferencesDataStore(
 )
 
 class RoadmapPreferences internal constructor(private val context: Context) {
-    private val dataStore: DataStore<Preferences> by lazy { context.roadmapDataStore }
+    internal val dataStore: DataStore<Preferences> by lazy { context.roadmapDataStore }
     private val gson = Gson()
 
     fun replayGainEnabledFlow(): Flow<Boolean> =
         dataStore.data.map { it[KEY_REPLAY_GAIN_ENABLED] ?: false }
-
-    suspend fun setReplayGainEnabled(value: Boolean) {
-        dataStore.edit { it[KEY_REPLAY_GAIN_ENABLED] = value }
-    }
 
     fun replayGainMapFlow(): Flow<Map<String, ReplayGainInfo>> =
         dataStore.data.map { prefs ->
@@ -56,6 +56,44 @@ class RoadmapPreferences internal constructor(private val context: Context) {
             current[key] = info
             prefs[KEY_REPLAY_GAIN_MAP] = gson.toJson(current)
         }
+    }
+
+    /** 音量平衡响度缓存（L2 实测）。同 roadmap_replay_gain_map 的 JSON map 模式。 */
+    fun volumeBalanceLoudnessFlow(): Flow<Map<String, LoudnessEntry>> =
+        dataStore.data
+            .map { prefs -> parseMap(prefs[KEY_VOLUME_BALANCE_LOUDNESS], LoudnessEntry::class.java) }
+            .flowOn(Dispatchers.IO)   // 5000 条 ≈0.4 MB JSON：解析不上主线程（§4.2）
+
+    suspend fun putLoudness(key: String, entry: LoudnessEntry) {
+        dataStore.edit { prefs ->
+            val current = parseMapStrict<LoudnessEntry>(prefs[KEY_VOLUME_BALANCE_LOUDNESS], LoudnessEntry::class.java)
+                .toMutableMap()
+            current[key] = entry
+            // FIFO：超限删 addedAt 最小（最旧）的条目；重播/命中不刷新顺序（不是 LRU）
+            while (current.size > LOUDNESS_CACHE_MAX) {
+                val oldest = current.entries.minByOrNull { it.value.addedAt }?.key ?: break
+                current.remove(oldest)
+            }
+            prefs[KEY_VOLUME_BALANCE_LOUDNESS] = gson.toJson(current)
+        }
+    }
+
+    /** 卡⑥ 概况：count = 条目数；bytes = 该键 JSON 的 UTF-8 字节数（只作「约」显示，不是独立文件占用）。 */
+    fun volumeBalanceLoudnessStatsFlow(): Flow<LoudnessCacheStats> =
+        dataStore.data
+            .map { prefs ->
+                val json = prefs[KEY_VOLUME_BALANCE_LOUDNESS]
+                if (json.isNullOrBlank()) LoudnessCacheStats()
+                else LoudnessCacheStats(
+                    count = parseMap(json, LoudnessEntry::class.java).size,
+                    bytes = json.toByteArray(Charsets.UTF_8).size.toLong(),
+                )
+            }
+            .flowOn(Dispatchers.IO)   // 5000 条 JSON 解析不上主线程（同 volumeBalanceLoudnessFlow）
+
+    /** 「清除响度分析缓存」（缓存管理页 卡⑥）：只删 L2 实测 map 键；L1 标签 map（roadmap_replay_gain_map）不动。 */
+    suspend fun clearVolumeBalanceLoudness() {
+        dataStore.edit { it.remove(KEY_VOLUME_BALANCE_LOUDNESS) }
     }
 
     fun seamlessModeFlow(): Flow<SeamlessMode> = dataStore.data.map { prefs ->
@@ -251,6 +289,10 @@ class RoadmapPreferences internal constructor(private val context: Context) {
         private const val TAG = "RoadmapPreferences"
         private val KEY_REPLAY_GAIN_ENABLED = booleanPreferencesKey("roadmap_replay_gain_enabled")
         private val KEY_REPLAY_GAIN_MAP = stringPreferencesKey("roadmap_replay_gain_map")
+        /** 音量平衡响度缓存（L2 实测；JSON map，上限见 [LOUDNESS_CACHE_MAX]）。 */
+        private val KEY_VOLUME_BALANCE_LOUDNESS = stringPreferencesKey("roadmap_volume_balance_loudness_map")
+        /** 响度缓存上限（首）；超出按 addedAt 最旧 FIFO 淘汰。 */
+        const val LOUDNESS_CACHE_MAX = 5000
         private val KEY_SEAMLESS_MODE = stringPreferencesKey("roadmap_seamless_mode")
         private val KEY_CACHE_LYRICS = intPreferencesKey("roadmap_cache_lyrics")
         private val KEY_CACHE_COVERS = intPreferencesKey("roadmap_cache_covers")
