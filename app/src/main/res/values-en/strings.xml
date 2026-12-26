@@ -133,7 +133,7 @@
     <string name="song_info_playback_label">Playback</string>
     <string name="song_info_playback_supported">Supported</string>
     <string name="song_info_playback_unsupported">Not supported</string>
-    <string name="song_info_playback_unknown">Server-dependent</string>
+    <string name="song_info_playback_unknown">Unknown</string>
     <string name="song_info_network_source_label">Song Source</string>
 
     <!-- Settings Screen -->

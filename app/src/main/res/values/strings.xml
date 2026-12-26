@@ -137,7 +137,7 @@
     <string name="song_info_playback_label">播放</string>
     <string name="song_info_playback_supported">支持</string>
     <string name="song_info_playback_unsupported">不支持</string>
-    <string name="song_info_playback_unknown">由服务端决定</string>
+    <string name="song_info_playback_unknown">未知</string>
     <string name="song_info_network_source_label">歌曲来源</string>
 
     <!-- Settings Screen -->

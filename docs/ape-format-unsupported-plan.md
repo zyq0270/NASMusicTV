@@ -55,6 +55,29 @@
   main `217d368`（DSD 解码/头探测 5 个文件 + docs/e52 性能方案 + 工作记录）、
   main `44df174`（23 个未跟踪条目）；私有分支 `fb305c5`；`git status` 已 0 项、parity 仍 0 差异
 
+### v2.40.7 代码审阅（2026-12-26，所有者要求「审阅一遍最后一个版本号的代码」）
+
+已修 2 项：
+- H1（回归）：`onPlayerError` 格式兜底原仅看 `isUnrecognizedFormat()`，会把「网络直链过期后服务端
+  返回 HTTP 200 错误页」误判成格式不支持并跳歌，截断 `requestStreamUrlResolution` 自愈链。
+  已加条件「后缀确实为 UNSUPPORTED」才报格式（PlayerManager.kt:836-845）。
+- M1（语义）：`song_info_playback_unknown` 原为「由服务端决定」，本地/网盘无后缀文件也显示它，
+  语义错；改为「未知 / Unknown」。
+
+未改、留待裁决：
+- M2：`playableStartOrNull` 只向后找不回绕（顺序/循环模式下点队列靠后的 APE 且其后全不支持时，
+  会提示不支持并中止，而队列前面有能播的）。
+- M3：媒体库/车机通道（PlaybackService.onSetMediaItems、MediaSession）与
+  `ShortTrackReplacementCoordinator` 直调 `playerManager.playQueue` 绕过 VM 拦截，只靠兑底。
+- L1：`formatNoticeShown` 只提示一次（与 FLAC 同口径）。
+- L2：`content://` 本地 URI 无后缀 ⇒ UNKNOWN 放行，漏网靠兑底。
+- L3：`playSong` 拦截不取消在途 resolveJob（语义为「不动当前播放」）。
+- L4：VM 层拦截/重定位无单测（纯 JVM 能力表已覆盖 9 组）。
+
+DSD（217d368）审阅结论：DFF 时长 `aligned / ch * 8L` 修正正确（原漏 ×8）、`MAX_PCM_RATE` 48k
+与 decimation 方向正确、seek 映射先整秒后余微秒避免溢出（1.5e8 字节 ×8×1e6 ≈ 1.2e15 仍在 Long 内），
+未见明显缺陷；有 `DsdCodecTest` 新增 40 行覆盖。
+
 ### 未解决项与下一步
 
 - 号段裁决（所有者 2026-12-26）：「`docs/volume-balance-dev-plan.md` 还用 2.40.7 / 247」——

@@ -833,8 +833,16 @@ class PlayerManager(private val applicationContext: Context) {
             // 2026-12-26：容器/格式本机解不了（APE / WMA / AIFF…）——点播前拦截漏网时的兜底。
             // 不再给用户「播放失败: None of the available extractors ...」这种源码级英文，
             // 换成「X 格式不支持播放，已跳过」，并直接跳下一首（重解析对格式问题只会再失败一次）。
-            if (error.isUnrecognizedFormat()) {
-                val label = currentSong?.let { AudioPlaybackSupport.of(it).formatLabel }.orEmpty()
+            // 2026-12-26 审阅修正：只在**后缀确实判为不支持**时才报「格式不支持」。
+            // ⛔ 不能只看 isUnrecognizedFormat()：网络直链过期时服务端可能返回 HTTP 200 的
+            //    错误页（HTML/JSON），Media3 的所有解封装器 sniff 失败同样会抛
+            //    UnrecognizedInputFormatException —— 那属于「链接过期」，必须留给下面
+            //    requestStreamUrlResolution 的重解析链自愈；否则可自愈的过期链接会被
+            //    误报成「MP3 格式不支持」并直接跳歌（回归）。
+            if (currentSong != null && error.isUnrecognizedFormat() &&
+                AudioPlaybackSupport.isUnsupported(currentSong)
+            ) {
+                val label = AudioPlaybackSupport.of(currentSong).formatLabel
                 val text = if (label.isBlank()) {
                     applicationContext.getString(R.string.player_error_format_unsupported_generic)
                 } else {
@@ -842,7 +850,7 @@ class PlayerManager(private val applicationContext: Context) {
                 }
                 AppLog.e(
                     "PlayerManager",
-                    "onPlayerError: unsupported format '${currentSong?.title ?: "?"}' label=$label"
+                    "onPlayerError: unsupported format '${currentSong.title}' label=$label"
                 )
                 _playerError.value = text
                 // ⛔ 与 FLAC 同一口径：`playerError` 这个 StateFlow 全仓无 UI 消费 ⇒ 必须走 Toast；
