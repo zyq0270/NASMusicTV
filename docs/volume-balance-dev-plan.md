@@ -578,7 +578,7 @@ pct = (lufs + 24) / 15 × 100          // 仅派生显示/旧口径换算：-18 
 - [x] 新增单测全绿；既有门禁全绿；lint 0 error；全量单测通过——全量 `testDebugUnitTest` 518 类 4306 例 0 失败 0 错误（1 跳过），`assembleDebug` 成功，`lintDebug` 0 error（378 warning）；顺带补 `player/dsd/DsdExtractor.kt` / `DsdExtractors.kt` 的 `@OptIn(UnstableApi::class)` 注解使 lint 归零
 - [ ] 手机验证完成；电视由所有者本人验收通过——**待所有者**
 - [x] 版本号已提升：`app/build.gradle.kts` `versionCode 246 → 247`、`versionName "2.40.6" → "2.40.7"` + 注释一行；`CHANGELOG.md` 新增 `[v2.40.7]` 节；`docs/technical-overview.md` §10.490 记版本号变更
-- [ ] `CHANGELOG.md`、`docs/technical-overview.md` §10.490、本文状态更新；`python scripts/check_doc_parity.py` 0 差异——**收尾同步后复核**
+- [x] `CHANGELOG.md`、`docs/technical-overview.md` §10.490、本文状态更新；`python scripts/check_doc_parity.py` 0 差异（main `2af8fe6` → 私有分支 `5757dd7`；parity 退出码 0，白名单外零差异）
 
 ---
 
