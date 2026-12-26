@@ -46,7 +46,14 @@ object DsdCodec {
 
     const val SMOOTH_TAPS = 8
     const val MIN_DECIMATION = 64
-    const val MAX_PCM_RATE = 192_000
+    /**
+     * 输出 PCM 采样率上限 = 48 kHz：所有 Android AudioTrack（含 API 22 老电视）都原生支持
+     * 44.1k / 48k，高倍率 DSD（DSD128/256/512…）随之加大 decimation 精确降回 44.1k（44.1k
+     * 基准系）或 48k（48k 基准系）。DSD 音乐内容带宽 < 20 kHz（量化噪声被整形到超声频段），
+     * 更高的 PCM 输出率只保留噪声不增加信息；而老电视对 > 48 kHz PCM16 的 AudioTrack/SRC
+     * 支持未验证（AGENTS.md 老设备兼容基线，所有者 2026-11-16 裁决），故不取 88.2k/176.4k。
+     */
+    const val MAX_PCM_RATE = 48_000
     /** DFF 逐字节交错时每次读取的「每声道字节数」（须能被 decimation/8 整除）。 */
     const val DFF_UNIT_BYTES = 4096
 
@@ -78,6 +85,10 @@ object DsdCodec {
 
         /** 一个「块组」字节数 = 声道数 × 每声道块字节数。 */
         val blockGroupBytes: Int = channelCount * blockUnitBytes
+
+        /** 数据区字节偏移（自 [dataStartOffset] 起）→ 时间戳 µs（DSD 恒定码率线性映射）。 */
+        fun dsdBytesToUs(dataBytes: Long): Long =
+            dataBytes * 8_000_000L / (channelCount.toLong() * sampleRateHz)
     }
 
     /** 嗅探：前 16 字节是否 DSF / DFF。 */
@@ -103,6 +114,29 @@ object DsdCodec {
         }
     }
 
+    // ── Seek 映射（纯函数：DSD 恒定码率，字节 ↔ 时间线性互换；DsdExtractor 与单测共用）──
+
+    /**
+     * 目标播放时间 → 数据区字节偏移，向下对齐到块组边界。
+     *
+     * 块组对齐保证 seek 后从块组起点重建解码器状态时，DSF block-planar 与 DFF 逐字节
+     * 交错的 L/R 相位都正确（解码器按字节喂入、状态跨块组连续）。超界钳到 [dataByteLength]。
+     */
+    internal fun dataBytesForPositionUs(info: TrackInfo, timeUs: Long): Long {
+        val clamped = timeUs.coerceIn(0L, info.durationUs)
+        // 先整秒后余微秒：整段相乘（小时级 timeUs × MHz 级采样率）会溢出 Long
+        val bytesPerSec = info.sampleRateHz.toLong() * info.channelCount / 8
+        val wholeSecs = clamped / 1_000_000
+        val remUs = clamped % 1_000_000
+        val raw = wholeSecs * bytesPerSec + remUs * bytesPerSec / 1_000_000
+        val aligned = raw - raw % info.blockGroupBytes
+        return aligned.coerceAtMost(info.dataByteLength)
+    }
+
+    /** 数据区字节偏移 → 播放时间（[dataBytesForPositionUs] 对齐结果的精确逆映射）。 */
+    internal fun positionUsForDataBytes(info: TrackInfo, dataBytes: Long): Long =
+        dataBytes * 8L * 1_000_000L / (info.sampleRateHz.toLong() * info.channelCount)
+
     // ── DSF（小端，block-planar）──
 
     private fun parseDsf(h: ByteArray): TrackInfo {
@@ -119,6 +153,8 @@ object DsdCodec {
         val dataChunkSize = le64(h, 84) // 含 'data' + size 共 12 字节头
         if (channels !in 1..2) throw IOException("DSF unsupported channels=$channels")
         if (sampleRate <= 0) throw IOException("DSF invalid sampleRate=$sampleRate")
+        // DSF 规范的 bitsPerSample 字段实为位序标志：1 = LSB-first，8 = MSB-first
+        // （FFmpeg dsfdec 同口径），物理数据每字节恒含 8 个 1-bit DSD 采样，仅解码位序不同。
         if (bits != 1 && bits != 8) throw IOException("DSF unsupported bitsPerSample=$bits (expected 1 or 8)")
         if (blockSize <= 0 || blockSize > (1 shl 20)) throw IOException("DSF invalid blockSize=$blockSize")
         if (dataChunkSize <= 12L) throw IOException("DSF empty data chunk")
@@ -203,7 +239,8 @@ object DsdCodec {
         if (dataStart < 0 || dataLength <= 0L) throw IOException("DFF missing 'DSD ' data chunk")
 
         val aligned = dataLength / ch * ch
-        val dsdSamples = aligned / ch
+        // 每声道 DSD 采样数 = 每声道字节数 × 8（1-bit）；此前漏乘 8 ⇒ DFF 时长只有真实值的 1/8
+        val dsdSamples = aligned / ch * 8L
         val durationUs = dsdSamples * 1_000_000L / sampleRate
         return TrackInfo(
             container = "DFF",

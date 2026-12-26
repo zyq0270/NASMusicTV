@@ -152,6 +152,46 @@ class DsdCodecTest {
     }
 
     @Test
+    fun parseDffDurationAccountsForEightBitsPerByte() {
+        // 回归：修复前 dsdSamples = 字节数/声道数（漏乘 8）⇒ DFF 时长只有真实值的 1/8。
+        // 8192 B ÷ 2 ch × 8 bit = 32768 采样/声道 ⇒ 32768/2822400 s = 11.6 ms（取整 11609 µs）
+        val t = DsdCodec.parseHeader(dff())
+        assertEquals(32768L, t.dsdSamplesPerChannel)
+        assertEquals(11609L, t.durationUs)
+    }
+
+    @Test
+    fun highRateDsdDecimatesToAtMost48kHz() {
+        // DSD128：5.6448 MHz / 128 = 44.1 kHz（修复前 MAX_PCM_RATE=192k 时 decimation 只会是 64 ⇒ 88.2 kHz）
+        val t128 = DsdCodec.parseHeader(dsf(sampleRate = 5_644_800))
+        assertEquals(128, t128.decimation)
+        assertEquals(44_100, t128.pcmSampleRate)
+
+        // DSD256：11.2896 MHz / 256 = 44.1 kHz
+        val t256 = DsdCodec.parseHeader(dsf(sampleRate = 11_289_600))
+        assertEquals(256, t256.decimation)
+        assertEquals(44_100, t256.pcmSampleRate)
+    }
+
+    @Test
+    fun seekMappingRoundTripIsMonotonicAndBlockAligned() {
+        val t = DsdCodec.parseHeader(dsf(sampleCount = 282_240_000L)) // 100 s
+        var prevUs = -1L
+        // 0s / 1ms / 0.5s / 1s / 30.123456s / 99.999999s / 超界值
+        for (us in longArrayOf(0L, 1_000L, 500_000L, 1_000_000L, 30_123_456L, 99_999_999L, Long.MAX_VALUE / 2)) {
+            val bytes = DsdCodec.dataBytesForPositionUs(t, us)
+            assertEquals("结果须对齐到块组边界", 0L, bytes % t.blockGroupBytes)
+            val back = DsdCodec.positionUsForDataBytes(t, bytes)
+            assertTrue("逆映射不得超过原时间", back <= us.coerceAtMost(t.durationUs))
+            assertTrue("映射须单调不减", back >= prevUs)
+            prevUs = back
+        }
+        // 超界钳到文件末尾；负值钳到 0
+        assertEquals(t.dataByteLength, DsdCodec.dataBytesForPositionUs(t, Long.MAX_VALUE / 2))
+        assertEquals(0L, DsdCodec.dataBytesForPositionUs(t, -5L))
+    }
+
+    @Test
     fun decoderAllOnesYieldsNearFullScalePositive() {
         val dec = DsdCodec.ChannelDecoder(64)
         val out = ByteArray(64)

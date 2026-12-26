@@ -47,14 +47,16 @@
 - [x] 接线点播前拦截（PlayerViewModel 单曲/队列起点 + 交叉淡入副播放器跳过 + onPlayerError 兜底）
 - [x] UI 角标（UnifiedSongRow）+ 信息面板「播放」行 + 兜底文案
 - [x] 单测（AudioPlaybackSupportTest）+ 全量单测 4217 例通过 + compileDebugKotlin 通过
-- [ ] release 构建（后台执行中）
-- [ ] 升版本号（已改 2.40.7 / 247，待确认与 volume-balance 计划的号段冲突）+ CHANGELOG + 本地提交 + 私有分支同步
+- [x] release 构建：`app/build/outputs/apk/release/NASMusicTV-release-v2-40-7.apk`（60.7 MB，2026-12-26 16:38），
+  dex 校验 classes5/6 命中 `AudioPlaybackSupport`（release 未开混淆）
+- [x] 升版本号 2.40.7 / 247、CHANGELOG 新增 `[v2.40.7]`、main 本地提交 e7b0e46、私有分支 e1c8a7e（均为本地，未推送）；
+  `check_doc_parity.py --check` 0 差异、`sync_private_overlay.py --check` 漂移 0
 
 ### 未解决项与下一步
 
-- 版本号号段冲突：`docs/volume-balance-dev-plan.md` 阶段 5 预留 `2.40.7 / 247`
-  （该文档自述「最终号由所有者确认」）。本轮先按连续 patch 占用 2.40.7，交付时提示所有者把
-  该计划顺延为 2.40.8 / 248。
+- 版本号号段冲突（未解决，需所有者裁决）：`docs/volume-balance-dev-plan.md` 阶段 5 预留 `2.40.7 / 247`
+  （该文档自述「最终号由所有者确认」）。本轮已按连续 patch 占用 2.40.7 / 247，
+  该计划后续实施需顺延为 2.40.8 / 248。
 - 魔数确认（r5 的「读 `MAC ` 头」）本轮未做：后缀可信度已足够，读文件头对网盘 / 流式 URL
   需要额外 Range 请求；已在 `AudioPlaybackSupport` KDoc 里注明该取舍。
 - 工作区另有不属于本批次的未提交改动（DsdCodec/DsdExtractor/AudioHeaderProbe 与其单测、
@@ -77,6 +79,10 @@
 - 全量 `testDebugUnitTest + assembleRelease` 一命令串联时沙箱 pong timeout（构建被中断，
   release 未产出）；改为后台跑 assembleRelease + 轮询日志。
 - 单测证据：`app/build/test-results/testDebugUnitTest/` 共 511 个 XML、4217 例、0 失败。
+- release 证据：`NASMusicTV-release-v2-40-7.apk` 60,740,735 字节；`unzip -p ... classes5.dex | grep -a` 命中 3 次、
+  classes6.dex 命中 10 次（`isMinifyEnabled = false`，类名未混淆）。
+- 提交证据：main `e7b0e46`、feat/e51-private `e1c8a7e`；worktree 同步只 add 本批文件，
+  未触碰该 worktree 里 E52 的 5 个未提交改动。
 
 ## 中间产物与文档
 

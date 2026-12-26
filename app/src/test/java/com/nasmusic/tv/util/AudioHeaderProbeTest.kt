@@ -115,7 +115,7 @@ class AudioHeaderProbeTest {
         assertEquals("WAV", p.container)
         assertEquals(44_100, p.sampleRate)
         assertEquals(2, p.channels)
-        assertEquals(176, p.bitrateKbps)
+        assertEquals(1_411, p.bitrateKbps) // byteRate 176,400 B/s × 8 = 1,411 kbps（修复前误显示 176）
         assertEquals(100_000L, p.durationMs)
     }
 

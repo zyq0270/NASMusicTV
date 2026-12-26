@@ -171,7 +171,8 @@ object AudioHeaderProbe {
                     2, 17 -> "ADPCM"
                     else -> "PCM"
                 }
-                val bitrate = if (byteRate > 0) (byteRate / 1000).toInt()
+                // byteRate 为字节/秒 ⇒ kbps = ×8/1000（此前少乘 8，WAV 码率显示只有真实值的 1/8）
+                val bitrate = if (byteRate > 0) (byteRate.toLong() * 8L / 1000L).toInt()
                     else ((sampleRate.toLong() * channels * bits + 500L) / 1000L).toInt()
                 val durationMs = if (totalSize > 0L && byteRate > 0) (totalSize * 1000L) / byteRate else 0L
                 return Parsed(

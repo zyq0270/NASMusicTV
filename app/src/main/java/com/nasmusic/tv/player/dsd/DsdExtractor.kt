@@ -9,6 +9,7 @@ import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.PositionHolder
 import androidx.media3.extractor.SeekMap
+import androidx.media3.extractor.SeekPoint
 import androidx.media3.extractor.TrackOutput
 import com.nasmusic.tv.util.AppLog
 import java.io.IOException
@@ -41,9 +42,8 @@ internal class DsdExtractor : Extractor {
     private var pcmBuf = ByteArray(0)
     private val pcmHolder = ParsableByteArray()
 
-    private var timeUs = 0L
-    private var consumedDsdBytes = 0L
-    private var initialized = false
+    /** 解码器状态连续的下一数据区偏移；与流位置不符 ⇒ 发生 seek 跳变，需重置解码器。 */
+    private var expectedDataPos = 0L
 
     override fun sniff(input: ExtractorInput): Boolean = try {
         val head = ByteArray(SNIFF_BYTES)
@@ -58,7 +58,7 @@ internal class DsdExtractor : Extractor {
     }
 
     override fun read(input: ExtractorInput, seekPosition: PositionHolder): Int {
-        if (!initialized) {
+        if (info == null) {
             val header = readHeader(input)
             val parsed = try {
                 DsdCodec.parseHeader(header)
@@ -67,37 +67,41 @@ internal class DsdExtractor : Extractor {
                 throw e
             }
             info = parsed
-            // peekFully 不推进 input.position；跳过容器头直达 DSD 数据区。
+            // peekFully 不推进 input.position；首播跳过容器头直达 DSD 数据区。
             val skip = parsed.dataStartOffset - input.position
             if (skip > 0) input.skipFully(skip.toInt())
-            else if (skip < 0) throw IOException("DSD dataStartOffset before current position")
 
             setupTrack(parsed)
-            initialized = true
         }
 
         val active = info ?: return Extractor.RESULT_END_OF_INPUT
-        val remaining = active.dataByteLength - consumedDsdBytes
+        // 字节/时间基线一律取自流位置：首播 input.position == dataStartOffset ⇒ dataPos 从 0
+        // 递增；seek 后 Media3 从 ByteSeekMap 给出的块组对齐位置重开流 ⇒ dataPos 即新偏移。
+        // 自同步设计不依赖 Extractor.seek 的调用时序与参数语义，也消除按块累计的舍入漂移。
+        val dataPos = input.position - active.dataStartOffset
+        if (dataPos < 0L) throw IOException("DSD stream position before data chunk: ${input.position}")
+        val remaining = active.dataByteLength - dataPos
         if (remaining <= 0L) return Extractor.RESULT_END_OF_INPUT
         val toRead = minOf(active.blockGroupBytes.toLong(), remaining).toInt()
+        // 位置跳变（seek 重开流）⇒ 1-bit 解码状态失效，从块组起点重建（滑动窗口清零）。
+        if (dataPos != expectedDataPos) for (d in decoders) d.reset()
+        expectedDataPos = dataPos + toRead
+
         if (dsdChunk.size < toRead) dsdChunk = ByteArray(active.blockGroupBytes)
         val got = input.readFully(dsdChunk, 0, toRead, true)
         if (!got) return Extractor.RESULT_END_OF_INPUT
-        consumedDsdBytes += toRead
 
         val pcmLen = decodeBlockGroup(dsdChunk, toRead, active)
         if (pcmLen > 0) {
             pcmHolder.reset(pcmBuf, pcmLen)
             trackOutput?.sampleData(pcmHolder, pcmLen)
             trackOutput?.sampleMetadata(
-                timeUs,
+                DsdCodec.positionUsForDataBytes(active, dataPos),
                 C.BUFFER_FLAG_KEY_FRAME,
                 pcmLen,
                 0,
                 null,
             )
-            val pcmFrames = (pcmLen / 2 / active.channelCount).toLong()
-            timeUs += pcmFrames * 1_000_000L / active.pcmSampleRate
         }
         return Extractor.RESULT_CONTINUE
     }
@@ -123,7 +127,7 @@ internal class DsdExtractor : Extractor {
         val track = out.track(TRACK_ID, C.TRACK_TYPE_AUDIO)
         trackOutput = track
         track.format(format)
-        out.seekMap(SeekMap.Unseekable(t.durationUs))
+        out.seekMap(ByteSeekMap(t))
         out.endTracks()
 
         decoders = Array(t.channelCount) { DsdCodec.ChannelDecoder(t.decimation) }
@@ -131,8 +135,6 @@ internal class DsdExtractor : Extractor {
         val maxFramesPerChannel = t.blockUnitBytes * 8 / t.decimation + 2
         pcmBuf = ByteArray(maxFramesPerChannel * t.channelCount * 2)
         if (dsdChunk.size < t.blockGroupBytes) dsdChunk = ByteArray(t.blockGroupBytes)
-        timeUs = 0L
-        consumedDsdBytes = 0L
         AppLog.i(
             TAG,
             "DSD 解封装就绪: ${t.container} src=${t.sampleRateHz}Hz ch=${t.channelCount} " +
@@ -165,15 +167,31 @@ internal class DsdExtractor : Extractor {
      *（已 javap 核实 `BundledExtractorsAdapter.seek` 直接透传 `(positionUs, seekPosition)`，
      * ⛔ 不是旧版的 `(long, PositionHolder)`）。
      *
-     * 本 extractor 声明 `SeekMap.Unseekable` ⇒ 正常播放不会收到非零 seek。此处只重置解码状态，
-     * 令下一次 `read()` 重新解析容器头；读取位置由 Media3 的 `ExtractorInput` 自身管理。
+     * seek 后 Media3 从 [ByteSeekMap] 给出的块组对齐字节位置重开 DataSource；`read()` 依
+     * `input.position` 自同步基线并检测位置跳变重建解码状态，此处按契约丢弃跨位置失效的
+     * 1-bit 解码状态（读侧检测可兜底任何调用时序）。
      */
     override fun seek(positionUs: Long, seekPosition: Long) {
-        timeUs = 0L
-        consumedDsdBytes = 0L
         for (d in decoders) d.reset()
-        initialized = false
-        info = null
+    }
+
+    /**
+     * 可 seek 的 [SeekMap]：DSD 为恒定码率（每声道 1 bit/采样），数据区字节 ↔ 时间线性映射。
+     * SeekPoint.position 已向下对齐到块组边界（[DsdCodec.dataBytesForPositionUs]），保证
+     * DSF block-planar 的 L/R 相位在 seek 重建后仍正确；seek 粒度 = 一个块组（DSD64 立体声
+     * 2×4096 B ≈ 11.6 ms），对用户拖动足够平滑。
+     */
+    private class ByteSeekMap(private val t: DsdCodec.TrackInfo) : SeekMap {
+        override fun isSeekable(): Boolean = t.durationUs > 0L && t.dataByteLength > 0L
+
+        override fun getDurationUs(): Long = t.durationUs
+
+        override fun getSeekPoints(timeUs: Long): SeekMap.SeekPoints {
+            val dataPos = DsdCodec.dataBytesForPositionUs(t, timeUs)
+            return SeekMap.SeekPoints(
+                SeekPoint(DsdCodec.positionUsForDataBytes(t, dataPos), t.dataStartOffset + dataPos),
+            )
+        }
     }
 
     override fun release() {
@@ -183,13 +201,18 @@ internal class DsdExtractor : Extractor {
         decoders = emptyArray()
         dsdChunk = ByteArray(0)
         pcmBuf = ByteArray(0)
+        expectedDataPos = 0L
     }
 
     companion object {
         private const val TAG = "DsdExtractor"
         private const val TRACK_ID = 0
         private const val SNIFF_BYTES = 16
-        /** 容器头预读上限：覆盖 DSF 92 字节与带 ID3/ABSS 的常规 DFF 头（< 512）。 */
-        private const val HEADER_PEEK = 512
+        /**
+         * 容器头预读上限：覆盖 DSF 92 字节与带 ID3/ABSS 等前置 chunk 的 DFF 头。旧值 512 会被
+         * 2 KB+ 的 ID3 专辑标签顶爆（`DSD ` chunk 落在窗口外 ⇒ 整轨解析失败）；4 KB 覆盖
+         * 绝大多数真实文件，更大头的 DFF 仍在 parseHeader 处明确报错（属边角）。
+         */
+        private const val HEADER_PEEK = 4096
     }
 }
