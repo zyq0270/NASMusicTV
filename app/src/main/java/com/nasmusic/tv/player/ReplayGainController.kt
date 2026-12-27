@@ -81,7 +81,7 @@ class ReplayGainController private constructor(
     /** player → processor handle (main player and each crossfade player instance). Guarded by [lock]. */
     private val processors = WeakHashMap<ExoPlayer, GainTarget>()
 
-    /** LRU 64: key → local readable source. Access-order map: both read and write need [lock]. */
+    /** LRU 64: key → 可读源（本地路径 / file:// / content:// / http(s) 流）。Access-order map: both read and write need [lock]. */
     private val localSources = object : LinkedHashMap<String, String>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 64
     }
@@ -91,6 +91,9 @@ class ReplayGainController private constructor(
 
     /** Transient failure counters. Guarded by [lock]. */
     private val transientFailures = mutableMapOf<String, Int>()
+
+    /** key → uptimeMillis of last transient failure (retry cooldown). Guarded by [lock]. */
+    private val transientFailureAt = mutableMapOf<String, Long>()
 
     /** Per-song L1 decision log dedupe (probe). Guarded by [lock]. */
     private val decisionLogged = mutableSetOf<String>()
@@ -131,6 +134,7 @@ class ReplayGainController private constructor(
                             // Only clear transient failure counters on real content change (never on
                             // identical re-emissions), otherwise "3 transient fails → FAILED" never fires.
                             transientFailures.clear()
+                            transientFailureAt.clear()
                             decisionLogged.clear()
                             loudness.clear()
                             loudness.putAll(persisted)
@@ -187,9 +191,20 @@ class ReplayGainController private constructor(
 
     /** Read-ahead only: never commits a current-song key or writes any player volume. */
     fun prepareFor(song: Song, source: SongSourceIdentity?) {
-        val bound = SongKeys.bindSource(song, source) ?: return
-        val headerSource = headerSource ?: return
-        val key = runCatching { SongKeys.stableKey(song, bound) }.getOrNull() ?: return
+        val bound = SongKeys.bindSource(song, source)
+        if (bound == null) {
+            AppLog.d(TAG, "prepareFor: bindSource failed for ${song.title}")
+            return
+        }
+        val headerSource = headerSource
+        if (headerSource == null) {
+            AppLog.d(TAG, "prepareFor: headerSource not bound for ${song.title}")
+            return
+        }
+        val key = runCatching { SongKeys.stableKey(song, bound) }.getOrNull() ?: run {
+            AppLog.d(TAG, "prepareFor: stableKey failed for ${song.title}")
+            return
+        }
         rememberLocalSource(key, song)
         synchronized(lock) { if (gains.containsKey(key) || !reading.add(key)) return }
         scope.launch {
@@ -269,6 +284,7 @@ class ReplayGainController private constructor(
             loudness.clear()
             sampling.clear()
             transientFailures.clear()
+            transientFailureAt.clear()
             decisionLogged.clear()
             localSources.clear()
         }
@@ -314,13 +330,11 @@ class ReplayGainController private constructor(
 
     private fun rememberLocalSource(key: String, song: Song) {
         if (key.isEmpty()) return
-        val path = song.path?.takeIf { it.isNotBlank() }
-        val url = song.streamUrl?.takeIf { it.isNotBlank() }
-        val src = when {
-            path != null -> path
-            url != null && (url.startsWith("file://") || url.startsWith("content://")) -> url
-            else -> null
-        } ?: return
+        // v2.40.7 修订（所有者 2026-12-26 裁决）：网络/NAS HTTP 流也纳入 L2 抽样范围——
+        // 「读不到标签就在播放时取数据计算」对网络曲同样适用；抽样走 MediaExtractor 网络 URL 重载。
+        // 源选择口径见 [samplingSourceFor]：streamUrl 优先；网络曲的 path 是来源平台虚拟路径，
+        // 不是本机可读文件，不能当抽样源（否则 MediaExtractor 报 Failed to instantiate extractor）。
+        val src = samplingSourceFor(song) ?: return
         synchronized(lock) { localSources[key] = src }
     }
 
@@ -341,13 +355,40 @@ class ReplayGainController private constructor(
     private fun maybeScheduleSampling(key: String) {
         if (key.isEmpty()) return
         val src = synchronized(lock) {
-            if (!balanceEnabled || prefs == null || appContext == null) return
-            if (tagLufsLocked(key) != null) return
-            if (reading.contains(key)) return
+            if (!balanceEnabled) {
+                AppLog.d(TAG, "sampling skipped: balance OFF (key=$key)")
+                return
+            }
+            if (prefs == null || appContext == null) {
+                AppLog.d(TAG, "sampling skipped: prefs/ctx null (key=$key)")
+                return
+            }
+            if (tagLufsLocked(key) != null) {
+                AppLog.d(TAG, "sampling skipped: L1 tag hit (key=$key)")
+                return
+            }
+            if (reading.contains(key)) {
+                AppLog.d(TAG, "sampling skipped: L1 read in flight (key=$key)")
+                return
+            }
             val e = loudness[key]
-            if (e != null && e.algoVer == LoudnessAnalyzer.ALGO_VER) return
-            val path = localSources[key] ?: return
-            if (!sampling.add(key)) return
+            if (e != null && e.algoVer == LoudnessAnalyzer.ALGO_VER) {
+                AppLog.d(TAG, "sampling skipped: cache hit (key=$key, failed=${e.failed})")
+                return
+            }
+            val lastFail = transientFailureAt[key]
+            if (lastFail != null && SystemClock.uptimeMillis() - lastFail < TRANSIENT_RETRY_COOLDOWN_MS) {
+                AppLog.d(TAG, "sampling skipped: retry cooldown (key=$key)")
+                return
+            }
+            val path = localSources[key] ?: run {
+                AppLog.d(TAG, "sampling skipped: no readable source (key=$key)")
+                return
+            }
+            if (!sampling.add(key)) {
+                AppLog.d(TAG, "sampling skipped: already queued (key=$key)")
+                return
+            }
             path
         }
         val ctx = appContext ?: run {
@@ -362,7 +403,10 @@ class ReplayGainController private constructor(
                         runCatching { LoudnessAnalyzer.measure(ctx, src) }
                             .getOrElse {
                                 if (it is CancellationException) throw it
-                                LoudnessAnalyzer.Result.Failed(transient = true)
+                                LoudnessAnalyzer.Result.Failed(
+                                    transient = true,
+                                    reason = "outer: ${it.javaClass.simpleName}: ${it.message?.take(80)}",
+                                )
                             }
                     }
                 } catch (ce: CancellationException) {
@@ -379,6 +423,7 @@ class ReplayGainController private constructor(
                         synchronized(lock) {
                             loudness[key] = entry
                             transientFailures.remove(key)
+                            transientFailureAt.remove(key)
                             assignments.forEach { (p, a) ->
                                 if (a.songKey == key) {
                                     writeLocked(p, a.appVolume, key, a.fadeFactor)
@@ -398,9 +443,13 @@ class ReplayGainController private constructor(
                             if (r.transient) {
                                 val c = (transientFailures[key] ?: 0) + 1
                                 transientFailures[key] = c
+                                transientFailureAt[key] = SystemClock.uptimeMillis()
                                 if (transientFailures.size > 512) transientFailures.clear()
                                 c
                             } else TRANSIENT_FAILS_BEFORE_MARK
+                        }
+                        if (r.transient) {
+                            AppLog.d(TAG, "sampling transient fail (key=$key, n=$n) reason=${r.reason}")
                         }
                         if (!r.transient || n >= TRANSIENT_FAILS_BEFORE_MARK) {
                             val mark = LoudnessEntry(
@@ -411,12 +460,14 @@ class ReplayGainController private constructor(
                             synchronized(lock) {
                                 loudness[key] = mark
                                 transientFailures.remove(key)
+                                transientFailureAt.remove(key)
                             }
                             putLoudnessCatching(key, mark)
                             AppLog.w(
                                 TAG,
                                 "VolumeBalance: key=$key unmeasurable" +
-                                    (if (r.transient) " ($n attempts)" else "") + " → 原声"
+                                    (if (r.transient) " ($n attempts)" else "") +
+                                    " reason=${r.reason} → 原声"
                             )
                         }
                     }
@@ -440,6 +491,7 @@ class ReplayGainController private constructor(
     companion object {
         private const val TAG = "ReplayGain"
         private const val TRANSIENT_FAILS_BEFORE_MARK = 3
+        private const val TRANSIENT_RETRY_COOLDOWN_MS = 10_000L
 
         fun replayGainLinear(db: Float): Float {
             if (!db.isFinite() || db !in -24f..24f) return 1f
@@ -454,3 +506,23 @@ class ReplayGainController private constructor(
             url?.substringBefore('?')?.substringAfterLast('.')?.lowercase()
     }
 }
+
+/**
+ * L2 抽样源选择（纯函数）：
+ * - `streamUrl`（播放时解析出的真实地址）优先：http(s) / file / content / 绝对路径。
+ * - 否则回退 `path`，且仅限非网络曲（本地/下载曲：content URI 或真实文件路径）。
+ *   网络曲（`isNetworkSong=true`，如百度网盘）的 `path` 只是来源平台虚拟路径（如 `/apps/...`），
+ *   不是本机可读文件——优先取它会让 MediaExtractor 打不开文件（Failed to instantiate extractor）。
+ */
+internal fun samplingSourceFor(song: Song): String? {
+    val url = song.streamUrl?.takeIf { it.isNotBlank() }
+    if (url != null && isReadableSamplingSource(url)) return url
+    val path = song.path?.takeIf { it.isNotBlank() }
+    if (path != null && !song.isNetworkSong && isReadableSamplingSource(path)) return path
+    return null
+}
+
+private fun isReadableSamplingSource(source: String): Boolean =
+    source.startsWith("http://") || source.startsWith("https://") ||
+        source.startsWith("content://") || source.startsWith("file://") ||
+        source.startsWith("/")

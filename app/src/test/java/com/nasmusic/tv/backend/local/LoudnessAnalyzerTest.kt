@@ -1,5 +1,6 @@
 package com.nasmusic.tv.backend.local
 
+import com.nasmusic.tv.backend.network.baidu.BaiduHttpDataSourceFactory
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -136,7 +137,7 @@ class LoudnessAnalyzerTest {
         feedSilence(zero, 2, 48_000L * 5)
         assertNull(zero.result())
         assertEquals(
-            LoudnessAnalyzer.Result.Failed(transient = false),
+            LoudnessAnalyzer.Result.Failed(transient = false, reason = "completed: no valid blocks or all-zero"),
             completedResult(zero, 30_000_000L),
         )
 
@@ -145,7 +146,7 @@ class LoudnessAnalyzerTest {
         assertEquals(0, tooShort.validBlockCount)
         assertNull(tooShort.result())
         assertEquals(
-            LoudnessAnalyzer.Result.Failed(transient = false),
+            LoudnessAnalyzer.Result.Failed(transient = false, reason = "completed: no valid blocks or all-zero"),
             completedResult(tooShort, 30_000_000L),
         )
     }
@@ -205,22 +206,34 @@ class LoudnessAnalyzerTest {
     @Test
     fun `timeout with no settled valid block is a transient failure`() {
         assertEquals(
-            LoudnessAnalyzer.Result.Failed(transient = true),
+            LoudnessAnalyzer.Result.Failed(
+                transient = true,
+                reason = "timeout: core=false rate=48000",
+            ),
             timeoutResult(null, 48_000),
         )
         val empty = LoudnessCore(48_000, 2)
         assertEquals(
-            LoudnessAnalyzer.Result.Failed(transient = true),
+            LoudnessAnalyzer.Result.Failed(
+                transient = true,
+                reason = "timeout: no valid blocks",
+            ),
             timeoutResult(empty, 48_000),
         )
         // 300 ms 不足一块 ⇒ 超时时没有任何有效块
         val tooShort = runSine(48_000, 2, ampDb(-23.0), 48_000L * 300 / 1000)
         assertEquals(
-            LoudnessAnalyzer.Result.Failed(transient = true),
+            LoudnessAnalyzer.Result.Failed(
+                transient = true,
+                reason = "timeout: no valid blocks",
+            ),
             timeoutResult(tooShort, 48_000),
         )
         assertEquals(
-            LoudnessAnalyzer.Result.Failed(transient = true),
+            LoudnessAnalyzer.Result.Failed(
+                transient = true,
+                reason = "timeout: core=true rate=0",
+            ),
             timeoutResult(empty, 0),
         )
     }
@@ -228,12 +241,18 @@ class LoudnessAnalyzerTest {
     @Test
     fun `completed analysis without valid blocks is a non-transient failure`() {
         assertEquals(
-            LoudnessAnalyzer.Result.Failed(transient = false),
+            LoudnessAnalyzer.Result.Failed(
+                transient = false,
+                reason = "completed: no valid blocks or all-zero",
+            ),
             completedResult(null, 30_000_000L),
         )
         val empty = LoudnessCore(48_000, 2)
         assertEquals(
-            LoudnessAnalyzer.Result.Failed(transient = false),
+            LoudnessAnalyzer.Result.Failed(
+                transient = false,
+                reason = "completed: no valid blocks or all-zero",
+            ),
             completedResult(empty, 30_000_000L),
         )
     }
@@ -293,15 +312,47 @@ class LoudnessAnalyzerTest {
     // ────────────────────────── 源 scheme 路由 ──────────────────────────
 
     @Test
-    fun `source scheme routing handles content uri file uri and bare paths`() {
+    fun `source scheme routing handles content uri file uri http and bare paths`() {
         assertEquals(SourceKind.CONTENT_URI, sourceKind("content://media/external/audio/media/1"))
         assertEquals(SourceKind.FILE_URI, sourceKind("file:///storage/emulated/0/Music/a.flac"))
+        assertEquals(SourceKind.HTTP_URL, sourceKind("http://nas/audio/1.mp3"))
+        assertEquals(SourceKind.HTTP_URL, sourceKind("https://cdn.example.com/x.flac?token=1"))
         assertEquals(SourceKind.PATH, sourceKind("/storage/emulated/0/Music/a.flac"))
 
         assertEquals("/storage/emulated/0/Music/a.flac", fileUriPath("file:///storage/emulated/0/Music/a.flac"))
         assertEquals("/storage/emulated/0/Music/a b.flac", fileUriPath("file:///storage/emulated/0/Music/a%20b.flac"))
         assertNull(fileUriPath("content://media/external/audio/media/1"))
         assertNull(fileUriPath("/storage/emulated/0/Music/a.flac"))
+    }
+
+    // ────────────────────────── HTTP 请求头与播放同链路 ──────────────────────────
+
+    @Test
+    fun `http sampling uses injected headers and the playback data source chain`() {
+        val baidu = BaiduHttpDataSourceFactory.headersFor("https://d.pcs.baidu.com/file/abc?fid=1")
+        assertEquals("pan.baidu.com", baidu["User-Agent"])
+        assertEquals("https://pan.baidu.com/", baidu["Referer"])
+        assertEquals("identity", baidu["Accept-Encoding"])
+
+        val netease = BaiduHttpDataSourceFactory.headersFor("https://music.163.com/a.mp3")
+        assertTrue("非百度/B 站域名不应注入请求头: $netease", netease.isEmpty())
+
+        val bili = BaiduHttpDataSourceFactory.headersFor("https://upos-sz-mirrorcos.bilivideo.com/x.m4a")
+        assertEquals("https://www.bilibili.com", bili["Referer"])
+        val biliUa = bili["User-Agent"].orEmpty()
+        assertTrue("B 站必须注入浏览器 UA: $biliUa", biliUa.contains("Mozilla/5.0"))
+
+        val src = locateSourceFile("main/java/com/nasmusic/tv/backend/local/LoudnessAnalyzer.kt")
+            .readText(Charsets.UTF_8)
+        assertTrue("HTTP 抽样必须走 MediaDataSource 适配器", src.contains("Media3HttpMediaDataSource("))
+        assertTrue(
+            "API 22 分支必须带 headersFor(source) 请求头",
+            src.contains("BaiduHttpDataSourceFactory.headersFor(source)"),
+        )
+        assertFalse(
+            "HTTP 流源不得再用平台裸 setDataSource(source)",
+            src.contains("SourceKind.HTTP_URL -> extractor.setDataSource(source)"),
+        )
     }
 
     // ────────────────────────── 源码扫描门禁 ──────────────────────────
@@ -350,9 +401,9 @@ class LoudnessAnalyzerTest {
             "createDecoderByType 必须单独 try/catch 并返回 classifyCreateDecoderFailure",
             createCatch.containsMatchIn(src),
         )
-        // configure 的 UnsupportedOperationException ⇒ transient=false（无解码器）
+        // configure 的 UnsupportedOperationException ⇒ transient=false（无解码器；可带 reason 诊断串）
         val configureUnsupported = Regex(
-            """catch\s*\(e:\s*UnsupportedOperationException\)\s*\{\s*return Result\.Failed\(transient = false\)""",
+            """catch\s*\(e:\s*UnsupportedOperationException\)\s*\{\s*return Result\.Failed\(transient = false[^)]*\)""",
         )
         assertTrue(
             "configure 的 UnsupportedOperationException 必须归为 transient=false",

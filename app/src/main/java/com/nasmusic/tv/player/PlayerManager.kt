@@ -594,7 +594,10 @@ class PlayerManager(private val applicationContext: Context) {
 
     private fun prepareReplayGain(song: Song?) {
         song ?: return
-        val source = boundSource(song) ?: return
+        val source = boundSource(song) ?: run {
+            AppLog.d("PlayerManager", "prepareReplayGain: boundSource failed for ${song.title}")
+            return
+        }
         replayGainController.prepareFor(song, source)
     }
 

@@ -1,16 +1,19 @@
 package com.nasmusic.tv.player
 
+import android.media.MediaExtractor
 import android.os.Looper
 import androidx.media3.exoplayer.ExoPlayer
 import com.nasmusic.tv.backend.local.LoudnessAnalyzer
 import com.nasmusic.tv.data.model.LoudnessEntry
 import com.nasmusic.tv.data.model.ReplayGainInfo
 import com.nasmusic.tv.data.model.ReplayGainSource
+import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.data.prefs.AppPreferences
 import com.nasmusic.tv.data.prefs.RoadmapPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,6 +23,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowMediaExtractor
+import java.io.IOException
 
 /**
  * v2.40.7 volume balance coordinator state tests (see docs/volume-balance-dev-plan.md §八).
@@ -30,8 +37,20 @@ import org.robolectric.annotation.Config
  * loudness map flow (the same path a DataStore write reaches on a real device).
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], shadows = [VolumeBalanceStateTest.FailingMediaExtractorShadow::class])
 class VolumeBalanceStateTest {
+
+    /**
+     * Robolectric 的 ShadowMediaExtractor 对不存在的路径不抛异常（返回 0 条轨道 ⇒ 非暂态失败），
+     * 这里让 `setDataSource(String)` 抛 IOException，以便真实驱动「源打不开 ⇒ transient」路径。
+     */
+    @Implements(MediaExtractor::class)
+    class FailingMediaExtractorShadow : ShadowMediaExtractor() {
+        @Implementation
+        public override fun setDataSource(path: String) {
+            throw IOException("simulated transient source failure: $path")
+        }
+    }
 
     private class Fixture(
         val controller: ReplayGainController,
@@ -402,10 +421,73 @@ class VolumeBalanceStateTest {
         assertTrue(f.controller.field<MutableSet<String>>("sampling").isEmpty())
         f.controller.release()
 
-        // No local readable source (e.g. network stream) → no queue.
+        // Network stream (http streamUrl) → queued（所有者 2026-12-26 裁决：L2 扩展覆盖网络流）。
+        f = fixture(enabled = true, target = -16)
+        f.controller.rememberLocal("k", "http://nas/audio/k.mp3")
+        f.controller.commit("k", player(), 1f)
+        assertTrue(f.controller.field<MutableSet<String>>("sampling").contains("k"))
+        awaitSamplingCleanup(f)
+        assertTrue(f.controller.field<MutableSet<String>>("sampling").isEmpty())
+        f.controller.release()
+
+        // No source at all (no path, no streamUrl) → no queue.
         f = fixture(enabled = true, target = -16)
         f.controller.commit("k", player(), 1f)
         assertTrue(f.controller.field<MutableSet<String>>("sampling").isEmpty())
+        f.controller.release()
+    }
+
+    @Test fun `sampling source prefers streamUrl and never uses network virtual path`() {
+        // 百度网盘网络曲：path 是网盘虚拟路径，streamUrl 才是可抽样的 HTTP 地址
+        val baidu = Song(
+            id = "ntwk_baidu_1",
+            title = "t",
+            isNetworkSong = true,
+            networkSource = "baidu",
+            path = "/apps/NASMusicTV/音乐/a.mp3",
+            streamUrl = "https://d.pcs.baidu.com/file/abc?fid=1",
+        )
+        assertEquals("https://d.pcs.baidu.com/file/abc?fid=1", samplingSourceFor(baidu))
+        // streamUrl 未解析 ⇒ 不得回退到网盘虚拟路径（否则 Failed to instantiate extractor）
+        assertNull(samplingSourceFor(baidu.copy(streamUrl = null)))
+        assertNull(samplingSourceFor(baidu.copy(streamUrl = "")))
+        // 本地/下载曲（isNetworkSong=false）：streamUrl 优先，缺失时回退真实 path
+        val local = Song(
+            id = "local_1",
+            title = "t",
+            isLocalSong = true,
+            path = "/storage/emulated/0/Music/a.flac",
+        )
+        assertEquals("/storage/emulated/0/Music/a.flac", samplingSourceFor(local))
+        assertEquals(
+            "content://media/external/audio/media/1",
+            samplingSourceFor(local.copy(streamUrl = "content://media/external/audio/media/1")),
+        )
+        // NAS HTTP 流（无 path）走 streamUrl
+        val nas = Song(id = "nas_1", title = "t", streamUrl = "http://nas:8096/Audio/1/stream?static=true")
+        assertEquals("http://nas:8096/Audio/1/stream?static=true", samplingSourceFor(nas))
+        // 无任何可用源
+        assertNull(samplingSourceFor(Song(id = "empty", title = "t")))
+    }
+
+    @Test fun `transient failure cooldown prevents retry burst in one playback`() {
+        val f = fixture(enabled = true, target = -16)
+        f.controller.rememberLocal("k")
+        val p = player()
+        f.controller.commit("k", p, 1f)
+        awaitSamplingCleanup(f)
+        assertTrue(
+            "采样必须已结束并清理队列",
+            f.controller.field<MutableSet<String>>("sampling").isEmpty(),
+        )
+        val failures = f.controller.field<MutableMap<String, Int>>("transientFailures")
+        assertEquals(1, failures["k"])
+        // 同一播放内立刻再次 commit：冷却期拦住重试，不会在 ~1 s 内烧完 3 次机会。
+        f.controller.commit("k", p, 1f)
+        assertTrue(
+            "冷却期内不得重新入队采样",
+            f.controller.field<MutableSet<String>>("sampling").isEmpty(),
+        )
         f.controller.release()
     }
 

@@ -5,7 +5,9 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
+import com.nasmusic.tv.backend.network.baidu.BaiduHttpDataSourceFactory
 import java.io.IOException
 import java.net.URI
 import java.nio.ByteOrder
@@ -53,8 +55,9 @@ object LoudnessAnalyzer {
          *   （写 FAILED 标记，该曲永久原声）。
          * 分档按抛出位置而非异常类型：createDecoderByType 声明 throws IOException，它的 IOException /
          *   UnsupportedOperationException = 无解码器 ⇒ transient=false。
+         * reason：失败点诊断串（异常类名 + message 截断），供 maybeScheduleSampling 打 W 日志。
          */
-        data class Failed(val transient: Boolean) : Result
+        data class Failed(val transient: Boolean, val reason: String = "") : Result
     }
 
     /**
@@ -72,7 +75,7 @@ object LoudnessAnalyzer {
             val ex = try {
                 MediaExtractor()
             } catch (e: Exception) {
-                return Result.Failed(transient = true)
+                return Result.Failed(transient = true, reason = failReason(e))
             }
             extractor = ex
 
@@ -101,20 +104,20 @@ object LoudnessAnalyzer {
             } catch (e: Exception) {
                 return classifySourceFailure(e)
             }
-            if (audioTrackIndex < 0 || pickedFormat == null) return Result.Failed(transient = false)
+            if (audioTrackIndex < 0 || pickedFormat == null) return Result.Failed(transient = false, reason = "no audio track")
             val format = pickedFormat
             try {
                 ex.selectTrack(audioTrackIndex)
             } catch (e: Exception) {
-                return Result.Failed(transient = false)
+                return Result.Failed(transient = false, reason = failReason(e))
             }
 
             // ③ 抽样窗口：曲长 ≥ 60 s 跳过前 10%；分析 min(30 s, 剩余)；曲长未知按 0 / 30 s
             val window = sampleWindow(readDurationUs(format))
-            val startUs = window.startUs
+            var startUs = window.startUs
             val analyzeUs = window.analyzeUs
 
-            val mime = format.getString(MediaFormat.KEY_MIME) ?: return Result.Failed(transient = false)
+            val mime = format.getString(MediaFormat.KEY_MIME) ?: return Result.Failed(transient = false, reason = "mime missing")
 
             // ④ 创建解码器：这一步的 IOException / UnsupportedOperationException = 无解码器 ⇒ 不可恢复
             val decoder = try {
@@ -126,14 +129,14 @@ object LoudnessAnalyzer {
             try {
                 decoder.configure(format, null, null, 0)
             } catch (e: UnsupportedOperationException) {
-                return Result.Failed(transient = false)
+                return Result.Failed(transient = false, reason = failReason(e))
             } catch (e: Exception) {
-                return Result.Failed(transient = true)
+                return Result.Failed(transient = true, reason = failReason(e))
             }
             try {
                 decoder.start()
             } catch (e: Exception) {
-                return Result.Failed(transient = true)
+                return Result.Failed(transient = true, reason = failReason(e))
             }
 
             // ⑤ 跳过前 10%：seek 到最近同步点，再丢弃 pts < startUs 的输出帧
@@ -141,7 +144,14 @@ object LoudnessAnalyzer {
                 try {
                     ex.seekTo(startUs, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
                 } catch (e: Exception) {
-                    return Result.Failed(transient = true)
+                    // HTTP 流（服务器不支持 range / 直链直播流）常抛 IllegalStateException：
+                    // 降级为「从头分析」（analyzeUs 口径不受影响——曲长 ≥ 60 s 时 analyzeUs 恒为 30 s），
+                    // 而不是把整次测量判失败；本地文件 seek 失败仍按暂态失败处理。
+                    if (sourceKind(source) == SourceKind.HTTP_URL) {
+                        startUs = 0L
+                    } else {
+                        return Result.Failed(transient = true, reason = failReason(e))
+                    }
                 }
             }
 
@@ -181,12 +191,12 @@ object LoudnessAnalyzer {
                     val inIndex = try {
                         decoder.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
                     } catch (e: Exception) {
-                        return Result.Failed(transient = true)
+                        return Result.Failed(transient = true, reason = failReason(e))
                     }
                     if (inIndex >= 0) {
                         val inputBuffer = decoder.getInputBuffer(inIndex)
                         if (inputBuffer == null) {
-                            return Result.Failed(transient = true)
+                            return Result.Failed(transient = true, reason = "input buffer null")
                         }
                         val sampleSize: Int
                         val samplePtsUs: Long
@@ -206,7 +216,7 @@ object LoudnessAnalyzer {
                                 ex.advance()
                             }
                         } catch (e: Exception) {
-                            return Result.Failed(transient = true)
+                            return Result.Failed(transient = true, reason = failReason(e))
                         }
                     }
                 }
@@ -216,14 +226,14 @@ object LoudnessAnalyzer {
                     decoder.dequeueOutputBuffer(bufferInfo, DEQUEUE_TIMEOUT_US)
                 } catch (e: Exception) {
                     // IllegalStateException / CodecException = 解码器忙或状态错误 ⇒ 可重试
-                    return Result.Failed(transient = true)
+                    return Result.Failed(transient = true, reason = failReason(e))
                 }
 
                 if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     val outputFormat = try {
                         decoder.outputFormat
                     } catch (e: Exception) {
-                        return Result.Failed(transient = true)
+                        return Result.Failed(transient = true, reason = failReason(e))
                     }
                     outSampleRate = formatInt(outputFormat, MediaFormat.KEY_SAMPLE_RATE, outSampleRate)
                     outChannels = formatInt(outputFormat, MediaFormat.KEY_CHANNEL_COUNT, outChannels)
@@ -235,7 +245,7 @@ object LoudnessAnalyzer {
                     val isConfig = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
                     val isEos = (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
                     if (bufferInfo.size > 0 && !isConfig) {
-                        if (outSampleRate <= 0 || outChannels <= 0) return Result.Failed(transient = false)
+                        if (outSampleRate <= 0 || outChannels <= 0) return Result.Failed(transient = false, reason = "output format missing rate/channels")
                         createCoreIfNeeded()
                         val activeCore = core
                         val outBuf = decoder.getOutputBuffer(outIndex)
@@ -288,7 +298,7 @@ object LoudnessAnalyzer {
             return completedResult(core, analyzeUs)
         } catch (e: Exception) {
             // 兜底：未分类的异常按可重试处理，避免误写永久 FAILED
-            return Result.Failed(transient = true)
+            return Result.Failed(transient = true, reason = failReason(e))
         } finally {
             // 任何路径都不得漏释放
             runCatching { codec?.stop() }
@@ -297,7 +307,7 @@ object LoudnessAnalyzer {
         }
     }
 
-    /** 源打开：content:// 与 file:// 走 Context+Uri（file:// 也可去 scheme 取绝对路径）；裸路径走 String 重载。 */
+    /** 源打开：content:// 与 file:// 走 Context+Uri（file:// 也可去 scheme 取绝对路径）；裸路径与 http(s) URL 走 String 重载（后者即网络 URL 重载）。 */
     private fun openSource(extractor: MediaExtractor, context: Context, source: String) {
         when (sourceKind(source)) {
             SourceKind.CONTENT_URI -> extractor.setDataSource(context, Uri.parse(source), null)
@@ -309,7 +319,25 @@ object LoudnessAnalyzer {
                     extractor.setDataSource(context, Uri.parse(source), null)
                 }
             }
+            SourceKind.HTTP_URL -> openHttpSource(extractor, context, source)
             SourceKind.PATH -> extractor.setDataSource(source)
+        }
+    }
+
+    /**
+     * HTTP 流源打开：必须与播放同一条带请求头注入的 HTTP 栈（百度 dlink 要 User-Agent: pan.baidu.com +
+     * Referer，飞牛等后端要 Authorization），不能再用平台 setDataSource(String) 的裸 HTTP 栈。
+     * - API 23+：MediaDataSource 适配器包 Media3 DataSource.Factory（BaiduHttpDataSourceFactory.create），
+     *   与 ExoPlayer 完全同链路（含请求头注入 + LegacyTlsTrust 补根）。
+     * - API 22：MediaDataSource 自 API 23 才有 ⇒ 退回平台 setDataSource(url, headersFor(url))，
+     *   请求头一致；TLS 走系统 CA（无补根）。
+     */
+    private fun openHttpSource(extractor: MediaExtractor, context: Context, source: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val factory = BaiduHttpDataSourceFactory.create(context.applicationContext)
+            extractor.setDataSource(Media3HttpMediaDataSource(factory, Uri.parse(source)))
+        } else {
+            extractor.setDataSource(source, BaiduHttpDataSourceFactory.headersFor(source))
         }
     }
 }
@@ -320,9 +348,9 @@ object LoudnessAnalyzer {
  */
 internal fun classifySourceFailure(error: Throwable): LoudnessAnalyzer.Result.Failed {
     return when (error) {
-        is IOException, is SecurityException -> LoudnessAnalyzer.Result.Failed(transient = true)
+        is IOException, is SecurityException -> LoudnessAnalyzer.Result.Failed(transient = true, reason = failReason(error))
         // 未识别异常同样按可重试处理：宁可下次再试，也不误写永久 FAILED
-        else -> LoudnessAnalyzer.Result.Failed(transient = true)
+        else -> LoudnessAnalyzer.Result.Failed(transient = true, reason = failReason(error))
     }
 }
 
@@ -333,16 +361,23 @@ internal fun classifySourceFailure(error: Throwable): LoudnessAnalyzer.Result.Fa
 internal fun classifyCreateDecoderFailure(error: Throwable): LoudnessAnalyzer.Result.Failed {
     return when (error) {
         is IOException, is UnsupportedOperationException, is IllegalArgumentException ->
-            LoudnessAnalyzer.Result.Failed(transient = false)
-        else -> LoudnessAnalyzer.Result.Failed(transient = false)
+            LoudnessAnalyzer.Result.Failed(transient = false, reason = failReason(error))
+        else -> LoudnessAnalyzer.Result.Failed(transient = false, reason = failReason(error))
     }
 }
 
-internal enum class SourceKind { CONTENT_URI, FILE_URI, PATH }
+/** 失败点诊断串：异常类名 + message 截断（供 W 日志定位测量失败原因）。 */
+internal fun failReason(error: Throwable): String {
+    val msg = error.message?.take(120).orEmpty()
+    return "${error.javaClass.simpleName}${if (msg.isNotEmpty()) ": $msg" else ""}"
+}
+
+internal enum class SourceKind { CONTENT_URI, FILE_URI, HTTP_URL, PATH }
 
 internal fun sourceKind(source: String): SourceKind = when {
     source.startsWith("content://") -> SourceKind.CONTENT_URI
     source.startsWith("file://") -> SourceKind.FILE_URI
+    source.startsWith("http://") || source.startsWith("https://") -> SourceKind.HTTP_URL
     else -> SourceKind.PATH
 }
 
@@ -372,16 +407,18 @@ internal fun sampleWindow(durationUs: Long): SampleWindow {
 
 /** 8 s 超时分支：有 ≥1 有效块 ⇒ Measured(partial=true)；否则可重试失败。 */
 internal fun timeoutResult(core: LoudnessCore?, outSampleRate: Int): LoudnessAnalyzer.Result {
-    if (core == null || outSampleRate <= 0) return LoudnessAnalyzer.Result.Failed(transient = true)
+    if (core == null || outSampleRate <= 0) {
+        return LoudnessAnalyzer.Result.Failed(transient = true, reason = "timeout: core=${core != null} rate=$outSampleRate")
+    }
     val processedMs = core.fedFrames * 1000L / outSampleRate
     return core.result(partial = true, analyzedMs = processedMs)
-        ?: LoudnessAnalyzer.Result.Failed(transient = true)
+        ?: LoudnessAnalyzer.Result.Failed(transient = true, reason = "timeout: no valid blocks")
 }
 
 /** 正常完成分支：有效块 ≥1 且非全零 ⇒ Measured(partial=false, analyzedMs=analyzeUs/1000)；否则不可恢复失败。 */
 internal fun completedResult(core: LoudnessCore?, analyzeUs: Long): LoudnessAnalyzer.Result {
     val measured = core?.result(partial = false, analyzedMs = analyzeUs / 1000L)
-    return measured ?: LoudnessAnalyzer.Result.Failed(transient = false)
+    return measured ?: LoudnessAnalyzer.Result.Failed(transient = false, reason = "completed: no valid blocks or all-zero")
 }
 
 private fun readDurationUs(format: MediaFormat): Long {

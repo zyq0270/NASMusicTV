@@ -5,7 +5,9 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.common.util.UnstableApi
+import com.nasmusic.tv.backend.BackendAuthHeaders
 import com.nasmusic.tv.util.AppLog
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -65,36 +67,21 @@ object BaiduHttpDataSourceFactory {
             val isBaiduHost = host.contains("baidu.com") || urlStr.contains("baidu.com")
             // B 站域名：注入浏览器 UA + bilibili Referer（与 BilibiliMvService 防盗链一致）
             val isBilibiliHost = host.contains("bilibili") || host.contains("bilivideo") ||
-                host.contains("bilivideo") || urlStr.contains("bilivideo")
-            val newReq = when {
-                isBaiduHost -> req.newBuilder()
-                    .header("User-Agent", BaiduNetdiskConfig.BAIDU_UA)
-                    .header("Referer", BaiduNetdiskConfig.BAIDU_REFERER)
-                    // 音频不做压缩传输：OkHttp 默认会透明解压 gzip，解压后流长度未知，
-                    // MP3 在开头算不出时长（表现为总时长 0，读完整文件才出现）。
-                    .header("Accept-Encoding", "identity")
-                    .build()
-                isBilibiliHost -> req.newBuilder()
-                    .header("User-Agent", BILIBILI_UA)
-                    .header("Referer", "https://www.bilibili.com")
-                    .build()
-                else -> req
-            }
+                urlStr.contains("bilivideo")
             if (isBaiduHost || isBilibiliHost) {
                 AppLog.d(TAG, "inject headers host=$host baidu=$isBaiduHost bili=$isBilibiliHost")
             }
-            // 后端认证头（飞牛音乐等需要 Authorization 的后端）。
-            // BackendAuthHeaders 内部做 host 精确匹配，非当前后端域名返回空 Map，
-            // 因此令牌不会随重定向泄漏到 CDN / 第三方域名。
-            // Jellyfin / Navidrome 等把凭据放在 URL 上的后端返回空 Map，行为不变。
-            val backendHeaders = com.nasmusic.tv.backend.BackendAuthHeaders.forHost(host)
-            val finalReq = if (backendHeaders.isEmpty()) {
-                newReq
-            } else {
-                newReq.newBuilder().apply {
-                    backendHeaders.forEach { (name, value) -> header(name, value) }
-                }.build()
-            }
+            // 请求头统一由 headersFor(url) 计算（与 MediaExtractor 等非 Media3 路径同源）：
+            // - 百度 dlink：pan.baidu.com UA + Referer + Accept-Encoding: identity
+            //   （音频不做压缩传输：OkHttp 默认会透明解压 gzip，解压后流长度未知，
+            //   MP3 在开头算不出时长，表现为总时长 0、读完整文件才出现）
+            // - B 站：浏览器 UA + bilibili Referer
+            // - 后端认证头（飞牛音乐等需要 Authorization 的后端）：BackendAuthHeaders 内部做
+            //   host 精确匹配，非当前后端域名返回空 Map，令牌不会随重定向泄漏到 CDN / 第三方域名；
+            //   Jellyfin / Navidrome 等把凭据放在 URL 上的后端返回空 Map，行为不变。
+            val finalReq = req.newBuilder().apply {
+                headersFor(urlStr).forEach { (name, value) -> header(name, value) }
+            }.build()
             val response = chain.proceed(finalReq)
             if (isBaiduHost) {
                 AppLog.d(TAG, "baidu stream contentLength=${response.body?.contentLength()} " +
@@ -115,6 +102,32 @@ object BaiduHttpDataSourceFactory {
 
     /** 供 Coil 封面加载复用的 OkHttpClient（同样带百度 UA 拦截器） */
     fun createOkHttpClientForCoil(): OkHttpClient = buildOkClientWithBaiduInterceptor()
+
+    /**
+     * 按 URL 计算需注入的请求头（与播放拦截器同源）：百度 dlink（*.baidu.com）→ pan.baidu.com UA +
+     * Referer + Accept-Encoding: identity；B 站 → 浏览器 UA + Referer；再叠加后端认证头（按 host 精确匹配）。
+     * 供非 Media3 路径（如 API 22 的 MediaExtractor 平台 HTTP 重载）复用；播放拦截器同样调用它。
+     */
+    fun headersFor(url: String): Map<String, String> {
+        val host = url.toHttpUrlOrNull()?.host.orEmpty()
+        val isBaiduHost = host.contains("baidu.com") || url.contains("baidu.com")
+        val isBilibiliHost = host.contains("bilibili") || host.contains("bilivideo") ||
+            url.contains("bilivideo")
+        val headers = LinkedHashMap<String, String>()
+        when {
+            isBaiduHost -> {
+                headers["User-Agent"] = BaiduNetdiskConfig.BAIDU_UA
+                headers["Referer"] = BaiduNetdiskConfig.BAIDU_REFERER
+                headers["Accept-Encoding"] = "identity"
+            }
+            isBilibiliHost -> {
+                headers["User-Agent"] = BILIBILI_UA
+                headers["Referer"] = "https://www.bilibili.com"
+            }
+        }
+        headers.putAll(BackendAuthHeaders.forHost(host))
+        return headers
+    }
 
     /** B 站防盗链 UA（与 BilibiliMvService 一致） */
     private const val BILIBILI_UA =
