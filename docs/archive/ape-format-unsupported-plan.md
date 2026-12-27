@@ -82,7 +82,7 @@ DSD（217d368）审阅结论：DFF 时长 `aligned / ch * 8L` 修正正确（原
 
 ### 未解决项与下一步
 
-- 号段裁决（所有者 2026-12-26）：「`docs/volume-balance-dev-plan.md` 还用 2.40.7 / 247」——
+- 号段裁决（所有者 2026-12-26）：「`docs/archive/volume-balance-dev-plan.md` 还用 2.40.7 / 247」——
   该计划文档**不改号段**，本轮格式判定与音量平衡**合并为同一版本 2.40.7（247）**，不另占号。
   实施音量平衡时：`build.gradle.kts` 已是 `247 / "2.40.7"`，其阶段 5 的升号步骤届时为空操作，
   只需在 CHANGELOG `[v2.40.7]` 追加音量平衡条目与 §10.490；无需改本文与号段。
@@ -109,10 +109,14 @@ DSD（217d368）审阅结论：DFF 时长 `aligned / ch * 8L` 修正正确（原
 - 全量 `testDebugUnitTest + assembleRelease` 一命令串联时沙箱 pong timeout（构建被中断，
   release 未产出）；改为后台跑 assembleRelease + 轮询日志。
 - 单测证据：`app/build/test-results/testDebugUnitTest/` 共 511 个 XML、4217 例、0 失败。
-- release 证据：`NASMusicTV-release-v2-40-7.apk` 60,740,735 字节；`unzip -p ... classes5.dex | grep -a` 命中 3 次、
-  classes6.dex 命中 10 次（`isMinifyEnabled = false`，类名未混淆）。
-- 提交证据：main `e7b0e46` / `217d368` / `44df174`，feat/e51-private `e1c8a7e` / `fb305c5`；
+- release 证据：最终包 `NASMusicTV-release-v2-40-7.apk` 60,740,657 字节（2026-12-26 17:59，含审阅修正
+  与 firstPlayableIndex 抽取）；早前的 16:38 / 16:57 两份作废。dex 校验（首版）：classes5 命中 3 次、
+  classes6 命中 10 次（`isMinifyEnabled = false`，类名未混淆）。
+- 提交证据：main `e7b0e46` / `217d368` / `44df174` / `5bdbf2c` / `7581d4e` / `cda581b` / `44fee61`，
+  feat/e51-private `e1c8a7e` / `fb305c5` / 审阅修正与 firstPlayableIndex 同步各一提交；
   均只 add 指定路径，未触碰 `.wt-e51-merge` worktree 里 E52 的 5 个未提交改动。
+- 最终验证：`compileDebugKotlin` + `AudioPlaybackSupportTest`（13 组）BUILD SUCCESSFUL；
+  `assembleRelease` BUILD SUCCESSFUL（4m 1s）；`check_doc_parity.py --check` 0 差异；`git status` 0 项。
 - 23 个未跟踪条目实查（python 逐个读）：22 个为 0 字节、文件名为文档片段（`⚠️`、`交付物`、
   `版本：v2.14.0`、含私有区字符 U+F02A 的片段等），1 个为 `查找歌曲信息.miora`（726 B 二进制）；
   判断为历史误创建，按所有者「全部提交」指令已入库（未删除，删除属不可逆操作）。
@@ -121,7 +125,7 @@ DSD（217d368）审阅结论：DFF 时长 `aligned / ch * 8L` 修正正确（原
 
 - 本文档：开发工作记录。
 - 新增：`app/src/main/java/com/nasmusic/tv/util/AudioPlaybackSupport.kt`（能力表）。
-- 新增：`app/src/test/java/com/nasmusic/tv/util/AudioPlaybackSupportTest.kt`（9 组用例）。
+- 新增：`app/src/test/java/com/nasmusic/tv/util/AudioPlaybackSupportTest.kt`（13 组用例）。
 - 改动：PlaybackErrorPredicates / PlayerManager / PlayerViewModel / UnifiedSongRow /
   SongInfoPanel / strings(zh,en) / build.gradle.kts / CHANGELOG.md。
 - release 日志：`logs_temp/release_build.log`（临时）。

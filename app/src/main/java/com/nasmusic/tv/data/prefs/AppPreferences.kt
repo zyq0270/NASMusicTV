@@ -1561,7 +1561,7 @@ class AppPreferences internal constructor(private val context: Context) {
         dataStore.edit { it[keyAppVolume] = volume.coerceIn(0f, 1f) }
     }
 
-    // --- 音量平衡（v2.40.7，方案 docs/volume-balance-dev-plan.md §12）---
+    // --- 音量平衡（v2.40.7，方案 docs/archive/volume-balance-dev-plan.md §12）---
     private val keyVolumeBalanceEnabled = booleanPreferencesKey("settings_volume_balance_enabled")
     private val keyVolumeBalanceTargetLufs = intPreferencesKey("settings_volume_balance_target_lufs")
     private val keyVolumeBalanceMaxBoostDb = intPreferencesKey("settings_volume_balance_max_boost_db")

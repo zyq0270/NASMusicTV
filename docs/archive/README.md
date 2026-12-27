@@ -1246,6 +1246,37 @@
 
 📌 `docs/` 根入库 Markdown 计数：本轮 −2（`phone-widget-plan.md`、`e60-qingcheng-trail-plan.md`），现 **5 份 tracked**：`conventions-adaptive-ui` / `e54-run-and-gun-survey`（在办）/ `gitee-mirror-setup` / `technical-overview` / `visualizer-effects-list`。另移出 `phone-widgets/`（1 文件）与 `mountain-climb/`（103 文件）。
 
+## 第四十四轮（2026-12-27，4 份）—— 音量平衡方案与审阅记录定稿归档；E52 地形修复方案与 APE 格式拒绝工作记录（均已落地/验收）归档
+
+> 所有者 2026-12-27 指示「好，此功能定稿，将文档都归档，再看看其他开发完成的文档也归档」。本轮按**归档两条件**（非活文档 + 结局已定）逐份定性；文档自述状态标记不作依据。
+
+| 文档 | 判定依据 |
+|------|----------|
+| `volume-balance-dev-plan.md` | 音量平衡已按 v2.40.7 / versionCode 247 落地（§10.490、`CHANGELOG.md` `[v2.40.7]`）；2026-12-27 安装 release 包后所有者明示定稿 |
+| `volume-balance-review-log.md` | 配套审阅记录（v1.0–v1.16 各轮订正留痕），随主方案一并归档 |
+| `e52-highway-terrain-drain-fix.md` | E52 远景地形格坐标丢失、山体破面覆路与冷启动误降档修复已随 v2.40.6 落地（§10.486、`CHANGELOG.md`），真机已验收 |
+| `ape-format-unsupported-plan.md` | APE 等不支持格式的明确识别与点播前拦截已随 v2.40.7 落地（`AudioPlaybackSupport`、`AudioPlaybackSupportTest`、`CHANGELOG.md` `[v2.40.7]`）；工作记录含最终验证证据（2026-12-27 随归档提交） |
+
+### 未归档清单（留根，附理由）
+
+| 文档 | 留根理由 |
+|------|----------|
+| `technical-overview.md` | 活文档，§10.N 持续追加 |
+| `conventions-adaptive-ui.md` | 活文档，约定持续维护 |
+| `visualizer-effects-list.md` | 活文档，随 `AppSettings.kt` 枚举持续更新 |
+| `gitee-mirror-setup.md` | 活文档，发布指引（`GiteePrimaryGateTest` 硬编码读取） |
+| `e54-run-and-gun-survey.md` | 在办方案：Phase 2~6 暂缓未废止，仍是选型唯一来源（`scripts/e54_*.py` 硬编码路径；所有者此前裁决留根） |
+| `e52-highway-performance-plan.md` | 在办方案：批 0–6 与两轮真机根因修复已落码，但电视目标机复测待做、批 7 条件项（C3/C5、D4）未完成 |
+| `张宇晴歌单.txt` / `经典歌曲.txt` | 私人歌单数据，非文档；不归档、不提交 |
+| `docs/snapshot/`（20 张截图） | README / README_EN 引用的功能快照，非文档，不计入 |
+| `docs/assets/`（glb/tex） | 可视化素材，被 E41 地球原型引用，非文档 |
+
+**引用同步**：`sweep_archive_refs.py` 改写 4 组路径的 `docs/` 前缀引用（代码注释 / 构建注释 / 测试 / `docs/technical-overview.md` / 归档文档内链 / 在办方案 `e52-highway-performance-plan.md`）；`check_docs_links.py` 退出 0。
+
+**变更史**：纯文档动作 + 代码/构建注释路径同步（实现已登记于 v2.40.6 / v2.40.7 与 §10.486、§10.490），`CHANGELOG.md` 不新增条目；`docs/` 两分支逐字节一致（`check_doc_parity.py` 退出 0）。
+
+📌 `docs/` 根入库 Markdown 计数：本轮 −4（`volume-balance-dev-plan.md`、`volume-balance-review-log.md`、`e52-highway-terrain-drain-fix.md`、`ape-format-unsupported-plan.md`），现 **6 份 tracked**：`conventions-adaptive-ui` / `e52-highway-performance-plan`（在办）/ `e54-run-and-gun-survey`（在办）/ `gitee-mirror-setup` / `technical-overview` / `visualizer-effects-list`。
+
 ## 回滚
 
 归档为**纯移动**（`git mv`，历史保留），未删除任何内容。整体回滚：

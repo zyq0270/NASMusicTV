@@ -1,6 +1,6 @@
 # E52「旷野公路」电视性能优化开发方案（5–9 fps → 30 fps）
 
-> **状态**：**v2.40.6 批 0–6 已落码 + 三轮代码审阅修复 + 两轮真机根因修复；手机真机已验、电视复测待做** —— 私有分支 `feat/e51-private` 代码最新提交 `168f1a0`（批 0–6 → 审阅修复 `fe4d8c3` / `56711a8` / `386e543` / `3a8b902` → 电视根因修复 `481c2a5` / `a6ca5b9` → 手机根因修复 `168f1a0`，配套技术方案 `docs/e52-highway-terrain-drain-fix.md`），覆盖层同步 0 漂移；**真机**：手机（小米 22081212C / Adreno 730）默认自适应 59.6 fps（`level 0 steady`）、钉档 `level 5 / 8` 画面正常、12-25 release 包 121.2 fps（`frame stats avg=8.4`）—— 均为手机真机结果；**电视目标机（创维 9R54_G8S）在 `481c2a5` 之后未复测** —— 修复前（12-24，批 0–6 + `3a8b902` 后）实测仍 **7.77–11.11 fps**（`frameMsAvg` 90.0–128.8 ms、`cpuMs` 36.0–56.9 ms），见附录 H；附录 D 的 M0 AB 基线表**未按原样跑**（改走「落码后直接上电视取证」）；批 7 条件项中 **C4 已落码（默认关）**、**C3 / C5 未写码**；**D4 上 worker 未做**（pack 仍在 GL 线程，走 4 ms 预算退路）
+> **状态**：**v2.40.6 批 0–6 已落码 + 三轮代码审阅修复 + 两轮真机根因修复；手机真机已验、电视复测待做** —— 私有分支 `feat/e51-private` 代码最新提交 `168f1a0`（批 0–6 → 审阅修复 `fe4d8c3` / `56711a8` / `386e543` / `3a8b902` → 电视根因修复 `481c2a5` / `a6ca5b9` → 手机根因修复 `168f1a0`，配套技术方案 `docs/archive/e52-highway-terrain-drain-fix.md`），覆盖层同步 0 漂移；**真机**：手机（小米 22081212C / Adreno 730）默认自适应 59.6 fps（`level 0 steady`）、钉档 `level 5 / 8` 画面正常、12-25 release 包 121.2 fps（`frame stats avg=8.4`）—— 均为手机真机结果；**电视目标机（创维 9R54_G8S）在 `481c2a5` 之后未复测** —— 修复前（12-24，批 0–6 + `3a8b902` 后）实测仍 **7.77–11.11 fps**（`frameMsAvg` 90.0–128.8 ms、`cpuMs` 36.0–56.9 ms），见附录 H；附录 D 的 M0 AB 基线表**未按原样跑**（改走「落码后直接上电视取证」）；批 7 条件项中 **C4 已落码（默认关）**、**C3 / C5 未写码**；**D4 上 worker 未做**（pack 仍在 GL 线程，走 4 ms 预算退路）
 > **版本**：v1.9 —— 2026-12-25：进度回填（第三轮代码审阅修复 `3a8b902`、电视真机根因修复 `481c2a5` / `a6ca5b9`、手机真机根因修复 `168f1a0`；§7 勾选与 DoD 进度、§11 Q5、§12.7 备注更新；新增附录 H 真机实测与进度记录；电视复测保持「待实测」不预填） · v1.8 —— 2026-12-24：状态回填（批 0–6 落码 + 两轮代码审阅修复 `386e543`；§7 勾选、Q5 回填、附录 E.3 过期表述订正；真机数字保持「待实测」不预填） · v1.7 —— 2026-12-23：v1.1 首轮源码核对 · v1.2 D4 线程安全核实 · v1.3 E 类重写为 E0 · v1.4 所有者五项裁决回填 · v1.5 补「§12 施工细则」（可直接开发，见附录 E.6） · **v1.6 第五轮审阅（附录 F：S1 出口缺失等 10 项订正）** · **v1.7 第六轮审阅（附录 G：A3 门禁口径等 7 项 + 1 项本轮初判已撕回，并补 v2.40.6 收口版本）**
 > **本轮修订要点（v1.9）**：进度回填轮 —— 只补 §0 / §7 / §11 / §12.7 的进度与实测记录，不改施工卡与裁决；**电视复测仍是待办**。
 > **日期**：2026-12-23
@@ -616,7 +616,7 @@ frameMs 现在 110–200 ms
 - [x] `maybeRebuildMesh` 拆成「决策 / 提交 / 取用 / 上传」四段；**时间预算**（GL 线程 ≤ 2 ms）
 - [ ] 植被实例槽位化（环形槽 + 退化实例）；`VEG_PACK_BUDGET_MS` 80 → 4 且非 GL 线程 —— **槽位化（D3）与 4 ms 预算已落码；「非 GL 线程」（D4 上 worker）未做，pack 仍在 GL 线程（D4 退路）**
 - [x] 远景格走 worker + 提前量（前方 700 m 预建）
-- [x] 真机根因两轮修复（`481c2a5` / `a6ca5b9` / `168f1a0`）：分组优先队列 + FAR 预取降级 + 稳态零重活 + 远景格坐标写回 + 冷启动宽限（细则见附录 H.4 与 `docs/e52-highway-terrain-drain-fix.md`）
+- [x] 真机根因两轮修复（`481c2a5` / `a6ca5b9` / `168f1a0`）：分组优先队列 + FAR 预取降级 + 稳态零重活 + 远景格坐标写回 + 冷启动宽限（细则见附录 H.4 与 `docs/archive/e52-highway-terrain-drain-fix.md`）
 - [ ] **DoD**：`terrain rebuilt` 峰值 ≤ 20 ms；稳态 `newlyBuilt near=0`；worker 建成 == 串行建成（逐 float 相等门禁）；30 min 无 OOM（**逐 float 相等门禁已落；电视 12-24 实测 `terrain rebuilt` 27–102 ms、`hitch` frameMs 59.7–143.7 ms（`mesh` 相位 30–61 ms）⇒ 根因修复 `481c2a5` / `a6ca5b9`；修复后电视复测待做；30 min OOM 未测**）
 
 ### M4 · 植被（B1 + C2，C2 已批）
@@ -1364,7 +1364,7 @@ grep -E "surface buffer|stats |scene stats|frame stats|hitch|terrain rebuilt|E52
 | 电视真机根因修复 B（分组优先队列 + 稳态零重活） | `a6ca5b9` | 12-25 08:14 |
 | 手机真机根因修复（远景格坐标写回 + 冷启动宽限） | `168f1a0` | 12-25 15:17 |
 
-main 侧文档：`4e10cce`（§10.484，批 0–6）→ `7df3dbf`（第三轮审阅修复记录 + 审查报告归档）→ `74f58c9`（CHANGELOG 补记地形/误降档修复）→ `9af4b0f`（归档 `docs/e52-highway-terrain-drain-fix.md`）；私有分支文档同步 `cb14ae0`。覆盖层 `sync_private_overlay.py --check` 漂移 0。
+main 侧文档：`4e10cce`（§10.484，批 0–6）→ `7df3dbf`（第三轮审阅修复记录 + 审查报告归档）→ `74f58c9`（CHANGELOG 补记地形/误降档修复）→ `9af4b0f`（归档 `docs/archive/e52-highway-terrain-drain-fix.md`）；私有分支文档同步 `cb14ae0`。覆盖层 `sync_private_overlay.py --check` 漂移 0。
 
 ### H.2 电视实测（创维 9R54_G8S，2026-12-24 23:11，批 0–6 + `3a8b902` 之后）
 
@@ -1395,7 +1395,7 @@ main 侧文档：`4e10cce`（§10.484，批 0–6）→ `7df3dbf`（第三轮审
 |---|---|---|---|
 | 1 | `481c2a5` | 删掉自适应的 `meshMs < MESH_CLEAN_MS` 干净帧闸，只留 `lastVegMs < VEG_CLEAN_MS` + `bootStage == BOOT_DONE` + 未钉档 —— D1 worker 后 `PHASE_MESH` 稳态 30–100 ms（槽维护 / 索引重建 / 隐式同步）⇒ 闸恒假 ⇒ `adaptive.onFrame()` 一次都不调（= 电视日志 `E52 adaptive` 0 条）；`HighwayCellBuildWorkers` 把 `FAR` 提最高优先组 + 完成件淘汰不丢 FAR（`a6ca5b9` 又改成分组优先组） | 电视仍 7.77–11.11 fps + `E52 adaptive` 0 条 ⇒ 自适应形同虚设 |
 | 2 | `a6ca5b9` | `done` 完成件队列改 `submittedNs` 升序（先提交先出）；显式优先组 `GROUP_FAR_WINDOW 0 < GROUP_NEAR 1 < GROUP_CORRIDOR 2 < GROUP_NEAR_PREFETCH 3 < GROUP_FAR_PREFETCH 4`（远景预取降到最低）；`drainWorkerResults` 每帧一次且提到提前返回之前；`rebuildFarIndices` 加脏判据（稳态不再每帧重建索引 + 传 ~0.5 MB）；`snapshotNodes` / `collectVegetationKeys` 缓存；`syncCorridorSlots` 判据；钉档回调 `onAdaptiveRenderScale` | 电视仍 ~10 fps + 远景空洞（`technical-overview.md` §10.486） |
-| 3 | `168f1a0` | `buildFarCell` 补写 `cellX / cellZ / res`（车辆 `buildNearCell` 有、远景漏传 ⇒ 默认 0/0，`drainWorkerResults` 按 `cellKey(0,0)` 分拣 ⇒ 远景件全落 `farCellCache[(0,0)]`，3×3 远景窗 8/9 永远缺格、组 0 FAR 重提风暴把 NEAR/CORRIDOR 饿死）；冷启动宽限 `ADAPTIVE_BOOT_GRACE_MS = 25_000L`（仅 `BOOT_WORLD → BOOT_DONE` 设，宽限内不喂自适应、到期 `restartWindow(WARM_UP_FRAMES)`） | 手机诊断 `drained=N1/C0/F637` 而 `cache=N0/C0/F1`、`inflight` 涨到 1132；默认自适应下仍有一次 `level 0 -> 1 (meanMs=23.1)`。详见 `docs/e52-highway-terrain-drain-fix.md` |
+| 3 | `168f1a0` | `buildFarCell` 补写 `cellX / cellZ / res`（车辆 `buildNearCell` 有、远景漏传 ⇒ 默认 0/0，`drainWorkerResults` 按 `cellKey(0,0)` 分拣 ⇒ 远景件全落 `farCellCache[(0,0)]`，3×3 远景窗 8/9 永远缺格、组 0 FAR 重提风暴把 NEAR/CORRIDOR 饿死）；冷启动宽限 `ADAPTIVE_BOOT_GRACE_MS = 25_000L`（仅 `BOOT_WORLD → BOOT_DONE` 设，宽限内不喂自适应、到期 `restartWindow(WARM_UP_FRAMES)`） | 手机诊断 `drained=N1/C0/F637` 而 `cache=N0/C0/F1`、`inflight` 涨到 1132；默认自适应下仍有一次 `level 0 -> 1 (meanMs=23.1)`。详见 `docs/archive/e52-highway-terrain-drain-fix.md` |
 
 > 干净帧判据一路变过：`3a8b902`（L01/L05）把判据从 `phaseNs[PHASE_VEG]` 改为 `lastVegMs` 并排除 boot 帧 → `481c2a5` 删掉 `mesh` 相位闸（只留 `lastVegMs`）→ `168f1a0` 加冷启动宽限。与 E0 施工卡（§12.5 第 1 步）的写法已有出入，**以代码为准**（`lastVegMs < VEG_CLEAN_MS` + `BOOT_DONE` + 冷启动宽限）。
 

@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * 音量平衡一次性迁移测试（方案 docs/volume-balance-dev-plan.md §12.3.5 / §八）。
+ * 音量平衡一次性迁移测试（方案 docs/archive/volume-balance-dev-plan.md §12.3.5 / §八）。
  *
  * 旧「响度归一」键在 roadmap DataStore（`roadmap_replay_gain_enabled`），
  * 新键在 AppPreferences 的 DataStore（`settings_volume_balance_*`）。

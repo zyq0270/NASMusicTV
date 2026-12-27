@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 音量平衡纯函数口径测试（方案 docs/volume-balance-dev-plan.md §12.2 单测锚点 / §八）。
+ * 音量平衡纯函数口径测试（方案 docs/archive/volume-balance-dev-plan.md §12.2 单测锚点 / §八）。
  * 容差 1e-4（`pctFromLufs(-16)` 实际 53.333332 与锚点写法 53.333 的差 3.3e-4 ⇒ 该条用 1e-3）。
  */
 class VolumeBalanceMathTest {

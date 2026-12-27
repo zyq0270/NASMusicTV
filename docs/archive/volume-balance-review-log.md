@@ -1,6 +1,6 @@
 # 音量平衡开发方案 — 审阅记录与版本记录
 
-> 本文件保存 `docs/volume-balance-dev-plan.md` 各轮全文审阅的订正留痕与版本记录（v1.0–v1.16）。章节编号沿用主文档历史编号（§十二 仍在主文档）；当前生效的实施口径以主文档为准。
+> 本文件保存 `docs/archive/volume-balance-dev-plan.md` 各轮全文审阅的订正留痕与版本记录（v1.0–v1.16）。章节编号沿用主文档历史编号（§十二 仍在主文档）；当前生效的实施口径以主文档为准。
 
 ---
 
@@ -430,7 +430,7 @@
 
 ## 十九、审阅记录（2026-12-26 第 8 轮全文审阅，订正留痕）
 
-> 基准：`main @ 82809d7` 工作树（`docs/volume-balance-dev-plan.md` v1.15，正文约 2400 行/250 KB）。方式：全文逐节重读 + 对 §12.5.1 限幅算法/§12.4.4 失败映射/§12.6.3 抽样骨架做逐行走查 + 与 `app/build.gradle.kts`（`:285-286` 246 / 2.40.6、`:476` media3 1.2.1）、`ReplayGainController.kt`（`:42` `Main.immediate`、`:159` 唯一 `.volume =`）对照。事实层与代码一致；本轮发现 2 项 🔴、5 项 🟠、3 项 🟡，全部已就地订正到主文档。
+> 基准：`main @ 82809d7` 工作树（`docs/archive/volume-balance-dev-plan.md` v1.15，正文约 2400 行/250 KB）。方式：全文逐节重读 + 对 §12.5.1 限幅算法/§12.4.4 失败映射/§12.6.3 抽样骨架做逐行走查 + 与 `app/build.gradle.kts`（`:285-286` 246 / 2.40.6、`:476` media3 1.2.1）、`ReplayGainController.kt`（`:42` `Main.immediate`、`:159` 唯一 `.volume =`）对照。事实层与代码一致；本轮发现 2 项 🔴、5 项 🟠、3 项 🟡，全部已就地订正到主文档。
 
 ### 🔴 P0-3：关闭开关时限幅器仍会改动原声（与 §4.3「OFF = 透明透传」矛盾）
 
@@ -470,7 +470,7 @@
 ### 🟡 编辑性订正
 
 1. **`j` 索引口径**（§12.5.1）：统一为 `j` = 输出帧索引、`k = j + N` = 该输出帧对应窗口的最新输入帧；延迟线容量 N（先读后写）或 N+1，`aCirc` 容量 N+1。
-2. **文档拆分**：原 §十一、§十三–§十八 与 `版本记录` 移至 `docs/volume-balance-review-log.md`（本文件）；主文档只保留当前有效口径（§〇–§十、§十二 + 指向本文件的占位节）。
+2. **文档拆分**：原 §十一、§十三–§十八 与 `版本记录` 移至 `docs/archive/volume-balance-review-log.md`（本文件）；主文档只保留当前有效口径（§〇–§十、§十二 + 指向本文件的占位节）。
 3. **DoD 补真机验收**：关闭音量平衡后与旧版本播放同一曲听感 / 切歌 gap 无差异（确认 5 ms 延迟截尾不影响 gapless）；`%%` 文案必须走带参格式化（`getString(id, arg)` / `stringResource(id, arg)`）。
 
 ### ✅ 本轮复核未改
@@ -481,7 +481,7 @@
 
 ## 二十、审阅记录（2026-12-26 第 9 轮全文审阅，订正留痕）
 
-> 基准：`main @ 82809d7` 工作树（`docs/volume-balance-dev-plan.md` v1.16，正文约 1900 行）。方式：逐节重读 + 对 `ReplayGainController.kt` / `PlaybackService.kt` / `CrossfadeController.kt` / `PlayerManager.kt` / `AppPreferences.kt` / `RoadmapPreferences.kt` / `ReplayGainStateTest.kt` / `SettingsCoverageGateTest.kt` / `SettingsComponents.kt` 现网源码逐条对照 + 读 v1.16 新写的限幅器/缓存/协调者段落找"自相矛盾"。本轮发现 2 项 🔴、6 项 🟠、6 项 🟡，全部已就地订正到主文档。
+> 基准：`main @ 82809d7` 工作树（`docs/archive/volume-balance-dev-plan.md` v1.16，正文约 1900 行）。方式：逐节重读 + 对 `ReplayGainController.kt` / `PlaybackService.kt` / `CrossfadeController.kt` / `PlayerManager.kt` / `AppPreferences.kt` / `RoadmapPreferences.kt` / `ReplayGainStateTest.kt` / `SettingsCoverageGateTest.kt` / `SettingsComponents.kt` 现网源码逐条对照 + 读 v1.16 新写的限幅器/缓存/协调者段落找"自相矛盾"。本轮发现 2 项 🔴、6 项 🟠、6 项 🟡，全部已就地订正到主文档。
 
 ### 🔴 P0-5：OFF 快路径「跳过步骤 5–8」= 绕过延迟线，且 `limiterActive` 与快路径条件不等价
 
@@ -590,12 +590,12 @@
 ## V1.10 (2026-12-25)
 - **变更类型**: 修改（第 2 轮全文复审订正）
 - **变更内容**: 三方对照（文档 / `main @ 9af4b0f` 源码 / 门禁判据 + numpy 复算）后就地订正——🔴 §12.6.3 `maybeScheduleSampling` 整段重写（lambda 内给外部 `val` 赋值的编译错误、协程起 IO 导致 `player.volume` 跨线程 `IllegalStateException`、日志 `${...}` 残留、`const val` 归位 companion object），新增 §12.6.1「🔴 线程铁律」（音量写只能在主线程、IO 只包测量，附 `CoverResolveScope.kt:22` 先例）；`Assignment` 补 `fadeFactor` 防止测量迟到打断淡入；🔴 §12.7.2 改给 `createCrossfadePlayer()` **完整替换体**，逐行保留 FLAC 熔断与 DSD 对称（避免 2026-11-11 电视崩溃修正回归）；🔴 §12.10.2/12.10.3 按现测接线（`SettingActionButton.enabled=false` 仍响应遥控器 OK ⇒ onClick 自判；4 处 `SettingsScreenDataTail(` 调用全补、⛔ 不动 NetworkTail；grep 命中 10 处口径与 `onClearBaiduIndexCache` 对齐）；🔴 `VolumeFillBar` 为 private ⇒ 轨道给方案 A（自写，已贴全）/ B 两路；行号校正（`cleanupPlayer :246-261`、卡序 `:169/:192/:217/:285/:314`、Column `:333`）；表述校正（G7-B 名单 = `*Section.kt` + `ImportedPlaylistRow.kt`；分组卡/统计卡判据精确式；`CacheSettingsSection` 头注释 stale「三卡」→ 六卡；卡⑤ 重复文案不学）；✚ 抽样 8 s 超时改为「已结算 ≥1 块即返回部分 `Measured`」（§12.4.4 / 错误映射 / §12.4.5 同步），旧电视不至于永久原声；✚ §九 新增两行风险（跨线程写音量 ⇒ 真机崩；测量迟到撞淡入 ⇒ 音量突跳）并在「开播抽样耗时」行补「超时出部分结果」缓解；§十 DoD 补「四种操作不闪退 + 淡入中不突跳」与 `partial` 日志口径。复核通过项（K 加权系数与 LUFS/峰值锚点、限幅零过冲证明、21 处接线行号、门禁影响面）与真机待观察项见 §十三。
-- **影响范围**: 仅 `docs/volume-balance-dev-plan.md`；未改代码、未改版本号 / CHANGELOG / technical-overview。
+- **影响范围**: 仅 `docs/archive/volume-balance-dev-plan.md`；未改代码、未改版本号 / CHANGELOG / technical-overview。
 
 ## V1.11 (2026-12-25)
 - **变更类型**: 修改（第 3 轮全文审阅订正）
 - **变更内容**: 全文第 3 轮重过 + v1.10 新骨架编译级自检（§十四）——🔴 版本记录 V1.10/V1.9 乱序归位；§十三「基准」句订正（HEAD `82809d7` 只是 v1.6 提交，v1.7–v1.9 在工作树）；`ReplayGainStateTest` 断言口径订正（实际**一处** `0.5011872f`（`:68`，容差 1e-4），`:71` 不用改；§八 行号 `:47-72,75-81`）；§12.4.4 窗口骨架中文括注改注释（含 KEY_DURATION=0 流场景）；§12.5.2 `===` → `==`（装箱 Float 引用比较）；`:1333` 反引号收口。🟡 `createCrossfadePlayer` :266-**285** ×3 处、`AdjustButton` :624、`RoadmapPreferences.setReplayGainEnabled` 死代码同轮删除、§十三 设备型号 9R54_G8S。✅ 复核通过：§12.4.2 K 加权**公式**逐步复算复原标准系数（<1e-9，44.1 kHz 通带 +0.700 dB）、§12.6.3 骨架逐条编译自检、§12.7 组件/令牌/签名存在性、门禁判据实测、`CacheInventory` `datastore` 登记项、`limitedParallelism` 无 OptIn 先例。
-- **影响范围**: 仅 `docs/volume-balance-dev-plan.md`；未改代码、未改版本号 / CHANGELOG / technical-overview。
+- **影响范围**: 仅 `docs/archive/volume-balance-dev-plan.md`；未改代码、未改版本号 / CHANGELOG / technical-overview。
 
 ## V1.12 (2026-12-25)
 - **变更类型**: 修改（第 4 轮全文审阅订正）
@@ -612,15 +612,15 @@
 ## V1.15 (2026-12-25)
 - **变更类型**: 修改（第 7 轮全文审阅订正 —— 首次对方案做**算法级数值仿真**）
 - **变更内容**: 🔴 **§12.5.1 限幅包络攻击改「瞬时」**（`env = wmin`，不再是 `max(wmin, env - 1f/N)`）：限速版在 `flush()`（Media3 于 seek / 切歌 / 重建 AudioSink 时调用）之后必然越界 —— 逐帧仿真实测 **70 帧（≈1.5 ms）超 ceiling、最大超出 1.0004（输出 2.12× ceiling）⇒ 16-bit 路径硬削波 ⇒ 每次切歌/seek 开头爆音**，而文档的「输出永不超过 ceiling / 不硬削波」承诺与 §12.5.2 单测（连续正弦）都覆盖不到；同步重写 §12.5.1 零过冲证明（旧证明在 `j < N` 处失效）、§12.5.2 增「`flush()` 后重入」锚点 + 负向自证、§4.3 限幅参数条、§12.5 骨架注释、§8 测试表、§9 风险表、§10 DoD。🔴 **§12.4.4 失败映射拆三档**：「文件不存在 / 权限 / IO 失败」归 `transient = true`（**不落缓存、不落 FAILED**）—— 原写法把它当永久不可测 ⇒ 未下载 / 存储卡掉线的曲目被永久标 FAILED、永远原声且无自愈路径；同步 §12.4.1 `Result.Failed` KDoc、§4.2 失败分流、§12.4.5 三档锚点（含负向自证）、§9 风险表、§10 DoD。🟠 §4.3「`reset()` 归 1.0」→ 保留目标增益（与 §12.5 一致，且合 `SpectralMaskProcessor` 的 P7 教训）、§4.3 OFF 态「旁路」→「透明透传（恒付 ~5 ms 延迟与逐帧开销）」+ 老电视快路径建议、§三 A6 / §4.5「换曲在新曲首帧前就位」→「转场回调内生效」（`commit()` 落在 `onMediaItemTransition`）。🟡 需求 R1「可用百分比」补 UI 落点（`SettingSliderRow` 增 `valueSubText` + 新键 `settings_volume_balance_value_pct`，中英同批）、§12.6.1 锁边界补 `localSources`、§12.6.2 补 `release()` 清理、§12.6.3 `runCatching` 吞 `CancellationException` → `putLoudnessCatching`、§12.8 `:71`→`:69`、§4.3 斜坡帧数 1024→960、§12.7.5 排版示意与实施位置对齐、§4.4.1 迁移等价性补「正增益标签曲目」口径。新增 §十八 审阅记录。纯文档轮：不升软件版本号、不动 `CHANGELOG.md` / `versionCode`，改动留工作树未提交。
-- **影响范围**: 仅 `docs/volume-balance-dev-plan.md`；未改代码、未改版本号 / CHANGELOG / technical-overview。
+- **影响范围**: 仅 `docs/archive/volume-balance-dev-plan.md`；未改代码、未改版本号 / CHANGELOG / technical-overview。
 
 
 ## V1.16 (2026-12-26)
 - **变更类型**: 修改（第 8 轮全文审阅订正）
-- **变更内容**: 🔴 **限幅器只在音量平衡 ON 时介入**（`GainTarget.setLimiterEnabled` + 处理器 `limiterOn`；`!limiterOn && smooth==1f && targetGain==1f` ⇒ bit-exact 透传）—— 修复 OFF 态 0 dBFS 原声仍被压到 −1 dBFS、与「关闭即原声」矛盾的问题；🔴 **限幅器攻击改为前视窗口内线性斜坡**（`g[j] = min(a[j], min_{k=j+1..j+N} (a[k] + (k−j)/N·(1−a[k])))`，释放仍一阶指数）—— 保留零过冲与 flush 后不越界，消除峰值前 5 ms 的增益阶跃/咔哒，并补「峰前持续段 + 单帧峰值」平滑性单测 + 负向自证；🟠 失败分档改「按抛出位置」区分 `createDecoderByType` 的 `IOException`（永久）与源读取 `IOException`（暂态）；`maybeScheduleSampling` 的 `sampling.remove(key)` 移入 `finally`（含 `appContext` 空分支）；`Failed` 分支同步 `loudness[key] = FAILED` 进内存；`takeLimitDepthDb` / `minEnv` 跨线程同步（`depthLock` 或 `AtomicInteger`）；`LoudnessAnalyzer.measure` 全部 dequeue 用有限超时 + 可注入时钟；🟡 §12.5.1 统一 `j` 为输出帧索引 / `k = j+N`；§4.3 / §4.5 / §8 / §9 / §10 / §12.9 同步订正；审阅记录（原 §十一、§十三–§十八）与版本记录移至 `docs/volume-balance-review-log.md`，主文档正文减至约 1900 行。纯文档轮：不升软件版本号、不动 `CHANGELOG.md` / `versionCode`。
-- **影响范围**: 仅 `docs/volume-balance-dev-plan.md` 与新增 `docs/volume-balance-review-log.md`；未改代码、未改版本号 / CHANGELOG / technical-overview。
+- **变更内容**: 🔴 **限幅器只在音量平衡 ON 时介入**（`GainTarget.setLimiterEnabled` + 处理器 `limiterOn`；`!limiterOn && smooth==1f && targetGain==1f` ⇒ bit-exact 透传）—— 修复 OFF 态 0 dBFS 原声仍被压到 −1 dBFS、与「关闭即原声」矛盾的问题；🔴 **限幅器攻击改为前视窗口内线性斜坡**（`g[j] = min(a[j], min_{k=j+1..j+N} (a[k] + (k−j)/N·(1−a[k])))`，释放仍一阶指数）—— 保留零过冲与 flush 后不越界，消除峰值前 5 ms 的增益阶跃/咔哒，并补「峰前持续段 + 单帧峰值」平滑性单测 + 负向自证；🟠 失败分档改「按抛出位置」区分 `createDecoderByType` 的 `IOException`（永久）与源读取 `IOException`（暂态）；`maybeScheduleSampling` 的 `sampling.remove(key)` 移入 `finally`（含 `appContext` 空分支）；`Failed` 分支同步 `loudness[key] = FAILED` 进内存；`takeLimitDepthDb` / `minEnv` 跨线程同步（`depthLock` 或 `AtomicInteger`）；`LoudnessAnalyzer.measure` 全部 dequeue 用有限超时 + 可注入时钟；🟡 §12.5.1 统一 `j` 为输出帧索引 / `k = j+N`；§4.3 / §4.5 / §8 / §9 / §10 / §12.9 同步订正；审阅记录（原 §十一、§十三–§十八）与版本记录移至 `docs/archive/volume-balance-review-log.md`，主文档正文减至约 1900 行。纯文档轮：不升软件版本号、不动 `CHANGELOG.md` / `versionCode`。
+- **影响范围**: 仅 `docs/archive/volume-balance-dev-plan.md` 与新增 `docs/archive/volume-balance-review-log.md`；未改代码、未改版本号 / CHANGELOG / technical-overview。
 
 ## V1.17 (2026-12-26)
 - **变更类型**: 修改（第 9 轮全文审阅订正）
 - **变更内容**: 🔴 **OFF 快路径保留固定 N 帧延迟线**（`fastPath = !limiterOn && smooth==1f && targetGain==1f` ⇒ `out[i+N] == in[i]`，⛔ 不得绕过延迟线；修正 `limiterActive` 与快路径条件不等价导致 `smooth<1f` 的 ON→OFF 衰减斜坡跳过乘增益的漏洞）；🔴 **`queueEndOfStream()` 改为排空延迟线剩余 N 帧**（输出总帧数 == 输入总帧数，⛔ 不再丢弃尾部）；🟠 `Result.Measured` 补 `partial` / `analyzedMs`（`partial=true analyzedMs=…` 日志可落地）；`GainTarget.takeLimitDepthDb()` 由协调者 `commit` 取走并打 W 日志；`TRANSIENT_FAILS_BEFORE_MARK = 3` 显式定义；§12.6.2 补 `rememberLocalSource` / `isAssigned` / `refreshAssignmentsLocked` helper 与 `logTagDecisionLocked`；collector 不再每次发射清 `transientFailures` / `decisionLogged`；`writeVolume` 的 `Assignment.fadeFactor` 精确写法；🟡 §七 补 `LoudnessEntry.kt`、§12.7.4 import 补 `VolumeBalance`、§12.8 `ReplayGainStateTest` 补 `volumeBalanceLoudnessFlow()` stub 与用例行号校正、§12.4.4 步 1 `file://` 处理、§4.8 日志单位/落点、§八 / §十 DoD / §12.9 checkpoint 同步。审阅记录见 §二十。纯文档轮：不升软件版本号、不动 `CHANGELOG.md` / `versionCode`。
-- **影响范围**: 仅 `docs/volume-balance-dev-plan.md` 与 `docs/volume-balance-review-log.md`；未改代码、未改版本号 / CHANGELOG / technical-overview。
+- **影响范围**: 仅 `docs/archive/volume-balance-dev-plan.md` 与 `docs/archive/volume-balance-review-log.md`；未改代码、未改版本号 / CHANGELOG / technical-overview。

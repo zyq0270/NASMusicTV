@@ -6,7 +6,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Architecture gate for volume balance v2.40.7 (docs/volume-balance-dev-plan.md §12.8):
+ * Architecture gate for volume balance v2.40.7 (docs/archive/volume-balance-dev-plan.md §12.8):
  * 1. Main player's AudioSink chain appends BalanceGainProcessor after the existing processors.
  * 2. Crossfade player builds its own DefaultAudioSink with a per-instance BalanceGainProcessor
  *    and registers/unregisters it via the controller callbacks.

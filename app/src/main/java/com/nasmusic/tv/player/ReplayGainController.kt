@@ -30,7 +30,7 @@ import java.util.WeakHashMap
 
 /**
  * Sole ExoPlayer volume writer and volume-balance coordinator (v2.40.7, see
- * docs/volume-balance-dev-plan.md §12.6).
+ * docs/archive/volume-balance-dev-plan.md §12.6).
  *
  * - `player.volume` carries only appVolume × fadeFactor (from 0 to 1).
  * - Loudness balance gain (cut and boost) is pushed to [BalanceGainProcessor] through the

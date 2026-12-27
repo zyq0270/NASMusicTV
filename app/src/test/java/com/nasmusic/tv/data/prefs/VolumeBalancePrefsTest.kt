@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * 音量平衡偏好层 + 响度缓存测试（方案 docs/volume-balance-dev-plan.md §八 / §12.3）。
+ * 音量平衡偏好层 + 响度缓存测试（方案 docs/archive/volume-balance-dev-plan.md §八 / §12.3）。
  *
  * 覆盖：默认值（OFF / -16 LUFS / 24 dB）；DataStore 实名键读写往返与钳制；
  * `BackupData` 导出/导入含新字段（旧备份缺字段不动本机）；响度缓存不进备份；

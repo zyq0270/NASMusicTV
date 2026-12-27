@@ -284,8 +284,8 @@ android {
         //    施工批次随本版本并入；所有者 2026-12-23 指示本轮优化升号）。
         // ⭐ v2.40.7：音频格式可播放性判定与点播前拦截（APE/WMA/AIFF 等明确识别为「不支持」并告知）：
         //    util/AudioPlaybackSupport 三态能力表 + 列表「不支持」角标 + 信息面板「播放」行 +
-        //    onPlayerError 兜底文案；方案与工作记录 docs/ape-format-unsupported-plan.md。
-        // ⭐ v2.40.7（续）：音量平衡（目标响度归一，方案 docs/volume-balance-dev-plan.md）：
+        //    onPlayerError 兜底文案；方案与工作记录 docs/archive/ape-format-unsupported-plan.md。
+        // ⭐ v2.40.7（续）：音量平衡（目标响度归一，方案 docs/archive/volume-balance-dev-plan.md）：
         //    设置页开关 + 目标 LUFS 拉杆与预设；L1 标签 → L2 开播抽样 LUFS；BalanceGainProcessor
         //    增益斜坡 + 前视限幅（-1 dBFS）+ OFF bit-exact 透传；缓存管理 卡⑥「响度分析缓存」。
         versionCode = 247

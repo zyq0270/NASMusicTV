@@ -29,7 +29,7 @@ import org.robolectric.shadows.ShadowMediaExtractor
 import java.io.IOException
 
 /**
- * v2.40.7 volume balance coordinator state tests (see docs/volume-balance-dev-plan.md §八).
+ * v2.40.7 volume balance coordinator state tests (see docs/archive/volume-balance-dev-plan.md §八).
  *
  * Drives [ReplayGainController] through its preference / loudness-map flows and asserts the
  * gains pushed to a fake [GainTarget] (the BalanceGainProcessor handle). The real
