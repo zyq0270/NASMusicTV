@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,7 +81,8 @@ fun LyricsView(
     fontSizeMultiplier: Float = 1.0f,
     fadeMaskColor: Color? = null,
     onSeekToLine: ((Long) -> Unit)? = null,
-    longPressSeekEnabled: Boolean = false
+    longPressSeekEnabled: Boolean = false,
+    scrimColor: Color? = null
 ) {
     // 手机紧凑模式：恢复原始密度，保持歌词字号不被全局缩放（用户独立调节）
     if (com.nasmusic.tv.ui.theme.LocalPhoneCompact.current) {
@@ -91,10 +93,10 @@ fun LyricsView(
                 fontScale = baseDensity.fontScale
             )
         ) {
-            LyricsViewInner(lyrics, currentTimeMs, modifier, highlightMode, isPlaying, fontSizeMultiplier, fadeMaskColor, onSeekToLine, longPressSeekEnabled)
+            LyricsViewInner(lyrics, currentTimeMs, modifier, highlightMode, isPlaying, fontSizeMultiplier, fadeMaskColor, onSeekToLine, longPressSeekEnabled, scrimColor = scrimColor)
         }
     } else {
-        LyricsViewInner(lyrics, currentTimeMs, modifier, highlightMode, isPlaying, fontSizeMultiplier, fadeMaskColor, onSeekToLine, longPressSeekEnabled)
+        LyricsViewInner(lyrics, currentTimeMs, modifier, highlightMode, isPlaying, fontSizeMultiplier, fadeMaskColor, onSeekToLine, longPressSeekEnabled, scrimColor = scrimColor)
     }
 }
 
@@ -109,7 +111,8 @@ private fun LyricsViewInner(
     fontSizeMultiplier: Float = 1.0f,
     fadeMaskColor: Color? = null,
     onSeekToLine: ((Long) -> Unit)? = null,
-    longPressSeekEnabled: Boolean = false
+    longPressSeekEnabled: Boolean = false,
+    scrimColor: Color? = null
 ) {
     // S06-01：进度以 State 下沉到叶子，只有本组件读 .value ⇒
     // 父级（NowPlayingScreen 等）不再是订阅者，1Hz tick 不再整页重组。
@@ -290,7 +293,7 @@ private fun LyricsViewInner(
             themeBottomFade
         }
     }
-    val seekLineColor = NasMusicColors.Primary
+    val seekLineColor = LocalLyricsTheme.current.currentLine.color
     Box(
         modifier = modifier.fillMaxSize().then(
             if (longPressSeekEnabled) {
@@ -324,6 +327,9 @@ private fun LyricsViewInner(
             }
         )
     ) {
+        if (scrimColor != null) {
+            Box(Modifier.matchParentSize().background(scrimColor.copy(alpha = 0.22f)))
+        }
         // --- 滚动歌词列表（使用 TV 焦点管理，移除了与焦点冲突的 pointerInput）---
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -345,13 +351,13 @@ private fun LyricsViewInner(
                 val near = kotlin.math.abs(index - currentIndex) <= 1
                 val isSeekTarget = isDragSeeking && index == seekTargetLine
 
-                val textColor = when {
-                    isSeekTarget -> NasMusicColors.Primary
-                    isCurrent -> NasMusicColors.Primary
-                    played -> NasMusicColors.TextSecondary.copy(alpha = 0.45f)
-                    near -> NasMusicColors.TextPrimary
-                    else -> NasMusicColors.TextSecondary
+                val roleStyle = when {
+                    isSeekTarget || isCurrent -> LocalLyricsTheme.current.currentLine
+                    played -> LocalLyricsTheme.current.playedLine
+                    near -> LocalLyricsTheme.current.normalLine
+                    else -> LocalLyricsTheme.current.dimLine
                 }
+                val textColor = roleStyle.color
                 val fontSize = when {
                     isCurrent -> 40.sp * fontSizeMultiplier
                     near -> 28.sp * fontSizeMultiplier
@@ -378,6 +384,8 @@ private fun LyricsViewInner(
                         fontSize = 40.sp * fontSizeMultiplier,
                         textAlign = TextAlign.Center,
                         baseColor = textColor,
+                        highlightColor = LocalLyricsTheme.current.sungLine.color,
+                        shadow = roleStyle.shadow,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
@@ -390,6 +398,7 @@ private fun LyricsViewInner(
                         text = line.text,
                         color = textColor,
                         fontSize = fontSize,
+                        style = TextStyle(shadow = roleStyle.shadow),
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -423,7 +432,7 @@ private fun LyricsViewInner(
             ) {
                 Text(
                     text = timeLabel,
-                    color = NasMusicColors.Primary,
+                    color = LocalLyricsTheme.current.currentLine.color,
                     style = LocalLyricsTheme.current.normalLine,
                     modifier = Modifier
                         .align(Alignment.CenterStart)

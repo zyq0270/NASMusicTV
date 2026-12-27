@@ -52,9 +52,11 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import androidx.palette.graphics.Palette
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -222,11 +224,11 @@ private val VINYL_EDGE = Color(0xFF3A3A3E)
 @Composable
 fun ImmersiveCoverBackdrop(
     coverCandidates: List<String>,
+    accent: Color,
     modifier: Modifier = Modifier,
 ) {
     // 背景固定用第一张候选（⛔ 不再起第二套轮播计时器；模糊后轮播也看不出来）
     val backdropUrl = coverCandidates.firstOrNull()
-    val accent = rememberCoverAccent(backdropUrl)
 
     Box(modifier = modifier.fillMaxSize().background(accent)) {
         if (backdropUrl != null) {
@@ -264,54 +266,64 @@ fun ImmersiveCoverBackdrop(
     }
 }
 
-/**
- * 封面取主色（异步、失败回落到 [BACKDROP_FALLBACK]）。
- *
- * 复用项目已引的 `androidx.palette:palette-ktx`；Coil 走全局单例
- * （`NasMusicApp.newImageLoader()` 注入了百度 dlink UA 拦截器，自建实例会 403），
- * `allowHardware(false)` 关闭硬件位图（否则无法取色），`size(64)` 只解码缩略图。
- * 与 `CoverCarousel` 的图片请求命中 Coil 内存缓存，不会产生第二次网络往返。
- */
+/** 沉浸封面背景解析产物：提取的主色 accent + 全屏 128 点有效底色样本。 */
+internal data class ImmersiveBackdropData(val accent: Color, val samples: com.nasmusic.tv.ui.theme.ColorSamples)
+
 @Composable
-private fun rememberCoverAccent(url: String?): Color {
+internal fun rememberImmersiveBackdropData(url: String?): ImmersiveBackdropData {
     val context = LocalContext.current
-    var accent by remember(url) { mutableStateOf<Color?>(null) }
-    LaunchedEffect(url) {
-        accent = null
-        if (url.isNullOrBlank()) return@LaunchedEffect
-        accent = withContext(Dispatchers.IO) { extractAccent(context, url) }
+    val cfg = LocalConfiguration.current
+    val aspect = cfg.screenWidthDp.toFloat() / cfg.screenHeightDp.toFloat().coerceAtLeast(1f)
+    val initial = remember {
+        ImmersiveBackdropData(
+            BACKDROP_FALLBACK,
+            com.nasmusic.tv.ui.theme.BackgroundStats.singleColor(BACKDROP_FALLBACK, profile = null),
+        )
     }
-    return accent ?: BACKDROP_FALLBACK
+    var data by remember(url, aspect) { mutableStateOf(initial) }
+    LaunchedEffect(url, aspect) {
+        if (url.isNullOrBlank()) {
+            data = initial
+            return@LaunchedEffect
+        }
+        data = loadImmersiveBackdropData(context, url, aspect)
+    }
+    return data
 }
 
-private suspend fun extractAccent(context: Context, url: String): Color? = runCatching {
-    val request = ImageRequest.Builder(context)
-        .data(url)
-        .allowHardware(false)
-        .size(64)
-        .build()
-    val drawable = coil.Coil.imageLoader(context).execute(request).drawable
-    val bitmap = (drawable as? BitmapDrawable)?.bitmap ?: return@runCatching null
-    val palette = Palette.from(bitmap).maximumColorCount(12).generate()
-    val rgb = palette.darkMutedSwatch?.rgb
-        ?: palette.mutedSwatch?.rgb
-        ?: palette.dominantSwatch?.rgb
-        ?: return@runCatching null
-    Color(rgb)
-}.getOrNull()
+private suspend fun loadImmersiveBackdropData(
+    context: Context,
+    url: String,
+    aspect: Float,
+): ImmersiveBackdropData = withContext(Dispatchers.IO) {
+    val fallbackData = ImmersiveBackdropData(
+        BACKDROP_FALLBACK,
+        com.nasmusic.tv.ui.theme.BackgroundStats.singleColor(BACKDROP_FALLBACK, profile = null),
+    )
+    runCatching {
+        val request = ImageRequest.Builder(context)
+            .data(url)
+            .allowHardware(false)
+            .size(64, 64)
+            .crossfade(false)
+            .apply { scale(coil.size.Scale.FIT) }
+            .build()
+        val drawable = coil.Coil.imageLoader(context).execute(request).drawable ?: return@runCatching fallbackData
+        val ownedCopy: android.graphics.Bitmap? = if (drawable is BitmapDrawable) null else drawable.toBitmap(64, 64)
+        try {
+            val bmp = (drawable as? BitmapDrawable)?.bitmap ?: ownedCopy ?: return@runCatching fallbackData
+            val thumb = com.nasmusic.tv.ui.theme.SampleThumb.fromBitmap(bmp)
+            val palette = Palette.from(bmp).maximumColorCount(12).generate()
+            val rgbInt = palette.darkMutedSwatch?.rgb ?: palette.mutedSwatch?.rgb ?: palette.dominantSwatch?.rgb
+            val accent = if (rgbInt != null) Color(0xFF000000.toInt() or (rgbInt and 0x00FFFFFF)) else BACKDROP_FALLBACK
+            val samples = com.nasmusic.tv.ui.theme.BackgroundStats.immersiveFull(thumb, accent, aspect)
+            ImmersiveBackdropData(accent = accent, samples = samples)
+        } finally {
+            if (ownedCopy != null && drawable !is BitmapDrawable) ownedCopy.recycle()
+        }
+    }.getOrDefault(fallbackData)
+}
 
-/**
- * 黑胶唱片（纯 Compose Canvas 自绘，⛔ 不引入图片资源）。
- *
- * - 盘面 + 同心沟槽 + 一条旋转高光扇形
- * - 中心标签用当前封面（圆形裁剪），无封面时用主题主色兜底
- * - 旋转由 [isPlaying] 驱动：播放匀速慢转、暂停 `stop()` **停在当前角度不清零**，恢复续转
- *   （决策 D4：用用户意图口径 `isPlaying`，与 `CoverCarousel` 轮播一致）
- * - 切歌重置由调用方 `key(songKey)` 保证
- *
- * ⚠️ `rotation.value` 只在 `graphicsLayer{}` 内读取 ⇒ 每帧只更新一个标量，
- *    不触发播放页重组（项目「State 下沉叶子」硬规则）。
- */
 @Composable
 fun VinylDisc(
     coverUrl: String?,

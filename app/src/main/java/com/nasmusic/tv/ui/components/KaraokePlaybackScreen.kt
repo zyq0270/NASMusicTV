@@ -64,8 +64,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -78,6 +81,7 @@ import com.nasmusic.tv.data.model.Lyrics
 import com.nasmusic.tv.data.model.Song
 import com.nasmusic.tv.ui.RegisterDialogBackHandler
 import com.nasmusic.tv.ui.theme.FontSize
+import com.nasmusic.tv.ui.theme.NormRect
 import com.nasmusic.tv.ui.theme.NasMusicBrushes
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.withContext
@@ -190,10 +194,29 @@ fun KaraokePlaybackScreen(
     val speedButtonFocus = remember { FocusRequester() }
     var pickerReturnFocus by remember { mutableStateOf<FocusRequester?>(null) }
 
+    var rootBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var lyricsBoxBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val measuredRootSize: IntSize
+    val measuredBand: NormRect
+    val rb = rootBounds
+    val lb = lyricsBoxBounds
+    if (rb != null && rb.width > 0f && rb.height > 0f && lb != null) {
+        measuredRootSize = IntSize(rb.width.toInt().coerceAtLeast(1), rb.height.toInt().coerceAtLeast(1))
+        val l = ((lb.left - rb.left) / rb.width).coerceIn(0f, 1f)
+        val t = ((lb.top - rb.top) / rb.height).coerceIn(0f, 1f)
+        val r = ((lb.right - rb.left) / rb.width).coerceIn(0f, 1f)
+        val b = ((lb.bottom - rb.top) / rb.height).coerceIn(0f, 1f)
+        measuredBand = if (l < r && t < b) NormRect(l, t, r, b) else NormRect(0f, 0f, 0f, 0f)
+    } else {
+        measuredRootSize = IntSize(0, 0)
+        measuredBand = NormRect(0f, 0f, 0f, 0f)
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF1A1A2E))
+            .onGloballyPositioned { coords -> rootBounds = coords.boundsInRoot() }
             .focusRequester(screenFocusRequester)
             .focusable()
             .onFocusChanged { if (it.hasFocus) activateControls() }
@@ -333,6 +356,12 @@ fun KaraokePlaybackScreen(
             }
         }
         val bgUrl = if (backdropUrls.isEmpty()) null else backdropUrls[bgIndex % backdropUrls.size]
+        val karaokeStyle = rememberKaraokeLyricsStyle(
+            songKey = currentSong?.id,
+            bgUrl = bgUrl,
+            rootSize = measuredRootSize,
+            band = measuredBand,
+        )
         if (bgUrl != null) {
             val painter = rememberAsyncImagePainter(model = bgUrl)
             Image(
@@ -395,23 +424,29 @@ fun KaraokePlaybackScreen(
 
             Spacer(Modifier.weight(1f))
 
-            // 下部：歌词区域 —— 半透明黑色全宽框，上下保留空间；
-            // 框的下沿有一条细进度线（青色→蓝色渐变），颜色/渐变与播放页进度条一致，
-            // 但更细（2.dp）、无圆点滑块，仅作整曲进度指示，不参与焦点与 seek。
+            // 下部：歌词区域 —— 去掉半透明黑框，文字直接压在整屏渐变上；
+            // 极花背景由解析器按需给一层 0.22 纯色局部蒙层（同时垫着歌词与底部进度细线）。
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0x66000000), FlatShape.md)
+                    .onGloballyPositioned { coords -> lyricsBoxBounds = coords.boundsInRoot() }
             ) {
+                val scrim = karaokeStyle?.scrimColor
+                if (scrim != null) {
+                    Box(Modifier.matchParentSize().background(scrim.copy(alpha = 0.22f)))
+                }
                 KaraokeLyricsView(
                     lyrics = lyrics,
                     progressMs = progressMs,
                     isPlaying = actualPlaying,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = FlatSpace.s6)
+                        .padding(vertical = FlatSpace.s6),
+                    colors = karaokeStyle?.colors,
+                    shadow = karaokeStyle?.shadow,
+                    scrimColor = null,
                 )
-                // 进度细线：背景轨道 + 渐变填充，贴半透明框下沿（下沿上方留 8dp 间距）——
+                // 进度细线：2dp 轨道 + 纯色填充，贴歌词区下沿——
                 // M26：进度比例在 KaraokeProgressLine 内部读取，本层不读 ⇒ 1Hz 只重组这一条线
                 KaraokeProgressLine(
                     progressMs = progressMs,
@@ -638,7 +673,7 @@ private fun KaraokeProgressLine(
                 .clip(FlatShape.xs)
                 .background(NasMusicColors.Hairline)
         )
-        // 渐变进度填充
+        // 纯色进度填充
         Box(
             modifier = Modifier
                 .fillMaxWidth(karaokeProgress)

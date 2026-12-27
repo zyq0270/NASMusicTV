@@ -670,27 +670,36 @@ object LyricsTheme {
 data class LyricsThemeData(
     val currentLine: TextStyle,
     val normalLine: TextStyle,
-    val dimLine: TextStyle
+    val dimLine: TextStyle,
+    val playedLine: TextStyle = dimLine,
+    val sungLine: TextStyle = currentLine,
 )
 
 /** 由调色板构造歌词样式（纯函数，可供 CompositionLocal 默认值使用） */
-private fun lyricsThemeData(palette: NasPalette): LyricsThemeData = LyricsThemeData(
-    currentLine = TextStyle(
+private fun lyricsThemeData(palette: NasPalette): LyricsThemeData {
+    val currentLine = TextStyle(
         fontSize = FontSize.DisplayLarge,
         fontWeight = FontWeight.SemiBold,
         color = palette.primary
-    ),
-    normalLine = TextStyle(
+    )
+    val normalLine = TextStyle(
         fontSize = FontSize.Display,
         fontWeight = FontWeight.Normal,
         color = palette.textPrimary
-    ),
-    dimLine = TextStyle(
+    )
+    val dimLine = TextStyle(
         fontSize = FontSize.Title,
         fontWeight = FontWeight.Normal,
         color = palette.textSecondary
     )
-)
+    return LyricsThemeData(
+        currentLine = currentLine,
+        normalLine = normalLine,
+        dimLine = dimLine,
+        playedLine = dimLine.copy(color = palette.textSecondary.copy(alpha = 0.45f)),
+        sungLine = currentLine.copy(color = palette.karaokeHighlight),
+    )
+}
 
 /** CompositionLocal：提供当前设备对应的歌词主题 */
 val LocalLyricsTheme = staticCompositionLocalOf { lyricsThemeData(NasPalettes.Dark) }
@@ -722,25 +731,30 @@ fun photoLyricsThemeData(
 ): LyricsThemeData {
     val density = LocalDensity.current
     val boost = if (lowQualityBackdrop) PHOTO_LOW_QUALITY_SHADOW_BOOST else 1f
+    val currentLine = TextStyle(
+        fontSize = FontSize.displayLarge(),
+        fontWeight = FontWeight.SemiBold,
+        color = accent,
+        shadow = photoTextShadow(density, 0.55f * boost, offsetYDp = 2.dp, blurDp = 14.dp),
+    )
+    val normalLine = TextStyle(
+        fontSize = FontSize.display(),
+        fontWeight = FontWeight.Normal,
+        color = NasOverlayColors.OnArtwork,
+        shadow = photoTextShadow(density, 0.40f * boost, offsetYDp = 0.dp, blurDp = 10.dp),
+    )
+    val dimLine = TextStyle(
+        fontSize = FontSize.title(),
+        fontWeight = FontWeight.Normal,
+        color = NasOverlayColors.OnArtworkSecondary,
+        shadow = photoTextShadow(density, 0.30f * boost, offsetYDp = 0.dp, blurDp = 8.dp),
+    )
     return LyricsThemeData(
-        currentLine = TextStyle(
-            fontSize = FontSize.displayLarge(),
-            fontWeight = FontWeight.SemiBold,
-            color = accent,
-            shadow = photoTextShadow(density, 0.55f * boost, offsetYDp = 2.dp, blurDp = 14.dp),
-        ),
-        normalLine = TextStyle(
-            fontSize = FontSize.display(),
-            fontWeight = FontWeight.Normal,
-            color = NasOverlayColors.OnArtwork,
-            shadow = photoTextShadow(density, 0.40f * boost, offsetYDp = 0.dp, blurDp = 10.dp),
-        ),
-        dimLine = TextStyle(
-            fontSize = FontSize.title(),
-            fontWeight = FontWeight.Normal,
-            color = NasOverlayColors.OnArtworkSecondary,
-            shadow = photoTextShadow(density, 0.30f * boost, offsetYDp = 0.dp, blurDp = 8.dp),
-        ),
+        currentLine = currentLine,
+        normalLine = normalLine,
+        dimLine = dimLine,
+        playedLine = dimLine,
+        sungLine = currentLine,
     )
 }
 
@@ -748,7 +762,7 @@ fun photoLyricsThemeData(
 private const val PHOTO_LOW_QUALITY_SHADOW_BOOST = 1.15f
 
 /** 写真歌词阴影（dp → px 换算，clamp 到 0.85 以免纯黑糊字） */
-private fun photoTextShadow(
+internal fun photoTextShadow(
     density: Density,
     alpha: Float,
     offsetYDp: Dp,
@@ -758,6 +772,20 @@ private fun photoTextShadow(
     offset = Offset(0f, with(density) { offsetYDp.toPx() }),
     blurRadius = with(density) { blurDp.toPx() },
 )
+
+/** 按背景解析结果覆盖 5 个歌词角色色；needsShadow 时附加统一阴影，否则保留 base 自带阴影。 */
+@Composable
+internal fun resolvedLyricsThemeData(base: LyricsThemeData, r: LyricResolution): LyricsThemeData {
+    val density = LocalDensity.current
+    val s = if (r.needsShadow) photoTextShadow(density, 0.50f, offsetYDp = 2.dp, blurDp = 12.dp) else null
+    return base.copy(
+        currentLine = base.currentLine.copy(color = r.colors.current, shadow = s ?: base.currentLine.shadow),
+        normalLine = base.normalLine.copy(color = r.colors.normal, shadow = s ?: base.normalLine.shadow),
+        dimLine = base.dimLine.copy(color = r.colors.dim, shadow = s ?: base.dimLine.shadow),
+        playedLine = base.playedLine.copy(color = r.colors.played, shadow = s ?: base.playedLine.shadow),
+        sungLine = base.sungLine.copy(color = r.colors.sung, shadow = s ?: base.sungLine.shadow),
+    )
+}
 
 /**
  * 手机端紧凑 UI 尺度

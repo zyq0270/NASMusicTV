@@ -16,6 +16,7 @@ import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +71,8 @@ data class EdgeBackdrop(
     val cleanWidthPx: Int,
     /** 清晰区可见高度（px）。竖屏有效。 */
     val cleanHeightPx: Int,
+    /** 生成色场的 6 个代表色（sRGB 不透明 Compose Color）。 */
+    val fieldColors: List<ComposeColor>,
 )
 
 /**
@@ -127,7 +130,7 @@ fun buildEdgeBackdrop(
     pxPerDp: Float,
     seed: Int = 0,
     policy: EdgeFadePolicy = EdgeFadePolicy.Default,
-): Bitmap {
+): BuiltEdgeBackdrop {
     require(targetW > 0 && targetH > 0) { "target size must be positive" }
     val horizontal = orientation == PhotoOrientation.Horizontal
     val out = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
@@ -136,6 +139,7 @@ fun buildEdgeBackdrop(
     val anchor = cleanExtentPx.coerceIn(0, if (horizontal) targetW else targetH)
     val overlap = (16f * pxPerDp).toInt().coerceAtLeast(1)
     val far = policy.farDownscale.coerceAtLeast(2)
+    var palette: IntArray? = null
 
     if (horizontal) {
         val scale = targetH.toFloat() / src.height
@@ -150,8 +154,9 @@ fun buildEdgeBackdrop(
         val anchorSrcX = (anchor / scale).toInt().coerceIn(0, src.width - 1)
         val destW = (targetW - anchor).coerceAtLeast(1)
         val field = buildColorField(src, destW, targetH, seed, horizontal = true)
-        canvas.drawBitmap(field, null, Rect(anchor, 0, targetW, targetH), paint)
-        field.recycle()
+        palette = field.palette
+        canvas.drawBitmap(field.bitmap, null, Rect(anchor, 0, targetW, targetH), paint)
+        field.bitmap.recycle()
         // 接缝：32dp 内用锚点列原像素渐变覆盖，首列 == 清晰层末列
         val seamPx = (32f * pxPerDp).toInt().coerceAtLeast(1)
         val column = Bitmap.createBitmap(src, anchorSrcX, 0, 1, src.height)
@@ -180,8 +185,9 @@ fun buildEdgeBackdrop(
         val anchorSrcY = (anchor / scale).toInt().coerceIn(0, src.height - 1)
         val destH = (targetH - anchor).coerceAtLeast(1)
         val field = buildColorField(src, targetW, destH, seed, horizontal = false)
-        canvas.drawBitmap(field, null, Rect(0, anchor, targetW, targetH), paint)
-        field.recycle()
+        palette = field.palette
+        canvas.drawBitmap(field.bitmap, null, Rect(0, anchor, targetW, targetH), paint)
+        field.bitmap.recycle()
         val seamPx = (32f * pxPerDp).toInt().coerceAtLeast(1)
         val row = Bitmap.createBitmap(src, 0, anchorSrcY, src.width, 1)
         val layer = canvas.saveLayer(
@@ -217,8 +223,12 @@ fun buildEdgeBackdrop(
     }
     canvas.drawRect(0f, 0f, targetW.toFloat(), targetH.toFloat(), dim)
 
-    return out
+    val colors6 = requireNotNull(palette).map { ComposeColor(0xFF000000.toInt() or (it and 0x00FFFFFF)) }
+    return BuiltEdgeBackdrop(bitmap = out, fieldColors = colors6)
 }
+
+/** buildEdgeBackdrop 的合成结果：整页位图 + 6 个代表色（供歌词选色统计）。 */
+data class BuiltEdgeBackdrop(val bitmap: Bitmap, val fieldColors: List<ComposeColor>)
 
 /**
  * 解码当前写真并生成整页合成图，按 `url+方向+尺寸` 缓存 2 份。
@@ -286,7 +296,7 @@ fun rememberEdgeBackdrop(
                             .toInt().coerceAtLeast(1)
                     }
 
-                    val composite = buildEdgeBackdrop(
+                    val built = buildEdgeBackdrop(
                         src = src,
                         targetW = screenWpx,
                         targetH = screenHpx,
@@ -297,9 +307,10 @@ fun rememberEdgeBackdrop(
                         policy = policy,
                     )
                     EdgeBackdrop(
-                        composite = composite.asImageBitmap(),
+                        composite = built.bitmap.asImageBitmap(),
                         cleanWidthPx = cleanWidthPx,
                         cleanHeightPx = cleanHeightPx,
+                        fieldColors = built.fieldColors,
                     ).also { edgeBackdropCache.put(cacheKey, it) }
                 } finally {
                     // 最终回收源位图（合成图 `composite` 是独立分配的，不受影响）。
@@ -323,7 +334,7 @@ private fun buildColorField(
     destH: Int,
     seed: Int,
     horizontal: Boolean,
-): Bitmap {
+): ColorField {
     val fw = if (horizontal) 48 else 27
     val fh = if (horizontal) 27 else 48
 
@@ -365,8 +376,10 @@ private fun buildColorField(
 
     val field = Bitmap.createBitmap(fw, fh, Bitmap.Config.ARGB_8888)
     field.setPixels(pixels, 0, fw, 0, 0, fw, fh)
-    return field
+    return ColorField(bitmap = field, palette = palette)
 }
+
+private data class ColorField(val bitmap: Bitmap, val palette: IntArray)
 
 private fun fbm(x: Float, y: Float, seed: Int): Float =
     0.6f * valueNoise(x, y, seed) +

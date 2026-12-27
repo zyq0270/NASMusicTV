@@ -1,5 +1,6 @@
 package com.nasmusic.tv.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -18,8 +19,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
@@ -32,6 +35,7 @@ import com.nasmusic.tv.R
 import com.nasmusic.tv.data.model.Lyrics
 import com.nasmusic.tv.data.model.LyricsLine
 import com.nasmusic.tv.ui.theme.FontSize
+import com.nasmusic.tv.ui.theme.LyricColors
 import com.nasmusic.tv.ui.theme.NasMusicColors
 import kotlinx.coroutines.delay
 import kotlin.math.pow
@@ -58,7 +62,10 @@ fun KaraokeLyricsView(
     lyrics: Lyrics?,
     progressMs: State<Long>,
     isPlaying: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    colors: LyricColors? = null,
+    shadow: Shadow? = null,
+    scrimColor: Color? = null
 ) {
     // 手机紧凑模式：恢复原始密度，保持歌词字号不被全局缩放
     if (com.nasmusic.tv.ui.theme.LocalPhoneCompact.current) {
@@ -69,10 +76,10 @@ fun KaraokeLyricsView(
                 fontScale = baseDensity.fontScale
             )
         ) {
-            KaraokeLyricsViewInner(lyrics, progressMs, isPlaying, modifier)
+            KaraokeLyricsViewInner(lyrics, progressMs, isPlaying, modifier, colors = colors, shadow = shadow, scrimColor = scrimColor)
         }
     } else {
-        KaraokeLyricsViewInner(lyrics, progressMs, isPlaying, modifier)
+        KaraokeLyricsViewInner(lyrics, progressMs, isPlaying, modifier, colors = colors, shadow = shadow, scrimColor = scrimColor)
     }
 }
 
@@ -82,7 +89,10 @@ private fun KaraokeLyricsViewInner(
     lyrics: Lyrics?,
     progressMsState: State<Long>,
     isPlaying: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    colors: LyricColors? = null,
+    shadow: Shadow? = null,
+    scrimColor: Color? = null
 ) {
     // S06-01：进度以 State 下沉到叶子，只在本组件读 .value。
     val progressMs = progressMsState.value
@@ -141,44 +151,55 @@ private fun KaraokeLyricsViewInner(
     val currentLineEndMs = lyrics.lines.getOrNull(currentIndex + 1)?.time
         ?: ((lyrics.lines[currentIndex].time) + 3000L)
 
-    Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = FlatSpace.s8),
-        horizontalAlignment = Alignment.Start
-    ) {
-        // 手机紧凑模式使用更小字号，保证两行歌词在窄屏上都能放下
-        val lineFontSize = if (com.nasmusic.tv.ui.theme.LocalPhoneCompact.current) 34.sp else 50.sp
-        // 顶部槽位：偶数索引行 -> 黄色平滑推进；奇数索引行 -> 白色预览（下一句）
-        topLine?.let { line ->
-            val progress = if (onTopIsCurrent) {
-                lineProgress(line.time, currentLineEndMs, lyricTickMs)
-            } else {
-                0f
-            }
-            KaraokeLineText(
-                text = line.text,
-                progress = progress,
-                fontSize = lineFontSize,
-                textAlign = TextAlign.Start,
-                modifier = Modifier.fillMaxWidth()
-            )
+    Box(modifier = modifier) {
+        if (scrimColor != null) {
+            Box(Modifier.matchParentSize().background(scrimColor.copy(alpha = 0.22f)))
         }
-
-        Spacer(Modifier.height(12.dp))
-
-        // 底部槽位：奇数索引行 -> 黄色平滑推进；偶数索引行 -> 白色预览（下一句）
-        bottomLine?.let { line ->
-            val progress = if (!onTopIsCurrent) {
-                lineProgress(line.time, currentLineEndMs, lyricTickMs)
-            } else {
-                0f
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = FlatSpace.s8),
+            horizontalAlignment = Alignment.Start
+        ) {
+            // 手机紧凑模式使用更小字号，保证两行歌词在窄屏上都能放下
+            val lineFontSize = if (com.nasmusic.tv.ui.theme.LocalPhoneCompact.current) 34.sp else 50.sp
+            // 顶部槽位：偶数索引行 -> 黄色平滑推进；奇数索引行 -> 白色预览（下一句）
+            topLine?.let { line ->
+                val progress = if (onTopIsCurrent) {
+                    lineProgress(line.time, currentLineEndMs, lyricTickMs)
+                } else {
+                    0f
+                }
+                KaraokeLineText(
+                    text = line.text,
+                    progress = progress,
+                    fontSize = lineFontSize,
+                    textAlign = TextAlign.Start,
+                    baseColor = colors?.normal ?: Color.White,
+                    highlightColor = colors?.sung,
+                    shadow = shadow,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-            KaraokeLineText(
-                text = line.text,
-                progress = progress,
-                fontSize = lineFontSize,
-                textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth()
-            )
+
+            Spacer(Modifier.height(12.dp))
+
+            // 底部槽位：奇数索引行 -> 黄色平滑推进；偶数索引行 -> 白色预览（下一句）
+            bottomLine?.let { line ->
+                val progress = if (!onTopIsCurrent) {
+                    lineProgress(line.time, currentLineEndMs, lyricTickMs)
+                } else {
+                    0f
+                }
+                KaraokeLineText(
+                    text = line.text,
+                    progress = progress,
+                    fontSize = lineFontSize,
+                    textAlign = TextAlign.End,
+                    baseColor = colors?.normal ?: Color.White,
+                    highlightColor = colors?.sung,
+                    shadow = shadow,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }
@@ -312,7 +333,8 @@ internal fun KaraokeLineText(
     textAlign: TextAlign = TextAlign.Start,
     baseColor: Color = Color.White,
     highlightColor: Color? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    shadow: Shadow? = null
 ) {
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     // 默认跟随主题：深色纯黄（KARAOKE 页为强制深色，行为不变），浅色换成品牌次色的深阶藏蓝
@@ -326,6 +348,7 @@ internal fun KaraokeLineText(
             fontWeight = FontWeight.Bold,
             textAlign = textAlign,
             color = baseColor,
+            style = TextStyle(shadow = shadow),
             onTextLayout = { layout = it },
             modifier = Modifier.fillMaxWidth()
         )

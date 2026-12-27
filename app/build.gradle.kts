@@ -288,8 +288,10 @@ android {
         // ⭐ v2.40.7（续）：音量平衡（目标响度归一，方案 docs/archive/volume-balance-dev-plan.md）：
         //    设置页开关 + 目标 LUFS 拉杆与预设；L1 标签 → L2 开播抽样 LUFS；BalanceGainProcessor
         //    增益斜坡 + 前视限幅（-1 dBFS）+ OFF bit-exact 透传；缓存管理 卡⑥「响度分析缓存」。
-        versionCode = 247
-        versionName = "2.40.7"
+        // ⭐ v2.40.8：歌词文字配色按背景对比度自适应（沉浸封面/黑胶全屏、写真 6 色歌词区、K 歌去框，
+        //    方案 docs/lyrics-contrast-plan.md v1.7）：分档门槛 + 覆盖率判据 + 阴影/局部 scrim 兜底。
+        versionCode = 248
+        versionName = "2.40.8"
 
         // 洛雪宿主的引擎测试依赖 native 库，只能在设备上跑（见文件末尾 androidTestImplementation 注释）
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -417,6 +419,13 @@ android {
                 // @androidx.annotation.OptIn(UnstableApi::class)，见 PcmTapProcessor 等 7 个文件。
             )
         }
+    }
+
+    lint {
+        // ThreadConstraint / BlockingMethod 内部使用实验性 JoinEffectDetector 做全工程副作用不动点分析，
+        // 在大型 Compose 工程上会陷入数十分钟以上的 leastFixPoint 迭代（Google 已知性能缺陷）；
+        // 关闭这两项，保留 WrongThread / WrongThreadInterprocedural 等原有线程检查。
+        disable += listOf("ThreadConstraint", "BlockingMethod")
     }
 
     buildFeatures {

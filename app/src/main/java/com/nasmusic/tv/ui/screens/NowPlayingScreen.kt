@@ -1,6 +1,14 @@
 package com.nasmusic.tv.ui.screens
 
 import com.nasmusic.tv.ui.theme.FontSize
+import com.nasmusic.tv.ui.theme.LocalLyricsTheme
+import com.nasmusic.tv.ui.theme.LocalNasPalette
+import com.nasmusic.tv.ui.theme.LyricsColorResolver
+import com.nasmusic.tv.ui.theme.LyricsPageKind
+import com.nasmusic.tv.ui.theme.resolvedLyricsThemeData
+import com.nasmusic.tv.ui.components.rememberImmersiveBackdropData
+import com.nasmusic.tv.ui.components.rememberAnimatedLyricColors
+import com.nasmusic.tv.ui.components.rememberPhotoLyricsResolution
 import com.nasmusic.tv.ui.components.common.SourceBadge
 
 import androidx.compose.animation.core.Animatable
@@ -31,6 +39,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -420,6 +429,15 @@ fun NowPlayingScreen(
         return
     }
 
+    val immersiveData = rememberImmersiveBackdropData(if (isImmersiveMode) coverCandidates.firstOrNull() else null)
+    val immersivePalette = LocalNasPalette.current
+    val immersiveResolution = remember(immersiveData.samples, immersivePalette) {
+        LyricsColorResolver.resolveWithScrim(immersiveData.samples, immersivePalette, LyricsPageKind.IMMERSIVE)
+    }
+    val immersiveColors = rememberAnimatedLyricColors(currentSong?.id, immersiveResolution.colors)
+    val baseLyricsTheme = LocalLyricsTheme.current
+    val immersiveTheme = resolvedLyricsThemeData(baseLyricsTheme, immersiveResolution.copy(colors = immersiveColors))
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -438,6 +456,7 @@ fun NowPlayingScreen(
         if (isImmersiveMode) {
             com.nasmusic.tv.ui.components.ImmersiveCoverBackdrop(
                 coverCandidates = coverCandidates,
+                accent = immersiveData.accent,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -754,6 +773,7 @@ fun NowPlayingScreen(
                                 )
                             }
                         } else {
+                            CompositionLocalProvider(LocalLyricsTheme provides if (isImmersiveMode) immersiveTheme else LocalLyricsTheme.current) {
                             LyricsView(
                                 lyrics = lyrics,
                                 currentTimeMs = progressMs,
@@ -770,8 +790,10 @@ fun NowPlayingScreen(
                                 fadeMaskColor = if (isImmersiveMode) Color.Transparent else null,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1)
+                                    .padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1),
+                                scrimColor = if (isImmersiveMode) immersiveResolution.scrimColor else null,
                             )
+                            }
                         }
                     }
                 }
@@ -848,7 +870,10 @@ private fun PhotoImmersiveScreen(
         onPhotoClick = onPhotoClick,
         currentStyle = coverStyle,
         onSwitchStyle = onSwitchCoverStyle,
-    ) {
+    ) { info ->
+        val resolution = rememberPhotoLyricsResolution(info)
+        val colors = rememberAnimatedLyricColors(currentSong?.id, resolution.colors)
+        val photoThemeRes = resolution.copy(colors = colors)
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -867,12 +892,10 @@ private fun PhotoImmersiveScreen(
                     )
                 }
             } else {
-                // 写真档歌词主题（方案 §5.4）：暖橙当前行 + 文字阴影。
-                // ⛔ 必须包在 LyricsView 子树外：`NasMusicColors.Primary` 是 composable
-                // getter（读 LocalNasPalette），只有被本层覆盖的子树才拿到 PhotoAccent。
+                // 写真档歌词主题：按背景 6 色解析结果给 5 个角色色（含逐字已唱色）。
                 PhotoLyricsTheme(
                     quality = currentPhoto?.quality ?: PhotoQuality.HIGH,
-                    accent = PhotoAccent,
+                    resolution = photoThemeRes,
                 ) {
                     LyricsView(
                         lyrics = lyrics,
@@ -884,6 +907,7 @@ private fun PhotoImmersiveScreen(
                         fadeMaskColor = Color.Transparent,
                         longPressSeekEnabled = true,
                         modifier = Modifier.fillMaxSize(),
+                        scrimColor = resolution.scrimColor,
                     )
                 }
             }
@@ -2300,7 +2324,10 @@ private fun PortraitImmersiveLyrics(
             onPhotoClick = onExit,
             currentStyle = coverStyle,
             onSwitchStyle = onSwitchCoverStyle,
-        ) {
+        ) { info ->
+            val resolution = rememberPhotoLyricsResolution(info)
+            val colors = rememberAnimatedLyricColors(currentSong?.id, resolution.colors)
+            val photoThemeRes = resolution.copy(colors = colors)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -2319,10 +2346,10 @@ private fun PortraitImmersiveLyrics(
                         )
                     }
                 } else {
-                    // 写真档歌词主题（方案 §5.4）：与横屏同一层，暖橙当前行 + 文字阴影。
+                    // 写真档歌词主题：与横屏同一解析口径。
                     PhotoLyricsTheme(
                         quality = currentPhoto?.quality ?: PhotoQuality.HIGH,
-                        accent = PhotoAccent,
+                        resolution = photoThemeRes,
                     ) {
                         LyricsView(
                             lyrics = lyrics,
@@ -2334,6 +2361,7 @@ private fun PortraitImmersiveLyrics(
                             onSeekToLine = onSeek,
                             longPressSeekEnabled = true,
                             modifier = Modifier.fillMaxSize(),
+                            scrimColor = resolution.scrimColor,
                         )
                     }
                 }
@@ -2345,6 +2373,14 @@ private fun PortraitImmersiveLyrics(
         return
     }
 
+    val data = rememberImmersiveBackdropData(coverCandidates.firstOrNull())
+    val portraitPalette = LocalNasPalette.current
+    val resolution = remember(data.samples, portraitPalette) {
+        LyricsColorResolver.resolveWithScrim(data.samples, portraitPalette, LyricsPageKind.IMMERSIVE)
+    }
+    val colors = rememberAnimatedLyricColors(currentSong?.id, resolution.colors)
+    val theme = resolvedLyricsThemeData(LocalLyricsTheme.current, resolution.copy(colors = colors))
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -2353,6 +2389,7 @@ private fun PortraitImmersiveLyrics(
         // 整页背景（与横屏同一块底：模糊封面 + 统一蒙层）
         com.nasmusic.tv.ui.components.ImmersiveCoverBackdrop(
             coverCandidates = coverCandidates,
+            accent = data.accent,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -2442,7 +2479,8 @@ private fun PortraitImmersiveLyrics(
                         )
                     }
                 } else {
-                    LyricsView(
+                    CompositionLocalProvider(LocalLyricsTheme provides theme) {
+LyricsView(
                         lyrics = lyrics,
                         currentTimeMs = progressMs,
                         highlightMode = highlightMode,
@@ -2456,7 +2494,9 @@ private fun PortraitImmersiveLyrics(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(horizontal = FlatSpace.s3),
+                        scrimColor = resolution.scrimColor,
                     )
+                    }
                 }
             }
 

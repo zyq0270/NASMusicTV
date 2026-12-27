@@ -80,7 +80,8 @@ class TvNowPlayingFeedbackGateTest {
     @Test
     fun `沉浸页背景在 API 小于31 走软件模糊回退`() {
         val vinyl = src("ui/components/VinylCover.kt")
-        val backdrop = region(vinyl, "fun ImmersiveCoverBackdrop(", "private fun rememberCoverAccent(")
+        val backdrop = region(vinyl, "fun ImmersiveCoverBackdrop(", "internal fun rememberImmersiveBackdropData(")
+        assertTrue("region 不得把后面的采样 Composable 包进来", !backdrop.contains("rememberImmersiveBackdropData("))
         assertTrue("须按 SDK 版本分支（API 31+ 才可用 Modifier.blur）",
             backdrop.contains("Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S"))
         val hasSoftBlurFallback = { src: String -> src.contains("rememberBlurredCoverBitmap(") }

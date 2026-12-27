@@ -39,10 +39,9 @@ import com.nasmusic.tv.data.model.PhotoCarouselPolicy
 import com.nasmusic.tv.data.model.PhotoCarouselState
 import com.nasmusic.tv.data.model.PhotoQuality
 import com.nasmusic.tv.ui.theme.LocalLyricsTheme
-import com.nasmusic.tv.ui.theme.LocalNasPalette
+import com.nasmusic.tv.ui.theme.LyricResolution
 import com.nasmusic.tv.ui.theme.LocalUiMode
 import com.nasmusic.tv.ui.theme.PhotoAccent
-import com.nasmusic.tv.ui.theme.photoSungColor
 import com.nasmusic.tv.ui.theme.UiMode
 import com.nasmusic.tv.ui.theme.photoLyricsThemeData
 import com.nasmusic.tv.util.AppLog
@@ -81,7 +80,7 @@ private const val VERTICAL_BOTTOM_SCRIM_START = 0.6f
 private const val VERTICAL_BOTTOM_SCRIM_PEAK = 0.72f
 
 /** 兜底色：图片未就绪 / 空态基色（与沉浸页背板同值，避免出现纯黑死区） */
-private val STAGE_FALLBACK = Color(0xFF14141A)
+internal val STAGE_FALLBACK = Color(0xFF14141A)
 
 /**
  * 写真舞台的「底 + 前景槽」：**整页一张合成图（左清晰写真 + 右同源泛化底）** + 歌词 scrim。
@@ -106,34 +105,11 @@ fun PhotoEdgeExtension(
     orientation: PhotoOrientation,
     edgeFraction: Float,
     modifier: Modifier = Modifier,
+    edge: EdgeBackdrop? = null,
 ) {
-    val url = photo?.url?.takeIf { it.isNotBlank() }
-    val horizontal = orientation == PhotoOrientation.Horizontal
-    val isTv = LocalUiMode.current == UiMode.TV
-    val density = LocalDensity.current
-
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val widthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
-        val heightPx = with(density) { maxHeight.toPx() }.toInt().coerceAtLeast(1)
-
-        // 整页合成图（方案 §5.8）：左段原图 + 右段深糊泛化 + 锚点列/行 32dp 渐变接缝；
-        // 轮播换 URL 自动换底。
-        val edge = rememberEdgeBackdrop(
-            url = url,
-            screenWpx = widthPx,
-            screenHpx = heightPx,
-            orientation = orientation,
-            edgeFraction = edgeFraction,
-            isTv = isTv,
-            pxPerDp = density.density,
-        )
-
-        // L0 兜底色
+    Box(modifier = modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(STAGE_FALLBACK))
-
         if (edge != null) {
-            // 2026-12-13 20:56：整页只显示一张合成图（左段原图 + 右段深糊泛化）。
-            // 不再用「清晰层 Image + 背景 Image」两层拼接 —— 那是接缝 1px 线的来源。
             Image(
                 bitmap = edge.composite,
                 contentDescription = null,
@@ -191,43 +167,42 @@ fun LyricsScrim(
     )
 }
 
+/** 写真舞台向外暴露的背景信息（供 overlay 内的歌词选色统计）。 */
+data class PhotoBackdropInfo(
+    val hasPhoto: Boolean,
+    val fieldColors: List<Color>?,
+    val orientation: PhotoOrientation,
+    val screenWidthPx: Int,
+    val screenHeightPx: Int,
+    val cleanWidthPx: Int,
+    val cleanHeightPx: Int,
+    val fallbackColor: Color,
+)
+
 /**
- * 写真档的歌词主题覆盖（方案 §5.4 / §12.6）：只影响传给它的子树。
+ * 写真档的歌词主题覆盖：直接消费背景解析结果 [LyricResolution] 的 5 个角色色。
  *
- * ① 把 [LocalLyricsTheme] 换成暖橙当前行版本（[photoLyricsThemeData]）；
- * ② ⚠️ **P0 兼容层**：`LyricsView` 目前画当前行 / 逐字高亮时直接读 `NasMusicColors.Primary`
- *    与 `NasMusicColors.KaraokeHighlight`，**不读** `LocalLyricsTheme` ⇒ 只覆盖歌词主题
- *    是看不见暖橙的。这里把子树内的调色板 `primary` / `karaokeHighlight` 一并换成 [accent]，
- *    视觉才落到目标稿；封面/黑胶档不在该子树内，颜色不受影响。
- *    ⛔ `karaokeHighlight` 不能也取 [accent]：逐字模式下 `LyricsView` 的当前行底色 = `primary`，
- *    已唱部分的覆盖层 = `karaokeHighlight` ⇒ 两色相同 = 逐字推进完全看不见、退化成逐行（真机反馈
- *    2026-12-19）。已唱色用提亮的 [PhotoAccentSung]，未唱的底色仍是 accent。
- *    等 `LyricsView` 改为消费 `LocalLyricsTheme.currentLine`（P1）后这层调色板覆盖即可删除。
- *
- * ✅ 接线点（2026-12-14 v2.39.52）：横屏 `PhotoImmersiveScreen` 与竖屏沉浸分支的
- *    `LyricsView` 各包一层本函数 —— 此前两处都没包，暖橙当前行实际未生效。
- *
- * @param quality 当前图片质量（LOW 的底更花 ⇒ 阴影略加重）
- * @param accent 当前行颜色（P0 恒为 [PhotoAccent]）
+ * 保留写真既有三档文字阴影（由 [photoLyricsThemeData] 提供）；
+ * 已删除早期为 `LyricsView` 直读 `NasMusicColors.Primary` 而做的调色板兼容覆盖（`LyricsView` 现读 [LocalLyricsTheme]）。
  */
 @Composable
 fun PhotoLyricsTheme(
     quality: PhotoQuality,
-    accent: Color,
+    resolution: LyricResolution,
     content: @Composable () -> Unit,
 ) {
-    val lyricsTheme = photoLyricsThemeData(
-        accent = accent,
+    val base = photoLyricsThemeData(
+        accent = PhotoAccent,
         lowQualityBackdrop = quality == PhotoQuality.LOW,
     )
-    val palette = LocalNasPalette.current
-    val lyricsPalette = remember(palette, accent) {
-        palette.copy(primary = accent, karaokeHighlight = photoSungColor(accent))
-    }
-    CompositionLocalProvider(
-        LocalLyricsTheme provides lyricsTheme,
-        LocalNasPalette provides lyricsPalette,
-    ) {
+    val theme = base.copy(
+        currentLine = base.currentLine.copy(color = resolution.colors.current),
+        normalLine = base.normalLine.copy(color = resolution.colors.normal),
+        dimLine = base.dimLine.copy(color = resolution.colors.dim),
+        playedLine = base.playedLine.copy(color = resolution.colors.played),
+        sungLine = base.sungLine.copy(color = resolution.colors.sung),
+    )
+    CompositionLocalProvider(LocalLyricsTheme provides theme) {
         content()
     }
 }
@@ -274,7 +249,7 @@ fun PhotoPortraitStage(
     currentStyle: ImmersiveCoverStyle = ImmersiveCoverStyle.COVER,
     onSwitchStyle: (ImmersiveCoverStyle) -> Unit = {},
     /** 歌词层等覆盖内容：由页面放在模糊底之上，底与手势仍由本组件负责 */
-    overlay: @Composable BoxScope.() -> Unit = {},
+    overlay: @Composable BoxScope.(PhotoBackdropInfo) -> Unit = {},
 ) {
     val horizontal = orientation == PhotoOrientation.Horizontal
     val edgeFraction = if (horizontal) HORIZONTAL_EDGE_FRACTION else VERTICAL_EDGE_FRACTION
@@ -305,7 +280,7 @@ fun PhotoPortraitStage(
         )
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .focusRequester(focusRequester)
@@ -352,6 +327,30 @@ fun PhotoPortraitStage(
                 )
             },
     ) {
+        val widthPx = with(density) { maxWidth.toPx() }.toInt().coerceAtLeast(1)
+        val heightPx = with(density) { maxHeight.toPx() }.toInt().coerceAtLeast(1)
+        val isTv = LocalUiMode.current == UiMode.TV
+        val edge = rememberEdgeBackdrop(
+            url = visiblePhoto?.url,
+            screenWpx = widthPx,
+            screenHpx = heightPx,
+            orientation = orientation,
+            edgeFraction = edgeFraction,
+            isTv = isTv,
+            pxPerDp = density.density,
+        )
+        val horizontalFallbackW = (widthPx * edgeFraction).toInt().coerceAtLeast(1)
+        val verticalFallbackH = (heightPx * edgeFraction).toInt().coerceAtLeast(1)
+        val info = PhotoBackdropInfo(
+            hasPhoto = visiblePhoto != null,
+            fieldColors = edge?.fieldColors,
+            orientation = orientation,
+            screenWidthPx = widthPx,
+            screenHeightPx = heightPx,
+            cleanWidthPx = edge?.cleanWidthPx ?: if (horizontal) horizontalFallbackW else widthPx,
+            cleanHeightPx = edge?.cleanHeightPx ?: if (horizontal) heightPx else verticalFallbackH,
+            fallbackColor = if (visiblePhoto == null) Color.Black else STAGE_FALLBACK,
+        )
         when {
             // 无图（加载中 / 解析失败 / 空）：先用纯黑底把歌词显示出来，
             // 等写真加载完成后再切换到合成图 + scrim（真机反馈 2026-12-13 21:33）。
@@ -364,6 +363,7 @@ fun PhotoPortraitStage(
                     orientation = orientation,
                     edgeFraction = edgeFraction,
                     modifier = Modifier.fillMaxSize(),
+                    edge = edge,
                 )
                 LyricsScrim(
                     orientation = orientation,
@@ -383,7 +383,7 @@ fun PhotoPortraitStage(
         }
 
         // 歌词等覆盖内容：无论有没有写真都显示；无图时背景是黑色，不再等背景算完。
-        overlay()
+        overlay(info)
     }
 }
 
