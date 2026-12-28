@@ -1,6 +1,6 @@
-# 第五轮审阅报告：`docs/lyrics-contrast-plan.md`（v1.6 → v1.7）
+# 第五轮审阅报告：`docs/archive/lyrics-contrast-plan.md`（v1.6 → v1.7）
 
-> **审阅日期**：2026-12-27 ｜ **审阅对象**：`docs/lyrics-contrast-plan.md` v1.6（918 行）｜ **结论**：发现 **11 项问题**（3 项逻辑/规格、4 项行号、3 项事实表述、1 项方法学），**全部已直接订正进文档**，文档升 **v1.7（928 行）**。
+> **审阅日期**：2026-12-27 ｜ **审阅对象**：`docs/archive/lyrics-contrast-plan.md` v1.6（918 行）｜ **结论**：发现 **11 项问题**（3 项逻辑/规格、4 项行号、3 项事实表述、1 项方法学），**全部已直接订正进文档**，文档升 **v1.7（928 行）**。
 > **边界**：本轮**只改 Markdown 文档**——未修改任何 Kotlin / Gradle / 测试源码，未操作电视（`192.168.0.113:5555`）与手机，未 commit / push / tag / release / checkout，未改 git 全局配置。
 
 ---

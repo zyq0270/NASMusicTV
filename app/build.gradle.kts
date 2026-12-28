@@ -289,7 +289,7 @@ android {
         //    设置页开关 + 目标 LUFS 拉杆与预设；L1 标签 → L2 开播抽样 LUFS；BalanceGainProcessor
         //    增益斜坡 + 前视限幅（-1 dBFS）+ OFF bit-exact 透传；缓存管理 卡⑥「响度分析缓存」。
         // ⭐ v2.40.8：歌词文字配色按背景对比度自适应（沉浸封面/黑胶全屏、写真 6 色歌词区、K 歌去框，
-        //    方案 docs/lyrics-contrast-plan.md v1.7）：分档门槛 + 覆盖率判据 + 阴影/局部 scrim 兜底。
+        //    方案 docs/archive/lyrics-contrast-plan.md v1.7）：分档门槛 + 覆盖率判据 + 阴影/局部 scrim 兜底。
         versionCode = 248
         versionName = "2.40.8"
 

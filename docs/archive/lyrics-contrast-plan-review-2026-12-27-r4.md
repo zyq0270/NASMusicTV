@@ -1,7 +1,7 @@
 # 歌词对比度自适应方案 第四轮独立复审报告（r4）
 
 - **审阅日期**：2026-12-27
-- **审阅对象**：`docs/lyrics-contrast-plan.md`（审阅前版本 **v1.5**，751 行；审阅订正后版本 **v1.6**，917 行）
+- **审阅对象**：`docs/archive/lyrics-contrast-plan.md`（审阅前版本 **v1.5**，751 行；审阅订正后版本 **v1.6**，917 行）
 - **代码基准**：分支 `main`，`HEAD = 61cd5ec`（经 `git -c safe.directory="D:/hxzhang/MyGithubSoftware/NasAudio/NASMusicTV" rev-parse --short HEAD` 核对；未改全局 git config）
 - **审阅方式**：对 v1.5 全文做**新一轮独立通读**（不是只复查第三轮 r3 的修改点），对照源码、单元测试门禁、Gradle 缓存中的 AAR/JAR **字节码反编译**与 Python 复算/算法模拟逐项核验；发现问题**直接订正文档**至 v1.6，历史审阅报告 r1–r3 原文不改（对 r3 的勘误集中记在本报告 §5）。
 - **范围边界**：本轮只改 Markdown 文档；**未改任何 Kotlin / Gradle / 测试源码**，未运行 Gradle 构建/单测/lint，未操作电视或手机设备，未执行 `git commit` / `push` / `tag` / `checkout`。
@@ -176,7 +176,7 @@ v1.5 在第三轮后框架已成型，但按「可交给开发者直接照写并
 
 ## 5. 对第三轮报告（r3）记录的勘误与复核说明
 
-为保持历史审阅报告原貌，`docs/lyrics-contrast-plan-review-2026-12-27-r3.md` **未做修改**；阅读时以本节勘误为准：
+为保持历史审阅报告原貌，`docs/archive/lyrics-contrast-plan-review-2026-12-27-r3.md` **未做修改**；阅读时以本节勘误为准：
 
 | r3 中的位置/说法 | 本轮复核结论与正确值 |
 |---|---|
@@ -205,4 +205,4 @@ v1.5 在第三轮后框架已成型，但按「可交给开发者直接照写并
 ### 本轮未做（按约束有意不做或当前阶段不可做）
 - **未修改任何 Kotlin/测试/Gradle 源码**：§3.7/§7 写的是实施规格与目标代码结构，尚未落入 `app/src/`；因此本轮**没有运行** `./gradlew.bat testDebugUnitTest`、`lintDebug` 或 `assembleDebug`。文档中引用的算法数值来自 Python 等价模拟器而非 Kotlin 单测实跑——开发落地第 3 步时须按 §4 顺序实际运行 Gradle 单测与 lint 确认（尤其 Compose `Color` 浮点转 8bit 与 Python `round` 在 `.5` 临界值上的舍入一致性：测试断言中已统一用容差比较或避开 `.5` 临界，不应出现因 1/255 舍入差异导致的假红；若个别精确 `==` 断言在 Kotlin 下差 1 个 LSB，应按 §7.2 说明用 `±1/255` 容差）。
 - **未做真机视觉验收**（未操作电视 `192.168.0.113:5555`，也未操作手机）：K 歌 `Hairline` 轨道在浅色 scrim 下的可见度、沉浸/写真/K 歌各背景下的实际观感均列入 §8 验收矩阵，需实施完成后由所有者真机验收。
-- **未执行 git 写操作**：当前 `docs/lyrics-contrast-plan.md`（修改）与本报告（新增）均在工作区，未 `git add` / `commit` / `push` / `checkout` 到 `feat/e51-private`（`check_doc_parity.py` 需先 commit 到当前分支并在所有者授权后同步到另一分支）。
+- **未执行 git 写操作**：当前 `docs/archive/lyrics-contrast-plan.md`（修改）与本报告（新增）均在工作区，未 `git add` / `commit` / `push` / `checkout` 到 `feat/e51-private`（`check_doc_parity.py` 需先 commit 到当前分支并在所有者授权后同步到另一分支）。

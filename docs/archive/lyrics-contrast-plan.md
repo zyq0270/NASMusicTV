@@ -1,14 +1,15 @@
 # 歌词文字配色对比度自适应方案（评估与落地计划）
 
 > **文档版本**：v1.7（2026-12-27）
-> **状态**：方案已定（方案二），决策项已拍板，**已按五轮审阅报告订正，并补齐开发级规格（§3.6–3.8、§7–§8）**，可直接按 §4 实施
+> **状态**：✅ **已实施并定稿（2026-12-28，v2.40.8 / versionCode 248；`CHANGELOG.md` `[v2.40.8]`、`docs/technical-overview.md` §10.491）** —— 自动化门禁全绿、真机反馈「写真档逐字两色太接近」已按 §3.6 真机订正闭环（`LyricsColorResolver` 补暖橙候选 + 保底覆盖率内最大化两色互差），所有者 2026-12-28 明示定稿并归档；以下为方案 v1.7 原文与五轮审阅订正留痕
+> **原状态**：方案已定（方案二），决策项已拍板，已按五轮审阅报告订正并补齐开发级规格（§3.6–3.8、§7–§8），可直接按 §4 实施
 > **所有者拍板（2026-12-27）**：① 选方案二；② K 歌页允许换掉「白 + 黄」，**并去掉歌词后衬的半透明黑背景**（文字直接压在图片上）；③ 写真档暖橙 `PhotoAccent` 允许被替换；④ 不加设置项，**默认开启**；⑤ 沉浸封面/黑胶档按**全屏口径**统计；⑥ 写真档只看**歌词区**（横屏右侧 / 竖屏底部 40%），直接用生成该背景的**那 6 个取色**做选色（不必另扫像素）
-> **审阅订正（v1.2，见 `docs/lyrics-contrast-plan-review-2026-12-27.md`）**：判据由「逐样本最小值 ≥ 4.5」改为**覆盖率口径 ≥ 90%**；蒙层改为**按位置 alpha 剖面**；补齐已播放 / 接缝 / 竖屏写真 / 沉浸竖屏接点；注入点定为**扩 `LyricsThemeData`**（不再新建 CompositionLocal）；K 歌保留整屏渐变后的收益按复算写实
-> **复审订正（v1.3，见 `docs/lyrics-contrast-plan-review-2026-12-27-r2.md`）**：判据按字号分档（28/40/50sp 大字 3.0/3.5、22sp 常规字重按正文 **4.5**）；样本权重写死（像素 128 点 / 写真 6 色 × 16×8 = 768 点，仍按覆盖率 ≥ 90%）；写真当前行候选不再用 `photoSungColor`（归「已唱」角色），并加逐字模式 `current`/`sung` 可辨 **≥ 3:1**；删掉「裸 `contrast(current) ≥ contrast(normal)`」层级断言；写真剖面改用 `cleanWidthPx/cleanHeightPx` 实际锚点并补加载期/无图降级；`resolve` 返回 `LyricResolution`（含 coverage/needsShadow）；`PhotoLyricsWordGateTest` 改新契约；K 歌进度线已有轨道
+> **审阅订正（v1.2，见 `docs/archive/lyrics-contrast-plan-review-2026-12-27.md`）**：判据由「逐样本最小值 ≥ 4.5」改为**覆盖率口径 ≥ 90%**；蒙层改为**按位置 alpha 剖面**；补齐已播放 / 接缝 / 竖屏写真 / 沉浸竖屏接点；注入点定为**扩 `LyricsThemeData`**（不再新建 CompositionLocal）；K 歌保留整屏渐变后的收益按复算写实
+> **复审订正（v1.3，见 `docs/archive/lyrics-contrast-plan-review-2026-12-27-r2.md`）**：判据按字号分档（28/40/50sp 大字 3.0/3.5、22sp 常规字重按正文 **4.5**）；样本权重写死（像素 128 点 / 写真 6 色 × 16×8 = 768 点，仍按覆盖率 ≥ 90%）；写真当前行候选不再用 `photoSungColor`（归「已唱」角色），并加逐字模式 `current`/`sung` 可辨 **≥ 3:1**；删掉「裸 `contrast(current) ≥ contrast(normal)`」层级断言；写真剖面改用 `cleanWidthPx/cleanHeightPx` 实际锚点并补加载期/无图降级；`resolve` 返回 `LyricResolution`（含 coverage/needsShadow）；`PhotoLyricsWordGateTest` 改新契约；K 歌进度线已有轨道
 > **v1.4 开发规格**：新增 §3.6 数据结构与 API 契约、§3.7 文件级接线/状态流、§3.8 线程/缓存/失败语义、§7 测试规格、§8 验收清单；修正「`current`/`sung` ≥3」只适用于**写真档**（沉浸/K 歌只要求互异，沿用现有色相区分）。
-> **v1.5 复审订正（见 `docs/lyrics-contrast-plan-review-2026-12-27-r3.md`）**：订正已播放行 0.45 alpha 与 K 歌渐变的复算数值；`resolve` 统一使用 `best` 并写死 `distinctSatisfied` 页面口径；局部 scrim 统一为 0.22 纯色（UI 与统计同值）；修正换歌时沉浸/K 歌状态重置（不再沿用上一首）与条件 `remember`；修正 `PhotoBackdropInfo` 清晰尺寸降级公式、`srcOver` 测试参数、K 歌去框门禁范围等。
-> **v1.6 复审订正（见 `docs/lyrics-contrast-plan-review-2026-12-27-r4.md`）**：修 `PhotoEdgeBackdrop` 返回类型联动（`BuiltEdgeBackdrop` + `field.bitmap.recycle()`）与 `STAGE_FALLBACK` 可见性；沉浸/K 歌解码禁 `recycle()` Coil 共享位图（只拷贝像素），Coil 统一 `.size(64, 64).scale(Scale.FIT)`（与 `.size(64)` 缓存 key 完全一致，等比解码后由 `mapThumb` 做 CenterCrop）；K 歌局部 scrim 上移页面歌词框（消除双重蒙层并覆盖进度线）、`band` 用 `boundsInRoot()` 作差；PHOTO 无达标配对时不回拉已达标的 `current`（新增 `sungFallback`），scrim 黑/白按试算得分择优；阴影改传 `style = TextStyle(shadow = …)`（避免 `LocalTextStyle.current.copy` 污染 `includeFontPadding`/行高）；订正 §3.3 漏乘 0.92 的亮度表与写真两行、运行颜色断言的测试统一加 `@RunWith(RobolectricTestRunner::class)`、既有门禁（`NowPlayingLandscapeGateTest` 未剥注释切片等）与接线细节。
-> **v1.7 复审订正（见 `docs/lyrics-contrast-plan-review-2026-12-27-r5.md`）**：修 §3.6 步骤 4-3 的同侧条件笔误（`!side(normal) == !side(current)` 在 Kotlin 里实际是「同侧」，与该步语义相反）；消除 §3.7 B1 残留的 `BuiltEdgeBackdrop` 可见性自相矛盾（与 §3.6 API 表统一为公开）；订正 §7.3 第 7 条 `PhotoAccent` 对 `#6B6B6B` 的对比度（2.26 → **1.62**）；订正写真两处 `PhotoPortraitStage(` 调用行号（`:859`/`:2311` → **`:841`/`:2293`**，原行号实为 overlay 内 `if (isRadio)`）、竖屏 `highlightMode` 行号（`:2331` → **`:2330`**）、`KaraokeProgressLine` 三个 `Box(` 行号（`:631/:638/:645` → **`:628/:635/:642`**）、`object CompactSizes {` 行号（`:769` → **`:771`**）；订正 `lyricsThemeData` 字号口径（纯函数用常量 `FontSize.DisplayLarge` = 41.sp，不按设备分档；TV 47.sp 属 `DisplayLargeTv`）；K 歌亮度表与 §6 区分「α=0.6 理论极值下界」与「128 点网格实测」；§7 前言补 Kotlin `Float`（32 位）复算口径提示。
+> **v1.5 复审订正（见 `docs/archive/lyrics-contrast-plan-review-2026-12-27-r3.md`）**：订正已播放行 0.45 alpha 与 K 歌渐变的复算数值；`resolve` 统一使用 `best` 并写死 `distinctSatisfied` 页面口径；局部 scrim 统一为 0.22 纯色（UI 与统计同值）；修正换歌时沉浸/K 歌状态重置（不再沿用上一首）与条件 `remember`；修正 `PhotoBackdropInfo` 清晰尺寸降级公式、`srcOver` 测试参数、K 歌去框门禁范围等。
+> **v1.6 复审订正（见 `docs/archive/lyrics-contrast-plan-review-2026-12-27-r4.md`）**：修 `PhotoEdgeBackdrop` 返回类型联动（`BuiltEdgeBackdrop` + `field.bitmap.recycle()`）与 `STAGE_FALLBACK` 可见性；沉浸/K 歌解码禁 `recycle()` Coil 共享位图（只拷贝像素），Coil 统一 `.size(64, 64).scale(Scale.FIT)`（与 `.size(64)` 缓存 key 完全一致，等比解码后由 `mapThumb` 做 CenterCrop）；K 歌局部 scrim 上移页面歌词框（消除双重蒙层并覆盖进度线）、`band` 用 `boundsInRoot()` 作差；PHOTO 无达标配对时不回拉已达标的 `current`（新增 `sungFallback`），scrim 黑/白按试算得分择优；阴影改传 `style = TextStyle(shadow = …)`（避免 `LocalTextStyle.current.copy` 污染 `includeFontPadding`/行高）；订正 §3.3 漏乘 0.92 的亮度表与写真两行、运行颜色断言的测试统一加 `@RunWith(RobolectricTestRunner::class)`、既有门禁（`NowPlayingLandscapeGateTest` 未剥注释切片等）与接线细节。
+> **v1.7 复审订正（见 `docs/archive/lyrics-contrast-plan-review-2026-12-27-r5.md`）**：修 §3.6 步骤 4-3 的同侧条件笔误（`!side(normal) == !side(current)` 在 Kotlin 里实际是「同侧」，与该步语义相反）；消除 §3.7 B1 残留的 `BuiltEdgeBackdrop` 可见性自相矛盾（与 §3.6 API 表统一为公开）；订正 §7.3 第 7 条 `PhotoAccent` 对 `#6B6B6B` 的对比度（2.26 → **1.62**）；订正写真两处 `PhotoPortraitStage(` 调用行号（`:859`/`:2311` → **`:841`/`:2293`**，原行号实为 overlay 内 `if (isRadio)`）、竖屏 `highlightMode` 行号（`:2331` → **`:2330`**）、`KaraokeProgressLine` 三个 `Box(` 行号（`:631/:638/:645` → **`:628/:635/:642`**）、`object CompactSizes {` 行号（`:769` → **`:771`**）；订正 `lyricsThemeData` 字号口径（纯函数用常量 `FontSize.DisplayLarge` = 41.sp，不按设备分档；TV 47.sp 属 `DisplayLargeTv`）；K 歌亮度表与 §6 区分「α=0.6 理论极值下界」与「128 点网格实测」；§7 前言补 Kotlin `Float`（32 位）复算口径提示。
 > **目标**：解决歌词页「背景为图片或虚化色块时，歌词文字与背景撞色」的问题
 > **范围**：沉浸式播放页（封面 / 黑胶 / 写真三档）、普通播放页、K 歌页、MV 歌词浮层
 > **基准分支**：`main`（行号按 2026-12-27 `main` HEAD `61cd5ec` 核对；私有分支 `feat/e51-private` 上同名文件行号可能移动，实施时以符号名为准）
@@ -871,7 +872,7 @@ object LyricsColorResolver {
 ## 变更记录
 
 ### V1.7 (2026-12-27)
-- **按第五轮审阅（`docs/lyrics-contrast-plan-review-2026-12-27-r5.md`）订正**：
+- **按第五轮审阅（`docs/archive/lyrics-contrast-plan-review-2026-12-27-r5.md`）订正**：
   - **逻辑笔误（会直接改变实现行为）**：§3.6 步骤 4-3 的同侧条件原写作 `!side(normal) == !side(current)`——Kotlin 里 `!` 优先级高于 `==`，该表达式等价于 `side(normal) == side(current)`（**同侧**），与该步「异侧才重选」的语义正好相反；已改为 `side(normal) != side(current)` 并加防复发注释。
   - **消除残留自相矛盾**：§3.7 B1 开头仍写「`BuiltEdgeBackdrop` 可见性统一写 `internal`」、随后又自我推翻为必须公开，与 §3.6 API 变更表（已写死公开）冲突；已统一为「公开（不加 `internal`）」唯一表述。
   - **数值订正**：§7.3 第 7 条 `PhotoAccent` 对 `#6B6B6B` 的对比度由「≈2.26」订正为 **≈1.62**（float32 复算 1.6199；`#E4684C` L=0.2692 vs `#6B6B6B` L=0.1470）；其余 §3.3 六行亮度表与 §7.3 全部「实测」值经 float32 独立复算逐项吻合，未改。
@@ -881,7 +882,7 @@ object LyricsColorResolver {
   - **落地同步（开发实施后回写）**：Coil 的 `Scale.FIT` 改以 `.apply { scale(coil.size.Scale.FIT) }` 设置，以通过既有 `NoFocusScaleGateTest`（禁 `.scale(` 误判 Modifier 焦点缩放）；§7.4 `vinyl_immersive_contract` 对应断言写 `loadBody.contains("scale(coil.size.Scale.FIT)")` 且 `!loadBody.contains(".scale(")`。
   - **补充提示**：§3.7 C5 补记 `KaraokePlaybackScreen.kt:641` 的「渐变进度填充」注释与 `:399` 同样是过时描述（实际 `:647` 为纯色 `NasMusicColors.Primary`）；§7 前言补「本文实测值按 Kotlin `Float`（32 位）复算，double 可能差 1 通道，断言请用容差或以实现实际值为准」。
 ### V1.6 (2026-12-27)
-- **按第四轮审阅（`docs/lyrics-contrast-plan-review-2026-12-27-r4.md`）订正**：
+- **按第四轮审阅（`docs/archive/lyrics-contrast-plan-review-2026-12-27-r4.md`）订正**：
   - **编译与位图安全**：`buildColorField` 改返回 `ColorField` 后补齐 `buildEdgeBackdrop` 内 `field.bitmap` 绘制、2 处 `field.bitmap.recycle()`、`palette` 捕获与 `BuiltEdgeBackdrop` 返回，以及 `rememberEdgeBackdrop` 解包和 `List<ComposeColor>` 别名类型；`STAGE_FALLBACK` 改 `internal`；`rememberImmersiveBackdropData`/`loadImmersiveBackdropData` 顺序与 `TvNowPlayingFeedbackGateTest` region 终点写死；沉浸/K 歌 Coil 解码禁 `recycle()` 共享位图，统一 `.size(64, 64).scale(Scale.FIT)`（与 `.size(64)` 缓存 key 相同，经字节码核验 `Scale` 只做等比缩放）；`srcOver`/`mix` 改为 `Color(...)` 分量构造（Compose `Color` 无算术运算符），补 `SampleThumb`/`ColorSample`/`ColorSamples` 构造不变量。
   - **算法与兜底**：PHOTO 无达标 `current`/`sung` 配对时固定 `current = best(...)` 并用 `sungFallback(current)` 选 `sung`，取消「回退设计对」拉坏已达标 `current` 的行为；`scrimColor` 改为对黑/白 0.22 蒙层试算 `metrics` 覆盖率之和/最小值择优（取代单角色比 `p50` 极性）；`side()`/`dim` 同侧统一相对 `current`，`dim` 同侧候选加 `exclude`；`sungFallback` 排除与 `current` 同色项。
   - **视觉一致性**：阴影 `style` 改传 `TextStyle(shadow = …)`（替代 `LocalTextStyle.current.copy`，已反编译确认 tv-material `MaterialTheme` 不覆写 `LocalTextStyle`）；`KaraokeLineText` 只在底层 Text 加阴影（避免覆盖区阴影画两遍）；K 歌局部 scrim 移到 `:401` 歌词容器 Box 内、`KaraokeLyricsView` 收 `scrimColor = null`（消除双层 0.22 叠成 ≈0.39 并覆盖进度线区域），`band` 测量改 `boundsInRoot()`；`LyricsView` 显式传 `highlightColor` 并锁 `played` 在 `near` 之前。
@@ -890,7 +891,7 @@ object LyricsColorResolver {
 
   - **消除剩余二选一表述（直接订正收尾）**：锁定 `BuiltEdgeBackdrop` 可见性与 `buildEdgeBackdrop` 一致（public，防 public 函数暴露 internal 返回类型编译失败）、写真 `rememberPhotoLyricsResolution` 无条件放在 overlay lambda 顶层、K 歌采样与 scrim 矩形唯一指定 `:401` 容器 Box、`:427` 指示器样式原样保留不改、空歌词分支不铺 scrim、K 歌 `last` 返回条件写精确。
 ### V1.5 (2026-12-27)
-- **按第三轮审阅（`docs/lyrics-contrast-plan-review-2026-12-27-r3.md`）订正**：
+- **按第三轮审阅（`docs/archive/lyrics-contrast-plan-review-2026-12-27-r3.md`）订正**：
   - **数值写实**：订正已播放行 `TextSecondary@0.45` 的对比度口径为「全局最高约 2.25（中灰≈1.0、白底 1.54），远低于 4.5」；K 歌渐变复算改为「有效底 L≈0.005–0.164，`textPrimary`/黄最低 4.16/4.56，恒过 3.0」，统一 §1.1 / §3.0② / §3.3 表 / §6。
   - **统一 scrim 与算法口径**：局部 scrim 统一为 `0.22` 纯色蒙层（UI 与 `BackgroundStats.applyScrim(..., 0.22f)` 同值，不再用 0.18/0.28 渐变）；`resolve` 统一用步骤 3 的 `best`（删除 `pick` 混用），`distinctSatisfied` 写死为 IMMERSIVE/PHOTO 四项互异 + PHOTO 逐字 ≥3.0、KARAOKE 仅 `normal ≠ sung`；写真档三档阴影保持不变；`ColorSamples` 预计算样本亮度。
   - **修正状态流/换歌语义**：`rememberImmersiveBackdropData` 不能直接依赖不随 key 重置的 `produceState`，改为 `(url, aspect)` 变化先回 fallback 再加载；K 歌 `samples` 用 `remember(songKey)` 清零（同歌轮播保留旧样式），`rememberAnimatedLyricColors` 提到 early return 之前无条件调用（消除条件 `remember` 槽表风险）。
@@ -907,7 +908,7 @@ object LyricsColorResolver {
 - **测试 / 验收规格**：新增 §7（`BackgroundStatsTest` / `LyricsColorResolverTest` / `LyricsBackdropWiringTest`、重写 `PhotoLyricsWordGateTest`、调整 `TvNowPlayingFeedbackGateTest.kt:83` 的 region 终点）与 §8（自动化门禁、20 封面 + 6 类写真 + K 歌 / MV 验收矩阵、TV 3m、性能线程、文档 / CHANGELOG 记录）。
 
 ### V1.3 (2026-12-27)
-- **按复审报告（`docs/lyrics-contrast-plan-review-2026-12-27-r2.md`）订正**：
+- **按复审报告（`docs/archive/lyrics-contrast-plan-review-2026-12-27-r2.md`）订正**：
   - **判据与样本口径**：写真 6 色 × 16×8 = 768 个等权样本（取代「6 色等权、min/median/max」），像素 16×8 = 128 点；`score` 直接在有效样本上算，`score ≥ 0.90` 不再退化为「6 色全过」；补 `LyricResolution`（coverage / minContrast / mixedPolarity / needsShadow / needsScrim）。
   - **门槛按 WCAG 分档**：28/40/50sp 3.0（当前行 3.5），22sp 常规字重（次要行、已播放行）改 4.5；订正「当前行 SemiBold」「已播放行 22sp」与「歌词全部是大字」的错误，补 0.10–0.90 白字最低 4.18 的预期兜底说明。
   - **写真当前行候选去掉 `photoSungColor`**（归已唱）：改为 `PhotoAccent → 同族压暗 0.35 → 同族提亮 0.75 → 白 → 近黑`；删「`contrast(current) ≥ contrast(normal) ≥ contrast(dim)`」裸对比度排序，改为同侧 + 互异 + 逐字 `contrast(current, sung) ≥ 3.0` 可辨（K 歌只查 `normal ≠ sung`）；写真已唱候选补 `photoSungColor(accent)` 分支并写明跳过 `palette.karaokeHighlight`。

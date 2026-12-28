@@ -1277,6 +1277,39 @@
 
 📌 `docs/` 根入库 Markdown 计数：本轮 −4（`volume-balance-dev-plan.md`、`volume-balance-review-log.md`、`e52-highway-terrain-drain-fix.md`、`ape-format-unsupported-plan.md`），现 **6 份 tracked**：`conventions-adaptive-ui` / `e52-highway-performance-plan`（在办）/ `e54-run-and-gun-survey`（在办）/ `gitee-mirror-setup` / `technical-overview` / `visualizer-effects-list`。
 
+## 第四十五轮（2026-12-28，6 份）—— 歌词文字配色对比度自适应方案与五轮审阅记录定稿归档
+
+> 所有者 2026-12-28 指示「好了，就这样定稿，把相关文档都归档」。功能已按 v2.40.8 / versionCode 248 落地并完成落地核对、真机反馈修复与 release 出包验签（`main` @ `cf9d0be`，`NASMusicTV-release-v2-40-8.apk`，60,841,370 B，14:12:55 +0800）。
+
+| 文档 | 判定依据 |
+|------|----------|
+| `lyrics-contrast-plan.md` | 已按方案二实施：沉浸封面/黑胶全屏、写真 6 色歌词区、K 歌去框，分档门槛 + 覆盖率判据 + 阴影/局部 scrim 兜底；落地核对见 `docs/technical-overview.md` §10.491、`CHANGELOG.md` `[v2.40.8]`；真机反馈「写真逐字两色太接近」已订正 §3.6 与 `LyricsColorResolver`，所有者明示定稿 |
+| `lyrics-contrast-plan-review-2026-12-27.md` | 第一轮审阅报告（v1.1→v1.2，9 必改 + 12 应改），随主方案一并归档 |
+| `lyrics-contrast-plan-review-2026-12-27-r2.md` | 第二轮审阅报告（v1.2→v1.3，5 必改 + 4 应改 + 11 校正），随主方案归档 |
+| `lyrics-contrast-plan-review-2026-12-27-r3.md` | 第三轮审阅报告（v1.4→v1.5），随主方案归档 |
+| `lyrics-contrast-plan-review-2026-12-27-r4.md` | 第四轮审阅报告（v1.5→v1.6），随主方案归档 |
+| `lyrics-contrast-plan-review-2026-12-27-r5.md` | 第五轮审阅报告（v1.6→v1.7，11 项全订正），随主方案归档 |
+
+### 未归档清单（留根，附理由）
+
+| 文档 | 留根理由 |
+|------|----------|
+| `technical-overview.md` | 活文档，§10.N 持续追加 |
+| `conventions-adaptive-ui.md` | 活文档，约定持续维护 |
+| `visualizer-effects-list.md` | 活文档，随 `AppSettings.kt` 枚举持续更新 |
+| `gitee-mirror-setup.md` | 活文档，发布指引（`GiteePrimaryGateTest` 硬编码读取） |
+| `e52-highway-performance-plan.md` | 在办方案：电视目标机复测与批 7 条件项（C3/C5、D4）未完成 |
+| `e54-run-and-gun-survey.md` | 在办方案：Phase 2~6 暂缓未废止，仍是选型唯一来源（`scripts/e54_*.py` 硬编码路径） |
+| `ui-style-switch-feasibility.md` | 在案评估文档（v1.8，未实施，待所有者裁决；工作树 Owner 自有未提交改动，不随本轮归档动作） |
+| `张宇晴歌单.txt` / `经典歌曲.txt` | 私人歌单数据，非文档；不归档、不提交 |
+| `docs/snapshot/`（20 张截图） / `docs/assets/`（glb/tex） | README 功能快照与 E41 原型素材，非文档，不计入 |
+
+**引用同步**：`sweep_archive_refs.py` 改写 6 组路径的 `docs/` 前缀引用（`app/build.gradle.kts` 注释、`docs/technical-overview.md` §10.491、归档方案与五份审阅报告内链）；归档方案状态头补「已实施并定稿」标记；`python scripts/check_docs_links.py` 退出 0、死链 0 新增。
+
+**变更史**：纯文档动作（实现与真机修复已登记于 v2.40.8、`§10.491` 与 `CHANGELOG.md`），`CHANGELOG.md` 不新增条目；`docs/` 两分支逐字节一致（`check_doc_parity.py --check` 退出 0）。
+
+📌 `docs/` 根入库 Markdown 计数：本轮 −6（方案 1 + 审阅 5），现 **7 份 tracked**：`conventions-adaptive-ui` / `e52-highway-performance-plan`（在办）/ `e54-run-and-gun-survey`（在办）/ `gitee-mirror-setup` / `technical-overview` / `ui-style-switch-feasibility`（在案评估）/ `visualizer-effects-list`。
+
 ## 回滚
 
 归档为**纯移动**（`git mv`，历史保留），未删除任何内容。整体回滚：
