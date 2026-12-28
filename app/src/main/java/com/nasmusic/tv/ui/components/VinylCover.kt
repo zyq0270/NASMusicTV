@@ -324,6 +324,18 @@ private suspend fun loadImmersiveBackdropData(
     }.getOrDefault(fallbackData)
 }
 
+/**
+ * 黑胶唱片（纯 Compose Canvas 自绘，⛔ 不引入图片资源）。
+ *
+ * - 盘面 + 同心沟槽 + 一条旋转高光扇形
+ * - 中心标签用当前封面（圆形裁剪），无封面时用主题主色兜底
+ * - 旋转由 [isPlaying] 驱动：播放匀速慢转、暂停 `stop()` **停在当前角度不清零**，恢复续转
+ *   （决策 D4：用用户意图口径 `isPlaying`，与 `CoverCarousel` 轮播一致）
+ * - 切歌重置由调用方 `key(songKey)` 保证
+ *
+ * ⚠️ `rotation.value` 只在 `graphicsLayer{}` 内读取 ⇒ 每帧只更新一个标量，
+ *    不触发播放页重组（项目「State 下沉叶子」硬规则）。
+ */
 @Composable
 fun VinylDisc(
     coverUrl: String?,

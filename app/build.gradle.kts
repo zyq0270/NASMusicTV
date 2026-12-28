@@ -424,7 +424,8 @@ android {
     lint {
         // ThreadConstraint / BlockingMethod 内部使用实验性 JoinEffectDetector 做全工程副作用不动点分析，
         // 在大型 Compose 工程上会陷入数十分钟以上的 leastFixPoint 迭代（Google 已知性能缺陷）；
-        // 关闭这两项，保留 WrongThread / WrongThreadInterprocedural 等原有线程检查。
+        // 2026-12-28 实测移除该配置后 lintAnalyzeDebug 超过 24 分钟仍未结束，故保留关闭，
+        // 同时保留 WrongThread / WrongThreadInterprocedural 等原有线程检查。
         disable += listOf("ThreadConstraint", "BlockingMethod")
     }
 

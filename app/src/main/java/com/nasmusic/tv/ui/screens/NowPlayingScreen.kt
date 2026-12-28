@@ -774,25 +774,25 @@ fun NowPlayingScreen(
                             }
                         } else {
                             CompositionLocalProvider(LocalLyricsTheme provides if (isImmersiveMode) immersiveTheme else LocalLyricsTheme.current) {
-                            LyricsView(
-                                lyrics = lyrics,
-                                currentTimeMs = progressMs,
-                                highlightMode = highlightMode,
-                                // 逐字时钟用真实出声状态，缓冲期不空转
-                                isPlaying = actualPlaying,
-                                fontSizeMultiplier = lyricsFontScale,
-                                onSeekToLine = onSeek,
-                                // 与竖屏一致：长按才 seek，直接滑动只浏览歌词（2026-12-19 真机反馈）
-                                longPressSeekEnabled = true,
-                                // 沉浸态背景是整页模糊封面 ⇒ 渐隐遮罩**必须透明**，
-                                // 否则歌词上下各出现一块黑渐变（实测反馈 2026-12-12：
-                                // 「歌词后面有个渐变的背景块」）；普通态沿用主题遮罩。
-                                fadeMaskColor = if (isImmersiveMode) Color.Transparent else null,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1),
-                                scrimColor = if (isImmersiveMode) immersiveResolution.scrimColor else null,
-                            )
+                                LyricsView(
+                                    lyrics = lyrics,
+                                    currentTimeMs = progressMs,
+                                    highlightMode = highlightMode,
+                                    // 逐字时钟用真实出声状态，缓冲期不空转
+                                    isPlaying = actualPlaying,
+                                    fontSizeMultiplier = lyricsFontScale,
+                                    onSeekToLine = onSeek,
+                                    // 与竖屏一致：长按才 seek，直接滑动只浏览歌词（2026-12-19 真机反馈）
+                                    longPressSeekEnabled = true,
+                                    // 沉浸态背景是整页模糊封面 ⇒ 渐隐遮罩**必须透明**，
+                                    // 否则歌词上下各出现一块黑渐变（实测反馈 2026-12-12：
+                                    // 「歌词后面有个渐变的背景块」）；普通态沿用主题遮罩。
+                                    fadeMaskColor = if (isImmersiveMode) Color.Transparent else null,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = FlatSpace.s1, vertical = FlatSpace.s1),
+                                    scrimColor = if (isImmersiveMode) immersiveResolution.scrimColor else null,
+                                )
                             }
                         }
                     }
@@ -2480,7 +2480,7 @@ private fun PortraitImmersiveLyrics(
                     }
                 } else {
                     CompositionLocalProvider(LocalLyricsTheme provides theme) {
-LyricsView(
+                        LyricsView(
                         lyrics = lyrics,
                         currentTimeMs = progressMs,
                         highlightMode = highlightMode,

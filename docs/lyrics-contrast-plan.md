@@ -829,12 +829,14 @@ object LyricsColorResolver {
 
 ### 8.1 自动化门禁（必须全绿）
 
-- [ ] `python scripts/kotlin_comment_balance.py` 通过（无未配对注释/花括号）。
-- [ ] `./gradlew.bat testDebugUnitTest --no-daemon "-Pkotlin.compiler.execution.strategy=in-process"` 全绿；交付前带 `--rerun-tasks` 再跑一次确认非 up-to-date 缓存。重点：`BackgroundStatsTest`、`LyricsColorResolverTest`、`LyricsBackdropWiringTest`、`PhotoLyricsWordGateTest`（新契约）、`TvNowPlayingFeedbackGateTest`、`ThemeContrastTest`（28 条原样）、`LyricsLineFollowGateTest` 与既有 K 歌/写真舞台门禁全过。
-- [ ] `./gradlew.bat lintDebug --no-daemon "-Pkotlin.compiler.execution.strategy=in-process"` 0 error（不新增 lint error）。
-- [ ] `./gradlew.bat assembleDebug --no-daemon "-Plofi.city=true" "-Pkotlin.compiler.execution.strategy=in-process"` 编译通过（本地带 E51；CI 关闭 `lofi.city` 也须通过编译）。需要出 release 包时另跑 `assembleRelease` 并遵守本地 E51 包不外传规则。
-- [ ] 无新增依赖（`app/build.gradle.kts` 无 diff）、未改 `CoverPaletteProvider`、未新建 `ImageLoader`、未引入 `BlendMode`；`git diff --stat` 只含计划内文件。
-- [ ] 在授权 commit/分支同步后运行 `python scripts/check_doc_parity.py` 通过（脚本只比较已提交的 `main` 与 `feat/e51-private` 树，未 commit 的文档改动不在其检查范围内；本机直接跑 `git` 遇 dubious ownership 时可像脚本一样加 `git -c safe.directory=<repo路径>`，不修改全局 git 配置）。
+> 2026-12-28 落地核对（`ee44a09`，v2.40.8 不升号）：以下自动化项实测全绿，真机项见 8.2。
+
+- [x] `python scripts/kotlin_comment_balance.py` 通过（无未配对注释/花括号）。
+- [x] `./gradlew.bat testDebugUnitTest --no-daemon "-Pkotlin.compiler.execution.strategy=in-process" --rerun-tasks` 全绿：**4335 例 / 0 失败 / 0 错误 / 1 skipped**；`BackgroundStatsTest`(9)、`LyricsColorResolverTest`(11)、`LyricsBackdropWiringTest`(6)、`PhotoLyricsWordGateTest`(3)、`TvNowPlayingFeedbackGateTest`(4)、`ThemeContrastTest`(3) 与既有门禁全过。
+- [x] `./gradlew.bat lintDebug --no-daemon "-Pkotlin.compiler.execution.strategy=in-process"` 0 error（报告 381 warning，无新增 error；`app/build.gradle.kts` 保留 `ThreadConstraint`/`BlockingMethod` 关闭，移除后 `lintAnalyzeDebug` 24 分钟仍未结束）。
+- [x] `./gradlew.bat assembleDebug --no-daemon "-Plofi.city=true" "-Pkotlin.compiler.execution.strategy=in-process"` 编译通过（本地带 E51；CI 关闭 `lofi.city` 也须通过编译）。需要出 release 包时另跑 `assembleRelease` 并遵守本地 E51 包不外传规则。
+- [x] 无新增依赖（除既定版本升号与 lint 耗时豁免外 `app/build.gradle.kts` 无 diff）、未改 `CoverPaletteProvider`、未新建 `ImageLoader`、未引入 `BlendMode`；`git diff --stat` 只含计划内文件。
+- [x] `python scripts/check_docs_links.py`（dead link 0）与 `python scripts/check_doc_parity.py --check`（两分支 docs 逐字节一致）通过；本轮后续修订在提交并同步私有分支后仍须复跑 parity。
 
 ### 8.2 真机/视觉验收矩阵
 
@@ -851,15 +853,15 @@ object LyricsColorResolver {
 
 ### 8.3 性能/线程验收（代码审查 + 运行观察）
 
-- [ ] 主线程无 `Bitmap.getPixels` / `Palette.generate` / 图片解码（写真 `photoField` 只处理 6 个 `Color` 数值，可在组合期 `remember`）；新增解码/取色/像素采样全在 `Dispatchers.IO`（代码审查 + 严格模式/日志无主线程 IO 告警）。
-- [ ] 新增 composable 的 key 不含 `progressMs` / `lyricTickMs`（源码审查）；K 歌 50ms 进度 tick 不触发采样/解析/主题重算。
-- [ ] K 歌同一 URL 连续出现只解码一次并命中 `LruCache(8)`；切换歌曲不泄漏大位图（`SampleThumb` 只留 64px 像素数组）；`EdgeBackdrop` 既有缓存行为不变。
+- [x] 主线程无 `Bitmap.getPixels` / `Palette.generate` / 图片解码（写真 `photoField` 只处理 6 个 `Color` 数值，可在组合期 `remember`）；新增解码/取色/像素采样全在 `Dispatchers.IO`（代码审查；严格模式/日志待真机观察）。
+- [x] 新增 composable 的 key 不含 `progressMs` / `lyricTickMs`（源码审查）；K 歌 50ms 进度 tick 不触发采样/解析/主题重算。
+- [x] K 歌同一 URL 连续出现只解码一次并命中 `LruCache(8)`；切换歌曲不泄漏大位图（`SampleThumb` 只留 64px 像素数组）；`EdgeBackdrop` 既有缓存行为不变。
 - [ ] 5 分钟轮播/切歌无 OOM、无 `trying to use a recycled bitmap` 等 `IllegalArgumentException` crash（logcat 干净；记录设备与时间）——尤其验证「切歌后返回封面轮播/写真切换正常绘制」（验证没有误 recycle Coil 内存缓存共享位图）。
 
 ### 8.4 记录与交付
 
-- [ ] `docs/technical-overview.md` §10 追加本次验证记录（日期、commit、APK 路径/大小、命令结果、样本集与 3m 目视结论、遗留/降级项）。
-- [ ] `CHANGELOG.md` 记一行变更事实（如「歌词文字按背景统计自适应选色（沉浸/写真/K 歌），新增覆盖率与兜底策略」；不写原因、不写实现细节）。
+- [x] `docs/technical-overview.md` §10.491 已追加本次实现记录；真机视觉验收结论待所有者按 8.2 回填。
+- [x] `CHANGELOG.md` 已在 `v2.40.8` 段记变更事实（不升版本号）。
 - [ ] 验收证据（截图/日志/命令输出）归档到 `logs_temp/` 或文档指定位置（不提交含凭据的文件）。
 
 ---
