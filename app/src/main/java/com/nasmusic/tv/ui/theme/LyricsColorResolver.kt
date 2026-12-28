@@ -114,6 +114,9 @@ object LyricsColorResolver {
             chainSung = dedup(
                 listOf(
                     photoSungColor(photoAccent),
+                    // 近白已唱色与浅色 current（如暖暗背景下的 #F8D9D2）对比度仅 1.25:1，
+                    // 逐字推进看不出来；保留原暖橙作中间档，兼顾可读性与色相/亮度差异。
+                    photoAccent,
                     mix(photoAccent, Color.Black, 0.35f),
                     mix(photoAccent, Color.Black, 0.65f),
                     Color.White,
@@ -183,6 +186,18 @@ object LyricsColorResolver {
                         contrastRatio(current, s) >= LyricsConstraints.PHOTO_WORD_DISTINCT - THR_EPS)
                 ) {
                     return s
+                }
+            }
+            // 写真档没有同时满足「覆盖率 ≥90%」与「互差 ≥3.0」的配对时，
+            // 不能按覆盖率绝对优先挑近白（会与浅色 current 只有 1.2:1，逐字不可辨）：
+            // 先在保底可读覆盖率（≥0.60）中尽量拉开 current/sung 差异。
+            if (page == LyricsPageKind.PHOTO) {
+                val readable = cands.filter { cachedScore(it, LyricsConstraints.SUNG) >= 0.60f }
+                if (readable.isNotEmpty()) {
+                    return readable.maxWith(
+                        compareBy<Color> { contrastRatio(current, it) }
+                            .thenBy { cachedScore(it, LyricsConstraints.SUNG) },
+                    )
                 }
             }
             var pick = cands[0]

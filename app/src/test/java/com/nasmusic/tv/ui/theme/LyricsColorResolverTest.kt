@@ -212,6 +212,32 @@ class LyricsColorResolverTest {
     }
 
     @Test
+    fun `photo_warm_dark_backdrop_keeps_current_and_sung_visibly_distinct`() {
+        // 真机反馈：暖暗棕写真背景上 current 落到浅粉白 #F8D9D2，近白已唱色只有 1.25:1，逐字看不出来
+        val warmDark = listOf(
+            0xFF3A2A20.toInt(), 0xFF4A3728.toInt(), 0xFF5C4736.toInt(),
+            0xFF2B1F18.toInt(), 0xFF6E5844.toInt(), 0xFF231A15.toInt(),
+        )
+        val samples = ColorSamples(warmDark.map { ColorSample(Color(it)) })
+        val raw = LyricsColorResolver.resolve(samples, palette, LyricsPageKind.PHOTO)
+        assertCommon(raw)
+        assertTrue("已唱色须退到暖橙而非近白：${raw.colors.sung}", raw.colors.sung == photoAccent)
+        assertTrue(
+            "current/sung 须明显拉开（实测 ${contrastRatio(raw.colors.current, raw.colors.sung)}）",
+            contrastRatio(raw.colors.current, raw.colors.sung) >= 2.4f,
+        )
+        // 负自检：旧近白已唱色与浅粉白 current 对比度不足 1.5，确实抓得住原问题
+        assertTrue(contrastRatio(raw.colors.current, photoSungColor(photoAccent)) < 1.5f)
+
+        val final = LyricsColorResolver.resolveWithScrim(samples, palette, LyricsPageKind.PHOTO)
+        assertCommon(final)
+        assertTrue(
+            "加蒙层后仍须明显拉开（实测 ${contrastRatio(final.colors.current, final.colors.sung)}）",
+            contrastRatio(final.colors.current, final.colors.sung) >= 2.4f,
+        )
+    }
+
+    @Test
     fun `scrim_polarity_chosen_by_trial_score`() {
         val s = ColorSamples(List(40) { ColorSample(Color(0xFF8A8A8A)) } + List(88) { ColorSample(Color(0xFF666666)) })
         val raw = LyricsColorResolver.resolve(s, palette, LyricsPageKind.IMMERSIVE)

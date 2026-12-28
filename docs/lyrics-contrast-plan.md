@@ -356,7 +356,7 @@ object LyricsColorResolver {
 1. **设计色与分位**：`page == PHOTO` → 首色 `cur0 = photoAccent`、已唱首色 `sung0 = photoSungColor(photoAccent)`；否则 `cur0 = palette.primary`、`sung0 = palette.karaokeHighlight`。所有页 `norm0 = palette.textPrimary`、`dim0 = palette.textSecondary`。`p50Lum = samples.luminancePercentile(0.50f)`，`p50色 = samples.colorAtLuminancePercentile(0.50f)`；`lum(c) = relativeLuminance(c)`，`side(c) = lum(c) >= p50Lum - 1e-6f`（把容差直接写进 `side` 实现里，避免各处调用各自加减容差导致不一致）。
 2. **候选链**：按 3.3-2 构造并去重（`List<Color>`，全部 alpha=1；`mix` 用 `Color` 构造器逐通道插值）：
    - `chain.current = [cur0, mix(cur0, Black, 0.35), mix(cur0, White, 0.75), White, near, Black]`（`near = Color(0xFF0F172A)`）；
-   - `chain.sung = if (page == PHOTO) [photoSungColor(photoAccent), mix(photoAccent, Black, 0.35), mix(photoAccent, Black, 0.65), White, near, Black] else [palette.karaokeHighlight, mix(palette.karaokeHighlight, Black, 0.35), mix(palette.karaokeHighlight, Black, 0.65), White, near, Black]`；
+   - `chain.sung = if (page == PHOTO) [photoSungColor(photoAccent), photoAccent, mix(photoAccent, Black, 0.35), mix(photoAccent, Black, 0.65), White, near, Black] else [palette.karaokeHighlight, mix(palette.karaokeHighlight, Black, 0.35), mix(palette.karaokeHighlight, Black, 0.65), White, near, Black]`（**2026-12-28 真机订正**：写真档在 `photoSungColor` 之后补 `photoAccent` 原色；暖暗棕背景上 `current` 落浅粉白 `#F8D9D2` 时，近白 `photoSungColor` 只有 1.25:1，逐字几乎不可辨，原暖橙提供 2.48:1 且色相/饱和度差异明显）；
    - `chain.normal = [norm0, White, near, Black]`；
    - `chain.dim` 依赖最终 `normal`，在步骤 4 选定 `normal` 后构造：`[dim0, mix(normal, p50色, 0.25), mix(normal, p50色, 0.45), White, near, Black]`。
 3. **测量与选优**（复用 `samples.lumCache`，不再对样本重复算 `pow`；`lum(c)` 只对少量候选算一次并缓存）：
@@ -367,7 +367,7 @@ object LyricsColorResolver {
    - 内部辅助 `sungFallback(current)`（只在无达标配对时调用，`sung` 候选必须先过 `sungFallback` 而不是裸 `best`）：
      1. `cands = chain.sung.filter { it != current }.ifEmpty { chain.sung }`（排除与 `current` 完全同色，保证 `sung != current` 在链非单色时恒成立）；
      2. 在 `cands` 中按链序取第一个满足 `score(s, SUNG) >= COVERAGE - 1e-6f` 且（PHOTO 时 `contrastRatio(current, s) >= PHOTO_WORD_DISTINCT - 1e-4f`，非 PHOTO 无此附加条件）的 `s`；
-     3. 没有这样的 `s` ⇒ 在 `cands` 中按「`score(s, SUNG)` 高者优先（容差 `1e-6f`）→ `contrastRatio(current, s)` 高者优先 → 链序靠前者」取第一（PHOTO 优先拉开与当前行的对比；非 PHOTO 仍优先 `sung` 自身覆盖率）。**绝不修改已选定的 `current`**。
+     3. 没有这样的 `s` ⇒ **PHOTO 档**（2026-12-28 真机订正）先在 `readable = cands.filter { score(it, SUNG) >= 0.60f }` 中按「`contrastRatio(current, s)` 高者优先 → `score(s, SUNG)` 高者优先 → 链序靠前者」取第一（`readable` 非空时；避免覆盖率绝对优先挑出与浅色 `current` 仅 1.25:1 的近白）；`readable` 为空或非 PHOTO 档按「`score(s, SUNG)` 高者优先（容差 `1e-6f`）→ `contrastRatio(current, s)` 高者优先 → 链序靠前者」取第一（PHOTO 优先拉开与当前行的对比；非 PHOTO 仍优先 `sung` 自身覆盖率）。**绝不修改已选定的 `current`**。
    - **IMMERSIVE / PHOTO**（5 个角色都消费）：
      1. `current` + `sung` 联动：在 `chain.current` 中按链序找第一个满足 `score(c, CURRENT) >= COVERAGE - 1e-6f` 且 `chain.sung` 中存在 `okPair(c, s)` 的 `c`；找到时取 `s` 为该条件在 `chain.sung` 中的链序第一个，`current = c`；
      2. 无这样的配对时：`current = best(chain.current, CURRENT, ∅)`、`sung = sungFallback(current)`；
@@ -706,6 +706,8 @@ object LyricsColorResolver {
    - `r = resolve(singleColor(bg, null), palette, PHOTO)`：
      - 断言 `r.colors.current != PhotoAccent`、`contrastRatio(r.colors.current, bg) >= 3.5f`、`r.coverage[CURRENT] == 1f`（**核心回归断言**：v1.5 在 `sung` 不满足配对时无条件回退 `(photoAccent, photoSungColor(photoAccent))`，会把已经达标的 `current` 换回 `PhotoAccent`，使 `coverage[CURRENT]` 掉到 0；负自检：把 `r.colors.copy(current = PhotoAccent)` 代入 `coverage` 公式手算，`PhotoAccent` 对 `bg` 的达标比例为 `0f` < `0.9f`，证明本断言确实抓得住回退 bug）；
      - 断言 `r.coverage[SUNG] == 1f`（实测 `sung` 选 `#0F172A` 或 `#000000`，对 `bg` 过 SUNG 3.0 且与 `current` 对比 > 3）、`r.coverage[NORMAL] == 1f`、`r.coverage[DIM] == 1f`、`r.needsShadow == false`、`r.needsScrim == false`。
+7b. **`photo_warm_dark_backdrop_keeps_current_and_sung_visibly_distinct`**（2026-12-28 真机反馈新增：暖暗棕写真逐字不可辨）
+   - 样本：6 色暖暗棕 `#3A2A20 / #4A3728 / #5C4736 / #2B1F18 / #6E5844 / #231A15`（各 128 权重）。`resolve` 与 `resolveWithScrim` 均断言 `contrastRatio(current, sung) >= 2.4f`（实测 2.48，修复前 1.25），`sung == PhotoAccent`（暖橙替代近白）；负自检断言 `contrastRatio(current, photoSungColor(PhotoAccent)) < 1.5f`。
 8. **`scrim_polarity_chosen_by_trial_score`**（v1.6 新增：锁死 scrim 按黑/白试算择优，不按单一角色比 p50）
    - 样本：`s = ColorSamples(List(40) { ColorSample(Color(0xFF8A8A8A)) } + List(88) { ColorSample(Color(0xFF666666)) })`。
    - `raw = resolve(s, palette, IMMERSIVE)`：断言 `raw.needsScrim == true`（实测 `dim`/`played` coverage = 88/128 = 0.6875 < 0.70）且 `raw.scrimColor == Color.Black`。
