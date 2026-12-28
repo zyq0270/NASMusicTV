@@ -1,10 +1,10 @@
 # 可切换界面风格（UI 皮肤）开发文档
 
-> 文档版本：**v1.7**（评估级 · 未实施） · 最后更新：2026-12-28 · 变更记录见 [附录 A](#附录-a-文档版本与变更记录)
-> 状态：**评估级（待所有者裁决，未实施）** · 2026-12-28
+> 文档版本：**v1.8**（评估级 · 未实施） · 最后更新：2026-12-28 · 变更记录见 [附录 A](#附录-a-文档版本与变更记录)
+> 状态：**评估级（设计已闭环，未实施；P2 / L2 / L3 阶段评审项见 §8）** · 2026-12-28
 > 触发：所有者提出「参考抖音《5种超好玩的UI风格｜附组件库名称》，希望能支持切换界面风格，先评估是否可行」
 > 参考视频：<https://v.douyin.com/DZ35N2w0vVA/>（《5种超好玩的UI风格｜附组件库名称》，@一只青（AI版））
-> 当前基线：分支 `main`，`CHANGELOG` 顶版 `v2.40.8`（**文档版本与 APK 版本独立编号**；本特性交付时升级大版本号，见 §0.5）；本文档**未改动任何源码**，代码基线 = `v2.40.8` 提交 `ee44a09`（工作树另有未提交的 `app/build.gradle.kts` lint 配置改动，与本特性无关，去留待所有者裁决）。
+> 当前基线：分支 `main`，`CHANGELOG` 顶版 `v2.40.8`（**文档版本与 APK 版本独立编号**；本特性交付时升级大版本号，见 §0.5）；本文档**未改动任何源码**，代码基线 = `v2.40.8` 提交 `ee44a09`（HEAD 为本文档 v1.7 提交 `7b9c363`；工作树另有歌词对比度相关的未提交改动，含 `app/build.gradle.kts` lint 配置、`VinylCover.kt`、`NowPlayingScreen.kt` 与三份文档，与本特性无关，去留待所有者裁决）。
 > 关联活文档：`docs/technical-overview.md`、`docs/conventions-adaptive-ui.md`；历史参照：`docs/archive/light-theme-plan.md`（浅色主题改造，同一套机制的成功先例）。
 
 **文档导航**
@@ -18,7 +18,7 @@
 | §5 | 整体重排设计（Slot 化 + 布局表） | 开发 |
 | §6 | **第一步开发实施手册**（可开工：文件清单 / 签名 / 改造点 / 门禁 / 验收） | 开发 |
 | §7 | 后续阶段：五套风格与重排落地 | 开发 |
-| §8 | 待所有者裁决 Q1–Q7 | 决策者 |
+| §8 | 决策口径与阶段评审项 Q1–Q7 | 决策者 |
 | §9 | 第一步开发任务清单（可勾选 · 进度追踪） | 开发 |
 | 附录 A | 文档版本与变更记录 | 全体 |
 
@@ -40,7 +40,7 @@
 
 ### 0.2 推荐路线
 
-**能力分三级（P0 / P1 / P2），整体重排另分三级（L1 / L2 / L3）；建议先做 P0 + P1 试点（2 套），再决定其余 3 套、P2 与 L2/L3。版本落点见 §0.5：本特性为大改动，P0 + P1 合入交付 = `v3.0.0`。**
+**能力分三级（P0 / P1 / P2），整体重排另分三级（L1 / L2 / L3）；交付范围已裁决为 P0 + P1 五套全量（见 §0.5 / §8 Q1），实施时按「先 2 套验证机制、再补齐其余 3 套」推进，不作为交付范围缩减。版本落点见 §0.5：本特性为大改动，P0 + P1 合入交付 = `v3.0.0`。**
 
 | 阶段 | 内容 | 详见 |
 |---|---|---|
@@ -81,7 +81,7 @@
 |---|---|
 | 判定 | 新增第二层风格令牌（`NasStyle` 10 维）、风格注册表、双轴解析（`ThemeMode × UiStyle`）、持久化与备份兼容、设置页新入口、5 套新风格，后续另有整体重排（L1–L3）—— 远超常规 patch 范畴 ⇒ 大版本 |
 | 版本落点 | P0 + P1（五套风格全量）合入交付 = **`v3.0.0`**；P2 深度定制与 L1–L3 整体重排在 `v3.x` 内滚动交付（各自独立评审，不阻塞 3.0.0） |
-| `CHANGELOG` | 遵守既有规则：只写「做了什么」（如「新增界面风格切换（N 套风格 × 深浅双轴）」），⛔ 不写版本号变更行、不写根因 / 实现细节（细则归 `docs/technical-overview.md` 的变更纪要章节） |
+| `CHANGELOG` | 遵守既有格式与规则：新开 `## [v3.0.0]` 版本段，段内只写「做了什么」（如「新增界面风格切换（N 套风格 × 深浅双轴）」），⛔ 不写根因 / 实现方式 / 类名 / 内部机制 / 门禁判据（细则归 `docs/technical-overview.md` 的变更纪要章节） |
 | 文档编号 | 本文档版本（v1.x）与 APK 版本仍**独立编号**，互不影响 |
 
 > 版本号变更动作本身在 `app/build.gradle.kts`（versionCode / versionName）与 git tag 完成，属发版机械动作。
@@ -106,7 +106,7 @@
 
 - **不引入任何参考仓库的源码、CSS、SVG、图标、字体、截图或美术资源**；仅抽象「配色区间 / 几何语言 / 描边与阴影 / 动效时长」等设计思想。
 - **风格命名去 IP 化**：不使用 Zelda / Animal Crossing / 动森 / 塞尔达等商标字样作为产品内可见名称（内部代码名中性：`ADVENTURE` / `ISLAND` / `PIXEL` / `COMIC` / `COSMIC`，对应界面名见 §7.1）。
-- 实施前对 `cosmic-ui-lite` 等尚未核实的仓库补查许可证；即便 MIT，也只作视觉参考并留档出处。
+- **裁决（已闭合）**：本节已禁止引入任何上游源码 / 资产，5 套仓库均仅作「配色区间 / 几何语言 / 动效节奏」的视觉思想参考，许可证差异不构成实施门禁（含未核实许可的 `cosmic-ui-lite`）；实施时在 `docs/` 留档出处即可，⛔ 不因许可证复核卡住开工。
 - 与项目既有 E51 上游衍生源码裁决口径一致：**含不可再分发上游衍生资产的包只在本机用，不因换肤引入新的分发风险**。
 
 ---
@@ -120,7 +120,7 @@
 | F1 | 颜色系统已是 composable getter 垫片 | `ui/theme/Theme.kt:168-256`，`NasMusicColors` 23 个 composable getter（21 色 + `DialogScrim` / `DialogPanel`） | **核心利好**：把 `LocalNasPalette` 换成任意 `NasPalette`，**1273 处 / 94 个文件**自动跟随，无需逐页替换（`:163` 注释仍写「1228 处」为历史口径） |
 | F2 | `NasPalette` 现有 22 字段（21 颜色 + `isLight`），两套冻结 | `Theme.kt:43-136`（`NasPalettes.Dark` / `Light`） | 扩到 5 套风格只需新增数据对象；深色 hex 已被 `ThemeContrastTest:121` 逐字节冻结，**不得改动** |
 | F3 | 明暗三态 + 持久化 + 备份迁移已完备 | `data/model/ThemeMode.kt`、`AppPreferences.kt:1027/1113/2683` | 风格开关可沿同一条 DataStore + 备份链路扩展，不需要新建存储体系 |
-| F4 | 形状/间距/动效/焦点是**静态对象常量** | `ui/theme/FlatTokens.kt`；引用面：`FlatShape` 366 处 / 72 文件（实际 `FlatShape.*` 读取 294 处 / 71 文件，其中 6 处在非组合对象属性里）、`FlatSpace` 1033 / 86、`FlatMotion` 173 / 53、`FlatFocus` 6 / 3 | 「色」能自动换，「形」不能；P0 形状令牌保持静态、由 `LocalNasStyle` 登记基线，P1 才把 `FlatShape` 改 composable getter 并同步改造 6 处非组合上下文与 2 个测试文件 5 条门禁正则（§6.6） |
+| F4 | 形状/间距/动效/焦点是**静态对象常量** | `ui/theme/FlatTokens.kt`；引用面：`FlatShape` 366 处 / 72 文件（实际 `FlatShape.*` 读取 294 处 / 71 文件，其中 6 处在非组合对象属性里）、`FlatSpace` 1033 / 86、`FlatMotion` 173 / 53、`FlatFocus` 6 / 3 | 「色」能自动换，「形」不能；P0 形状令牌保持静态、由 `LocalNasStyle` 登记基线，P1 才把 `FlatShape` 改 composable getter 并同步改造 6 处非组合对象属性；2 个测试文件 5 条文本断言的正则均匹配 `= FlatShape.*`，getter 写法仍命中，**无需放宽**（§6.6） |
 | F5 | 可点击壳组件高度收敛 | `FocusableSurface` 214 处 / 57 文件；`FocusableSurface.kt` 统一焦点环、容器色、内容色 | 风格化描边/阴影/焦点态可在**这一个组件**内按风格分支实现，覆盖面广且可控 |
 | F6 | 少量硬编码颜色 | `ui/` 下剥注释后 `Color(0x…)` 107 处 / 25 文件、`Color.X` 常量 121 处 | 多数属于刻意不随主题变的内容遮罩（`NasOverlayColors`，11 处 / 3 文件）与频谱/写真特例；需分类抽检，不能一刀切替换 |
 | F7 | 强制深色区已有隔离层 | `ForceDarkPalette`（`Theme.kt:355`）；真实调用 3 处：`AppRoot.kt:460`（沉浸播放页）、`AppRoot.kt:907`（频谱舞台）、`NowPlayingScreen.kt:316`（K 歌画布） | 频谱 34 个 `VisualizerTheme` 主题、写真/沉浸播放页**不随界面风格变**，避免破坏已裁决的视觉与性能红线 |
@@ -198,7 +198,7 @@ enum class UiStyle(val key: String) {
 }
 ```
 
-> P0 首步只登记 `CLASSIC`（枚举可先只有 `CLASSIC` 一项，或一次写全 6 项但注册表只登记 `CLASSIC`）；P1 每套风格逐个追加，见 §4.5。
+> P0 首步**只登记 `CLASSIC` 一项**（枚举与注册表同步只含 `CLASSIC`）；⛔ 不可「枚举先写全 6 项但注册表只登记 `CLASSIC`」——那会直接触发 `NasStyleRegistry.registeredIds()` 门禁判红（§6.7 ②）。P1 每套风格必须「枚举常量 + 注册表条目 + 风格文件 + 标签/字符串」同提交追加，见 §4.5。
 
 **用户可见呈现**：设置 → 通用 → 「外观与动效」卡内，「主题模式」三态芯片行下方新增「界面风格」芯片行（字号调整再下移一位）。用户看到的是「明暗」与「风格」两个并列选择，符合直觉。入口位置、控件形态、仅深色风格联动与验收见 **§3.7 设置页入口设计**；P0 可粘代码见 §6.4。
 
@@ -228,7 +228,7 @@ UiStyleDefinition
 |---|---|---|---|---|---|---|
 | ① | **语义色板** | `NasPalette` 21 色：`background`/`surface`/`surfaceVariant`、`primary`/`onPrimary`/`secondary`/`primaryEmphasis`、`textPrimary`/`textSecondary`、`karaokeHighlight`、`border`/`hairline`/`hairlineStrong`、`danger`/`onDanger`/`warning`/`onWarning`/`success`、`focusRing`、`accentGlow`/`accentGlowStrong` | `NasMusicColors.*`（1273 处 / 94 文件）；`colorSchemeFor`、`lyricsThemeData`；`MainActivity` 系统栏与冷启动底色 | 整页底色、卡片层次、按钮/歌词/状态色、焦点色 | ✅ 是（P0 即接入） | 所有文字对 ≥4.5:1、焦点环 ≥3:1、描边 ≥1.6~2.0；`CLASSIC.Dark` 逐字节冻结 |
 | ② | **形状与轮廓** | `StyleShapes` 6 档：`none` / `xs` / `sm` / `md` / `lg` / `pill` | `FlatShape.*`（294 处 / 71 文件；`FlatShape` 标识符 366 处 / 72 文件）、`FocusableSurface.kt:116`、壳组件 | 卡片/按钮/封面/弹窗是直角、圆角、切角还是阶梯边 | P0 登记基线；P1 切 `FlatShape` 垫片 | `pill` 保持圆形；切角/像素边只允许用轻量 `Shape`，禁每帧 `Path()` 分配 |
-| ③ | **描边与焦点** | `StyleBorders.cardWidth` / `focusRingStyle`；`FlatFocus`（3dp 公共不变量） | `FocusableSurface`、`FocusIndicator.focusRing`（`:421`）/ `flatFocusBar`（`:440`） | 卡片是否有墨线边框、焦点环是实线/阶梯/墨线 | P0 仅焦点色随色板变；宽度与样式 P1 | 焦点环宽度 **恒 ≥3dp**，且仅 `isFocused && isTVDevice()` 时显示；⛔ `FlatFocus` 不得改 getter；`FocusRingStyle` 只允许在**单次** `.border(width = 3dp, …)` 内换 `Shape` / 颜色实现（`FocusIndicatorContractTest:229-234` 断言 `focusRing` 仅 1 处 `.border(`，且禁新增 `FocusEmphasis` 类标识符 —— E71「固定描边」边界） |
+| ③ | **描边与焦点** | `StyleBorders.cardWidth` / `focusRingStyle`；`FlatFocus`（3dp 公共不变量） | `FocusableSurface`、`FocusIndicator.focusRing`（`:421`）/ `flatFocusBar`（`:440`） | 卡片是否有墨线边框、焦点环是实线/阶梯/墨线 | P0 仅焦点色随色板变；宽度与样式 P1 | 焦点环宽度 **恒 ≥3dp**，且仅 `isFocused && isTVDevice()` 时显示；⛔ `FlatFocus` 不得改 getter；`FocusRingStyle` 只允许在**单次** `.border(width = 3dp, …)` 内换 `Shape` / 颜色实现（`FocusIndicatorContractTest:229-234` 断言 `focusRing` 仅 1 处 `.border(`；同文件 `:842-844` 禁新增 `FocusEmphasis` / `LocalFocusEmphasis` 类标识符 —— E71「固定描边」边界） |
 | ④ | **阴影与材质** | `StyleElevation` 偏移/模糊/颜色、`misregister`、`texture` | `SettingsGroupCard`、`FocusableSurface`、顶栏/底栏等壳组件 | 扁平 → 硬投影 / CMYK 错位 / 刻线 / 半调网点 / HUD 网格 | P0 恒 `NONE`；P1 接入 | ⛔ 禁实时 `blur` 离屏层、禁全屏逐像素渐变；纹理必须预烘焙或 `drawRect` 合批 |
 | ⑤ | **排版气质** | `StyleTypography` 字族/字重/字距/全大写；`FontSize` 8 档为**公共尺度** | `FlatType`、`AppTypography`、`FontSize.*()` | 衬线杂志感 / 像素点阵 / 终端等宽 / 漫画粗黑标题 | P0 仅 `FlatType` 颜色随色板变；P1 开字重字距，P2 开内置字体 | 字号档位与 `LocalFontAdjustment` 不动；新增字体需 OFL 授权核验；TV 点阵字须实测可读性 |
 | ⑥ | **动效节奏** | `StyleMotion`：instant / quick / standard（90/150/220ms）+ 缓动 | `FlatMotion`（`const val`，173 处 / 53 文件）、`FocusableSurface.kt:118`（`animationDurationMs` 默认值） | 反馈/导航/展开/通知的快慢与干脆度 | P0 恒等；P1 由壳组件读 `NasStyle.motion` | ⛔ `FlatMotion` 保持 `const val`（`BrowseTokens.kt:41`、`SettingsTokens.kt:60` 以 `const val` 引用） |
@@ -316,7 +316,7 @@ enum class DialogChrome { PLAIN, FRAMED, COMIC_PANEL, HUD_CUT }
 
 | 级别 | 维度 | 说明 |
 |---|---|---|
-| **S · 一眼不同（最小充分集）** | ① 语义色板 + ② 形状轮廓 + ③ 描边焦点 + ⑦ 装饰图案 + ⑩ 元素显隐 | 这五项一变，首页/曲库/设置立刻呈现不同风格；**P1 只需把这五项 + ④ 阴影材质做实即可交付 5 套风格** |
+| **S · 一眼不同（最小充分集）** | ① 语义色板 + ② 形状轮廓 + ③ 描边焦点 + ⑦ 装饰图案 + ⑩ 元素显隐 | 这五项一变，首页/曲库/设置立刻呈现不同风格；**P1 至少把这五项 + ④ 阴影材质做实（视觉最小充分集）；§7.3 落地清单同时补齐其余字段** |
 | **A · 气质差异** | ④ 阴影与材质 + ⑤ 排版气质 + ⑥ 动效节奏 | 决定「像素的硬」「漫画的炸」「海岛的软」；字体可先用字重/字距近似，不必一步到位 |
 | **B · 精细调节** | ⑧ 系统级呈现 + 间距/信息密度 | ⑧ 是避免割裂的必要项；间距密度建议**不动**（保住 `pagePadding` 三形态适配与 1033 处间距调用） |
 
@@ -410,13 +410,14 @@ private fun UiStyle.labelRes(): Int = when (this) {
 }
 
 // 插在主题模式芯片 Row 之后、字号调整 SettingsHint 之前
-val currentStyle = state.settings.uiStyle ?: UiStyle.Default
+// currentStyle 已在卡片顶部（主题模式芯片前）定义，此处直接复用
 SettingsHint(stringResource(R.string.settings_ui_style))
 SettingsChipRow(
     items = UiStyle.entries,
     tv = 3,
     phonePortrait = 2,
     medium = 3,
+    equalWidth = true,
     modifier = Modifier.fillMaxWidth(),
 ) { style ->
     SettingsChip(
@@ -430,12 +431,13 @@ SettingsChipRow(
 **与「主题模式」的联动（正交，但仅深色风格有约束）**：
 
 - 明暗与风格仍是两个独立选择，默认互不影响（`CLASSIC` 下三态照常）。
-- 当所选风格 `supportsLight = false`（仅深色）时：主题模式行三个芯片**置灰不可选**，选中项按 `effectiveDarkTheme` 显示为「深色」；不额外展示说明文字（设置页只出现风格名）。**`ThemeMode` 存储值不改写**——切回支持浅色的风格后原选择自动恢复。
+- 当所选风格 `supportsLight = false`（仅深色）时：主题模式行的 **SYSTEM / LIGHT 两枚芯片置灰不可选**，选中态固定显示「深色」（`DARK` 芯片仍可选但无副作用）；不额外展示说明文字（设置页只出现风格名）。**`ThemeMode` 存储值不改写**——切回支持浅色的风格后原选择自动恢复。
 - 落地方式：`SettingsChip` 目前没有 `enabled` 参数，P1 给它加 `enabled: Boolean = true` 并透传给 `SettingsTile(enabled = enabled, ...)`（`SettingsTile` 已支持置灰 + `onClick` 守卫，`SettingsComponents.kt:151-169`；`SettingsChip` 在 `:649`）。P0 不涉及该参数。
 
 ```kotlin
 // 主题模式三态芯片（现有 Row）—— P1 增 enabled 判定
-// currentStyle 提到卡片顶部：val currentStyle = state.settings.uiStyle ?: UiStyle.Default
+// ⚠️ currentStyle 必须先于主题模式芯片定义（下方风格芯片行复用同一 val，勿重复声明）
+val currentStyle = state.settings.uiStyle ?: UiStyle.Default
 val supportsLight = NasStyleRegistry.definition(currentStyle).supportsLight
 listOf(
     ThemeMode.SYSTEM to stringResource(R.string.settings_theme_system),
@@ -475,12 +477,12 @@ listOf(
 **验收**：
 
 - P0：入口出现在「外观与动效」卡内、「主题模式」下方、「字号调整」上方；显示「界面风格 = 经典青绿」；设置页只显示风格名、不展示色板/形状等细节；TV D-Pad 与手机竖屏均可聚焦切换；点击写入 `settings_ui_style`；`CLASSIC` 下界面逐像素一致；`SettingsGroupCoverageTest` / `ChipContentWidthScanTest` 绿。
-- P1：六枚芯片按 3+3（TV/横屏）/ 2×3（竖屏）排布不溢出；切换即时生效、不丢状态；仅深色风格下主题模式行置灰，切回可恢复原选择。
+- P1：六枚芯片按 3+3（TV/横屏）/ 2×3（竖屏）等宽排布不溢出；切换即时生效、不丢状态；仅深色风格下主题模式行 SYSTEM / LIGHT 两枚置灰，切回可恢复原选择。
 - **不做**：不新增设置分区 / 子页面 / `Screen`；不在顶栏/底栏加风格快捷入口；不做按时间自动切换风格。
 
 ### 3.8 显隐（某个对象是否展示）在 theme 文件中的表达
 
-**规则：theme 文件只用「具名布尔开关 / 枚举」表达显隐**——不用自由 `Map<String, Boolean>`、不用把颜色改成透明、不在业务页面写 `if (uiStyle == ...)`。分两级：
+**规则：theme 文件只用「具名布尔开关 / 枚举」表达显隐**——不用自由 `Map<String, Boolean>`、不用把颜色改成透明、不在业务页面写 `if (uiStyle == ...)`。按四级归类（①②③ 为 theme 内表达，④ 不进 theme）：
 
 | 层级 | theme 文件里的字段 | 表达什么 | `CLASSIC` 取值（§5.5） | 约束 |
 |---|---|---|---|---|
@@ -502,12 +504,12 @@ listOf(
 | 层级 | theme 文件里的字段 | 能调什么 | `CLASSIC` 取值（§5.5） | 约束 |
 |---|---|---|---|---|
 | ① 框架槽顺序 | `AppLayoutSpec.chrome[i].order` | 顶栏 / 内容 / 迷你播放器 / 竖屏播放栏 / 底栏 / 频谱舞台的上下顺序 | `0 / 1 / 2 / 2 / 3 / 99` | 沉浸/全屏条件与 `MINI_PLAYER`↔`PORTRAIT_PLAYER_BAR` 互斥留在渲染器内；框架槽位置变化受 Q7 约束（`allowChromeReorder = false` 时不生效） |
-| ② 页面区块位置 | `ScreenLayoutSpec.slots[i]` 的 `order` / `alignment` / `paddingScale` / `variant` / `weight`；`ScreenLayoutSpec` 的 `layoutMode` / `gridColumns` / `cardScale` / `sectionHeader` / `stickyHeader` / `scrollOrientation` / `coverAspect` / `cardDensity` | 区块上下顺序、左右对齐、弹性权重、网格列数、卡片形态、标题上置/行内/隐藏、两栏分屏 | 见 §5.5（`order` 0..n、`weight = 1f` 为弹性槽、`sectionHeader`、`NowPlaying` 的 `LayoutMode.SPLIT` 等） | 组合顺序 = 焦点顺序（⛔ 禁绝对定位/跨层偏移）；不改 `pagePadding` / `FlatSpace` / `LocalDensity`；`order` 非负无空洞、`SlotId` 不重复；主内容槽不可隐藏（§5.6） |
+| ② 页面区块位置 | `ScreenLayoutSpec.slots[i]` 的 `order` / `alignment` / `paddingScale` / `variant` / `weight` / `pane`；`ScreenLayoutSpec` 的 `layoutMode` / `gridColumns` / `cardScale` / `sectionHeader` / `stickyHeader` / `scrollOrientation` / `coverAspect` / `cardDensity` | 区块上下顺序、左右对齐、弹性权重、网格列数、卡片形态、标题上置/行内/隐藏、两栏分屏 | 见 §5.5（`order` 0..n、`weight = 1f` 为弹性槽、`sectionHeader`、`NowPlaying` 的 `LayoutMode.SPLIT` 等） | 组合顺序 = 焦点顺序（⛔ 禁绝对定位/跨层偏移）；不改 `pagePadding` / `FlatSpace` / `LocalDensity`；`order` 非负无空洞、`SlotId` 不重复；主内容槽不可隐藏（§5.6） |
 | ③ 框架形态与导航 | `NavigationSpec.form` / `itemOrder` / `indicator`；`GridSpec.columnScale` / `cardSpanOverride`；`SurfaceSpec.dialogForm` / `searchForm` / `toastAnchor`；`AppLayoutSpec.chromeDock` | 底栏 / 侧栏 / 顶栏标签、导航项顺序、当前页指示样式、全局列数缩放、弹窗 / 搜索 / 提示形态与锚点、框架槽停靠边 | `BOTTOM_BAR` / Home·Library·Mine·Settings / `UNDERLINE` / `1f` / `0` / `CENTER_DIALOG` ×2 / `CENTER` / `BOTTOM` | 导航项只能重排不能删（必须恰含 4 项）；`columnScale` ∈ `[0.75, 1.25]` 且只作用于 `adaptiveColumns`；`ChromeDock` 与 `SurfaceSpec` 受 Q7 约束 |
 | ④ 组件内位置 | `StyleLayout.badgeAnchor` / `titleAlignment` / `dividerPlacement` / `focusIndicatorPlacement` | 徽标右上 / 左上 / 行内、标题左对齐 / 居中、分割线上 / 下、焦点条在行左 / 仅外框 | `TOP_END` / `START` / `BOTTOM` / `ROW_START` | 只管壳组件内的锚点，不改可聚焦项顺序；`focusIndicatorPlacement` 不得关闭 TV 焦点环（恒 3dp） |
 | ⑤ 不能调 | 绝对 dp 坐标、像素偏移、Slot 内部控件排列与业务字段、`pagePadding` / `FlatSpace` / `FontSize` / `FlatFocus` | — | — | 见 §5.6 / §5.7；需要新位置差异时先抽象成 Slot 或 `StyleLayout` 字段并落到壳组件，⛔ 不在页面写 `if (uiStyle == X)` |
 
-**示例**：把播放页歌词置顶 → `Screen.NowPlaying` 的 `slots` 调整 `order`（`NP_LYRICS` 提前，其余顺延）；徽标改左上 → `StyleLayout(badgeAnchor = BadgeAnchor.TOP_START)`；标题居中 → `titleAlignment = TitleAlignment.CENTER`；导航项换序 → `NavigationSpec(itemOrder = listOf(Screen.Home, Screen.Library, Screen.Settings, Screen.Mine))`；把 `MINI_PLAYER` 移到顶栏下方 → 需 §8 Q7 裁决通过后置 `allowChromeReorder = true` 并调整 `chrome` 的 `order`（未裁决前不生效）。
+**示例**：把播放页歌词置顶 → `Screen.NowPlaying` 改 `layoutMode` 或把 `NP_LYRICS` 的 `pane` 改为 `MAIN` 并调整同栏 `order`（`LayoutMode.SPLIT` 下仅改 `order` 只在原栏内换序，不能跨栏置顶）；徽标改左上 → `StyleLayout(badgeAnchor = BadgeAnchor.TOP_START)`；标题居中 → `titleAlignment = TitleAlignment.CENTER`；导航项换序 → `NavigationSpec(itemOrder = listOf(Screen.Home, Screen.Library, Screen.Settings, Screen.Mine))`；把 `MINI_PLAYER` 移到顶栏下方 → 需 §8 Q7 裁决通过后置 `allowChromeReorder = true` 并调整 `chrome` 的 `order`（未裁决前不生效）。
 
 ---
 
@@ -520,7 +522,7 @@ app/src/main/java/com/nasmusic/tv/
 ├─ data/model/UiStyle.kt                 ── 风格枚举（唯一清单，可进备份 JSON）
 └─ ui/theme/
    ├─ Theme.kt                           ── 门面 NASMusicTVTheme + NasPalette 数据类（既有）
-   ├─ NasStyle.kt                        ── NasStyle / StyleShapes / ... / LocalNasStyle / ClassicStyle
+   ├─ NasStyle.kt                        ── NasStyle / StyleShapes / ... / LocalNasStyle（P0 内另含 3 字段 ClassicStyle；P1 迁入 styles/ClassicStyle.kt）
    ├─ NasStyleRegistry.kt                ── 注册表：UiStyle → UiStyleDefinition
    ├─ LayoutSpec.kt（L1 阶段）           ── SlotId / SlotSpec / ScreenLayoutSpec / AppLayoutSpec
    └─ styles/                            ── ★ 一风格一文件，每文件只导出一个 definition
@@ -560,7 +562,7 @@ internal val ClassicStyleDefinition = UiStyleDefinition(
 )
 ```
 
-后续新风格（示例结构，具体色值按 §6.7 与 §7.6 的对比度门禁实测反推）：
+后续新风格（示例结构，具体色值按 `ThemeContrastTest` 扩展后的对比度门禁实测反推，见 §7.6）：
 
 ```kotlin
 // ui/theme/styles/CosmicStyle.kt
@@ -596,7 +598,7 @@ internal val CosmicStyleDefinition = UiStyleDefinition(
 ### 4.4 设置页与门禁如何自动枚举
 
 - **设置页**：`GeneralSettingsSection.kt` 外观与动效卡按 `UiStyle.entries` 生成芯片行（复用 `SettingsChipRow` / `SettingsChip`），标签在 UI 层用 `stringResource` 映射字符串资源（与 `ThemeMode` 现有 `listOf(... to stringResource(...))` 写法一致，不把 `R` 引入 `data/model`）。新增风格只加 1 行标签映射 + 2 行中英字符串，**不改芯片行布局逻辑**。
-- **对比度门禁**：`ThemeContrastTest` 改为 `for (style in UiStyle.entries) for (dark in listOf(true, false))`，28 组前景/底门槛自动覆盖「风格 × 明暗」全部组合；新增风格忘记补色值 → 门禁直接判红。
+- **对比度门禁**：`ThemeContrastTest` 改为按 `UiStyle.entries × {dark, light}` 遍历，直接用 `NasStyleRegistry.definition(style).dark / .light` 喂 28 组前景/底门槛（⛔ 不调用 `palette(style, dark)`：对 `supportsLight = false` 的风格，后者在 light 档会回落 dark 色板、同一套色板测两遍而留盲区）；新增风格忘记补色值 → 门禁直接判红。
 - **备份兼容**：`BackupGson` 对未知枚举名回落到 `UiStyle` 首个常量 `CLASSIC`；`UiStyle.fromKey` 处理新 key，老备份无 `uiStyle` 字段同样回落 `CLASSIC`。
 
 ### 4.5 新增一套风格的增量改动清单
@@ -694,9 +696,11 @@ data class SlotSpec(
     val alignment: SlotAlignment = SlotAlignment.START,
     val paddingScale: Float = 1f,            // 仅缩放槽内边距；与 StyleDensity.cardPaddingScale 相乘，不动 pagePadding 基线
     val variant: SlotVariant = SlotVariant.DEFAULT,
+    val pane: SlotPane = SlotPane.MAIN,      // SPLIT 布局下归属哪一栏；决定「哪些 Slot 进左/右栏」，同栏内再按 order 排
 )
 
 enum class SlotAlignment { START, CENTER, END }
+enum class SlotPane { MAIN, SECONDARY, FOOTER }
 enum class SlotVariant { DEFAULT, COMPACT, HERO, MINIMAL, FLOATING }
 
 enum class NavigationForm { BOTTOM_BAR, SIDE_RAIL, TOP_TABS }
@@ -828,7 +832,7 @@ fun AppShellScaffold(
 }
 ```
 
-> ⚠️ `chrome` 表只声明顺序与显隐；**运行时条件仍留在各 Slot 渲染器内**：`TOP_BAR` 保留 `!isImmersive && !showMv && !showKaraoke && !showVisualizer`，`MINI_PLAYER` / `PORTRAIT_PLAYER_BAR` / `BOTTOM_NAV` 保留 `isPhonePortrait` 与「`NowPlaying` 页用 `PORTRAIT_PLAYER_BAR`、其余页有歌才出 `MINI_PLAYER`」互斥条件，，`VISUALIZER_OVERLAY` 保留 `showVisualizer` 条件。`AppShellScaffold` 只消费 `order / visible / weight` 三个字段；`alignment` / `paddingScale` / `variant` 由各槽渲染器内部消费。
+> ⚠️ `chrome` 表只声明顺序与显隐；**运行时条件仍留在各 Slot 渲染器内**：`TOP_BAR` 保留 `!isImmersive && !showMv && !showKaraoke && !showVisualizer`，`MINI_PLAYER` / `PORTRAIT_PLAYER_BAR` / `BOTTOM_NAV` 保留 `isPhonePortrait` 与「`NowPlaying` 页用 `PORTRAIT_PLAYER_BAR`、其余页有歌才出 `MINI_PLAYER`」互斥条件，`VISUALIZER_OVERLAY` 保留 `showVisualizer` 条件。`AppShellScaffold` 只消费 `order / visible / weight` 三个字段；`alignment` / `paddingScale` / `variant` / `pane` 由各槽渲染器内部消费。`CONTENT` 槽是唯一例外：不经 `LocalSlotRenderers`，直接由 `AppShellScaffold` 的 `content` 参数注入现有 `when(currentScreen)` 子树（⛔ 不往渲染器 map 里注册 `CONTENT`）。
 
 > **`ordered.forEach` 的组合顺序就是 Compose D-Pad 焦点遍历顺序** ⇒ 视觉重排与焦点顺序天然一致，这是 Slot 化相对「绝对定位重排」的核心优势。
 
@@ -862,12 +866,12 @@ fun AppShellScaffold(
 
 ### 5.5 一个风格文件如何控制所有界面（CLASSIC 完整数据）
 
-> 本节给出**当前线上界面（CLASSIC）的完整风格数据**：`NasPalette` 两档 + `NasStyle` 全 9 维 + `AppLayoutSpec` 全 5 页，照抄这一份即可逐字节复现现有界面。P0 只消费 `palette + shapes / motion / decoration`（§6.3 子集）；P1 补齐其余字段；L1 / L2 启用 `AppLayoutSpec`。其余 11 个 Screen 不登记 `ScreenLayoutSpec`，继续走现有 `when(currentScreen)` 分支。
+> 本节给出**当前线上界面（CLASSIC）的完整目标形态数据**：`NasPalette` 两档 + `NasStyle` 全 9 维 + `AppLayoutSpec` 全 5 页，照抄这一份即可逐字节复现现有界面。**阶段差异**：P0 只把 3 字段 `ClassicStyle` 定义在 `ui/theme/NasStyle.kt`（§6.3）；P1 将其从 `NasStyle.kt` 迁至 `ui/theme/styles/ClassicStyle.kt` 并扩为 9 字段（⛔ 两处不可并存同名 `ClassicStyle`）；L1 再给 `UiStyleDefinition` 增 `layout = ClassicLayout` 并启用 `LocalAppLayout`，L2 接页面 Slot。其余 11 个 Screen 不登记 `ScreenLayoutSpec`，继续走现有 `when(currentScreen)` 分支。
 
 **① 完整风格令牌（P1 目标形态，值全部对应当前线上实现）**
 
 ```kotlin
-// ui/theme/styles/ClassicStyle.kt —— CLASSIC 完整风格数据（P1 全字段；P0 只取 shapes / motion / decoration 三字段）
+// ui/theme/styles/ClassicStyle.kt —— CLASSIC 完整风格数据（P1 迁入并扩为 9 字段；P0 形态见 §6.3 的 3 字段版本）
 internal val ClassicStyle = NasStyle(
     // ② 形状：= FlatShape 现值（0 / 4 / 8 / 14 / 20dp + pill 50%）。
     //    风格文件是形状令牌的定义处（§3.5.1）⇒ 写字面量；⛔ 需同步在 FlatTokenLiteralGateTest 与
@@ -989,11 +993,11 @@ internal val ClassicLayout = AppLayoutSpec(
         Screen.NowPlaying to ScreenLayoutSpec(
             screen = Screen.NowPlaying,
             slots = listOf(
-                SlotSpec(NP_COVER, order = 0),             // 左栏：歌曲标题 + 收藏/下载 + 专辑名 + 封面/信息面板
-                SlotSpec(NP_CONTROLS, order = 1),          // 左栏：传输五键 ControlButtonsRow
-                SlotSpec(NP_MODES, order = 2),             // 左栏：频谱 / K 歌 / MTV 三 pill
-                SlotSpec(NP_LYRICS, order = 3, weight = 1f), // 右栏：歌词工具条 + LyricsView
-                SlotSpec(NP_PROGRESS, order = 4),          // 底部：ProgressSection（沉浸态 ImmersiveThinProgress）
+                SlotSpec(NP_COVER, order = 0, pane = SlotPane.MAIN),      // 左栏：歌曲标题 + 收藏/下载 + 专辑名 + 封面/信息面板
+                SlotSpec(NP_CONTROLS, order = 1, pane = SlotPane.MAIN),   // 左栏：传输五键 ControlButtonsRow
+                SlotSpec(NP_MODES, order = 2, pane = SlotPane.MAIN),      // 左栏：频谱 / K 歌 / MTV 三 pill
+                SlotSpec(NP_LYRICS, order = 3, weight = 1f, pane = SlotPane.SECONDARY), // 右栏：歌词工具条 + LyricsView
+                SlotSpec(NP_PROGRESS, order = 4, pane = SlotPane.FOOTER), // 底部：ProgressSection（沉浸态 ImmersiveThinProgress）
             ),
             layoutMode = LayoutMode.SPLIT,
             sectionHeader = SectionHeaderPolicy.ABOVE,
@@ -1032,7 +1036,7 @@ internal val ClassicStyleDefinition = UiStyleDefinition(
 > **这份数据如何直接还原当前界面**：
 > - **颜色**：`dark` / `light` 直接引用冻结的 `NasPalettes.Dark` / `NasPalettes.Light`，`NasMusicColors.*` 零改动。
 > - **造型**：`ClassicStyle.shapes` 与 `FlatShape` 六档逐项相等（同一组 `RoundedCornerShape` 值）、`motion` 等于 `FlatMotion`、`decoration = NONE`；`borders.cardWidth = 1.dp` + `presence.showCardOutline = true` 对应现有 `SettingsGroupCard` / Home Hero / 对话框面板的 `1dp Hairline` 边框（`FocusableSurface` 保留「仅浅色 Surface 容器加线」的现状条件）；`presence.showSectionDivider = true` 对应 Library / Mine Tab 行底部 1dp Hairline；`showCornerBadge = true` 对应 `CoverCountBadge`；`showFocusBar = true` 对应 `flatFocusBar`；`dialogChrome = PLAIN` 对应现有无外框对话框。
-> - **布局**：`chrome` 顺序 = `AppRoot.kt:348` 现有 `Column` 子项顺序；5 页 `slots` 顺序 = 各页现有区块顺序（NowPlaying 为左栏→右栏→底部）。`SlotSpec.weight = 0f` 的槽按内容高度，`weight > 0` 的槽（`CONTENT` / `LIB_CONTENT` / `SET_CONTENT` / `MINE_CONTENT` / `NP_LYRICS`）在所在容器内用 `Modifier.weight(weight)`。`NowPlaying` 用 `LayoutMode.SPLIT` 保留现有「左栏（封面→控制→模式）/ 右栏歌词 / 底部进度」两栏骨架（`ScreenSlotHost` 按 SPLIT 模板组 Row/Column，槽内渲染器只画自己的内容）。数据条件（如最近播放为空不显示、搜索横幅仅 `filterQuery` 非空时显示）仍留在槽渲染器内，槽 `visible` 只管风格层显隐。
+> - **布局**：`chrome` 顺序 = `AppRoot.kt:348` 现有 `Column` 子项顺序；5 页 `slots` 顺序 = 各页现有区块顺序（NowPlaying 为左栏→右栏→底部）。`SlotSpec.weight = 0f` 的槽按内容高度，`weight > 0` 的槽（`CONTENT` / `LIB_CONTENT` / `SET_CONTENT` / `MINE_CONTENT` / `NP_LYRICS`）在所在容器内用 `Modifier.weight(weight)`。`NowPlaying` 用 `LayoutMode.SPLIT` + `SlotSpec.pane`（`MAIN` 左栏 / `SECONDARY` 右栏 / `FOOTER` 底部）保留现有「左栏（封面→控制→模式）/ 右栏歌词 / 底部进度」骨架：`ScreenSlotHost` 先按 `pane` 分栏、同栏内按 `order` 组合 Row/Column，槽内渲染器只画自己的内容；重排时既可调 `order`，也可改 `pane` 把 Slot 换栏（组合顺序仍 = 焦点顺序）。数据条件（如最近播放为空不显示、搜索横幅仅 `filterQuery` 非空时显示）仍留在槽渲染器内，槽 `visible` 只管风格层显隐。
 > - **阶段**：L1 只消费 `chrome`（`screens` 可留空）；L2 逐页把对应 `ScreenLayoutSpec` 接进 `ScreenSlotHost`，每页完成时该页在 CLASSIC 下逐像素一致；其余 11 页继续走原 `when(currentScreen)`。
 
 后续风格（如「剧场模式」）只需在**同一个风格文件**里改写这张表，例如把 `NP_LYRICS` 提到 `order = 0`、`NP_COVER` 改 `COMPACT`、隐藏 `HOME_HERO`——**所有界面同步重排，不改任何页面文件**；框架槽本身的位置变化（如把 `MINI_PLAYER` 移到 `TOP_BAR` 之后）以 §8 Q7 裁决为准，裁决通过后再启用 `allowChromeReorder`。
@@ -1238,10 +1242,11 @@ object FlatShape {
     // ... xs / sm / md / lg / pill 同理
 }
 // 同步把 BrowseTokens.cardShape/coverShape/countBadgeShape 与 SettingsTokens.cardShape/rowShape/chipShape
-// 改为 @Composable @ReadOnlyComposable get() = FlatShape.md/sm/pill（消费点零改动），
-// 并同步放宽 2 个测试文件 5 条正则（SettingsGroupCardContractTest:32-36 ×2 +
-// LibraryBrowseCardStyleGateTest:118-120 ×3）；FocusableSurface 的 5 处文本断言不动
-// （其 FlatShape.sm 文本在 getter 化后不变，:116 保持 FlatShape.sm 不动）。
+// 改为 @Composable @ReadOnlyComposable get() = FlatShape.md/sm/pill（消费点零改动）。
+// ⚠️ 2 个测试文件 5 条文本断言**无需放宽**：其正则均匹配 `= FlatShape.xxx`（如 cardShape\s*=\s*FlatShape.md），
+//    getter 写法 `get() = FlatShape.md` 仍命中（SettingsGroupCardContractTest:32-36 ×2 +
+//    LibraryBrowseCardStyleGateTest:118-120 ×3）；FocusableSurface 的 5 处文本断言同样不动
+//    （:116 保持 `shape: Shape = FlatShape.sm` 不变）。
 // ⛔ FlatMotion 永久保持 const val；⛔ FlatFocus 永久保持静态 3dp。
 ```
 
@@ -1283,7 +1288,7 @@ fun NASMusicTVTheme(
 | `FlatTokens.kt:14-21` | `object FlatShape` 六个 `RoundedCornerShape` | **P0 不动**；数值在 `ClassicStyle.shapes` 登记等价基线，P1 才切 getter |
 | `FlatTokens.kt:28-38` | `FlatMotion` 三常量、`FlatFocus` 两宽度 | **不动** |
 | `FocusableSurface.kt:116-118` | `shape: Shape = FlatShape.sm`、`animationDurationMs: Int = FlatMotion.QUICK` | **P0 / P1 均不动**：`FocusIndicatorContractTest.kt:249,251` 文本断言锁定；P1 `FlatShape.sm` 改 getter 后，此 `@Composable` 默认参数自动读 `LocalNasStyle.current.shapes.sm` |
-| `BrowseTokens.kt:23-25`、`SettingsTokens.kt:21-23` | 非组合对象属性 `cardShape` / `coverShape` / `countBadgeShape` / `rowShape` / `chipShape` 直接读 `FlatShape.*` | **P0 不动**；P1 随 `FlatShape` 垫片把这 6 个属性改为 `@Composable @ReadOnlyComposable get()`（消费点零改动），并同步放宽 `SettingsGroupCardContractTest.kt:32-36` 与 `LibraryBrowseCardStyleGateTest.kt:118` 的正则 |
+| `BrowseTokens.kt:23-25`、`SettingsTokens.kt:21-23` | 非组合对象属性 `cardShape` / `coverShape` / `countBadgeShape` / `rowShape` / `chipShape` 直接读 `FlatShape.*` | **P0 不动**；P1 随 `FlatShape` 垫片把这 6 个属性改为 `@Composable @ReadOnlyComposable get()`（消费点零改动）；`SettingsGroupCardContractTest.kt:32-36` 与 `LibraryBrowseCardStyleGateTest.kt:118-120` 的 5 条 `= FlatShape.*` 文本断言原样通过、**无需放宽**（§6.6） |
 | `AppSettings.kt:35` 附近 | `themeMode: ThemeMode? = null` | 紧邻其后增 `val uiStyle: UiStyle? = null`（可空 + 默认值；`AppSettings` 构造点均为命名参数/默认值，无位置参数错位） |
 | `AppPreferences.kt:412` | `private val keyThemeMode = stringPreferencesKey("settings_theme_mode")` | 增 `private val keyUiStyle = stringPreferencesKey("settings_ui_style")` |
 | `AppPreferences.kt:147-148`（companion） | `KEY_THEME_MODE_MIRROR = "theme_mode"` | 增 `internal const val KEY_UI_STYLE_MIRROR = "ui_style"` |
@@ -1297,7 +1302,7 @@ fun NASMusicTVTheme(
 | `MainActivity.kt:242-248` | 冷启动 `resolveDarkTheme(prefs.getThemeModeSync(), ...)` + `NasPalettes` 取底色 | import `UiStyle` / `NasStyleRegistry`；增 `val uiStyle = prefs.getUiStyleSync()`；`val effectiveDark = NasStyleRegistry.effectiveDarkTheme(uiStyle, darkTheme)`；底色改 `NasStyleRegistry.palette(uiStyle, effectiveDark).background`；`:246-247` 传 `effectiveDark` |
 | `MainActivity.kt:292-296` | `setContent` 内 `resolveDarkTheme(settings.themeMode ?: SYSTEM, ...)` | 增 `val uiStyle = settings.uiStyle ?: UiStyle.Default` 与 `val effectiveDark = NasStyleRegistry.effectiveDarkTheme(uiStyle, darkTheme)`（`:358` 与 `:324` 用 `effectiveDark`） |
 | `MainActivity.kt:324-332` | 系统栏 `LaunchedEffect` key 含 `darkTheme`，调用传 `darkTheme` | key 改传 `effectiveDark` 并并入 `uiStyle`；`:328-329` 图标明暗与 `:331-332` 底色均用 `effectiveDark`（函数签名不动） |
-| `MainActivity.kt:358` | `NASMusicTVTheme(darkTheme = darkTheme)` | 改 `NASMusicTVTheme(darkTheme = effectiveDark, uiStyle = uiStyle)` |
+| `MainActivity.kt:358` | `NASMusicTVTheme(darkTheme = darkTheme)` | 改 `NASMusicTVTheme(darkTheme = effectiveDark, uiStyle = uiStyle)`（`effectiveDark` 已含 `supportsLight`，与 `NasStyleRegistry.palette` 内部再次应用为幂等；传前者供系统栏 / 冷启动同源，传后者供主题门面解析 palette 与 style） |
 | `MainViewModel.kt:5867-5869` | `fun updateThemeMode(mode: ThemeMode) = viewModelScope.launch { prefs.player.setThemeMode(mode) }` | 同款增 `fun updateUiStyle(style: com.nasmusic.tv.data.model.UiStyle) = viewModelScope.launch { prefs.player.setUiStyle(style) }` |
 | `SettingsBranch.kt:448` | `onChangeThemeMode = { viewModel.updateThemeMode(it) },`（`SettingsScreenParams(...)` 内） | 紧邻其后增 `onChangeUiStyle = { viewModel.updateUiStyle(it) },` |
 | `SettingsScreen.kt:135` | `SettingsScreenParams.onChangeThemeMode: (ThemeMode) -> Unit` | 增 `val onChangeUiStyle: (UiStyle) -> Unit = {}`（import `UiStyle`） |
@@ -1360,7 +1365,7 @@ Row(
 
 | 误解 | 事实（含 `file:line`） | 正确做法 |
 |---|---|---|
-| 「P0 就把 `FlatShape` / `FlatMotion` / `FlatFocus` 一起改成 composable getter」 | `FlatMotion.STANDARD` 被 `BrowseTokens.kt:41` 与 `SettingsTokens.kt:60` 写成 `const val animMs = ...` ⇒ 改 getter **直接编译失败**；`FlatFocus.ringWidth` 被 `FocusIndicator.kt:421,440` 两个**非 Composable** 扩展函数用作默认参数，且被 `FocusIndicatorContractTest.kt:226,241,256` 做**源码文本硬断言**；`FlatShape` 的 294 处 `FlatShape.*` 读取中有 **6 处**在 `BrowseTokens.kt:23-25` / `SettingsTokens.kt:21-23` 的非组合对象属性里，且 `FocusIndicatorContractTest.kt:249,251`、`SettingsGroupCardContractTest.kt:32-36`、`LibraryBrowseCardStyleGateTest.kt:118` 文本断言锁定 `FlatShape.` / `FlatMotion.QUICK` 字面量 | **P0 三者全不动**，只登记 `LocalNasStyle` + `ClassicStyle`；P1 才切 `FlatShape` getter，并同步改 6 处令牌属性与 2 个测试文件 5 条正则（FocusIndicatorContractTest 的 5 处断言不动）；`FlatMotion` / `FlatFocus` 永久静态，风格动效差异由 `NasStyle.motion` 在 `@Composable` 壳组件里读取 |
+| 「P0 就把 `FlatShape` / `FlatMotion` / `FlatFocus` 一起改成 composable getter」 | `FlatMotion.STANDARD` 被 `BrowseTokens.kt:41` 与 `SettingsTokens.kt:60` 写成 `const val animMs = ...` ⇒ 改 getter **直接编译失败**；`FlatFocus.ringWidth` 被 `FocusIndicator.kt:421,440` 两个**非 Composable** 扩展函数用作默认参数，且被 `FocusIndicatorContractTest.kt:226,241,256` 做**源码文本硬断言**；`FlatShape` 的 294 处 `FlatShape.*` 读取中有 **6 处**在 `BrowseTokens.kt:23-25` / `SettingsTokens.kt:21-23` 的非组合对象属性里，且 `FocusIndicatorContractTest.kt:249,251`、`SettingsGroupCardContractTest.kt:32-36`、`LibraryBrowseCardStyleGateTest.kt:118` 文本断言锁定 `FlatShape.` / `FlatMotion.QUICK` 字面量 | **P0 三者全不动**，只登记 `LocalNasStyle` + `ClassicStyle`；P1 才切 `FlatShape` getter，并同步改 6 处令牌属性（**2 个测试文件 5 条正则无需放宽**，其 `= FlatShape.*` 模式仍命中 getter 写法；`FocusIndicatorContractTest` 的 5 处断言亦不动）；`FlatMotion` / `FlatFocus` 永久静态，风格动效差异由 `NasStyle.motion` 在 `@Composable` 壳组件里读取 |
 | 「要改 `FocusableSurface.kt:116` 的默认 shape」 | `FocusIndicatorContractTest.kt:249` 硬断言源码含 `shape: Shape = FlatShape.sm`，`:256` 硬断言 `focusBorderWidth: Dp = FlatFocus.ringWidth` | P0 / P1 均不改该文件；P1 `FlatShape.sm` 改 getter 后默认参数自动跟随 `LocalNasStyle` |
 | 「`AppRoot.kt` 也要改 `NASMusicTVTheme` 调用点」 | 全量 grep：`NASMusicTVTheme` 生产调用点**只有 `MainActivity.kt:358` 一处**；`AppRoot.kt:84` 是残留的未使用 import | 只改 `MainActivity.kt`；`AppRoot.kt` 不动 |
 | 「风格入口会改 `ForceDarkPalette` 覆盖范围」 | 共 **3 处**真实调用：`AppRoot.kt:460`（沉浸播放页）、`AppRoot.kt:907`（频谱舞台/照片墙）、`NowPlayingScreen.kt:316`（K 歌画布） | 三处均保持强制深色，不随 `UiStyle` 变；深色凭据仍取 `NasPalettes.Dark`；P1 起 `ForceDarkPalette` 还须同时提供**基线** `LocalNasStyle`（否则沉浸/频谱/K 歌区域内的壳组件仍读到当前风格令牌，违背 §0.3） |
@@ -1377,7 +1382,7 @@ Row(
 | `UiStyleContractTest`（新增） | ① `UiStyle.entries.first() == CLASSIC`、`fromKey(null/""/"unknown") == CLASSIC`；② `NasStyleRegistry.registeredIds()` 覆盖全部 `UiStyle.entries`（漏登记判红）；③ `palette(CLASSIC, true/false)` 的 **21 个颜色字段逐个 `assertEquals` 等于 `NasPalettes.Dark/Light`**；④ `ClassicStyle.shapes` 六档分别等于 `RoundedCornerShape(0/4/8/14/20.dp)` 与 `percent = 50`（与 `FlatShape` 等价）；⑤ `ClassicStyle.motion` 等于 `90/150/220`；⑥ `effectiveDarkTheme(CLASSIC, false) == false`；⑦ `backupGson.fromJson("""{"darkTheme":false}""", AppSettings::class.java)` 的 `uiStyle == null` 且 `fromKey(null) == CLASSIC`；⑧ `backupGson.fromJson("""{"uiStyle":"FUTURE_STYLE"}""", AppSettings::class.java).uiStyle == CLASSIC`（未知枚举名回落首常量） | 同一谓词喂反例必须失败（`ClassicStyle` 是不可变 `val`，反例用 `copy` 构造）：`assertFalse(ClassicStyle.copy(motion = ClassicStyle.motion.copy(quick = 151)) == ClassicStyle)`；`assertFalse(firstIsClassic(emptyList()))`（测试内私有谓词 `fun firstIsClassic(l: List<UiStyle>) = l.firstOrNull() == UiStyle.CLASSIC`，正向 `assertTrue(firstIsClassic(UiStyle.entries))`）；`assertTrue(resolveEffectiveDark(false, false))`（深色专属风格强制深色，生产与测试共用 §6.3 的 `internal fun resolveEffectiveDark`） |
 | `ThemeContrastTest`（既有） | 深色冻结 + 浅色 `#F3F5F9` + 28 组对比度门槛 | 不改；P0 零违规 |
 | `ThemeModeTest`、`ThemeBackupCompatTest`（既有） | 三态迁移、双键写入、老备份兼容 | 不改；P0 零违规 |
-| `FocusIndicatorContractTest`、`SystemBarColorTest`、`SettingsGroupCardContractTest`、`LibraryBrowseCardStyleGateTest`、`FlatTokenLiteralGateTest`（既有） | 焦点 3dp 与默认参数 5 处文本契约、系统栏底色 4 例、令牌源码正则、`ui/` 裸字面量扫描 | 前四者不改；`FlatTokenLiteralGateTest` 仅按 §6.4 增加风格文件豁免（`ui/theme/styles/` 与 `ui/theme/NasStyle.kt`）。P0 零违规；P1 切 `FlatShape` getter 时须同步放宽 2 个测试文件 5 条正则（FocusIndicator 的 5 处断言保持不变） |
+| `FocusIndicatorContractTest`、`SystemBarColorTest`、`SettingsGroupCardContractTest`、`LibraryBrowseCardStyleGateTest`、`FlatTokenLiteralGateTest`（既有） | 焦点 3dp 与默认参数 5 处文本契约、系统栏底色 4 例、令牌源码正则、`ui/` 裸字面量扫描 | 前四者不改；`FlatTokenLiteralGateTest` 仅按 §6.4 增加风格文件豁免（`ui/theme/styles/` 与 `ui/theme/NasStyle.kt`）。P0 零违规；P1 切 `FlatShape` getter 时上述 5 条 `= FlatShape.*` 断言与 FocusIndicator 的 5 处断言均原样通过、无需放宽 |
 
 > ⚠️ 单测护栏一律 `assertTrue` / `assertEquals`；新增负向自证须与正向喂**同一份谓词**。
 
@@ -1385,7 +1390,7 @@ Row(
 
 1. **提交 1 · 公共底层**：新增 `UiStyle.kt` / `NasStyle.kt` / `NasStyleRegistry.kt` / `styles/ClassicStyle.kt`，登记 `CLASSIC`；**同提交内完成 `FlatTokenLiteralGateTest` / `scripts/audit_ui_token_drift.py` 对风格定义文件的豁免**（`ClassicStyle.shapes` 字面量随本提交落地，豁免不能晚于它）；此时尚无人消费 ⇒ 编译 green、全量单测通过、界面零变化。
 2. **提交 2 · 主题门面**：改 `Theme.kt`（`NASMusicTVTheme` 提供 `LocalNasStyle` + `LocalNasPalette`）；`FlatTokens.kt` / `FocusableSurface.kt` 不动；验收 = `CLASSIC` 下 `ClassicStyle.shapes` 与 `FlatShape` 六档相等，UI 零视觉漂移。
-3. **提交 3 · 持久化与设置入口**：改 `AppSettings` / `AppPreferences` / `PlayerPrefs` / `MainActivity` / `MainViewModel` / `SettingsBranch` / `SettingsScreen` / `GeneralSettingsSection` / 字符串资源（§6.2 清单其余项；FlatToken 豁免已随提交 1 落地，合计 11 项 / 13 个文件）；验收 = 设置页出现「界面风格」且切换不引起视觉变化，冷启动窗口底色与系统栏随 `effectiveDark`，备份导出导入不丢数据。
+3. **提交 3 · 持久化与设置入口**：改 `AppSettings` / `AppPreferences` / `PlayerPrefs` / `MainActivity` / `MainViewModel` / `SettingsBranch` / `SettingsScreen` / `GeneralSettingsSection` / 字符串资源（§6.2 清单其余 10 项 / 12 个文件；FlatToken 豁免 1 项 / 2 个文件已随提交 1 落地，P0 合计 11 项 / 13 个文件）；验收 = 设置页出现「界面风格」且切换不引起视觉变化，冷启动窗口底色与系统栏随 `effectiveDark`，备份导出导入不丢数据。
 4. **提交 4 · 门禁固化**：新增 `UiStyleContractTest`（含负向自证）；验收 = 全量单测绿 + `lintDebug` 0 Error + 命令清单由所有者执行复核。
 
 ### 6.9 上机验收清单
@@ -1404,7 +1409,7 @@ Row(
 
 ### 7.1 五套风格映射表（CLASSIC + 5 套参考风格）
 
-下表一一对应抖音视频的 **5 套组件库风格**，加上现有线上 `CLASSIC` 基线共六套；具体色值按 §6.7 与 §7.6 的对比度门禁实测反推，不在评估阶段拍脑袋定值。
+下表一一对应抖音视频的 **5 套组件库风格**，加上现有线上 `CLASSIC` 基线共六套；具体色值按 `ThemeContrastTest` 扩展后的对比度门禁实测反推（见 §7.6），不在评估阶段拍脑袋定值。
 
 | 风格（界面名 / 内部名） | 色板方向 | 形状 | 描边 / 阴影 / 装饰 | 动效 | 适配难度与降级策略 |
 |---|---|---|---|---|---|
@@ -1441,10 +1446,10 @@ Row(
 | 项 | 内容 | 验收 |
 |---|---|---|
 | 1 | 补齐 5 套 `NasPalette`（dark + light） | `ThemeContrastTest` 扩展为遍历全部 `(style, mode)`，28 组门槛 0 违规；`Dark` / `Light` 冻结用例保持通过 |
-| 2 | 把 `NasStyle` 补齐至 §3.3 完整字段（`borders` / `elevation` / `typography` / `density` / `layout` / `presence`），并把 `FlatShape` 切 composable getter（含 §6.6 的 6 处令牌与 2 个测试文件 5 条正则同步改造） | 形状/焦点/动效门禁：焦点环 ≥3dp、TV 焦点视觉仍受 `isTVDevice()` 约束、`focusRing` 仍单层 `.border(`（`FocusIndicatorContractTest:229-234`） |
+| 2 | 把 `NasStyle` 补齐至 §3.3 完整字段（`borders` / `elevation` / `typography` / `density` / `layout` / `presence`），并把 `FlatShape` 切 composable getter（含 §6.6 的 6 处令牌属性改造；5 条 `= FlatShape.*` 文本断言原样通过、无需放宽） | 形状/焦点/动效门禁：焦点环 ≥3dp、TV 焦点视觉仍受 `isTVDevice()` 约束、`focusRing` 仍单层 `.border(`（`FocusIndicatorContractTest:229-234`） |
 | 3 | 壳组件装饰差异化（约 10 文件：`FocusableSurface`（默认参数不动，内部按 `LocalNasStyle` 分支）/ `SettingsGroupCard` / `SectionTitle` / 顶栏 / 底栏 / `UnifiedSongRow` / `UnifiedPlaylistCard` 等） | D-Pad 焦点不被装饰遮挡；`ForceDarkPalette` 区不受影响（实现：`ForceDarkPalette` 内补提供基线 `LocalNasStyle = ClassicStyle`） |
 | 4 | 字符串资源（中/英）、`CHANGELOG` 用户可感知条目、`technical-overview` 新小节 | 死链与文案自证；CHANGELOG 只写「做了什么」 |
-| 5 | 设置页入口 P1（§3.7）：`SettingsChip` 增 `enabled` 参数；六枚风格芯片换 `SettingsChipRow(tv = 3, phonePortrait = 2, medium = 3)`（只显示风格名，不展示细节）；仅深色风格下主题模式行置灰 | TV/横屏 3+3、竖屏 2×3 不溢出；置灰与切回恢复正确；`SettingsGroupCoverageTest` / `ChipContentWidthScanTest` 绿 |
+| 5 | 设置页入口 P1（§3.7）：`SettingsChip` 增 `enabled` 参数；六枚风格芯片换 `SettingsChipRow(tv = 3, phonePortrait = 2, medium = 3)`（只显示风格名，不展示细节）；仅深色风格下主题模式行 SYSTEM / LIGHT 两枚置灰 | TV/横屏 3+3、竖屏 2×3 不溢出；置灰与切回恢复正确；`SettingsGroupCoverageTest` / `ChipContentWidthScanTest` 绿 |
 
 ### 7.4 P2 深度定制（可选，另立方案）
 
@@ -1461,18 +1466,18 @@ Row(
 **门禁 `AppLayoutSpecContractTest`（新增）**：
 
 - 每个 `UiStyle` 的 `AppLayoutSpec.chrome` 必含 `TOP_BAR`、`CONTENT`、`BOTTOM_NAV` 且 `visible = true`；`VISUALIZER_OVERLAY` 恒 `order = 99`；每个 `ScreenLayoutSpec.slots` 必含该页主内容槽且不空；
-- 每个 `ScreenLayoutSpec.slots` 中 `SlotId` 无重复、`order` 非负且无空洞、`variant` 属于合法枚举；
-- `Screen` 缺失的条目回落 `CLASSIC` 默认表，不抛异常；
+- 每个 `ScreenLayoutSpec.slots` 中 `SlotId` 无重复、`order` 非负且无空洞、`variant` / `pane` 属于合法枚举；`LayoutMode.SPLIT` 的 `slots` 须至少含 `MAIN` / `SECONDARY` 两栏且每栏非空（否则双栏退化成单栏）；
+- `CLASSIC` 已登记的 5 页若在某风格中缺失条目，回落 `ClassicLayout.screens[screen]`；未登记的其余 11 页允许 `screenLayoutOf(screen) == null`（走原 `when(currentScreen)` 分支，§5.4），不抛异常；
 - `NavigationSpec.itemOrder` 必须包含且仅包含 Home / Library / Mine / Settings 四入口（顺序可换，不可缺）；
 - `GridSpec.columnScale` 落在 `[0.75f, 1.25f]`；`adaptiveColumns` 的返回结果恒 ≥1；
 - `ScreenLayoutSpec` 的 `layoutMode` / `coverAspect` / `cardDensity` 为合法枚举，`CLASSIC` 全为默认值；
-- **负向自证**：删必需槽 / 重复 SlotId / 未知 SlotId / 负 order / 删导航入口 / 越界 `columnScale` 的夹具必须判红（与正向喂同一校验谓词）。
+- **负向自证**：删必需槽 / 重复 SlotId / 未知 SlotId / 负 order / 未知 `pane` / SPLIT 缺栏 / 删导航入口 / 越界 `columnScale` 的夹具必须判红（与正向喂同一校验谓词）。
 
 **上机验收**：3 形态（TV / 手机横 / 手机竖）× 每个风格截图基线；D-Pad 从上到下按视觉顺序移动焦点；沉浸播放/K 歌/MV/频谱舞台不被重排影响。
 
 ### 7.6 构建 / 测试 / 真机验收边界
 
-- **对比度门禁扩面**：`ThemeContrastTest` 的 `palettes` 由 `linkedMapOf("Dark", "Light")` 改为遍历 `UiStyle.entries × {dark, light}`；严守「失败时打印完整对比度表」，深色冻结用例不放宽。
+- **对比度门禁扩面**：`ThemeContrastTest` 的 `palettes` 由 `linkedMapOf("Dark", "Light")` 改为遍历 `UiStyle.entries × {dark, light}` 并直取 `definition(style).dark / .light`（⛔ 不走 `palette()`，避免 `supportsLight=false` 风格在 light 档回落 dark 色板重复测量，§4.4）；严守「失败时打印完整对比度表」，深色冻结用例不放宽。
 - **风格令牌门禁（P1 扩展 `UiStyleContractTest` 或新增 `UiStyleTokenGateTest`）**：断言 `FlatFocus.ringWidth` / `barWidth` 恒 3dp、`StyleBorders` 不提供覆盖焦点环宽度的字段、`shapes` 六档齐全、`CLASSIC` 恒等于现有 `FlatTokens` 数值；带**负向自证**（喂同一谓词的反例必须判失败）。
 - **备份兼容门禁**：`ThemeBackupCompatTest` 增「老备份无 `uiStyle` 字段 / 未知 `uiStyle` 名」两例，断言回落 `CLASSIC` 且导入不抛 NPE。
 - **构建与测试**：按项目约定，**编译由所有者执行**，交付时给出确切命令与应看指标（本机 Gradle 子进程起不来 ⇒ 全部带 `--no-daemon` + Kotlin in-process；PowerShell 下**所有 `-P` 参数加引号**）：`gradlew.bat :app:assembleRelease --no-daemon "-Pkotlin.compiler.execution.strategy=in-process" "-Plofi.city=true"`、`gradlew.bat :app:testDebugUnitTest --no-daemon "-Pkotlin.compiler.execution.strategy=in-process"`、`gradlew.bat :app:lintDebug --no-daemon "-Pkotlin.compiler.execution.strategy=in-process"`；代理侧只做免 Gradle 字节级自查。
@@ -1480,17 +1485,19 @@ Row(
 
 ---
 
-## 8. 待所有者裁决（Q1–Q7）
+## 8. 决策口径与阶段评审项（Q1–Q7）
 
-| # | 决策点 | 说明 | 建议 |
+> 已裁决项按 §0.5 / §3.1 / §1.1 / §6.5 的既定结论执行，不再反问；仅 Q4 / Q6 / Q7 三个后续阶段项留待对应阶段开工前评审。
+
+| # | 决策点 | 状态 / 裁决 | 理由 |
 |---|---|---|---|
-| Q1 | **是否确认做「5 套全量」还是先做 1~2 套试点？** | 5 套新风格 × 2 明暗 = 10 组新色板（连同 `CLASSIC` 共 12 组）门禁 + 约 10 个壳组件差异化，工作量显著；先上 `COSMIC` + `ISLAND` 可快速验证机制与观感 | 建议 P0 + 2 套试点，验收后再补其余 3 套 |
-| Q2 | **界面风格是否与 `ThemeMode` 正交？** | 正交 = 6 风格 × 2 明暗 = 12 套色板、门禁齐全；绑定 = 1 风格 1 档 = 6 套色板，但浅色主题在部分风格下无对应呈现 | 建议正交（§3.1 方案 A） |
-| Q3 | **风格名是否去游戏 IP 化？** | Zelda / 动森为商标与粉丝作品，产品内展示有分发风险 | 建议去 IP 化命名（秘境探险 / 海岛假日），文档保留来源对照 |
-| Q4 | **是否允许新增内置字体（P2）？** | 像素风/衬线风离开字体还原度有限；引入字体需 OFL 授权核验与包体积评估 | P1 不做字体，P2 单独评审 |
-| Q5 | **现有深色调色板冻结是否继续适用于 `CLASSIC`？** | `ThemeContrastTest` 逐字节锁死现有 Dark hex | 建议保持；其余风格另起 palette，不改 `NasPalettes.Dark` |
-| Q6 | **是否接受 L2 的 5 页 Slot 化改造？** | 涉及 `AppRoot` + 5 个主页面抽壳（不重写业务逻辑，但 diff 较大） | 建议 P0 先做 L1；验收通过后再按页推进 L2，避免一次巨型改动 |
-| Q7 | **是否允许功能槽位置变化**（如 `MINI_PLAYER` 移到顶栏下方、`TOP_BAR` 改到底部），还是仅允许内容区块重排？ | 涉及 §5.3 的 ⑥ `ChromeDock` 与 ⑦ `SurfaceSpec` | 建议先只允许内容区块与装饰槽重排，框架槽位置变化留 L3 单独评审（TV 肌肉记忆风险高） |
+| Q1 | 5 套全量 vs 1~2 套试点？ | **已裁决：P0 + P1 五套全量随 `v3.0.0` 交付**（§0.5）；实施可按先 `COSMIC` + `ISLAND` 验证机制、再补其余 3 套的顺序推进 | 所有者已在 §0.5 明确大版本交付范围；试点只是实施顺序，不缩减交付范围 |
+| Q2 | 是否与 `ThemeMode` 正交？ | **已裁决：正交双轴**（§3.1 方案 A） | 不推翻已上线 `ThemeMode` 与备份链路，保住 `ThemeModeTest` / `ThemeBackupCompatTest` 与深色冻结 |
+| Q3 | 是否去游戏 IP 化？ | **已裁决：去 IP 化命名**（§1.1；秘境探险 / 海岛假日等） | Zelda / 动森为商标与粉丝作品，不复制资产、不在产品内展示商标以规避分发风险 |
+| Q4 | 是否允许新增内置字体（P2）？ | **阶段评审（P2 开工前）**：当前口径 P1 不做、P2 单独评审 | 像素 / 衬线风离开字体还原度有限；需 OFL 授权核验与包体积评估 |
+| Q5 | 现有深色调色板冻结是否适用于 `CLASSIC`？ | **已裁决：保持冻结**（§6.5） | `ThemeContrastTest` 逐字节锁定 `NasPalettes.Dark`；其余风格另起 palette，不改冻结基线 |
+| Q6 | 是否接受 L2 的 5 页 Slot 化改造？ | **阶段评审（L2 开工前）**：当前口径 L1 验收后按页推进 L2 | 涉及 `AppRoot` + 5 主页面抽壳，diff 较大但不重写业务逻辑；逐页独立验收控风险 |
+| Q7 | 是否允许框架槽位置变化（如 `MINI_PLAYER` 移到顶栏下方、`TOP_BAR` 改到底部）？ | **当前口径：仅内容区块与装饰槽重排**（`allowChromeReorder = false`）；`ChromeDock` / `SurfaceSpec` 留 L3 单独评审 | 框架槽位置变化牵动 TV 肌肉记忆与沉浸 / 系统栏条件，先用静态挡板守住，L3 按真机验收再放开 |
 
 ---
 
@@ -1510,7 +1517,7 @@ Row(
 ### 9.2 任务清单
 
 - [ ] **T1.1** 公共底层与 `CLASSIC` 登记（`UiStyle.kt` / `NasStyle.kt` / `NasStyleRegistry.kt` / `styles/ClassicStyle.kt`）
-  - `UiStyle` 首常量 `CLASSIC`；`NasStyleRegistry.effectiveDarkTheme` 作为系统栏 / 冷启动 / 主题包裹的唯一明暗真源
+  - `UiStyle` 首常量 `CLASSIC`；`NasStyleRegistry.effectiveDarkTheme` 在 `resolveDarkTheme` 之上叠加 `supportsLight`，作为系统栏 / 冷启动 / 主题包裹的有效明暗唯一真源
   - 同提交豁免 `FlatTokenLiteralGateTest` / `scripts/audit_ui_token_drift.py` 对 `ui/theme/NasStyle.kt`（及后续 `ui/theme/styles/`）的 `rounded` 扫描（§6.8 提交 1）
   - **验收**：编译通过；`NasStyleRegistry.palette(CLASSIC, true/false)` 的 21 色等于现有 `NasPalettes.Dark/Light`；`FlatTokenLiteralGateTest` 与 audit 脚本 0 漂移（豁免生效）
 - [ ] **T1.2** 主题门面与风格基线登记（`Theme.kt`；`FlatTokens.kt` / `FocusableSurface.kt` 不动）
@@ -1529,7 +1536,7 @@ Row(
   - 正向 8 组 + 负向 3 组喂同一谓词；`assertTrue` / `assertEquals` 护栏
   - **验收**：正向全过、负向全部判失败，失败输出含实测值
 - [ ] **T1.DONE** 阶段完成验收（阶段总门禁）
-  - **验收**：`testDebugUnitTest` 0 失败、`lintDebug` 0 Error、§6.9 上机验收项 7/7 勾齐；所有者确认 §8 Q1–Q5 后进入 P1
+  - **验收**：`testDebugUnitTest` 0 失败、`lintDebug` 0 Error、§6.9 上机验收项 7/7 勾齐；按 §8 既定裁决进入 P1（实施顺序建议先 `COSMIC` + `ISLAND` 两套验证机制，再补齐其余 3 套）
 
 ### 9.3 后续阶段任务（P1 / P2 / L1–L3，开工时按同样格式补全）
 
@@ -1554,6 +1561,7 @@ Row(
 | v1.5 | 2026-12-28 | `main` / `v2.40.8` | §5.5 改为 **CLASSIC 完整风格数据**（`NasStyle` 全 9 维 + `AppLayoutSpec` 全 5 页，SlotId 与现有页面区块一一对应）；新增 **§3.7 设置页入口设计**（位置/顺序、P0/P1 控件、与主题模式联动、字符串与验收）；同步修正 §3.1 / §3.3 / §5.3 / §5.4 / §5.6 / §6.3 / §6.5 / §6.7 / §6.9 / §7.2 / §7.3 / §9.2；`ClassicStyle.shapes` 与 `FlatShape` 等价（同一组字面量 + 门禁豁免）；详见 A.6 |
 | v1.6 | 2026-12-28 | `main` / `v2.40.8` | 新增 **§0.5 版本规划**（所有者裁决：本特性为大改动，交付升级大版本号 `v2.40.x` → `v3.0.0`；P0+P1 合入即 3.0.0，P2 / L1–L3 在 v3.x 滚动）；§0.2 补版本落点引用；头部基线声明订正（工作树存在未提交的 `app/build.gradle.kts` lint 配置改动）；顺带修正 v1.5 记录的 `ClassicStyle.shapes` 口径矛盾；详见 A.7 |
 | v1.7 | 2026-12-28 | `main` / `v2.40.8` | 第二轮审阅遗留项全部订正：`AppShellScaffold` 补 `weight` 消费、P1 `ForceDarkPalette` 补基线 `LocalNasStyle`、`FocusRingStyle` 实现边界、`uiScale` 读取时机与门禁阶段、门禁正则口径统一（2 文件 5 条）、§2.1 计数口径说明、FlatToken 豁免移到提交 1、L1 补 `UiStyleDefinition.layout` 任务、`LocalAppLayout` 跨包依赖说明、`showFocusBar` 措辞、`UiStyleDefinition` 补 `@Immutable`、构建命令补 `--no-daemon`/in-process；详见 A.8 |
+| v1.8 | 2026-12-28 | `main` / `v2.40.8` | 第三轮全量审阅并直接订正（源码逐条取证）：P1 设置页代码 `currentStyle` 定义顺序、置灰措辞与 `equalWidth`；`ClassicStyle` P0→P1 迁移位置；P0 枚举与 `registeredIds()` 门禁对齐；订正「2 文件 5 条断言需放宽」误判（getter 写法仍命中）；补 `SlotSpec.pane` 表达 SPLIT 分栏、说明 `CONTENT` 不经 `LocalSlotRenderers`；`screenLayoutOf` 与 L2 门禁对齐；对比度门禁绕开 `supportsLight` 盲区；§8 收敛已裁决项与阶段评审项；CHANGELOG / 许可证 / 提交计数 / 基线状态等口径订正；详见 A.9 |
 
 ### A.1 v1.2 订正明细（按类别）
 
@@ -1611,3 +1619,9 @@ Row(
 - **实施级**：① §5.3 `AppShellScaffold` 示例补 `SlotSpec.weight` 消费（CONTENT 弹性槽 `Box(weight)`，对齐 `AppRoot.kt:414`），并注明 `alignment` / `paddingScale` / `variant` 由槽渲染器内部消费；② §6.6 / §7.3 补 P1 `ForceDarkPalette` 须同时提供基线 `LocalNasStyle`（否则沉浸 / 频谱 / K 歌区域内壳组件仍读到当前风格令牌，违背 §0.3）；③ §3.3 ③ / §7.3 补 `FocusRingStyle` 实现边界（单次 `.border(width = 3dp)` 内换 `Shape` / 颜色；`FocusIndicatorContractTest:229-234` 单层断言 + 禁 `FocusEmphasis` 类标识符）；④ §3.5.1 订正 `uiScale` 读取时机（⛔ 不读 `LocalNasStyle`——Provider 晚于 `uiDensity` 计算；改读 `NasStyleRegistry.definition(uiStyle).style.density.uiScale`）并把该门禁标注为 P1。
 - **口径统一**：⑤ 「3 处门禁正则」全量改为「2 个测试文件 5 条正则」（`SettingsGroupCardContractTest:32-36` ×2 + `LibraryBrowseCardStyleGateTest:118-120` ×3；FocusIndicator 5 处断言不动）—— §2.1 F4 / §6.1 / §6.3 / §6.6 / §7.3；⑥ §2.1 表后新增计数口径说明（raw grep vs 剥注释：`NasMusicColors.` 1127/94、`FlatSpace.` 915/84、`FlatMotion.` 114/50、`FlatShape.` 281/70（标识符 353/72）、`FocusableSurface` 206/57、`Color.X` 119/19、`NasOverlayColors` 8/3；文件数一致、次数口径不同，实施以「调用点是否存在 / 收口点是否唯一」为准）。
 - **流程 / 其余**：⑦ §6.8 / §9.2 T1.1 把 `FlatTokenLiteralGateTest` / audit 脚本豁免移到提交 1（与 `ClassicStyle.shapes` 字面量同提交）；⑧ §9.3 L1 补 `UiStyleDefinition.layout` 字段落地任务；⑨ §5.3 补 `LocalAppLayout` 默认值跨包依赖说明（可在 `NASMusicTVTheme` 注入消除）；⑩ §3.8 ② 补 `showFocusBar` 唯一受控焦点视觉说明（TV 焦点环恒不受 presence 影响）；⑪ §6.3 `UiStyleDefinition` 补 `@Immutable`；⑫ §7.6 构建命令补 `--no-daemon` + `"-Pkotlin.compiler.execution.strategy=in-process"` 并统一「PowerShell 所有 `-P` 加引号」口径。
+
+### A.9 v1.8 全量审阅订正明细
+
+- **可粘贴代码与门禁实证（编译 / 判红级）**：① §3.7 P1 主题模式代码中 `currentStyle` 先于风格芯片代码被引用却定义在后者 ⇒ 提到卡片顶部并删重复声明；置灰措辞由「三个芯片置灰」订正为「SYSTEM / LIGHT 两枚置灰、DARK 仍可选」，风格芯片行补 `equalWidth = true`；② §3.1 删除「枚举先写全 6 项而注册表只登记 CLASSIC」选项，与 §4.3 / §6.7 `registeredIds()` 门禁对齐；③ §6.3 / §6.6 / §6.7 / §7.3 / §2.1 F4 订正 v1.7 的错误结论——`SettingsGroupCardContractTest:32-36` 与 `LibraryBrowseCardStyleGateTest:118-120` 共 5 条断言的正则均匹配 `= FlatShape.xxx`，`FlatShape` 改 `@Composable get()` 后 `val cardShape @Composable @ReadOnlyComposable get() = FlatShape.md` **仍命中**，无需放宽任何门禁正则；④ §4.4 / §7.6 对比度门禁改直取 `definition(style).dark / .light`，避免 `supportsLight = false` 风格在 light 档经 `palette()` 回落 dark 色板造成重复测量盲区；⑤ §5.5 / §7.5 `screenLayoutOf` 口径统一为「CLASSIC 已登记 5 页缺失回落 CLASSIC 表，其余 11 页允许 null 走原 `when(currentScreen)` 分支」。
+- **结构缺口**：⑥ `ScreenLayoutSpec` 原只有扁平 `order`，无法表达 `NowPlaying` 的 SPLIT「左栏 / 右栏 / 底部」分组 ⇒ `SlotSpec` 增设 `pane: SlotPane = SlotPane.MAIN`，§5.5 为 `NP_*` 显式赋值，§3.9 示例与 §7.5 门禁同步（SPLIT 须含 MAIN / SECONDARY 且每栏非空、负向自证补未知 `pane` 与缺栏）；⑦ §5.3 明确 `CONTENT` 是 `LocalSlotRenderers` 的唯一例外、由 `AppShellScaffold.content` 注入；⑧ §5.5 / §4.1 明确 `ClassicStyle` 由 P0 的 `ui/theme/NasStyle.kt`（3 字段）在 P1 迁至 `ui/theme/styles/ClassicStyle.kt`（9 字段），消除同名重复定义风险；⑨ §3.8「分两级」改为「按四级归类」。
+- **口径与流程**：⑩ §0.2 / §8 Q1 与 §0.5 所有者裁决统一为「五套全量随 v3.0.0 交付、先两套验证机制是实施顺序」；§8 Q2 / Q3 / Q5 及 Q7 默认挡板标「已裁决」，Q4 / Q6 / Q7 收敛为阶段评审项，T1.DONE 同步；⑪ §0.5 `CHANGELOG` 口径改为「新开 `## [v3.0.0]` 版本段、段内只写完成结果」；⑫ §1.1 明确许可证仅作视觉思想参考、不构成实施门禁；⑬ §6.8 提交 3 计数订正为「其余 10 项 / 12 文件，P0 合计 11 项 / 13 文件」；⑭ §3.4「只需」改为「至少…做实，§7.3 同时补齐其余字段」；⑮ §3.3 ③ 补 `FocusEmphasis` 禁令所在行 `:842-844`；⑯ §4.2 / §7.1 色值反推引用改为 `ThemeContrastTest` 扩展门禁（§7.6）；⑰ §6.4 `MainActivity:358` 补 `effectiveDark` 与 `uiStyle` 双传幂等说明；⑱ §9.2 T1.1 区分 `resolveDarkTheme` 与 `effectiveDarkTheme`；⑲ 头部基线补当前 HEAD 与工作树实际未提交改动；⑳ 订正 §5.3 注中的双逗号笔误。
